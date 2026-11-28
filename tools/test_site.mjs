@@ -3072,12 +3072,13 @@ for (const file of PAGES.filter((f) => /<header[\s\S]*aria-current="page"[\s\S]*
     await p.click(".check-file summary");
     await settle(p, ".check-file");
     await p.evaluate(() => { const b = document.querySelector(".copy-btn"), [a, c] = b.querySelectorAll(".ico"); window.__pulses = 0; window.__icons = [];
+      window.__shown = {}; new MutationObserver(() => { const on = b.hasAttribute("data-done"), t = performance.now();
+        if (on && window.__shown.on === undefined) window.__shown.on = t; else if (!on && window.__shown.on !== undefined && window.__shown.off === undefined) window.__shown.off = t; }).observe(b, { attributes: true, attributeFilter: ["data-done"] });
       b.addEventListener("animationstart", (e) => { if (e.animationName === "pulse") window.__pulses++; });
       const pose = (el) => { const s = getComputedStyle(el); return [+s.opacity, s.transform === "none" ? 1 : new DOMMatrix(s.transform).a, parseFloat((/blur\(([\d.]+)px\)/.exec(s.filter) || [0, 0])[1])]; };
       b.addEventListener("click", () => { const look = () => { window.__icons.push([pose(a), pose(c)]); if (window.__icons.length < 40) requestAnimationFrame(look); }; requestAnimationFrame(look); }); });
     const shown = await p.evaluate(() => { const b = document.querySelector(".copy-btn"), r = b.getBoundingClientRect(); return { hidden: b.hidden, w: r.width, h: r.height }; });
     want(!shown.hidden && shown.w >= 24 && shown.h >= 24, `${label}: not shown as a 24 px target ${JSON.stringify(shown)}`);
-    const t0 = Date.now();
     await p.click(".copy-btn");
     await p.waitForTimeout(700);
     const r = await p.evaluate(async (refused) => { const b = document.querySelector(".copy-btn"), code = b.previousElementSibling, [a, c] = b.querySelectorAll(".ico");
@@ -3088,8 +3089,10 @@ for (const file of PAGES.filter((f) => /<header[\s\S]*aria-current="page"[\s\S]*
       const mid = r.icons.some(([x, y]) => x[0] > 0 && x[0] < 1 && y[0] > 0 && y[0] < 1 && x[2] > 0 && y[2] > 0 && x[1] < 1 && y[1] < 1);
       want(r.clip === r.line && r.line === "Get-FileHash .\\Arcas.exe -Algorithm SHA256" && r.label === "Copied" && r.done && mid && r.rest[0] === "0" && r.rest[1] === "1" && r.pulses === 1, `${label}: ${JSON.stringify({ ...r, icons: r.icons.slice(0, 12) })}`);
       await p.waitForFunction(() => document.querySelector(".copy-btn").textContent.trim() === "Copy", null, { timeout: 3000 }).catch(() => {});
-      const back = Date.now() - t0;
-      want(back >= 1900 && back <= 2900 && !(await p.evaluate(() => document.querySelector(".copy-btn").hasAttribute("data-done"))), `AH-138 Copy: back to Copy after ${back} ms`);
+      // AH-246: the 2 s is the page's, from "Copied" showing to Copy again, so it is read on the page's own clock; a clock
+      // started before the click also counted the click and the clipboard, and read 2930 ms on a busy PC
+      const { on, off } = await p.evaluate(() => window.__shown), back = off === undefined ? Infinity : Math.round(off - on);
+      want(back >= 1950 && back <= 2400 && !(await p.evaluate(() => document.querySelector(".copy-btn").hasAttribute("data-done"))), `AH-138 Copy: back to Copy ${back} ms after Copied`);
     }
     await done(t, label, [API]);
   }
