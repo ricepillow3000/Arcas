@@ -248,5 +248,6 @@ row a ticket touches before changing it, and update that row in the same commit 
 - Commit messages and PR descriptions: short, casual, friendly, everyday words a 6th grader gets.
 - Never rewrite pushed history again. The Meliona rewrite on 2026-11-28 was one time only.
 - Dependabot's own commits stay Dependabot's.
+- Every repo of mine, old and new: a repo I make later gets this rule in its first PR (CLAUDE.md, plus .claude/workflow.md copied from my vault) and Meliona's auto-merge with its test (.github/scripts/test_automerge.py). Any session that finds one of my repos without them adds them in a small PR before other work.
 - Team repos (like SwayForm): use this rule for my own commits there, but don't edit their files;
   ask me before changing anything that isn't mine.
