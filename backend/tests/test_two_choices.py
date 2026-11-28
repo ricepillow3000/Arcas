@@ -37,3 +37,36 @@ def test_a_cell_that_only_fits_within_the_sheets_rounding_is_no_choice_to_offer(
     out = asked(["Order", "Qty", "Unit Price", "Total"], rows)
     assert "does not add up" in out[30]["reason"]
     assert not out[30]["choices"] and not out[30]["likely"]
+
+
+def wide_shop(slip):  # orders of 1 to 40, so a Qty of 30, a price near 2.5 and a Total of 753 are all usual
+    r = np.random.default_rng(5)
+    rows = []
+    for i in range(80):
+        q, p = int(r.integers(1, 41)), round(float(r.uniform(2, 30)), 2)
+        rows.append([f"SO-{i}", q, p, round(q * p, 2)])
+    rows[30][1:] = slip
+    return asked(["Order", "Qty", "Unit Price", "Total"], rows)
+
+
+def test_a_row_where_three_cells_could_each_be_the_slip_carries_all_three_answers():
+    # Qty 30 for 3: Qty 3, Unit Price 2.51 or Total 753 would each add up, and all three are usual for the sheet (AH-243)
+    out = wide_shop((30, 25.1, 75.3))
+    assert "does not add up" in out[30]["reason"]
+    assert out[30]["choices"] == {"Qty": 3, "Unit Price": 2.51, "Total": 753}
+    assert not out[30]["likely"]
+
+
+
+def test_four_answers_are_never_offered():
+    # Units 20 for 10 in Units x Price x (1 - Discount): Units 10, Price 10, Discount 0.6 or Total 320 would each add up
+    # and every one is usual for the sheet, but four buttons are too many to pick from, so the card offers none
+    r = np.random.default_rng(7)
+    rows = []
+    for i in range(80):
+        u, p, d = int(r.integers(5, 26)), int(r.integers(5, 26)), round(float(r.integers(0, 13)) * 0.05, 2)
+        rows.append([f"SO-{i}", u, p, d, round(u * p * (1 - d), 2)])
+    rows[30][1:] = [20, 20, 0.2, 160.0]
+    out = asked(["Order", "Units", "Price", "Discount", "Total"], rows)
+    assert "does not add up" in out[30]["reason"]
+    assert not out[30]["choices"] and not out[30]["likely"]

@@ -6870,9 +6870,9 @@
  },
  {
   "id": "choices-two-loosen",
-  "guard": "A row where exactly two cells could each be the slip carries both answers, each exactly as its column writes it, as choices (AH-238)",
+  "guard": "A row where two or three cells could each be the slip carries every answer, each exactly as its column writes it, as choices; four or more carry none (AH-238, AH-243)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "if len(odd) == 2 and all(",
+  "old": "if 2 <= len(odd) <= 3 and all(",
   "new": "if len(odd) >= 1 and all(",
   "kind": "loosen",
   "tests": [
@@ -6881,9 +6881,9 @@
  },
  {
   "id": "choices-two-tighten",
-  "guard": "A row where exactly two cells could each be the slip carries both answers, each exactly as its column writes it, as choices (AH-238)",
+  "guard": "A row where two or three cells could each be the slip carries every answer, each exactly as its column writes it, as choices; four or more carry none (AH-238, AH-243)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "if len(odd) == 2 and all(",
+  "old": "if 2 <= len(odd) <= 3 and all(",
   "new": "if len(odd) == 3 and all(",
   "kind": "tighten",
   "tests": [
@@ -6891,8 +6891,30 @@
   ]
  },
  {
+  "id": "choices-three-tighten",
+  "guard": "A row where two or three cells could each be the slip carries every answer, each exactly as its column writes it, as choices; four or more carry none (AH-238, AH-243)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if 2 <= len(odd) <= 3 and all(",
+  "new": "if 2 <= len(odd) <= 2 and all(",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_two_choices.py::test_a_row_where_three_cells_could_each_be_the_slip_carries_all_three_answers"
+  ]
+ },
+ {
+  "id": "choices-cap-loosen",
+  "guard": "A row where two or three cells could each be the slip carries every answer, each exactly as its column writes it, as choices; four or more carry none (AH-238, AH-243)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if 2 <= len(odd) <= 3 and all(",
+  "new": "if 2 <= len(odd) <= 4 and all(",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_two_choices.py::test_four_answers_are_never_offered"
+  ]
+ },
+ {
   "id": "choices-exact-loosen",
-  "guard": "A row where exactly two cells could each be the slip carries both answers, each exactly as its column writes it, as choices (AH-238)",
+  "guard": "A row where two or three cells could each be the slip carries every answer, each exactly as its column writes it, as choices; four or more carry none (AH-238, AH-243)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
   "old": "all(exactly(i, j) for j in odd)",
   "new": "all(True for j in odd)",
@@ -6903,10 +6925,10 @@
  },
  {
   "id": "choices-pane-nofix-loosen",
-  "guard": "A two-choice card is offered only where no fix is known, for exactly two numbers neither a formula, beside the sum that names both (AH-238)",
+  "guard": "A choices card is offered only where no fix is known, for two or three numbers (the sum names at most three) neither a formula, beside the sum that names all of them (AH-238, AH-243)",
   "file": "frontend/features/fix.js",
-  "old": "const offered = !changes.length && named.length === 2",
-  "new": "const offered = named.length === 2",
+  "old": "const offered = !changes.length && named.length >= 2",
+  "new": "const offered = named.length >= 2",
   "kind": "loosen",
   "tests": [
    "node frontend/selfcheck.js"
@@ -6914,9 +6936,9 @@
  },
  {
   "id": "choices-pane-one-loosen",
-  "guard": "A two-choice card is offered only where no fix is known, for exactly two numbers neither a formula, beside the sum that names both (AH-238)",
+  "guard": "A choices card is offered only where no fix is known, for two or three numbers (the sum names at most three) neither a formula, beside the sum that names all of them (AH-238, AH-243)",
   "file": "frontend/features/fix.js",
-  "old": "named.length === 2 && named.every",
+  "old": "named.length >= 2 && named.every",
   "new": "named.length >= 1 && named.every",
   "kind": "loosen",
   "tests": [
@@ -6925,9 +6947,9 @@
  },
  {
   "id": "choices-pane-two-tighten",
-  "guard": "A two-choice card is offered only where no fix is known, for exactly two numbers neither a formula, beside the sum that names both (AH-238)",
+  "guard": "A choices card is offered only where no fix is known, for two or three numbers (the sum names at most three) neither a formula, beside the sum that names all of them (AH-238, AH-243)",
   "file": "frontend/features/fix.js",
-  "old": "named.length === 2 && named.every",
+  "old": "named.length >= 2 && named.every",
   "new": "named.length === 3 && named.every",
   "kind": "tighten",
   "tests": [
@@ -6935,8 +6957,19 @@
   ]
  },
  {
+  "id": "choices-pane-three-tighten",
+  "guard": "A choices card is offered only where no fix is known, for two or three numbers (the sum names at most three) neither a formula, beside the sum that names all of them (AH-238, AH-243)",
+  "file": "frontend/features/fix.js",
+  "old": "named.length >= 2 && named.every",
+  "new": "named.length === 2 && named.every",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
   "id": "choices-pane-formula-loosen",
-  "guard": "A two-choice card is offered only where no fix is known, for exactly two numbers neither a formula, beside the sum that names both (AH-238)",
+  "guard": "A choices card is offered only where no fix is known, for two or three numbers (the sum names at most three) neither a formula, beside the sum that names all of them (AH-238, AH-243)",
   "file": "frontend/features/fix.js",
   "old": "named.every(({ j }) => !String(calc?.[j]).startsWith(\"=\"))\n    && sums.some",
   "new": "true\n    && sums.some",
@@ -6947,7 +6980,7 @@
  },
  {
   "id": "choices-pane-sum-loosen",
-  "guard": "A two-choice card is offered only where no fix is known, for exactly two numbers neither a formula, beside the sum that names both (AH-238)",
+  "guard": "A choices card is offered only where no fix is known, for two or three numbers (the sum names at most three) neither a formula, beside the sum that names all of them (AH-238, AH-243)",
   "file": "frontend/features/fix.js",
   "old": "\n    && sums.some((s) => named.every(({ c }) => s.cols.includes(c)))\n    ?",
   "new": "\n    ?",
@@ -6958,7 +6991,7 @@
  },
  {
   "id": "choices-pane-applied-loosen",
-  "guard": "A two-choice card shows its two answers where Accept would until one is picked, and keeps Ask AI folded as a card with a fix does (AH-238)",
+  "guard": "A choices card shows its answers where Accept would until one is picked, one button per answer, stacked when there are three, labelled with their count, and keeps Ask AI folded as a card with a fix does (AH-238, AH-243)",
   "file": "frontend/components/fix-preview.js",
   "old": "const picking = !applied && !!f?.choices;",
   "new": "const picking = !!f?.choices;",
@@ -6969,8 +7002,44 @@
   "modes": "flow2"
  },
  {
+  "id": "choices-pane-count-loosen",
+  "guard": "A choices card shows its answers where Accept would until one is picked, one button per answer, stacked when there are three, labelled with their count, and keeps Ask AI folded as a card with a fix does (AH-238, AH-243)",
+  "file": "frontend/components/fix-preview.js",
+  "old": "picking && k < f.choices.length",
+  "new": "picking",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "flow2"
+ },
+ {
+  "id": "choices-pane-stack-loosen",
+  "guard": "A choices card shows its answers where Accept would until one is picked, one button per answer, stacked when there are three, labelled with their count, and keeps Ask AI folded as a card with a fix does (AH-238, AH-243)",
+  "file": "frontend/styles/global.css",
+  "old": ".row-buttons:has(#fix-pick-2:not([hidden])) > [id^=\"fix-pick-\"] { grid-column: 1 / -1; }",
+  "new": ".row-buttons:has(#fix-pick-2:not([hidden])) > [id^=\"fix-pick-\"] { }",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "flow2"
+ },
+ {
+  "id": "choices-pane-label-tighten",
+  "guard": "A choices card shows its answers where Accept would until one is picked, one button per answer, stacked when there are three, labelled with their count, and keeps Ask AI folded as a card with a fix does (AH-238, AH-243)",
+  "file": "frontend/pages/fix.js",
+  "old": "rec.choices.length === 3 ? \"Three\" : \"Two\"",
+  "new": "rec.choices.length === 9 ? \"Three\" : \"Two\"",
+  "kind": "tighten",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "flow2"
+ },
+ {
   "id": "choices-pane-fold-tighten",
-  "guard": "A two-choice card shows its two answers where Accept would until one is picked, and keeps Ask AI folded as a card with a fix does (AH-238)",
+  "guard": "A choices card shows its answers where Accept would until one is picked, one button per answer, stacked when there are three, labelled with their count, and keeps Ask AI folded as a card with a fix does (AH-238, AH-243)",
   "file": "frontend/pages/fix.js",
   "old": "const fixed = !!rec.changes.length || !!rec.choices;",
   "new": "const fixed = !!rec.changes.length;",

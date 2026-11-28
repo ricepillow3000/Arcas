@@ -1747,12 +1747,12 @@ if (mode === "flow2") {
     await two.waitForFunction(() => !document.getElementById("scan").disabled && !__state.working);
     await two.click('#flagged-list button:has-text("Row 13 ")');
     await two.waitForFunction(() => !__state.working && document.getElementById("fix-title").textContent.startsWith("Row 13") && !document.getElementById("fix-view").hasAttribute("data-opening"));
-    const card = () => two.evaluate(() => ({ picks: [0, 1].map((k) => { const b = document.getElementById(`fix-pick-${k}`); return b && b.checkVisibility() ? b.textContent : null; }),
+    const card = () => two.evaluate(() => ({ picks: [0, 1, 2].map((k) => { const b = document.getElementById(`fix-pick-${k}`); return b && b.checkVisibility() ? b.textContent : null; }),
       accept: document.getElementById("fix-apply").checkVisibility(), label: document.getElementById("fix-label").textContent, aiOpen: document.getElementById("ai-fold").open,
       aiSummary: document.getElementById("ai-fold").querySelector("summary").textContent, said: document.getElementById("fix-explanation").textContent,
       cells: [__cell("Shop", "B13").v, __cell("Shop", "D13").v] }));
     const c1 = await card();
-    ok(JSON.stringify(c1.picks) === '["Make Qty 1","Make Total 79.9"]' && !c1.accept && !c1.aiOpen && c1.aiSummary === "Want a different fix? Ask AI"
+    ok(JSON.stringify(c1.picks) === '["Make Qty 1","Make Total 79.9",null]' && !c1.accept && !c1.aiOpen && c1.aiSummary === "Want a different fix? Ask AI"
       && c1.label === "Two possible fixes" && c1.said.includes("Qty should be 1 or Total should be 79.9") && !/[\u2013\u2014]/.test(c1.said) && JSON.stringify(c1.cells) === "[10,7.99]",
       "AH-238: a row where two cells could each be the slip shows both answers as buttons, no Accept, Ask AI folded, nothing written - " + JSON.stringify(c1));
     const tall = await two.$$eval("#fix-pick-0, #fix-pick-1", (bs) => bs.map((b) => [Math.round(b.getBoundingClientRect().height), b.scrollWidth > b.clientWidth, Math.round(b.getBoundingClientRect().right)]));
@@ -1765,19 +1765,75 @@ if (mode === "flow2") {
     await two.click("#fix-pick-1");
     await two.waitForFunction(() => !__state.working && document.getElementById("fix-undo").checkVisibility());
     const c2 = await card();
-    ok(JSON.stringify(c2.cells) === "[10,79.9]" && JSON.stringify(c2.picks) === "[null,null]" && c2.label === "Accepted fix",
+    ok(JSON.stringify(c2.cells) === "[10,79.9]" && JSON.stringify(c2.picks) === "[null,null,null]" && c2.label === "Accepted fix",
       "AH-238: Make Total 79.9 writes only the Total, and the card says it is fixed - " + JSON.stringify(c2));
     if (process.env.SHOTS) await two.screenshot({ path: `${process.env.SHOTS}/pane-two-choices-picked-320.png` });
     await two.click("#fix-undo");
     await two.waitForFunction(() => !__state.working && document.getElementById("fix-pick-0").checkVisibility());
     const c3 = await card();
-    ok(JSON.stringify(c3.cells) === "[10,7.99]" && JSON.stringify(c3.picks) === '["Make Qty 1","Make Total 79.9"]' && !c3.accept,
+    ok(JSON.stringify(c3.cells) === "[10,7.99]" && JSON.stringify(c3.picks) === '["Make Qty 1","Make Total 79.9",null]' && !c3.accept,
       "AH-238: Undo puts the row back and both choices return - " + JSON.stringify(c3));
     await two.click("#fix-pick-0");
     await two.waitForFunction(() => !__state.working && document.getElementById("fix-undo").checkVisibility());
     const c4 = await card();
     ok(JSON.stringify(c4.cells) === "[1,7.99]" && slipped.length === 0, "AH-238: Make Qty 1 writes only the Qty - " + JSON.stringify({ ...c4, slipped }));
     await two.close();
+  }
+
+  // AH-243: the shop's most common slip, Qty 30 for 3 (Unit Price 25.1, Total 75.3): Qty 3, Unit Price 2.51 or Total 753
+  // would each make the row add up and all three are usual for the sheet, so the card offers all three as buttons, stacked
+  // so each name fits at 320 px. Each writes only its own cell, Undo puts the row back and the three return. Made-up shop sheet
+  {
+    const tri = await browser.newPage({ ignoreHTTPSErrors: true, viewport: { width: 320, height: 900 } });
+    const slipped = [];
+    tri.on("pageerror", (e) => slipped.push(e.message));
+    await tri.route("https://appsforoffice.microsoft.com/**", (r) => r.fulfill({ contentType: "text/javascript", body: fs.readFileSync(DIR + "fake-office.js", "utf8") }));
+    await tri.goto("https://127.0.0.1:5055/taskpane.html");
+    await tri.waitForSelector("#main-ui", { state: "visible" });
+    const shop = [["Order", "Qty", "Unit Price", "Total"]];
+    for (let i = 0; i < 80; i++) { const q = 1 + ((i * 7) % 40), p = +(2 + ((i * 37) % 2800) / 100).toFixed(2); shop.push([`SO-${1000 + i}`, q, p, +(q * p).toFixed(2)]); }
+    shop[31] = ["SO-1030", 30, 25.1, 75.3]; // row 32: B32 should be 3, or C32 2.51, or D32 753
+    await tri.evaluate((rows) => __load("Shop", rows), shop);
+    await tri.click("#scan");
+    await tri.waitForFunction(() => !document.getElementById("scan").disabled && !__state.working);
+    await tri.click('#flagged-list button:has-text("Row 32 ")');
+    await tri.waitForFunction(() => !__state.working && document.getElementById("fix-title").textContent.startsWith("Row 32") && !document.getElementById("fix-view").hasAttribute("data-opening"));
+    const card3 = () => tri.evaluate(() => ({ picks: [0, 1, 2].map((k) => { const b = document.getElementById(`fix-pick-${k}`); return b && b.checkVisibility() ? b.textContent : null; }),
+      accept: document.getElementById("fix-apply").checkVisibility(), label: document.getElementById("fix-label").textContent, said: document.getElementById("fix-explanation").textContent,
+      cells: ["B32", "C32", "D32"].map((a) => __cell("Shop", a).v) }));
+    const t1 = await card3();
+    ok(JSON.stringify(t1.picks) === '["Make Qty 3","Make Unit Price 2.51","Make Total 753"]' && !t1.accept && t1.label === "Three possible fixes"
+      && t1.said.includes("Either Qty should be 3, Unit Price should be 2.51 or Total should be 753") && JSON.stringify(t1.cells) === "[30,25.1,75.3]",
+      "AH-243: a row where three cells could each be the slip shows all three answers as buttons, no Accept, nothing written - " + JSON.stringify(t1));
+    await tri.waitForFunction(() => document.getAnimations().every((a) => a.timeline !== document.timeline || a.playState !== "running"), null, { timeout: 5000 });
+    const rects = await tri.$$eval("#fix-pick-0, #fix-pick-1, #fix-pick-2", (bs) => bs.map((b) => { const r = b.getBoundingClientRect(); return [Math.round(r.height), b.scrollWidth > b.clientWidth, Math.round(r.left), Math.round(r.right), Math.round(r.top)]; }));
+    ok(rects.every(([h, over, l, r]) => h >= 44 && !over && l >= 0 && r <= 320) && rects[0][4] < rects[1][4] && rects[1][4] < rects[2][4]
+      && (await tri.evaluate(() => document.documentElement.scrollWidth <= 320)),
+      "AH-243: at 320 px the three buttons stack, each a finger tall with its words whole, and nothing scrolls sideways - " + JSON.stringify(rects));
+    const bad3 = await tri.evaluate(contrastProblems);
+    ok(bad3.length === 0, "AH-243: the three-choice card clears WCAG AA at 320 px - " + JSON.stringify(bad3));
+    if (process.env.SHOTS) await tri.screenshot({ path: `${process.env.SHOTS}/pane-three-choices-320.png` });
+    await tri.click("#fix-pick-1");
+    await tri.waitForFunction(() => !__state.working && document.getElementById("fix-undo").checkVisibility());
+    const t2 = await card3();
+    ok(JSON.stringify(t2.cells) === "[30,2.51,75.3]" && JSON.stringify(t2.picks) === "[null,null,null]" && t2.label === "Accepted fix",
+      "AH-243: Make Unit Price 2.51 writes only the Unit Price, and the card says it is fixed - " + JSON.stringify(t2));
+    if (process.env.SHOTS) await tri.screenshot({ path: `${process.env.SHOTS}/pane-three-choices-picked-320.png` });
+    await tri.click("#fix-undo");
+    await tri.waitForFunction(() => !__state.working && document.getElementById("fix-pick-0").checkVisibility());
+    const t3 = await card3();
+    ok(JSON.stringify(t3.cells) === "[30,25.1,75.3]" && JSON.stringify(t3.picks) === '["Make Qty 3","Make Unit Price 2.51","Make Total 753"]' && !t3.accept,
+      "AH-243: Undo puts the row back and all three choices return - " + JSON.stringify(t3));
+    await tri.click("#fix-pick-2");
+    await tri.waitForFunction(() => !__state.working && document.getElementById("fix-undo").checkVisibility());
+    ok(JSON.stringify((await card3()).cells) === "[30,25.1,753]", "AH-243: Make Total 753 writes only the Total");
+    await tri.click("#fix-undo");
+    await tri.waitForFunction(() => !__state.working && document.getElementById("fix-pick-0").checkVisibility());
+    await tri.click("#fix-pick-0");
+    await tri.waitForFunction(() => !__state.working && document.getElementById("fix-undo").checkVisibility());
+    const t4 = await card3();
+    ok(JSON.stringify(t4.cells) === "[3,25.1,75.3]" && slipped.length === 0, "AH-243: Make Qty 3 writes only the Qty - " + JSON.stringify({ ...t4, slipped }));
+    await tri.close();
   }
 
   // AH-218 (John's master spec): "Changes Arcas made" lists every fix accepted in the workbook, newest first, each with

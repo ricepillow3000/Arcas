@@ -83,7 +83,7 @@ async function openRow(i, selectInSheet, from, focus) { // from: the list's butt
   let rec = recommendFix(columns, rows, i, t.limits || state.lastLimits, r.reason, startRow, startCol, r.likely, f.calc, r.maybe, r.formula, t.o, r.choices);
   rec = withPast(rec, columns, rows[i], r.kinds, f.calc, startRow + 2 + i, startCol); // AH-219: the user's own fix of this slip
   if (state.fix === f) rec = await suggestTypo(f, r, rec).catch(() => rec); // no typo found or engine busy: the advice stays
-  const label = rec.choices ? "Two possible fixes" : !rec.changes.length ? "What to check" : rec.past ? "Your earlier fix: check it before you accept"
+  const label = rec.choices ? `${rec.choices.length === 3 ? "Three" : "Two"} possible fixes` : !rec.changes.length ? "What to check" : rec.past ? "Your earlier fix: check it before you accept"
     : rec.typo ? "Possible typo: check it before you accept"
     : rec.guess ? "Best guess: check it before you accept" : "Suggested fix";
   if (state.fix !== f) return;
