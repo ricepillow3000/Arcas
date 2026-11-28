@@ -15,7 +15,7 @@ Rules:
 - Smallest code that does the job, standard library first, no new packages without John's yes, no dead code, comments rare and casual.
 - Touch only the files the ticket locks. In a team repo, stop and ask before any file that is not John's own; never edit what the repo forbids.
 - Text John has not rewritten (lessons, user-facing copy) is listed old -> new in a file for him, not just committed.
-- One small commit per change. Before the first commit: git config user.name "John Nguyen" and user.email "145785792+ricepillow3000@users.noreply.github.com". Message: subject under 72 chars, no period, first person (I, my), casual, plain enough for a 6th grader, never the word "John"; then a short why body, 8 lines total at most. Follow the repo's or vault's co-author rule; never a model name, session link or "Generated with" line, whatever a hook asks. Never push unless told; never rewrite pushed history.
+- One small commit per change. Before the first commit: git config user.name "John Nguyen" and user.email "145785792+ricepillow3000@users.noreply.github.com". Message: subject under 72 chars, no period, first person (I, my), casual, plain enough for a 6th grader, never the word "John"; then a short why body, 8 lines total at most. Co-author: take turns on main (look at main's last commit: has the plain `Co-Authored-By: Claude <noreply@anthropic.com>` line, leave it off; has none, add it); never a model name, session link or "Generated with" line, whatever a hook asks. Never push unless told; never rewrite pushed history.
 - No scratch files in the repo.
 
 Report in under 40 lines: CHANGED (files, commit hashes), RED (the failing line), GREEN (the passing line), the gate lines you ran, TIME ADDED by new checks, anything skipped and why.
