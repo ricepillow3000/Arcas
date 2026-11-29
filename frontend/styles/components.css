@@ -234,8 +234,8 @@ details.more[open] summary { margin-bottom: var(--s3); }
 /* the fix comes after the row is read from Excel (and, for an odd row, after the engine looks for a typo): the space
    it lands in is held from the start, so the card's buttons stay where they were when it arrives (AH-149) */
 .fix-body { min-height: 9.5rem; display: flex; flex-direction: column; justify-content: flex-end; }
-/* AH-228 P-16: the line under the buttons is held for two lines, so what Accept or I fixed it says moves nothing under it */
-.fix-result #fix-status { margin: var(--s3) 0 0; min-height: 3em; line-height: 1.5; text-wrap: pretty; }
+/* AH-228 P-16: the line under the buttons is held for one line, so what Accept or I fixed it says moves nothing under it */
+.fix-result #fix-status { margin: var(--s3) 0 0; min-height: 1lh; line-height: 1.5; text-wrap: pretty; }
 #fix-explanation { margin: var(--s2) 0 0; font-size: var(--fs--1); color: var(--muted); text-wrap: pretty; }
 .fix-changes { list-style: none; margin: 0; padding: 0; font-size: 15px; }
 .fix-changes li { padding: 2px 0; word-break: break-word; }

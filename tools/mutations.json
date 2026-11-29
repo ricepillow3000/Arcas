@@ -7062,6 +7062,30 @@
   "modes": "live"
  },
  {
+  "id": "status-hold-loosen",
+  "guard": "The line under the card's buttons is held for one line, so a one-line status moves nothing under it (AH-244)",
+  "file": "frontend/styles/components.css",
+  "old": "margin: var(--s3) 0 0; min-height: 1lh;",
+  "new": "margin: var(--s3) 0 0; min-height: 0;",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "flow2"
+ },
+ {
+  "id": "status-hold-tighten",
+  "guard": "The line under the card's buttons is held for one line only, so no empty band stands under the card's last control (AH-244)",
+  "file": "frontend/styles/components.css",
+  "old": "margin: var(--s3) 0 0; min-height: 1lh;",
+  "new": "margin: var(--s3) 0 0; min-height: 3lh;",
+  "kind": "tighten",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "flow2"
+ },
+ {
   "id": "choices-pane-label-tighten",
   "guard": "A choices card shows its answers where Accept would until one is picked, one button per answer, stacked when there are three, labelled with their count, and keeps Ask AI folded as a card with a fix does (AH-238, AH-243)",
   "file": "frontend/pages/fix.js",

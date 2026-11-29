@@ -159,6 +159,11 @@ const cardGap = (p) => p.evaluate(() => { const shown = [...document.querySelect
   return Math.round(document.querySelector("#fix-view .row-buttons").getBoundingClientRect().top - Math.max(...shown.map((e) => e.getBoundingClientRect().bottom))); });
 const dismissLine = (p) => p.evaluate(() => { const bs = [...document.querySelectorAll("#fix-view .row-buttons button")].filter((b) => b.checkVisibility() && b.id !== "fix-mute"), top = document.getElementById("fix-dismiss").getBoundingClientRect().top;
   return { others: bs.length - 1, sharing: bs.filter((b) => b.id !== "fix-dismiss" && Math.abs(b.getBoundingClientRect().top - top) < 2).map((b) => b.id) }; });
+const statusBand = (p) => p.evaluate(() => { const m = document.getElementById("fix-mute"), last = m.checkVisibility({ visibilityProperty: true }) ? m : document.querySelector("#fix-view .row-buttons");
+  return Math.round(document.getElementById("reason-head").getBoundingClientRect().top - last.getBoundingClientRect().bottom); });
+const reasonMovedBy = (p, said) => p.evaluate(async (said) => { const head = document.getElementById("reason-head"), st = document.getElementById("fix-status"), was = head.getBoundingClientRect().top;
+  st.textContent = said; await new Promise((go) => requestAnimationFrame(() => requestAnimationFrame(go)));
+  const now = head.getBoundingClientRect().top; st.textContent = ""; return Math.round(now - was); }, said);
 const atWidths = async (p, fn) => { const out = {}; for (const w of [320, 360, 500]) { await p.setViewportSize({ width: w, height: 900 }); await nextFrames(p); out[w] = await fn(p); } return out; };
 const find = async () => { await page.click("#scan"); await idle(); await page.waitForSelector("#results", { state: "visible" }); };
 // WCAG AA as the pane really draws it (AH-87): every text over 4.5:1 (3:1 large) against what lies under it, faded by
@@ -1865,6 +1870,10 @@ if (mode === "flow2") {
       const gaps = await atWidths(gap, cardGap), lone = await atWidths(gap, dismissLine);
       ok(Object.values(gaps).every((g) => g <= 16), `AH-244: a card's buttons sit right under its explanation (row ${r}: at most 16 px, at 320, 360 and 500 px) - ` + JSON.stringify(gaps));
       ok(Object.values(lone).every((l) => l.others === 0 || l.sharing.length), `AH-244: Dismiss never sits alone on a line (row ${r}) - ` + JSON.stringify(lone));
+      await gap.setViewportSize({ width: 360, height: 900 }); await nextFrames(gap);
+      const band = await statusBand(gap), moved = await reasonMovedBy(gap, "Accepted. Checking the row again…");
+      ok(band <= 32, `AH-244: with no status showing, the band under the card's last control is at most 32 px (row ${r}, 360 px) - ${band}`);
+      ok(moved === 0, `AH-244: a one-line status moves "Why it was flagged" by 0 px (row ${r}, 360 px) - ${moved}`);
       await gap.click("#fix-back"); await gap.waitForSelector("#results", { state: "visible" });
     }
     await gap.close();
