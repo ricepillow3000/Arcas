@@ -294,11 +294,11 @@ export const shownCount = (total, presses) => Math.min(total, CAP + MORE * press
 
 // Pure (AH-171): the finish line said in the foot bar after each Accept, Dismiss or Undo: how many of the list's rows are
 // fixed or dismissed (the rows "Rows to check (1 of 5 done)" counts; flaggedRows alone drops a fixed row once its re-check
-// is clean). Silent while none is
+// is clean). Silent while none is, and once all are: the summary says All clear then (AH-248)
 export function doneOf(order, decided) {
   const done = order.filter((i) => decided[i]).length, of = order.length;
   if (!done) return "";
-  return done < of ? `${n(done)} of ${n(of)} rows done.` : allClear(order, decided);
+  return done < of ? `${n(done)} of ${n(of)} rows done.` : "";
 }
 
 // Pure (AH-248): the finish said with real counts only, "All clear: 9 fixed, 3 kept as they are." Empty until every row is done

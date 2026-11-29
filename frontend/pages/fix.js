@@ -143,7 +143,7 @@ export async function dismissFix(stop = null) {
   const t = place(state.lastScan, f.i), shown = (c) => shownAs(c, state.lastScan?.names);
   const said = learnt.values.length ? `Dismissed. ${taughtSaid(state.lastRows[f.i]?.kinds, t.columns, state.lastScan.rows[f.i], shown)}` : `Dismissed row ${t.startRow + f.i + 2}.`;
   f.undo = undoing(f, was, code, learnt);
-  if (!stop) notice(`${said} ${doneOf(state.order, state.decided)}${state.fix ? "" : " Click Find problems to check the whole sheet again."}`.trim(),
+  if (!stop) notice([said, doneOf(state.order, state.decided), state.fix ? "" : "Click Find problems to check the whole sheet again."].filter(Boolean).join(" "),
     shareOf(state.order, state.decided), f.undo);
   return true;
 }
