@@ -169,30 +169,15 @@ const capBox = (p, sels) => p.evaluate((sels) => Object.fromEntries(sels.map((q)
 const CAP_SELS = { empty: ["#empty-state", "#before-scan", ".pane-hero", "#scan", "#status", ".settings-band", "#pane-footer"],
   list: ["#results", "#flagged-list", "#flagged-list button .sev", "#flagged-list button .row-why", "#clear-highlights", ".pane-hero", ".settings-band", "#pane-footer"],
   card: ["#fix-view", "#fix-view .row-buttons", "#fix-apply", "#fix-dismiss", "#fix-reason", ".settings-band", "#pane-footer"] };
-const capAt = async (p, state) => { const out = {}; await p.mouse.move(0, 0);
+const capAt = async (p, state, uncapped = false) => { const out = {}; await p.mouse.move(0, 0);
+  await p.evaluate((u) => u ? document.documentElement.style.setProperty("--read", "100000px") : document.documentElement.style.removeProperty("--read"), uncapped);
   for (const w of [320, 360, 500, 1400]) { await p.setViewportSize({ width: w, height: 900 }); await nextFrames(p);
     await p.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running") && [...document.querySelectorAll("[data-enter]")].every((e) => !e.style.opacity && !e.style.transform), null, { timeout: 10000 }).catch(() => {});
     out[w] = await capBox(p, CAP_SELS[state]); }
+  await p.evaluate(() => document.documentElement.style.removeProperty("--read"));
   await p.setViewportSize({ width: 360, height: 900 }); await nextFrames(p); return out; };
-const BASE = {
-  empty: {
-    320: {"#empty-state":[16,288],"#before-scan":[16,288],".pane-hero":[0,320],"#scan":[16,288],"#status":[16,288],".settings-band":[0,320],"#pane-footer":[0,320]},
-    360: {"#empty-state":[16,328],"#before-scan":[16,328],".pane-hero":[0,360],"#scan":[16,328],"#status":[16,328],".settings-band":[0,360],"#pane-footer":[0,360]},
-    500: {"#empty-state":[16,468],"#before-scan":[16,468],".pane-hero":[0,500],"#scan":[16,468],"#status":[16,468],".settings-band":[0,500],"#pane-footer":[0,500]},
-  },
-  list: {
-    320: {"#results":[0,320],"#flagged-list":[16,288],"#flagged-list button .sev":[191.78,93.22],"#flagged-list button .row-why":[55,230],"#clear-highlights":[16,288],".pane-hero":[0,320],".settings-band":[0,320],"#pane-footer":[0,320]},
-    360: {"#results":[0,360],"#flagged-list":[16,328],"#flagged-list button .sev":[231.78,93.22],"#flagged-list button .row-why":[55,270],"#clear-highlights":[16,328],".pane-hero":[0,360],".settings-band":[0,360],"#pane-footer":[0,360]},
-    500: {"#results":[0,500],"#flagged-list":[16,468],"#flagged-list button .sev":[371.78,93.22],"#flagged-list button .row-why":[55,410],"#clear-highlights":[16,468],".pane-hero":[0,500],".settings-band":[0,500],"#pane-footer":[0,500]},
-  },
-  card: {
-    320: {"#fix-view":[0,320],"#fix-view .row-buttons":[33,254],"#fix-apply":[33,121],"#fix-dismiss":[166,121],"#fix-reason":[33,254],".settings-band":[0,320],"#pane-footer":[0,320]},
-    360: {"#fix-view":[0,360],"#fix-view .row-buttons":[33,294],"#fix-apply":[33,141],"#fix-dismiss":[186,141],"#fix-reason":[33,294],".settings-band":[0,360],"#pane-footer":[0,360]},
-    500: {"#fix-view":[0,500],"#fix-view .row-buttons":[33,434],"#fix-apply":[33,211],"#fix-dismiss":[256,211],"#fix-reason":[33,434],".settings-band":[0,500],"#pane-footer":[0,500]},
-  },
-};
-const widthAtThePanes = async (state) => { const got = await capAt(page, state); console.log("CAPBOX", state, JSON.stringify(got));
-  for (const w of [320, 360, 500]) ok(JSON.stringify(got[w]) === JSON.stringify(BASE[state]?.[w]), `AH-245: at ${w} px the ${state} screen is drawn exactly as before the cap - ${JSON.stringify(got[w])}`);
+const widthAtThePanes = async (state) => { const got = await capAt(page, state), free = await capAt(page, state, true);
+  for (const w of [320, 360, 500]) ok(JSON.stringify(got[w]) === JSON.stringify(free[w]), `AH-245: at ${w} px the ${state} screen is drawn exactly as with no cap - ${JSON.stringify([got[w], free[w]])}`);
   return got[1400]; };
 const capOk = (wide, band) => { const [l, w] = wide[band]; return l === 0 && w === 1400; };
 const find = async () => { await page.click("#scan"); await idle(); await page.waitForSelector("#results", { state: "visible" }); };
