@@ -7017,13 +7017,49 @@
   "id": "choices-pane-stack-loosen",
   "guard": "A choices card shows its answers where Accept would until one is picked, one button per answer, stacked when there are three, labelled with their count, and keeps Ask AI folded as a card with a fix does (AH-238, AH-243)",
   "file": "frontend/styles/global.css",
-  "old": ".row-buttons:has(#fix-pick-2:not([hidden])) > [id^=\"fix-pick-\"] { grid-column: 1 / -1; }",
-  "new": ".row-buttons:has(#fix-pick-2:not([hidden])) > [id^=\"fix-pick-\"] { }",
+  "old": ".row-buttons:has(#fix-pick-1:not([hidden])) > #fix-pick-0, .row-buttons:has(#fix-pick-2:not([hidden])) > #fix-pick-1 { grid-column: 1 / -1; }",
+  "new": ".row-buttons:has(#fix-pick-1:not([hidden])) > #fix-pick-0, .row-buttons:has(#fix-pick-2:not([hidden])) > #fix-pick-1 {  }",
   "kind": "loosen",
   "tests": [
    "e2e"
   ],
   "modes": "flow2"
+ },
+ {
+  "id": "choices-pane-dismiss-tighten",
+  "guard": "With two or three choices the last choice shares its line with Dismiss, never a Dismiss alone (AH-244)",
+  "file": "frontend/styles/global.css",
+  "old": "> #fix-pick-1 { grid-column: 1 / -1; }",
+  "new": "> #fix-pick-1, #fix-pick-2 { grid-column: 1 / -1; }",
+  "kind": "tighten",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "flow2"
+ },
+ {
+  "id": "fix-body-foot-loosen",
+  "guard": "A card's buttons sit at most 16 px under its explanation while the fix area stays held (AH-244)",
+  "file": "frontend/styles/components.css",
+  "old": "display: flex; flex-direction: column; justify-content: flex-end; }",
+  "new": "display: flex; flex-direction: column; justify-content: flex-start; }",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "flow2"
+ },
+ {
+  "id": "mute-quiet-loosen",
+  "guard": "Never check reads as a quiet muted link in normal weight (AH-244)",
+  "file": "frontend/styles/global.css",
+  "old": "{ color: var(--muted); font-weight: 400; }",
+  "new": "{ font-weight: 700; }",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "live"
  },
  {
   "id": "choices-pane-label-tighten",

@@ -154,6 +154,12 @@ const cell = (a) => page.evaluate((a) => __cell("Sales", a), a);
 const idle = () => page.waitForFunction(() => !document.getElementById("scan").disabled && !__state.working);
 // AH-149: the card's angle, read from its computed transform (perspective(1200px) rotateY(a): the matrix's first value is cos a)
 const angleOf = (t) => { const m = /^matrix3d\(([-\d.e]+)/.exec(t); return m ? (Math.acos(Math.min(1, +m[1])) * 180) / Math.PI : 0; };
+const nextFrames = (p) => p.evaluate(() => new Promise((go) => requestAnimationFrame(() => requestAnimationFrame(go))));
+const cardGap = (p) => p.evaluate(() => { const shown = [...document.querySelectorAll("#fix-view .fix-body > *")].filter((e) => e.checkVisibility() && !e.classList.contains("fix-sk"));
+  return Math.round(document.querySelector("#fix-view .row-buttons").getBoundingClientRect().top - Math.max(...shown.map((e) => e.getBoundingClientRect().bottom))); });
+const dismissLine = (p) => p.evaluate(() => { const bs = [...document.querySelectorAll("#fix-view .row-buttons button")].filter((b) => b.checkVisibility() && b.id !== "fix-mute"), top = document.getElementById("fix-dismiss").getBoundingClientRect().top;
+  return { others: bs.length - 1, sharing: bs.filter((b) => b.id !== "fix-dismiss" && Math.abs(b.getBoundingClientRect().top - top) < 2).map((b) => b.id) }; });
+const atWidths = async (p, fn) => { const out = {}; for (const w of [320, 360, 500]) { await p.setViewportSize({ width: w, height: 900 }); await nextFrames(p); out[w] = await fn(p); } return out; };
 const find = async () => { await page.click("#scan"); await idle(); await page.waitForSelector("#results", { state: "visible" }); };
 // WCAG AA as the pane really draws it (AH-87): every text over 4.5:1 (3:1 large) against what lies under it, faded by
 // every opacity above it, every text box's edge and placeholder too. Fixed rows were faded to 0.6 (their grey 2.7:1) and
@@ -1762,6 +1768,9 @@ if (mode === "flow2") {
     const bad = await two.evaluate(contrastProblems);
     ok(bad.length === 0, "AH-238: the two-choice card clears WCAG AA at 320 px - " + JSON.stringify(bad));
     if (process.env.SHOTS) await two.screenshot({ path: `${process.env.SHOTS}/pane-two-choices-320.png` });
+    const lone2 = await atWidths(two, dismissLine);
+    ok(Object.values(lone2).every((l) => l.others === 0 || l.sharing.length), "AH-244: with two choices Dismiss never sits alone on a line, at 320, 360 and 500 px - " + JSON.stringify(lone2));
+    await two.setViewportSize({ width: 320, height: 900 });
     await two.click("#fix-pick-1");
     await two.waitForFunction(() => !__state.working && document.getElementById("fix-undo").checkVisibility());
     const c2 = await card();
@@ -1833,7 +1842,32 @@ if (mode === "flow2") {
     await tri.waitForFunction(() => !__state.working && document.getElementById("fix-undo").checkVisibility());
     const t4 = await card3();
     ok(JSON.stringify(t4.cells) === "[3,25.1,75.3]" && slipped.length === 0, "AH-243: Make Qty 3 writes only the Qty - " + JSON.stringify({ ...t4, slipped }));
+    await tri.click("#fix-undo");
+    await tri.waitForFunction(() => !__state.working && document.getElementById("fix-pick-0").checkVisibility());
+    const lone3 = await atWidths(tri, dismissLine);
+    ok(Object.values(lone3).every((l) => l.others === 0 || l.sharing.length), "AH-244: with three choices Dismiss never sits alone on a line, at 320, 360 and 500 px - " + JSON.stringify(lone3));
     await tri.close();
+  }
+
+  {
+    const gap = await browser.newPage({ ignoreHTTPSErrors: true, viewport: { width: 360, height: 900 } });
+    await gap.addInitScript(() => localStorage.setItem("anomalyHunterLive", "0"));
+    await gap.route("https://appsforoffice.microsoft.com/**", (r) => r.fulfill({ contentType: "text/javascript", body: fs.readFileSync(DIR + "fake-office.js", "utf8") }));
+    await gap.goto("https://127.0.0.1:5055/taskpane.html");
+    await gap.waitForSelector("#main-ui", { state: "visible" });
+    await gap.evaluate((rs) => __load("Sales", rs, [0]), rows);
+    await gap.click("#scan");
+    await gap.waitForFunction(() => !document.getElementById("scan").disabled && !__state.working);
+    for (const r of [22, 121, 81]) {
+      await gap.click(`#flagged-list button:has-text("Row ${r} ")`);
+      await gap.waitForFunction(() => !__state.working && !document.getElementById("fix-view").hasAttribute("data-opening") && (document.getElementById("fix-changes").children.length || document.getElementById("fix-explanation").textContent));
+      await gap.waitForFunction(() => document.getAnimations().every((a) => a.timeline !== document.timeline || a.playState !== "running"), null, { timeout: 5000 }).catch(() => {});
+      const gaps = await atWidths(gap, cardGap), lone = await atWidths(gap, dismissLine);
+      ok(Object.values(gaps).every((g) => g <= 16), `AH-244: a card's buttons sit right under its explanation (row ${r}: at most 16 px, at 320, 360 and 500 px) - ` + JSON.stringify(gaps));
+      ok(Object.values(lone).every((l) => l.others === 0 || l.sharing.length), `AH-244: Dismiss never sits alone on a line (row ${r}) - ` + JSON.stringify(lone));
+      await gap.click("#fix-back"); await gap.waitForSelector("#results", { state: "visible" });
+    }
+    await gap.close();
   }
 
   // AH-218 (John's master spec): "Changes Arcas made" lists every fix accepted in the workbook, newest first, each with
@@ -2102,6 +2136,12 @@ if (mode === "live") { // AH-180, AH-181
     const mute = await page.evaluate(() => { const b = document.getElementById("fix-mute"); return { said: b.textContent, shown: b.checkVisibility({ visibilityProperty: true }), h: b.getBoundingClientRect().height }; });
     ok(mute.said === "Never check spelling in Region on this sheet" && mute.shown && mute.h >= 44, "AH-205: the card offers to stop the row's check in its column, 44 px tall - " + JSON.stringify(mute));
     await contrast("a card with Stop checking");
+    const quiet = await page.evaluate(() => { const m = document.getElementById("fix-mute"), c = getComputedStyle(m), b = getComputedStyle(document.getElementById("fix-dismiss")),
+      first = [...document.querySelectorAll("#fix-view .row-buttons button")].find((x) => x.checkVisibility() && x.id !== "fix-mute");
+      return { border: c.borderTopWidth, fill: c.backgroundColor, color: c.color, quietColor: getComputedStyle(document.getElementById("fix-reason")).color,
+        size: parseFloat(c.fontSize), buttonSize: parseFloat(b.fontSize), weight: c.fontWeight, left: m.getBoundingClientRect().left, firstLeft: first.getBoundingClientRect().left }; });
+    ok(quiet.border === "0px" && quiet.fill === "rgba(0, 0, 0, 0)" && quiet.color === quiet.quietColor && quiet.size <= quiet.buttonSize && quiet.weight === "400" && quiet.left === quiet.firstLeft,
+      "AH-244: Never check reads as a quiet link: no frame, no fill, the muted colour, no bigger than the buttons, normal weight, left under them - " + JSON.stringify(quiet));
     // the line is held: an Accept hides it and nothing under it moves (row 11's -5, then Undo)
     await back(); await openRow(11);
     const at = () => page.evaluate(() => { const b = document.getElementById("fix-mute"); return [b.offsetHeight, b.checkVisibility({ visibilityProperty: true })]; });
