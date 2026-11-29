@@ -2801,8 +2801,8 @@
   "id": "group-normal-tighten",
   "guard": "A cell inside its own group's usual limits is no breach of the whole column's limits or cross-column score (AH-223)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "or kind in GROUP_NORMAL and (i, _about(r)) in normal)]",
-  "new": "or False)]",
+  "old": "or kind in GROUP_NORMAL and (i, _about(r)) in normal",
+  "new": "or False",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_group_normal.py::test_at_strength_8_a_small_groups_honest_prices_are_judged_by_its_own_normal"
