@@ -143,15 +143,15 @@ export function recommendFix(columns, rows, i, limits, reason, startRow, startCo
   for (const [, err, col] of reason.matchAll(/Excel error (#\S+) in ([^;]+)/g))
     notes.push(`${col} shows ${err}: ${EXCEL_ERRORS[err] || "its formula failed"}. Fix the formula or its inputs ` +
       `(or wrap it in IFERROR(...)) rather than typing a number over it.`);
-  // AH-238: two cells that could each be the slip, offered as two buttons that each write one cell. Only where no fix is
+  // AH-238, AH-243: two or three cells that could each be the slip, offered as buttons that each write one cell. Only where no fix is
   // known, both cells are numbers the card may write over (no formula) and the sum names both
   const named = columns.map((c, j) => ({ c, j })).filter(({ c }) => typeof choices?.[c] === "number");
-  const offered = !changes.length && named.length === 2 && named.every(({ j }) => !String(calc?.[j]).startsWith("="))
+  const offered = !changes.length && named.length >= 2 && named.every(({ j }) => !String(calc?.[j]).startsWith("="))
     && sums.some((s) => named.every(({ c }) => s.cols.includes(c)))
     ? named.map(({ c, j }) => ({ cell: `${colLetter(startCol + j)}${row}`, new: String(choices[c]), col: c })) : undefined;
   for (const s of sums.filter((s) => !s.cols.some((c) => solved.has(c))))
     notes.push(offered && offered.every(({ col }) => s.cols.includes(col))
-      ? `${s.text}. Either ${offered[0].col} should be ${offered[0].new} or ${offered[1].col} should be ${offered[1].new}. Check your source to see which, then pick it.`
+      ? `${s.text}. Either ${offered.slice(0, -1).map((o) => `${o.col} should be ${o.new}`).join(", ")} or ${offered.at(-1).col} should be ${offered.at(-1).new}. Check your source to see which, then pick it.`
       : `${s.text}, so one of these numbers is wrong. Check them against the source.`);
   for (const text of joinTwins(issuesOf(reason).map((p) => p.text))) // worth-a-check reasons with no value to write: say what to look for
     for (const [rx, hint] of HINTS) {

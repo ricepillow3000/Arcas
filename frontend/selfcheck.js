@@ -415,6 +415,14 @@ assert.deepEqual([100, 110, 109, 200, 300, 0, 999, 141].map((x) => levelAt(x, 10
   assert.equal(recommendFix(cols, rows, 0, {}, "Qty weird limit is 5; this is 10", 0, 0, {}, null, {}, undefined, 0, { Total: 79.9, Qty: 1 }).choices, undefined, "choices only beside the sum that names both cells");
   const fixed = recommendFix(cols, rows, 0, {}, why, 0, 0, { Total: 79.9 }, null, {}, undefined, 0, { Total: 79.9, Qty: 1 });
   assert.equal(fixed.choices, undefined, "a card that already has a fix offers no choices");
+  // AH-243: three cells that could each be the slip are three buttons, in column order; four is never offered
+  const wide = ["Order", "Qty", "Unit Price", "Total"], shopRow = [["SO-1", 30, 25.1, 75.3]], whyThree = "Total 75.3 does not add up: Qty × Unit Price = 753";
+  const three = recommendFix(wide, shopRow, 0, {}, whyThree, 0, 0, {}, null, {}, undefined, 0, { Total: 753, Qty: 3, "Unit Price": 2.51 });
+  assert.deepEqual(three.changes, [], "nothing is written until one is picked");
+  assert.deepEqual(three.choices, [{ cell: "B2", new: "3", col: "Qty" }, { cell: "C2", new: "2.51", col: "Unit Price" }, { cell: "D2", new: "753", col: "Total" }]);
+  assert.equal(three.explanation, `${whyThree}. Either Qty should be 3, Unit Price should be 2.51 or Total should be 753. Check your source to see which, then pick it.`);
+  const five = ["Order", "A", "B", "C", "Total"], fiveWhy = "Total 9 does not add up: A + B + C = 6";
+  assert.equal(recommendFix(five, [["x", 1, 2, 3, 9]], 0, {}, fiveWhy, 0, 0, {}, null, {}, undefined, 0, { A: 1, B: 2, C: 3, Total: 6 }).choices, undefined, "four answers are never offered");
 }
 // a misspelling's fix is offered, labelled a guess
 const mr = recommendFix(["Item"], [["Pencl"], ["Pencil"]], 0, {}, 'Item "Pencl" looks like a misspelling of "Pencil"', 0, 0, {}, null, { Item: "Pencil" });

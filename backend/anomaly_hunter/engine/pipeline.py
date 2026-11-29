@@ -1454,8 +1454,8 @@ def pairs(df, column_types, skip, limits=None, held=None, grid=None):
                 # solved when exactly one cell has an answer written like its column that makes the row add up (AH-237)
                 if len(odd) != 1:
                     odd = [j for j in (t, *cs) if written(i, j)]
-                    # two cells that could each be the slip: both answers go to the user, who picks (AH-238)
-                    if len(odd) == 2 and all(exactly(i, j) for j in odd):
+                    # two or three cells that could each be the slip: every answer goes to the user, who picks (AH-238, AH-243)
+                    if 2 <= len(odd) <= 3 and all(exactly(i, j) for j in odd):
                         picks[index[i]] = {cols[j]: float(f"{np.round(answer(i, j), _decimals(a[:, j])):.10g}") for j in odd}
                 if len(odd) != 1:
                     continue
@@ -2932,7 +2932,7 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
             "magnitude": float(max((d["magnitude"][i] for d in voted), default=0.0)),
             "likely": only({**lim["likely"][i], **solved[i], **spell_fix[i], **owed_fix[i]}),  # the row's own arithmetic beats a typo pattern
             "maybe": only({**lim["maybe"][i], **spell_maybe[i]}),  # misspelling, or a typo the numbers cannot prove: a guess the user confirms
-            "choices": only(picked[i]),  # AH-238: two cells that could each be the slip, both answers for the user to pick from
+            "choices": only(picked[i]),  # AH-238: two or three cells that could each be the slip, every answer for the user to pick from
             "exact": only(spell_exact[i]),  # capitals/spaces where the usual spelling is 5x as common: safe to auto-fix
             "formula": only(calc_fix[i]),  # AH-152: the column's own R1C1 formula for a cell that broke it: the card writes it back
             "kinds": [list(p) for p in kinds],

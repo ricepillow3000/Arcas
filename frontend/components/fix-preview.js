@@ -76,7 +76,7 @@ const changeItems = (changes, olds) => changes.map((c, k) => {
 export function setApplied(applied) {
   const f = state.fix;
   const picking = !applied && !!f?.choices; // AH-238: the two answers stand where Accept would, until one is picked or after Undo
-  [0, 1].forEach((k) => show(`fix-pick-${k}`, picking));
+  [0, 1, 2].forEach((k) => show(`fix-pick-${k}`, picking && k < f.choices.length));
   show("fix-apply", !picking);
   if (picking) $("fix-changes").replaceChildren();
   $("fix-apply").disabled = applied || state.working;
