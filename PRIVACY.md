@@ -65,8 +65,8 @@ opens a question form on GitHub, email john4000.nguyen@gmail.com, or call (770) 
   too: up to 200 fixes you accepted with **Accept**, in any workbook, each with its column name, the kind of fix, and
   the old and new values. Undo takes a fix back out. The two Check as you work switches (`anomalyHunterLive` and
   `anomalyHunterSound`) are saved there too. The dismissed values and stopped checks (`anomalyHunterLearnedByColumns`) are saved there too, so next month's file
-  with the same column names starts without flagging them again: for up to 8 sets of column names, the names
-  themselves, a short code for each value you dismissed and each check you stopped with its column name, never the values.
+  with the same column names starts without flagging them again: for up to 8 sets of column names in all, a short code
+  for each set, a short code for each value you dismissed, and each check you stopped with its column name, never the values.
 - Install also adds a startup entry, a trusted add-in folder for Excel, and a certificate in your Windows account
   that works only for `localhost` and `127.0.0.1` (the key that made it is never saved).
 
@@ -141,8 +141,8 @@ can be charged by Google for what AI help uses; without billing, the free tier c
   Accept keeps for Undo, the code of each row you fixed or dismissed, the codes of the values you dismissed and the
   checks you stopped, the subject rules that held, the colours your highlighted cells had before,
   the numbers of the last check, and the setting that opens the pane with the file. It changes no cell. Save the workbook
-  afterwards to keep the change in the file. It also clears what this PC kept for files
-  with the same column names (the dismissed values and stopped checks, `anomalyHunterLearnedByColumns`).
+  afterwards to keep the change in the file. It also clears what this PC kept for all
+  your files (the dismissed values and stopped checks, `anomalyHunterLearnedByColumns`).
 - **Forget what the AI learned** is in the pane, under Options > AI help. It removes every fix Ask AI remembers on this
   PC, for every workbook. Forget what this workbook saved leaves them, as they are not in the workbook. Uninstalling
   also removes them with Excel's add-in cache.

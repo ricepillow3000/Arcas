@@ -39,7 +39,7 @@ export function initSettings() {
     show("undo-auto", false); // its list is gone with the rest
     sayLastScan(); // AH-157: the last check's numbers went too
     // AH-247: the dismissed values and stopped checks this PC kept for files with the same columns go too
-    const pc = pcClear() ? " Also cleared on this PC: what Arcas kept for files with the same columns." : "";
+    const pc = pcClear() ? " Also cleared on this PC: what Arcas kept for all your files." : "";
     $("forget-state").textContent = gone.length
       ? `Removed from this workbook: ${gone.join("; ")}. Your cells are as they were. Save the workbook to keep the change in the file; the next scan saves the setting that opens this pane again.${pc}`
       : `This workbook holds nothing Arcas saved.${pc}`;

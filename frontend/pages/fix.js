@@ -11,7 +11,7 @@ import { recheckFix, recommendFix, suggestTypo, withPast } from "../features/fix
 import { fillRow } from "../features/highlight.js";
 import { listRows } from "./results.js";
 import { saveDecisions } from "../features/decisions.js";
-import { sayStopped, stopKind, stoppable, stopWords, taught, taughtSaid, teach } from "../features/learned.js";
+import { nothing, sayStopped, stopKind, stoppable, stopWords, taught, taughtSaid, teach, unstopKind, unteach } from "../features/learned.js";
 import { fadeIn, morph, turnIn } from "../components/motion.js";
 import { plainError } from "../utils/errors.js";
 
@@ -128,7 +128,8 @@ export async function dismissFix(stop = null) {
   const f = state.fix;
   if (!f) return false;
   const was = state.decided[f.i] || null, code = state.codes[f.i];
-  const learnt = { values: [], kinds: [], columns: null };
+  const learnt = { values: nothing, kinds: nothing, columns: null, stop };
+  const any = (g) => g.work.length || g.pc.length;
   state.decided[f.i] = "dismissed";
   const kept = (async () => {
     const columns = learnt.columns = place(state.lastScan, f.i).columns;
@@ -142,8 +143,9 @@ export async function dismissFix(stop = null) {
   if (moved.status === "rejected") throw moved.reason;
   // AH-171, AH-228 P-19: the foot bar says what the Dismiss taught, how many rows are done, and offers Undo
   const t = place(state.lastScan, f.i), shown = (c) => shownAs(c, state.lastScan?.names);
-  const said = learnt.values.length ? `Dismissed. ${taughtSaid(state.lastRows[f.i]?.kinds, t.columns, state.lastScan.rows[f.i], shown)}` : `Dismissed row ${t.startRow + f.i + 2}.`;
+  const said = any(learnt.values) ? `Dismissed. ${taughtSaid(state.lastRows[f.i]?.kinds, t.columns, state.lastScan.rows[f.i], shown, learnt.values.ok)}` : `Dismissed row ${t.startRow + f.i + 2}.`;
   f.undo = undoing(f, was, code, learnt);
+  f.keptOnPc = learnt.values.ok && learnt.kinds.ok;
   if (!stop) notice(`${said} ${doneOf(state.order, state.decided)}${state.fix ? "" : " Click Find problems to check the whole sheet again."}`.trim(),
     shareOf(state.order, state.decided), f.undo);
   return true;
@@ -153,9 +155,9 @@ export async function dismissFix(stop = null) {
 // it taught taken out, the stopped check checked again
 const undoing = (f, was, code, learnt) => act(async () => {
   await restore(f, was, code, learnt);
-  if (learnt.kinds.length) sayStopped();
+  if (learnt.kinds.work.length) sayStopped();
   if (state.view === "results") listRows();
-  notice(`Row ${place(state.lastScan, f.i).startRow + f.i + 2} is back on your list${learnt.kinds.length ? `, and Arcas checks ${stopSaid(learnt.kinds[0])} again` : ""}.`);
+  notice(`Row ${place(state.lastScan, f.i).startRow + f.i + 2} is back on your list${learnt.kinds.work.length ? `, and Arcas checks ${stopSaid(learnt.stop)} again` : ""}.`);
 });
 
 // AH-205: "Stop checking spelling in Glass": that check stops in that column on this sheet and in files with the same columns, the row is dismissed, and the
@@ -164,15 +166,15 @@ export async function muteFix() {
   const f = state.fix, stop = f?.stop;
   if (!stop || !(await dismissFix(stop))) return;
   sayStopped(); // AH-228 P-01: listed under "Saved in this workbook", with Check again
-  notice(`Arcas will not check ${stopSaid(stop)} again, here or in files with the same columns. ${doneOf(state.order, state.decided)}`.trim(), shareOf(state.order, state.decided), f.undo);
+  notice(`Arcas will not check ${stopSaid(stop)} again${f.keptOnPc ? ", here or in files with the same columns" : " on this sheet"}. ${doneOf(state.order, state.decided)}`.trim(), shareOf(state.order, state.decided), f.undo);
 }
 
 // A Dismiss taken back: its decision, what it taught and the check it stopped; the row's highlight back on
 async function restore(f, was, code, learnt) {
   if (was) state.decided[f.i] = was;
   else delete state.decided[f.i];
-  teach(f.sheet, learnt.values, learnt.columns, true); // what this Dismiss taught goes with it
-  stopKind(f.sheet, learnt.kinds, learnt.columns, true);
+  unteach(f.sheet, learnt.values, learnt.columns); // what this Dismiss taught goes with it
+  unstopKind(f.sheet, learnt.kinds, learnt.columns);
   saveDecisions(f.sheet, [[code, was]]);
   await fillRow(f.i, true).catch(() => {}); // whatever came off goes back on
 }

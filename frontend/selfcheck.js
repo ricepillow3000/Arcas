@@ -1077,40 +1077,56 @@ for (const [f, src] of paneSrc) assert.ok(!src.includes("setStartupBehavior"), `
 }
 
 // AH-247: a new file each month has the same column names, so what a Dismiss or "Never check" taught is also kept on this PC
-// under the sheet's column names (trimmed, lower case, sorted), as the same codes and [kind, column] pairs the workbook holds
+// under a code of the sheet's column names (trimmed, lower case, sorted), as the same codes and [kind, column] pairs the workbook holds
 {
   assert.equal(sigOf(["Region", " Units ", "Total"]), sigOf(["total", "UNITS", "region"]), "the same columns in any order, case or spacing are one set");
   assert.notEqual(sigOf(["Region", "Units"]), sigOf(["Region", "Units", "Total"]), "one more column is another set");
+  assert.notEqual(sigOf(["Units"]), sigOf(["Units", "units"]), "a name twice is two columns, not one");
   const box = fakeStorage(), cols = ["Region", "Units"], pair = ["Region", hash("Cnetral")];
   assert.deepEqual(pcRead("a", cols), [], "a PC that kept nothing gives nothing");
-  pcKeep("a", cols, [pair, pair]);
+  assert.deepEqual(pcKeep("a", cols, [pair, pair]), { fresh: [pair, pair].slice(0, 2), ok: true });
   assert.deepEqual(pcRead("a", ["units", " region"]), [pair], "kept once, found by a new file with the same column names");
   assert.deepEqual(pcRead("a", ["Region", "Units", "Total"]), [], "not by a file with other columns");
-  assert.ok(!box.get(K.LEARNED_PC_KEY).includes("Cnetral"), "a code, never the value");
+  assert.ok(!box.get(K.LEARNED_PC_KEY).includes("Cnetral") && !box.get(K.LEARNED_PC_KEY).includes("units"), "a code, never the value, and the key is never the names");
+  assert.deepEqual(pcKeep("a", cols, [pair]).fresh, [], "what the PC holds already is not new to it (an Undo takes out only what it added)");
   pcKeep("a", cols, [pair], true);
-  assert.equal(box.has(K.LEARNED_PC_KEY) && pcRead("a", cols).length, 0, "an Undo takes out what the Dismiss kept");
-  // capped like the workbook: SHEETS column sets (the oldest go), PER_SHEET pairs each
-  for (let k = 0; k <= LEARN_SETS; k++) pcKeep("i", [`c${k}`], [["spelling", `c${k}`]]);
-  assert.deepEqual([pcRead("i", ["c0"]).length, pcRead("i", ["c1"]).length, pcRead("i", [`c${LEARN_SETS}`]).length], [0, 1, 1], "at most SHEETS column sets, the oldest cut");
+  assert.equal(pcRead("a", cols).length, 0, "an Undo takes out what the Dismiss kept");
+  // capped like the workbook: SHEETS column sets in all, whichever book they are in (the oldest go), PER_SHEET pairs each
+  for (let k = 0; k <= LEARN_SETS; k++) pcKeep(k % 2 ? "i" : "a", [`c${k}`], [k % 2 ? ["spelling", `c${k}`] : [`c${k}`, "abc"]]);
+  assert.equal(Object.keys(JSON.parse(box.get(K.LEARNED_PC_KEY))).length, LEARN_SETS, "at most SHEETS column sets in all, codes and stops together");
+  assert.deepEqual([pcRead("a", ["c0"]).length, pcRead("i", ["c1"]).length, pcRead("a", [`c${LEARN_SETS}`]).length], [0, 1, 1], "the oldest set went");
+  for (let k = 0; k < 2 * LEARN_SETS; k++) { pcKeep("a", [`d${k}`], [["D", "abc"]]); pcKeep("i", [`d${k}`], [["spelling", "D"]]); }
+  assert.equal(Object.keys(JSON.parse(box.get(K.LEARNED_PC_KEY))).length, LEARN_SETS, "16 sets of both books are still 8");
+  const wide = Array.from({ length: 300 }, (_, k) => `a long header number ${k} ${"x".repeat(30)}`);
+  pcKeep("a", wide, [["Region", "abc"]]);
+  assert.ok(Object.keys(JSON.parse(box.get(K.LEARNED_PC_KEY))).every((k) => k.length < 20), "the key stays short however many long headers a sheet has");
   pcKeep("a", cols, Array.from({ length: LEARN_CAP + 1 }, (_, k) => ["Region", k.toString(36)]));
   assert.equal(pcRead("a", cols).length, LEARN_CAP, "at most PER_SHEET pairs a column set");
-  pcDrop("i", ["spelling", "c1"]);
-  assert.equal(pcRead("i", ["c1"]).length, 0, "Check again takes the stop out of every column set");
+  pcKeep("i", ["d9"], [["spelling", "D"]]); // (a set of the 8 newest)
+  pcDrop("i", ["spelling", "E"]);
+  assert.equal(pcRead("i", ["d9"]).length, 1, "Check again takes out that column only: another name stays");
+  pcDrop("i", ["spelling", "d"]);
+  assert.equal(pcRead("i", ["d9"]).length, 0, "Check again takes the stop out of every column set, however the set spelled the name");
   assert.equal(pcClear(), true);
   assert.ok(!box.has(K.LEARNED_PC_KEY) && pcClear() === false, "Forget clears all of it, and says when there was nothing");
-  box.set(K.LEARNED_PC_KEY, '{"a":{"x":[["Region","abc"],["Region",7],"y"],"z":"no"},"i":[1]}');
+  box.set(K.LEARNED_PC_KEY, '{"x":{"a":[["Region","abc"],["Region",7],"y"],"i":[1]},"z":"no","w":[1]}');
   assert.deepEqual(pcRead("a", ["x"]).length + pcRead("i", ["x"]).length, 0, "another page's junk is dropped, never an error");
   box.set(K.LEARNED_PC_KEY, "not json");
   assert.deepEqual(pcRead("a", cols), []);
   globalThis.localStorage = { getItem() { throw new Error("off"); }, setItem() { throw new Error("off"); }, removeItem() { throw new Error("off"); } };
-  pcKeep("a", cols, [pair]); // private mode: nothing kept, never a failed Dismiss
+  assert.equal(pcKeep("a", cols, [pair]).ok, false, "private mode: not kept, and it says so, never a failed Dismiss");
   assert.deepEqual(pcRead("a", cols), []);
   delete globalThis.localStorage;
-  // the workbook's pairs and the PC's, once each, the PC's column named as this sheet spells it, at most PER_SHEET
+  // the PC's pairs and the workbook's, once each, the PC's column named as this sheet spells it, at most PER_SHEET, the PC's cut first
   assert.deepEqual(merged([["Region", "abc"]], [["Region", "abc"], ["region", "def"]], 0, ["Region"]), [["Region", "abc"], ["Region", "def"]]);
   assert.deepEqual(merged(undefined, [["spelling", "units"]], 1, ["Units"]), [["spelling", "Units"]]);
+  assert.deepEqual(merged(undefined, [["spelling", "units"]], 1, ["Units", "units"]), [["spelling", "units"]], "two columns that read alike: the name stays as the PC kept it");
   assert.deepEqual(merged([], undefined, 0, ["A"]), []);
-  assert.equal(merged(Array.from({ length: LEARN_CAP }, (_, k) => ["A", `w${k}`]), [["A", "p"]], 0, ["A"]).length, LEARN_CAP, "the cap holds the merge too");
+  const cut = merged(Array.from({ length: LEARN_CAP }, (_, k) => ["A", `w${k}`]), [["A", "p"]], 0, ["A"]);
+  assert.ok(cut.length === LEARN_CAP && !cut.some(([, c]) => c === "p") === true && cut[0][1] === "w0", "the cap holds the merge too, and cuts the PC's copy before the workbook's");
+  // a Dismiss of a row also teaches the cells its jump and odd-mix reasons name, so next month the engine can mute them
+  assert.deepEqual(taught([["limits", "Units"], ["series", "Total"], ["combination", "Units"], ["sum", "Total"]], ["Units", "Total"], [7777, 15476.23]),
+    [["Units", hash("7777")], ["Total", hash("15476.23")]]);
 }
 
 // AH-217: a subject rule that held is kept as its kind and the headers it names, never a cell, the AI's words or a count;
@@ -1481,6 +1497,7 @@ assert.ok(KIND_WORDS.group && !ONE_CELL.has("group"), "AH-214: a row's group is 
   // P-19: what a Dismiss teaches, said
   assert.equal(taughtSaid([["limits", "Units"], ["sum", "Total"]], ["Units", "Total"], [7777, 10]), "Units 7777 is fine from now on, here and in files with the same columns.");
   assert.equal(taughtSaid([["limits", "Units"], ["spelling", "Glass"]], ["Units", "Glass"], [7777, "Highball glass"]), "Units 7777 and Glass Highball glass are fine from now on, here and in files with the same columns.");
+  assert.equal(taughtSaid([["limits", "Units"]], ["Units"], [7777], (c) => c, false), "Units 7777 is fine on this sheet from now on.", "AH-247: said as the workbook alone when the PC could not keep it");
   assert.equal(taughtSaid([["sum", "Total"], ["blank", "Units"]], ["Units", "Total"], ["", 10]), "", "P-19: a sum or a blank teaches nothing: nothing said");
   // P-01: each stopped check listed by its sheet, newest last, to check again
   assert.deepEqual(stoppedOf({ S: [["spelling", "Region"]], T: [["duplicate", "Date"], ["sum", "Total"]] }).map((x) => x.said),

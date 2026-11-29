@@ -2190,10 +2190,19 @@ if (mode === "live") { // AH-180, AH-181
   // emptied and another sheet loaded with the same headers
   { const tagOn = (r) => page.locator(`#flagged-list button:has-text("Row ${r} ") .sev`).textContent({ timeout: 2000 }).catch(() => null);
     const newFile = (name, grid) => page.evaluate(([name, grid]) => { for (const k of Object.keys(__settings)) delete __settings[k]; __load(name, grid, [0]); }, [name, grid]);
-    const month = (name) => { const g = rows.map((r) => [...r]); g[31][1] = g[61][1] = "Cnetral"; g[150][2] = ""; return newFile(name, g); };
+    // 7777 on row 22 and 130 on row 130, each with its own Total, so the only thing wrong is the Units (the dates run in order,
+    // so each also makes a jump and an odd mix in its row)
+    const month = (name) => { const g = rows.map((r) => [...r]); g[31][1] = g[61][1] = "Cnetral"; g[150][2] = "";
+      for (const [r, u] of [[21, 7777], [129, 130]]) { g[r][2] = u; g[r][4] = +(u * g[r][3]).toFixed(2); } return newFile(name, g); };
+    // the slider was left at 0 by the blocks above: a sure mistake only at 0, and the verifier's numbers are "worth a check" at 5
+    await openLevel(); await page.focus("#strength");
+    for (let k = 0; k < 5; k++) await page.keyboard.press("ArrowRight");
+    await idle();
+    ok((await page.getAttribute("#strength", "aria-valuenow")) === "5", "AH-247: the slider is back at 5 for the next month's check");
     await month("May"); await find();
     await openRow(32); await page.click("#fix-dismiss"); await idle();
     if (await page.isVisible("#fix-back")) await back();
+    for (const r of [22, 130]) { await openRow(r); await page.click("#fix-dismiss"); await idle(); if (await page.isVisible("#fix-back")) await back(); }
     await openRow(121); await page.click("#fix-mute"); await idle();
     if (await page.isVisible("#fix-back")) await back();
     const kept = await page.evaluate(() => localStorage.getItem("anomalyHunterLearnedByColumns"));
@@ -2201,14 +2210,20 @@ if (mode === "live") { // AH-180, AH-181
     await month("June"); await find();
     ok((await tagOn(32)) === null && (await tagOn(62)) === null && (await tagOn(121)) === null && (await tagOn(151)) === null && (await tagOn(11)),
       `AH-247: a new file with the same columns starts with the dismissed Cnetral and the stopped blanks learned, other mistakes still flagged - ${await tagOn(32)}, ${await tagOn(62)}, ${await tagOn(121)}, ${await tagOn(151)}, ${await tagOn(11)}`);
+    ok((await tagOn(22)) === null && (await tagOn(130)) === null,
+      `AH-247: a dismissed number in a dated sheet is not listed next month, with the jump and the odd mix it causes - ${await tagOn(22)}, ${await tagOn(130)}`);
     await page.locator("details.more:has(#forget-book)").evaluate((d) => (d.open = true));
     await page.waitForFunction(() => [...document.querySelectorAll("#stopped-list li")].some((li) => li.textContent.startsWith("Blanks in Units on June")), null, { timeout: 3000 }).catch(() => {});
     const listed = await page.evaluate(() => [...document.querySelectorAll("#stopped-list li")].map((li) => li.firstChild.textContent));
-    ok(listed.join() === "Blanks in Units on June", "AH-247: the stopped list names the check the PC copy muted on this sheet - " + listed.join());
+    ok(listed[0] === "Blanks in Units on June" && listed.includes("Units 7777 is fine on June") && listed.includes("Region Cnetral is fine on June") && listed.length <= 21,
+      "AH-247: the list names the check the PC copy muted and each value it said is fine on this sheet - " + listed.join(" | "));
     await page.click("#stopped-list button"); await idle(); await find();
     ok((await tagOn(121)) && (await tagOn(151)) && (await tagOn(32)) === null, "AH-247: Check again takes the stop out of the PC copy too, the dismissed value stays learned");
+    await page.evaluate(() => [...document.querySelectorAll("#stopped-list li")].find((li) => li.firstChild.textContent === "Units 7777 is fine on June").querySelector("button").click());
+    await idle(); await find();
+    ok((await tagOn(22)) && (await tagOn(130)) === null, "AH-247: Check again on a value takes it out of both copies, so row 22 is listed again and 130 stays learned");
     await page.click("#forget-book"); await idle();
-    ok(!(await page.evaluate(() => localStorage.getItem("anomalyHunterLearnedByColumns"))) && (await text("#forget-state")).includes("on this PC"), "AH-247: Forget clears the PC copy and says so - " + (await text("#forget-state")));
+    ok(!(await page.evaluate(() => localStorage.getItem("anomalyHunterLearnedByColumns"))) && (await text("#forget-state")).includes("Also cleared on this PC: what Arcas kept for all your files."), "AH-247: Forget clears the PC copy and says so - " + (await text("#forget-state")));
     await month("July"); await find();
     ok((await tagOn(32)) && (await tagOn(62)), "AH-247: after Forget a new file flags the value again"); }
   // AH-205: Check as you work uses what a Dismiss taught: "Cnetral" typed is flagged, dismissed, then typed again on

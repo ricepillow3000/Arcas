@@ -331,9 +331,9 @@ def test_every_privacy_page_says_this_pc_keeps_the_dismissed_values_by_column_na
     keeps the same codes and [kind, column] pairs in localStorage under the column names, at most SHEETS sets of them. The
     pages name the key, the cap and what it holds, and Forget what this workbook saved clears it."""
     kept = ("The dismissed values and stopped checks (anomalyHunterLearnedByColumns) are saved there too, so next month's file "
-            "with the same column names starts without flagging them again: for up to 8 sets of column names, the names "
-            "themselves, a short code for each value you dismissed and each check you stopped with its column name, never the values.")
-    cleared = "It also clears what this PC kept for files with the same column names (the dismissed values and stopped checks, anomalyHunterLearnedByColumns)."
+            "with the same column names starts without flagging them again: for up to 8 sets of column names in all, a short code "
+            "for each set, a short code for each value you dismissed, and each check you stopped with its column name, never the values.")
+    cleared = "It also clears what this PC kept for all your files (the dismissed values and stopped checks, anomalyHunterLearnedByColumns)."
     for page in PAGES:
         assert kept in words(page) and cleared in words(page), page
     assert "export const SHEETS = 8;" in (ROOT / "frontend/features/learned.js").read_text(encoding="utf-8")

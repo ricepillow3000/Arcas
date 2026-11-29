@@ -7157,8 +7157,19 @@
   "id": "pc-sig-first-loosen",
   "guard": "A column set matches only the same names (AH-247)",
   "file": "frontend/features/learned.js",
-  "old": "columns.map((c) => String(c ?? \"\").trim().toLowerCase())",
-  "new": "columns.slice(0, 1).map((c) => String(c ?? \"\").trim().toLowerCase())",
+  "old": "columns.map((c) => String(c ?? \"\").trim().toLowerCase()).sort()",
+  "new": "columns.slice(0, 1).map((c) => String(c ?? \"\").trim().toLowerCase()).sort()",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "pc-sig-dupes-loosen",
+  "guard": "A name twice is two columns (AH-247)",
+  "file": "frontend/features/learned.js",
+  "old": "columns.map((c) => String(c ?? \"\").trim().toLowerCase()).sort()",
+  "new": "[...new Set(columns.map((c) => String(c ?? \"\").trim().toLowerCase()))].sort()",
   "kind": "loosen",
   "tests": [
    "node frontend/selfcheck.js"
@@ -7168,8 +7179,8 @@
   "id": "pc-sig-trim-tighten",
   "guard": "A new file with the same column names starts with what was taught (AH-247)",
   "file": "frontend/features/learned.js",
-  "old": "String(c ?? \"\").trim().toLowerCase()))].sort()",
-  "new": "String(c ?? \"\").toLowerCase()))].sort()",
+  "old": "columns.map((c) => String(c ?? \"\").trim().toLowerCase()).sort()",
+  "new": "columns.map((c) => String(c ?? \"\").toLowerCase()).sort()",
   "kind": "tighten",
   "tests": [
    "node frontend/selfcheck.js"
@@ -7179,8 +7190,8 @@
   "id": "pc-sig-lower-tighten",
   "guard": "A new file with the same column names starts with what was taught (AH-247)",
   "file": "frontend/features/learned.js",
-  "old": "String(c ?? \"\").trim().toLowerCase()))].sort()",
-  "new": "String(c ?? \"\").trim()))].sort()",
+  "old": "columns.map((c) => String(c ?? \"\").trim().toLowerCase()).sort()",
+  "new": "columns.map((c) => String(c ?? \"\").trim()).sort()",
   "kind": "tighten",
   "tests": [
    "node frontend/selfcheck.js"
@@ -7190,8 +7201,8 @@
   "id": "pc-merge-cap-loosen",
   "guard": "The merged learned pairs are capped like the workbook's (AH-247)",
   "file": "frontend/features/learned.js",
-  "old": "[...new Map([...(own || []), ...moved].map((p) => [JSON.stringify(p), p])).values()].slice(-PER_SHEET)",
-  "new": "[...new Map([...(own || []), ...moved].map((p) => [JSON.stringify(p), p])).values()].slice(-PER_SHEET - 1)",
+  "old": "[...new Map([...moved, ...(own || [])].map((p) => [JSON.stringify(p), p])).values()].slice(-PER_SHEET)",
+  "new": "[...new Map([...moved, ...(own || [])].map((p) => [JSON.stringify(p), p])).values()].slice(-PER_SHEET - 1)",
   "kind": "loosen",
   "tests": [
    "node frontend/selfcheck.js"
@@ -7201,9 +7212,64 @@
   "id": "pc-merge-cap-tighten",
   "guard": "The merged learned pairs are capped like the workbook's (AH-247)",
   "file": "frontend/features/learned.js",
-  "old": "[...new Map([...(own || []), ...moved].map((p) => [JSON.stringify(p), p])).values()].slice(-PER_SHEET)",
-  "new": "[...new Map([...(own || []), ...moved].map((p) => [JSON.stringify(p), p])).values()].slice(1 - PER_SHEET)",
+  "old": "[...new Map([...moved, ...(own || [])].map((p) => [JSON.stringify(p), p])).values()].slice(-PER_SHEET)",
+  "new": "[...new Map([...moved, ...(own || [])].map((p) => [JSON.stringify(p), p])).values()].slice(1 - PER_SHEET)",
   "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "pc-merge-order-loosen",
+  "guard": "The cap cuts the PC's older copy, never the workbook's (AH-247)",
+  "file": "frontend/features/learned.js",
+  "old": "[...moved, ...(own || [])]",
+  "new": "[...(own || []), ...moved]",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "pc-merge-ambiguous-loosen",
+  "guard": "A PC column is renamed only when exactly one column reads so (AH-247)",
+  "file": "frontend/features/learned.js",
+  "old": "m?.length === 1",
+  "new": "m?.length >= 1",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "pc-sets-cap-loosen",
+  "guard": "This PC keeps at most 8 column sets in all (AH-247)",
+  "file": "frontend/features/learned.js",
+  "old": "newestSheet(book, sig, next.a.length || next.i.length ? next : null, SHEETS)",
+  "new": "newestSheet(book, sig, next.a.length || next.i.length ? next : null, SHEETS + 1)",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "pc-sets-cap-tighten",
+  "guard": "This PC keeps at most 8 column sets in all (AH-247)",
+  "file": "frontend/features/learned.js",
+  "old": "newestSheet(book, sig, next.a.length || next.i.length ? next : null, SHEETS)",
+  "new": "newestSheet(book, sig, next.a.length || next.i.length ? next : null, SHEETS - 1)",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "pc-fresh-loosen",
+  "guard": "An Undo takes out of the PC only what the PC did not hold (AH-247)",
+  "file": "frontend/features/learned.js",
+  "old": "const fresh = drop ? pairs : pairs.filter((p) => !had.has(JSON.stringify(p)));",
+  "new": "const fresh = pairs;",
+  "kind": "loosen",
   "tests": [
    "node frontend/selfcheck.js"
   ]
@@ -7234,12 +7300,36 @@
   "id": "pc-check-again-loosen",
   "guard": "Check again takes the stop out of the PC copy too (AH-247)",
   "file": "frontend/features/learned.js",
-  "old": "      pcDrop(\"i\", pair);\n",
+  "old": "  pcDrop(which, pair);\n",
   "new": "",
   "kind": "loosen",
   "tests": [
    "e2e"
   ],
   "modes": "live"
+ },
+ {
+  "id": "self-caused-mix-tighten",
+  "guard": "A dismissed value also mutes the odd mix it causes (AH-247)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "SELF_CAUSED = frozenset((\"series\", \"combination\"))",
+  "new": "SELF_CAUSED = frozenset((\"series\",))",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_learned.py::test_a_jump_that_also_names_a_cell_nobody_said_was_fine_is_still_said",
+   "backend/tests/test_learned.py::test_a_value_dismissed_last_month_also_mutes_the_jump_and_the_odd_mix_it_causes_in_its_own_row"
+  ]
+ },
+ {
+  "id": "self-caused-series-tighten",
+  "guard": "A dismissed value also mutes the jump it causes (AH-247)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "SELF_CAUSED = frozenset((\"series\", \"combination\"))",
+  "new": "SELF_CAUSED = frozenset((\"combination\",))",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_learned.py::test_a_jump_that_also_names_a_cell_nobody_said_was_fine_is_still_said",
+   "backend/tests/test_learned.py::test_a_value_dismissed_last_month_also_mutes_the_jump_and_the_odd_mix_it_causes_in_its_own_row"
+  ]
  }
 ]
