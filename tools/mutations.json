@@ -3948,7 +3948,7 @@
   "id": "learned-stop-tighten",
   "guard": "Stop checking keeps the check stopped for the next scan (AH-205)",
   "file": "frontend/pages/fix.js",
-  "old": "    if (stop) learnt.kinds = stopKind(f.sheet, [stop]);",
+  "old": "    if (stop) learnt.kinds = stopKind(f.sheet, [stop], columns);",
   "new": "    if (stop) learnt.kinds = [];",
   "kind": "tighten",
   "tests": [
