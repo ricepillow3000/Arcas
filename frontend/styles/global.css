@@ -180,7 +180,8 @@ button:disabled { cursor: default; }
    accepted fix, a row whose checks name no column), so nothing moves when it comes or goes */
 .row-buttons > #fix-mute { grid-column: 1 / -1; justify-self: start; text-align: left; overflow-wrap: anywhere; }
 /* AH-243: three answers take a line each, so "Make Unit Price 2.51" never wraps at 320 px */
-.row-buttons:has(#fix-pick-2:not([hidden])) > [id^="fix-pick-"] { grid-column: 1 / -1; }
+.row-buttons:has(#fix-pick-1:not([hidden])) > #fix-pick-0, .row-buttons:has(#fix-pick-2:not([hidden])) > #fix-pick-1 { grid-column: 1 / -1; }
+.row-buttons > #fix-mute:not(:disabled, :active) { color: var(--muted); font-weight: 400; }
 #fix-mute[data-off] { visibility: hidden; }
 /* a finger's height (AH-149: 44 px, where the 24 px floor of WCAG 2.5.8 is a minimum, not a target) */
 .link-btn { min-height: 44px; border: 0; background: none; color: var(--navy); padding: var(--s4) 0 0; font: 700 13px/1.4 var(--sans);
