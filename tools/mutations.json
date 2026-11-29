@@ -7152,5 +7152,94 @@
   "tests": [
    "node frontend/selfcheck.js"
   ]
+ },
+ {
+  "id": "pc-sig-first-loosen",
+  "guard": "A column set matches only the same names (AH-247)",
+  "file": "frontend/features/learned.js",
+  "old": "columns.map((c) => String(c ?? \"\").trim().toLowerCase())",
+  "new": "columns.slice(0, 1).map((c) => String(c ?? \"\").trim().toLowerCase())",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "pc-sig-trim-tighten",
+  "guard": "A new file with the same column names starts with what was taught (AH-247)",
+  "file": "frontend/features/learned.js",
+  "old": "String(c ?? \"\").trim().toLowerCase()))].sort()",
+  "new": "String(c ?? \"\").toLowerCase()))].sort()",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "pc-sig-lower-tighten",
+  "guard": "A new file with the same column names starts with what was taught (AH-247)",
+  "file": "frontend/features/learned.js",
+  "old": "String(c ?? \"\").trim().toLowerCase()))].sort()",
+  "new": "String(c ?? \"\").trim()))].sort()",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "pc-merge-cap-loosen",
+  "guard": "The merged learned pairs are capped like the workbook's (AH-247)",
+  "file": "frontend/features/learned.js",
+  "old": "[...new Map([...(own || []), ...moved].map((p) => [JSON.stringify(p), p])).values()].slice(-PER_SHEET)",
+  "new": "[...new Map([...(own || []), ...moved].map((p) => [JSON.stringify(p), p])).values()].slice(-PER_SHEET - 1)",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "pc-merge-cap-tighten",
+  "guard": "The merged learned pairs are capped like the workbook's (AH-247)",
+  "file": "frontend/features/learned.js",
+  "old": "[...new Map([...(own || []), ...moved].map((p) => [JSON.stringify(p), p])).values()].slice(-PER_SHEET)",
+  "new": "[...new Map([...(own || []), ...moved].map((p) => [JSON.stringify(p), p])).values()].slice(1 - PER_SHEET)",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "pc-forget-loosen",
+  "guard": "Forget clears what this PC kept by column names (AH-247)",
+  "file": "frontend/features/learned.js",
+  "old": "localStorage.removeItem(LEARNED_PC_KEY);",
+  "new": "/* kept */",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "pc-forget-call-loosen",
+  "guard": "Forget what this workbook saved also clears the PC copy (AH-247)",
+  "file": "frontend/pages/settings.js",
+  "old": "const pc = pcClear() ?",
+  "new": "const pc = false ?",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_privacy_promises.py::test_every_privacy_page_says_this_pc_keeps_the_dismissed_values_by_column_names_and_forget_clears_them"
+  ]
+ },
+ {
+  "id": "pc-check-again-loosen",
+  "guard": "Check again takes the stop out of the PC copy too (AH-247)",
+  "file": "frontend/features/learned.js",
+  "old": "      pcDrop(\"i\", pair);\n",
+  "new": "",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "live"
  }
 ]
