@@ -165,6 +165,21 @@ const reasonMovedBy = (p, said) => p.evaluate(async (said) => { const head = doc
   st.textContent = said; await new Promise((go) => requestAnimationFrame(() => requestAnimationFrame(go)));
   const now = head.getBoundingClientRect().top; st.textContent = ""; return Math.round(now - was); }, said);
 const atWidths = async (p, fn) => { const out = {}; for (const w of [320, 360, 500]) { await p.setViewportSize({ width: w, height: 900 }); await nextFrames(p); out[w] = await fn(p); } return out; };
+const capBox = (p, sels) => p.evaluate((sels) => Object.fromEntries(sels.map((q) => { const e = document.querySelector(q); if (!e?.checkVisibility()) return [q, null]; const r = e.getBoundingClientRect(); return [q, [+r.left.toFixed(2), +r.width.toFixed(2)]]; })), sels);
+const CAP_SELS = { empty: ["#empty-state", "#before-scan", ".pane-hero", "#scan", "#status", ".settings-band", "#pane-footer"],
+  list: ["#results", "#flagged-list", "#flagged-list button .sev", "#flagged-list button .row-why", "#clear-highlights", ".pane-hero", ".settings-band", "#pane-footer"],
+  card: ["#fix-view", "#fix-view .row-buttons", "#fix-apply", "#fix-dismiss", "#fix-reason", ".settings-band", "#pane-footer"] };
+const capAt = async (p, state, uncapped = false) => { const out = {}; await p.mouse.move(0, 0);
+  await p.evaluate((u) => u ? document.documentElement.style.setProperty("--read", "100000px") : document.documentElement.style.removeProperty("--read"), uncapped);
+  for (const w of [320, 360, 500, 1400]) { await p.setViewportSize({ width: w, height: 900 }); await nextFrames(p);
+    await p.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running") && [...document.querySelectorAll("[data-enter]")].every((e) => !e.style.opacity && !e.style.transform), null, { timeout: 10000 }).catch(() => {});
+    out[w] = await capBox(p, CAP_SELS[state]); }
+  await p.evaluate(() => document.documentElement.style.removeProperty("--read"));
+  await p.setViewportSize({ width: 360, height: 900 }); await nextFrames(p); return out; };
+const widthAtThePanes = async (state) => { const got = await capAt(page, state), free = await capAt(page, state, true);
+  for (const w of [320, 360, 500]) ok(JSON.stringify(got[w]) === JSON.stringify(free[w]), `AH-245: at ${w} px the ${state} screen is drawn exactly as with no cap - ${JSON.stringify([got[w], free[w]])}`);
+  return got[1400]; };
+const capOk = (wide, band) => { const [l, w] = wide[band]; return l === 0 && w === 1400; };
 const find = async () => { await page.click("#scan"); await idle(); await page.waitForSelector("#results", { state: "visible" }); };
 // WCAG AA as the pane really draws it (AH-87): every text over 4.5:1 (3:1 large) against what lies under it, faded by
 // every opacity above it, every text box's edge and placeholder too. Fixed rows were faded to 0.6 (their grey 2.7:1) and
@@ -218,6 +233,9 @@ const openRow = async (r) => { await page.click(`#flagged-list button:has-text("
 
 if (mode === "flow") {
   // 1) one click, no stop at a limits table; buttons are off while it works, so nothing queues silently
+  { const wide = await widthAtThePanes("empty");
+    ok([".pane-hero", ".settings-band", "#pane-footer"].every((b) => capOk(wide, b)), "AH-245: at 1400 px the hero, options and footer bands still run edge to edge - " + JSON.stringify(wide));
+    ok(wide["#empty-state"][1] <= 768 && wide["#empty-state"][1] >= 640, "AH-245: at 1400 px the start screen's text column is 40 to 48 rem wide - " + wide["#empty-state"]); }
   const c0 = calls.length;
   await watchSkeleton();
   // AH-149: every frame from the click on, where the first result row is once it has appeared, and the rows' arrival
@@ -404,6 +422,17 @@ if (mode === "flow") {
       return out; }, sel);
     const list = await whole("#flagged-list"); await openRow(22); const card = await whole("#fix-reason"); await back();
     ok(list.length && card.length && [...list, ...card].every((d) => d === "kept"), "AH-170: every date in a reason, in the list and on the card, is kept on one line - " + JSON.stringify({ list, card })); }
+
+  { const wide = await widthAtThePanes("list");
+    const list = wide["#flagged-list"], sev = wide["#flagged-list button .sev"];
+    ok(list[1] <= 768 && list[1] >= 640, "AH-245: at 1400 px the rows to check are 40 to 48 rem wide, not edge to edge - " + list);
+    const why = wide["#flagged-list button .row-why"];
+    ok(sev[0] + sev[1] - why[0] <= 768, "AH-245: at 1400 px a row's reason and its severity tag sit within 48 rem of each other - " + JSON.stringify([why, sev]));
+    ok(wide["#clear-highlights"][1] <= 768 && ["#results", ".pane-hero", ".settings-band", "#pane-footer"].every((b) => capOk(wide, b)), "AH-245: at 1400 px the buttons keep the column, the bands run edge to edge - " + JSON.stringify(wide));
+    await page.setViewportSize({ width: 360, height: 900 }); await openRow(22); await page.waitForTimeout(1200);
+    const cw = await widthAtThePanes("card"), bar = cw["#fix-view .row-buttons"];
+    ok(bar[1] <= 768 && bar[1] >= 640 && cw["#fix-reason"][0] >= bar[0], "AH-245: at 1400 px the fix card's buttons and reason share one 40 to 48 rem column - " + JSON.stringify(cw));
+    await back(); }
 
   // AH-170: keyboard focus follows each card action. It fell to the page (BODY) when the pressed button was hidden or
   // turned off: opening a row, Accept, Undo, Next row and Back, and a keyboard user started again from the top

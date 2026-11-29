@@ -63,7 +63,7 @@ label.check:has(input:disabled) { color: var(--muted); } /* AH-228 P-29: off whi
 #main-ui:has(#fix-view:not([hidden])) :is(.pane-hero, #undo-auto) { display: none; }
 /* AH-228 P-32: so are they from the moment a scan's list is drawn (data-foot, features/scan.js) until the next scan starts */
 #main-ui:is(:has(#fix-view:not([hidden])), [data-foot]) #status { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; margin: 0; min-height: 0; background: var(--paper); }
-#main-ui:is(:has(#fix-view:not([hidden])), [data-foot]) #status:has(#busy:not([hidden]), #notice:not(:empty)) { padding: var(--s2) var(--margin); border-top: 1px solid var(--rule); }
+#main-ui:is(:has(#fix-view:not([hidden])), [data-foot]) #status:has(#busy:not([hidden]), #notice:not(:empty)) { padding: var(--s2) var(--edge); border-top: 1px solid var(--rule); }
 #main-ui:is(:has(#fix-view:not([hidden])), [data-foot]) #status::before { top: -1px; } /* over the bar's own hairline */
 #status > * { grid-area: 1 / 1; }
 #busy:not([hidden]) + #notice { visibility: hidden; }
@@ -92,7 +92,7 @@ label.check:has(input:disabled) { color: var(--muted); } /* AH-228 P-29: off whi
 /* AH-181: what checking as you work found, laid over the pane's foot (above a card's foot bar, z-index 5), so nothing
    under it moves when it comes or goes. The crest is its mark; a hairline over it, never a side stripe */
 #live-note { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: var(--s2) var(--s3);
-  max-height: 60vh; overflow-y: auto; padding: var(--s3) var(--margin); border-top: 1px solid var(--navy); background: var(--field);
+  max-height: 60vh; overflow-y: auto; padding: var(--s3) var(--edge); border-top: 1px solid var(--navy); background: var(--field);
   box-shadow: 0 -4px 12px var(--shade-soft); font-size: var(--fs-0); color: var(--ink); }
 #live-note img { display: block; }
 #live-text p { margin: 0; text-wrap: pretty; font-variant-numeric: tabular-nums; }
@@ -100,6 +100,7 @@ label.check:has(input:disabled) { color: var(--muted); } /* AH-228 P-29: off whi
 #live-note .row-buttons { grid-column: 1 / -1; margin: 0; }
 
 #empty-state { margin-top: var(--s2); }
+#undo-auto, #status, #empty-state, #limits-editor { max-inline-size: var(--read); margin-inline: auto; }
 #empty-state > p:first-child { margin: 0 0 var(--s2); font: 800 var(--fs-1)/1.2 var(--sans); color: var(--navy); text-wrap: balance; }
 /* AH-169: what a scan will check, in the notice's hairline box with a navy square (it informs, nothing is wrong). Last in
 the empty state, and held at its usual height while it reads, so nothing moves when its lines land */
@@ -300,7 +301,7 @@ details.more[open] summary { margin-bottom: var(--s3); }
 /* the findings, their skeleton and the fix card lie on plain paper: the grid under the hero stops where the reading
    starts (AH-98). Flow-root holds the first heading's margin inside the paper */
 #results, #fix-view { display: flow-root; }
-#results, #fix-view, #scan-skeleton { margin: 0 calc(-1 * var(--margin)); padding: 0 var(--margin) var(--s2); background: var(--paper); }
+#results, #fix-view, #scan-skeleton { margin: 0 calc(-1 * var(--margin)); padding: 0 calc(var(--margin) + var(--outset)) var(--s2); background: var(--paper); }
 #main-ui[data-scanning] #scan-skeleton { display: flow-root; }
 
 /* Windows High Contrast (AH-113): a background is repainted in the page's own colour, so the slider's track and fill

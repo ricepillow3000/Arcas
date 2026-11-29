@@ -7174,5 +7174,27 @@
   "tests": [
    "node frontend/selfcheck.js"
   ]
+ },
+ {
+  "id": "pane-read-column-loosen",
+  "guard": "a wide pane keeps its rows, card and buttons in one 44 rem column and draws exactly as before at 320, 360 and 500 px (AH-245)",
+  "file": "frontend/styles/global.css",
+  "old": "--read: 44rem;",
+  "new": "--read: 90rem;",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ]
+ },
+ {
+  "id": "pane-read-column-tighten",
+  "guard": "a wide pane keeps its rows, card and buttons in one 44 rem column and draws exactly as before at 320, 360 and 500 px (AH-245)",
+  "file": "frontend/styles/global.css",
+  "old": "--read: 44rem;",
+  "new": "--read: 20rem;",
+  "kind": "tighten",
+  "tests": [
+   "e2e"
+  ]
  }
 ]
