@@ -907,7 +907,7 @@ if (mode === "flow") {
   await page.waitForSelector("#results", { state: "visible" });
   const clear = "All clear: 1 fixed, 3 kept as they are.";
   ok((await text("#summary")) === clear && await page.$eval("#summary", (e) => e.classList.contains("tick")), "AH-248: every row done: the summary says All clear with the real counts and its check mark - " + (await text("#summary")));
-  ok((await text("#notice")).includes(clear + " Click Find problems"), "AH-248: and the foot bar says it too - " + (await text("#notice")));
+  ok(!(await text("#notice")).includes("All clear") && (await text("#notice")).includes(". Click Find problems") && !/\s{2}/.test(await text("#notice")), "AH-248: the foot bar says what is next, never the All clear again - " + (await text("#notice")));
   await openRow(22); await page.click("#fix-undo"); await idle(); await back();
   ok((await text("#summary")) === normal && !(await page.$eval("#summary", (e) => e.classList.contains("tick"))) && (await text("#list-title")).includes("3 of 4 done"),
     "AH-248: Undo of one decision brings the usual summary back - " + (await text("#summary")));
