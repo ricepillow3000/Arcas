@@ -298,8 +298,14 @@ export const shownCount = (total, presses) => Math.min(total, CAP + MORE * press
 export function doneOf(order, decided) {
   const done = order.filter((i) => decided[i]).length, of = order.length;
   if (!done) return "";
-  if (done < of) return `${n(done)} of ${n(of)} rows done.`;
-  return of === 1 ? "1 of 1 row done." : `All ${n(of)} rows done.`;
+  return done < of ? `${n(done)} of ${n(of)} rows done.` : allClear(order, decided);
+}
+
+// Pure (AH-248): the finish said with real counts only, "All clear: 9 fixed, 3 kept as they are." Empty until every row is done
+export function allClear(order, decided) {
+  const fixed = order.filter((i) => decided[i] === "fixed").length, kept = order.filter((i) => decided[i] === "dismissed").length;
+  if (!order.length || fixed + kept < order.length) return "";
+  return `All clear: ${[fixed && `${n(fixed)} fixed`, kept && `${n(kept)} kept as ${kept === 1 ? "it is" : "they are"}`].filter(Boolean).join(", ")}.`;
 }
 
 // Pure (AH-184): the same finish line drawn, as the share of those rows done (0 to 1)

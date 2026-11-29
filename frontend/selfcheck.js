@@ -3,7 +3,7 @@ import assert from "node:assert";
 import { esc, asNumber, versionSaid } from "./utils/text.js";
 import { cutNote, r1c1ToA1, tableFromGrid, isDateFormat, excelDate, rowFromAddress, colLetter, cellAt, sameRow, readAs, spots } from "./utils/sheet.js";
 import { issuesOf, recommendFix, typoKind, afterFix, unusualColumn, withPast } from "./features/fix.js";
-import { plainReason, summaryOf, legendOf, flaggedRows, fairnessNote, fairnessTests, listOrder, levelChange, asLastScan, lastScanSaid, doneOf, shareOf, checkedIn, otherTabSaid } from "./features/scan.js";
+import { plainReason, summaryOf, legendOf, flaggedRows, fairnessNote, fairnessTests, listOrder, levelChange, asLastScan, lastScanSaid, doneOf, allClear, shareOf, checkedIn, otherTabSaid } from "./features/scan.js";
 import { MEASURED, COLOR, OLD_COLOR } from "./constants/index.js";
 import { oddLines, rulesLines } from "./features/ai.js";
 import { read as readLimit } from "./pages/limits.js";
@@ -271,6 +271,8 @@ assert.equal(doneOf([3, 1, 0, 4, 2], { 1: "fixed", 4: "dismissed", 9: "fixed" })
 assert.equal(doneOf([3, 1, 0, 4, 2], { 0: "fixed", 1: "fixed", 2: "dismissed", 3: "fixed", 4: "dismissed" }), "All clear: 3 fixed, 2 kept as they are.");
 assert.equal(doneOf([7], { 7: "dismissed" }), "All clear: 1 kept as it is.", "AH-248: one row, said in the singular");
 assert.equal(doneOf([7], { 7: "fixed" }), "All clear: 1 fixed.");
+assert.equal(allClear([3, 1, 0], { 3: "fixed", 1: "dismissed" }), "", "AH-248: one row short of done is not All clear");
+assert.equal(allClear([], {}), "", "an empty list has nothing to finish");
 assert.equal(doneOf([3, 1], { 3: "fixed", 1: "fixed" }), "All clear: 2 fixed.", "AH-248: a zero part is left out");
 assert.equal(doneOf([3, 1], { 3: "dismissed", 1: "dismissed" }), "All clear: 2 kept as they are.");
 assert.equal(doneOf(Array.from({ length: 1200 }, (_, i) => i), Object.fromEntries(Array.from({ length: 1200 }, (_, i) => [i, i < 1000 ? "fixed" : "dismissed"]))), "All clear: 1,000 fixed, 200 kept as they are.", "AH-248: big counts keep their comma");

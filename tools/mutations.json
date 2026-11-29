@@ -7152,5 +7152,27 @@
   "tests": [
    "node frontend/selfcheck.js"
   ]
+ },
+ {
+  "id": "all-clear-loosen",
+  "guard": "All clear is never said while a listed row is still open (AH-248)",
+  "file": "frontend/features/scan.js",
+  "old": "  if (!order.length || fixed + kept < order.length) return \"\";",
+  "new": "  if (!order.length || fixed + kept < order.length - 1) return \"\";",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "all-clear-tighten",
+  "guard": "All clear is said when every listed row is fixed or kept (AH-248)",
+  "file": "frontend/features/scan.js",
+  "old": "  if (!order.length || fixed + kept < order.length) return \"\";",
+  "new": "  if (!order.length || fixed + kept <= order.length) return \"\";",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
  }
 ]
