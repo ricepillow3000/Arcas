@@ -45,13 +45,16 @@ jobs:
         if: env.GATE != ''
         run: eval "$GATE"
 
-      - name: No Claude lines in the commits
+      - name: No Claude Code links in the commits
         run: |
           msgs=$(gh api --paginate "repos/$GH_REPO/pulls/$PR/commits?per_page=100" --jq '.[].commit.message')
-          if grep -inE 'co-authored-by: *claude [^<]|claude-session:|claude\.ai/code/session' <<<"$msgs"; then
-            echo "::error::a commit carries a Claude line"
+          if grep -inE 'claude-session:|claude\.ai/code|claude\.com/claude-code' <<<"$msgs"; then
+            echo "::error::a commit carries a Claude Code link"
             exit 1
           fi
+
+      - name: Merges flip a coin for the co-author line and none links a session
+        run: python3 .github/scripts/test_automerge.py
 
   merge:
     name: automerge merge
@@ -132,8 +135,18 @@ jobs:
             exit 0
           fi
           title=$(gh pr view "$PR" --json title -q .title)
-          body=$(gh pr view "$PR" --json body -q .body)
-          body=$(grep -viE '^🤖 Generated with|claude\.ai/code/session|^Co-Authored-By: *Claude [^<]|^Claude-Session:' <<<"$body" || true)
+          body=$(BODY="$(gh pr view "$PR" --json body -q .body)" python3 - <<'PY'
+          import os, random, re
+          drop = re.compile(r"claude\.ai/code|claude\.com/claude-code|^claude-session:|^co-authored-by:.*claude", re.I)
+          lines = [ln for ln in os.environ["BODY"].splitlines() if not drop.search(ln)]
+          while lines and lines[-1].strip() in ("", "---"):
+              lines.pop()
+          coin = os.environ.get("COIN") or random.choice(["heads", "tails"])
+          if coin == "heads":
+              lines += ["", "Co-Authored-By: Claude <noreply@anthropic.com>"]
+          print("\n".join(lines).strip())
+          PY
+          )
           gh pr merge "$PR" --squash --match-head-commit "$SHA" --subject "$title (#$PR)" --body "$body"
           echo "merged=true" >> "$GITHUB_OUTPUT"
 
