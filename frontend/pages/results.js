@@ -6,7 +6,7 @@ import { cutNote } from "../utils/sheet.js";
 import { place } from "../utils/layout.js";
 import { act } from "../hooks/use-action.js";
 import { rowItem } from "../components/row-item.js";
-import { fairnessNote, fairnessTests, flaggedRows, kindLabel, kindsOf, legendOf, listed, listOrder, shownCount, summaryOf, undismissed, SHOWN_MAX, MORE } from "../features/scan.js";
+import { allClear, fairnessNote, fairnessTests, flaggedRows, kindLabel, kindsOf, legendOf, listed, listOrder, shownCount, summaryOf, undismissed, SHOWN_MAX, MORE } from "../features/scan.js";
 import { openFix } from "./fix.js";
 import { countUp, stagger, turnDone } from "../components/motion.js";
 
@@ -19,6 +19,7 @@ export function renderResults(rows, s, fair) {
   const parts = summaryOf(rows, state.decided).split(/(\d(?:[\d,]*\d)?)/);
   $("summary").replaceChildren(...parts.map((t, k) => (k % 2 && !parts[k + 1].startsWith(" row") ? Object.assign(document.createElement("span"), { className: "count", textContent: t }) : t)));
   $("summary").classList.toggle("tick", !flagged.length);
+  state.summaryWas = null; // a new list: its summary is the one just written
   countUp($("summary"));
   $("legend").replaceChildren(...legendOf(rows, state.decided).map(([k, count]) => {
     const li = document.createElement("li");
@@ -39,6 +40,15 @@ export function renderResults(rows, s, fair) {
   listRows(true);
 }
 
+// AH-248: every listed row done, the summary at the top says All clear with the same counts as the foot bar (and its check
+// mark); an Undo or a new scan puts the usual summary back. No count-up: the words are the real numbers at once
+function finishLine() {
+  const said = allClear(state.order, state.decided), summary = $("summary");
+  if (said && !state.summaryWas) { state.summaryWas = [...summary.childNodes]; summary.replaceChildren(said); }
+  else if (!said && state.summaryWas) { summary.replaceChildren(...state.summaryWas); state.summaryWas = null; }
+  summary.classList.toggle("tick", !!said || !flaggedRows(undismissed(state.lastRows, state.decided)).length);
+}
+
 // The rows to check, worst first, each tagged once it is fixed or dismissed (like Grammarly's list of cards).
 // fresh: drawn for another kind or more rows, so no row turns Fixed in front of you (it was not decided just now)
 export function listRows(arrive = false, fresh = false) {
@@ -53,6 +63,7 @@ export function listRows(arrive = false, fresh = false) {
   for (const id of ["list-title", "list-hint", "flagged-list", "clear-highlights", "highlight-hint"]) show(id, order.length > 0);
   $("list-title").textContent = done ? `Rows to check (${n(done)} of ${n(order.length)} done)` : "Rows to check";
   $("list-title").classList.toggle("tick", done > 0 && done === order.length); // every row done: a check mark, once
+  finishLine();
   // AH-228 P-21: one kind of check at a time, when the list holds 2+ kinds ("Totals 7", "Spelling 4"); All shows them all
   const kinds = kindsOf(order, lastRows);
   if (!kinds.some(([k]) => k === state.kind)) state.kind = null;
