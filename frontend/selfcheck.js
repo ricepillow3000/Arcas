@@ -268,8 +268,12 @@ assert.deepEqual(legendOf(dj, { 0: "dismissed" }), [["Medium", 1], ["Low", 1]]);
 assert.equal(doneOf([3, 1, 0, 4, 2], {}), "");
 assert.equal(doneOf([3, 1, 0, 4, 2], { 1: "fixed" }), "1 of 5 rows done.");
 assert.equal(doneOf([3, 1, 0, 4, 2], { 1: "fixed", 4: "dismissed", 9: "fixed" }), "2 of 5 rows done.");
-assert.equal(doneOf([3, 1, 0, 4, 2], { 0: "fixed", 1: "fixed", 2: "dismissed", 3: "fixed", 4: "dismissed" }), "All 5 rows done.");
-assert.equal(doneOf([7], { 7: "dismissed" }), "1 of 1 row done.");
+assert.equal(doneOf([3, 1, 0, 4, 2], { 0: "fixed", 1: "fixed", 2: "dismissed", 3: "fixed", 4: "dismissed" }), "All clear: 3 fixed, 2 kept as they are.");
+assert.equal(doneOf([7], { 7: "dismissed" }), "All clear: 1 kept as it is.", "AH-248: one row, said in the singular");
+assert.equal(doneOf([7], { 7: "fixed" }), "All clear: 1 fixed.");
+assert.equal(doneOf([3, 1], { 3: "fixed", 1: "fixed" }), "All clear: 2 fixed.", "AH-248: a zero part is left out");
+assert.equal(doneOf([3, 1], { 3: "dismissed", 1: "dismissed" }), "All clear: 2 kept as they are.");
+assert.equal(doneOf(Array.from({ length: 1200 }, (_, i) => i), Object.fromEntries(Array.from({ length: 1200 }, (_, i) => [i, i < 1000 ? "fixed" : "dismissed"]))), "All clear: 1,000 fixed, 200 kept as they are.", "AH-248: big counts keep their comma");
 { const decided = { 1: "fixed", 4: "dismissed" }; delete decided[1]; assert.equal(doneOf([3, 1, 0, 4, 2], decided), "1 of 5 rows done.", "after an Undo"); delete decided[4]; assert.equal(doneOf([3, 1, 0, 4, 2], decided), ""); }
 // AH-184: the finish line drawn as well as said: the share of the same rows, as wide as the gold line over the foot bar
 assert.equal(shareOf([3, 1, 0, 4, 2], {}), 0);
