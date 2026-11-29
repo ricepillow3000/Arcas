@@ -927,6 +927,19 @@ if (mode === "flow") {
   await page.click("#forget-book"); await idle(); // the scan saved the pane's opening setting and its highlights' old fills again: only those go now
   ok((await text("#forget-state")) === "Removed from this workbook: the setting that opens this pane with the file; the colours your highlighted cells had before; the numbers of the last check. Your cells are as they were. Save the workbook to keep the change in the file; the next scan saves the setting that opens this pane again.",
     "a second Forget names only what was there - " + (await text("#forget-state")));
+  // AH-248: the finish line. Every row of the 5-row list fixed or kept: the summary and the foot bar both say All clear
+  // with the real counts, and an Undo brings the usual summary back
+  await find();
+  const normal = await text("#summary");
+  await openRow(22); await page.click("#fix-apply"); await idle(); await page.click("#fix-next"); await idle();
+  for (let k = 0; k < 3; k++) { await page.click("#fix-dismiss"); await idle(); }
+  await page.waitForSelector("#results", { state: "visible" });
+  const clear = "All clear: 1 fixed, 3 kept as they are.";
+  ok((await text("#summary")) === clear && await page.$eval("#summary", (e) => e.classList.contains("tick")), "AH-248: every row done: the summary says All clear with the real counts and its check mark - " + (await text("#summary")));
+  ok(!(await text("#notice")).includes("All clear") && (await text("#notice")).includes(". Click Find problems") && !/\s{2}/.test(await text("#notice")), "AH-248: the foot bar says what is next, never the All clear again - " + (await text("#notice")));
+  await openRow(22); await page.click("#fix-undo"); await idle(); await back();
+  ok((await text("#summary")) === normal && !(await page.$eval("#summary", (e) => e.classList.contains("tick"))) && (await text("#list-title")).includes("3 of 4 done"),
+    "AH-248: Undo of one decision brings the usual summary back - " + (await text("#summary")));
 }
 
 // AH-209: flow mode's second half, a mode of its own. All of it ran in 145 s here against e2e/all.sh's 150 s limit;
