@@ -17,7 +17,7 @@ def words(page):
 def test_every_privacy_page_says_what_the_pane_keeps_how_to_clear_it_and_the_relays_terms_as_configured():
     caps = tomllib.loads((ROOT / "relay" / "wrangler.toml").read_text(encoding="utf-8"))["vars"]
     promises = (
-        "anomalyHunterAutoFix", "anomalyHunterPowerBi", "anomalyHunterAiMemory", "anomalyHunterLive", "anomalyHunterSound",
+        "anomalyHunterAutoFix", "anomalyHunterPowerBi", "anomalyHunterAiMemory", "anomalyHunterLearnedByColumns", "anomalyHunterLive", "anomalyHunterSound",
         "localStorage",  # the pane's own keys, by name
         "Forget what this workbook saved", "Options > Saved in this workbook", "It changes no cell",
         # the relay's counter is the last day's until the next day's first call replaces it (relay/worker.js Counter)
@@ -324,6 +324,22 @@ def test_every_privacy_page_says_the_workbook_keeps_codes_of_the_values_dismisse
     assert "a short code for each value you dismissed and the checks you stopped (never the values)" in words("frontend/taskpane.html")
     forget = (ROOT / "frontend/features/forget.js").read_text(encoding="utf-8")
     assert '[ACCEPTED_KEY, "the codes of the values you dismissed"]' in forget and '[IGNORED_KEY, "the checks you stopped"]' in forget
+
+
+def test_every_privacy_page_says_this_pc_keeps_the_dismissed_values_by_column_names_and_forget_clears_them():
+    """AH-247: a new file with the same column names starts with what a Dismiss and "Never check" taught, so the pane
+    keeps the same codes and [kind, column] pairs in localStorage under the column names, at most SHEETS sets of them. The
+    pages name the key, the cap and what it holds, and Forget what this workbook saved clears it."""
+    kept = ("The dismissed values and stopped checks (anomalyHunterLearnedByColumns) are saved there too, so next month's file "
+            "with the same column names starts without flagging them again: for up to 8 sets of column names, the names "
+            "themselves, a short code for each value you dismissed and each check you stopped with its column name, never the values.")
+    cleared = "It also clears what this PC kept for files with the same column names (the dismissed values and stopped checks, anomalyHunterLearnedByColumns)."
+    for page in PAGES:
+        assert kept in words(page) and cleared in words(page), page
+    assert "export const SHEETS = 8;" in (ROOT / "frontend/features/learned.js").read_text(encoding="utf-8")
+    assert 'LEARNED_PC_KEY = "anomalyHunterLearnedByColumns"' in (ROOT / "frontend/constants/index.js").read_text(encoding="utf-8")
+    assert "pcClear()" in (ROOT / "frontend/pages/settings.js").read_text(encoding="utf-8")
+    assert "on this PC, for files with the same column names" in words("frontend/taskpane.html")
 
 
 def test_every_privacy_page_says_the_workbook_keeps_the_subject_rules_that_held_as_their_kind_and_headers():

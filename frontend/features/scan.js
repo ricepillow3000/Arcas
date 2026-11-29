@@ -13,7 +13,7 @@ import { onSelect } from "../pages/fix.js";
 import { strength } from "../pages/strength.js";
 import { autoFix, autoOn, autoUndo } from "./autofix.js";
 import { codes, decisionsFor, rowHash } from "./decisions.js";
-import { KIND_WORDS, learnedFor } from "./learned.js";
+import { KIND_WORDS, learnedFor, sayStopped } from "./learned.js";
 import { rulesFor } from "./rules.js";
 import { undosFor } from "./undo-store.js";
 import { hideProfile } from "./profile.js";
@@ -86,6 +86,7 @@ async function scan(auto, held, t0, stop) {
   $("main-ui").toggleAttribute("data-foot", true);
   state.lastStrength = level; // Agent 3 judges fixes at the level this scan used
   state.lastScan = s;
+  sayStopped(); // AH-247: the stopped list names this sheet's checks, the PC copy's too
   state.lastRows = body.rows;
   state.lastLimits = body.limits || {};
   state.undos = undosFor(s, keys); // an accepted fix found again keeps its Undo, after a reload too (AH-118)

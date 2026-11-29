@@ -89,7 +89,7 @@ async function openRow(i, selectInSheet, from, focus) { // from: the list's butt
   if (state.fix !== f) return;
   // AH-228 P-02: the check named under Dismiss is the one about the column the fix changes, never only the row's first
   f.stop = stoppable(r.kinds, rec.changes.map((c) => columns[cellAt(c.cell)?.col - startCol]).filter(Boolean));
-  $("fix-mute").textContent = f.stop ? `Never check ${stopSaid(f.stop)} on this sheet` : "";
+  $("fix-mute").textContent = f.stop ? `Never check ${stopSaid(f.stop)}` : "";
   const fixed = !!rec.changes.length || !!rec.choices; // AH-238: two answers to pick from are a fix on offer too
   $("fix-tries").children[1].hidden = fixed && !rec.guess; // AH-235: the engine already knows this value
   $("ai-fold").open = !fixed; // no fix to offer: the way to ask for one shows
@@ -128,11 +128,12 @@ export async function dismissFix(stop = null) {
   const f = state.fix;
   if (!f) return false;
   const was = state.decided[f.i] || null, code = state.codes[f.i];
-  const learnt = { values: [], kinds: [] };
+  const learnt = { values: [], kinds: [], columns: null };
   state.decided[f.i] = "dismissed";
   const kept = (async () => {
-    learnt.values = teach(f.sheet, taught(state.lastRows[f.i]?.kinds, place(state.lastScan, f.i).columns, state.lastScan.rows[f.i]));
-    if (stop) learnt.kinds = stopKind(f.sheet, [stop]);
+    const columns = learnt.columns = place(state.lastScan, f.i).columns;
+    learnt.values = teach(f.sheet, taught(state.lastRows[f.i]?.kinds, columns, state.lastScan.rows[f.i]), columns);
+    if (stop) learnt.kinds = stopKind(f.sheet, [stop], columns);
     saveDecisions(f.sheet, [[code, "dismissed"]]);
     await fillRow(f.i, false);
   })();
@@ -157,21 +158,21 @@ const undoing = (f, was, code, learnt) => act(async () => {
   notice(`Row ${place(state.lastScan, f.i).startRow + f.i + 2} is back on your list${learnt.kinds.length ? `, and Arcas checks ${stopSaid(learnt.kinds[0])} again` : ""}.`);
 });
 
-// AH-205: "Stop checking spelling in Glass": that check stops in that column on this sheet, the row is dismissed, and the
+// AH-205: "Stop checking spelling in Glass": that check stops in that column on this sheet and in files with the same columns, the row is dismissed, and the
 // foot bar says what was learned
 export async function muteFix() {
   const f = state.fix, stop = f?.stop;
   if (!stop || !(await dismissFix(stop))) return;
   sayStopped(); // AH-228 P-01: listed under "Saved in this workbook", with Check again
-  notice(`Arcas will not check ${stopSaid(stop)} on this sheet again. ${doneOf(state.order, state.decided)}`.trim(), shareOf(state.order, state.decided), f.undo);
+  notice(`Arcas will not check ${stopSaid(stop)} again, here or in files with the same columns. ${doneOf(state.order, state.decided)}`.trim(), shareOf(state.order, state.decided), f.undo);
 }
 
 // A Dismiss taken back: its decision, what it taught and the check it stopped; the row's highlight back on
 async function restore(f, was, code, learnt) {
   if (was) state.decided[f.i] = was;
   else delete state.decided[f.i];
-  teach(f.sheet, learnt.values, true); // what this Dismiss taught goes with it
-  stopKind(f.sheet, learnt.kinds, true);
+  teach(f.sheet, learnt.values, learnt.columns, true); // what this Dismiss taught goes with it
+  stopKind(f.sheet, learnt.kinds, learnt.columns, true);
   saveDecisions(f.sheet, [[code, was]]);
   await fillRow(f.i, true).catch(() => {}); // whatever came off goes back on
 }

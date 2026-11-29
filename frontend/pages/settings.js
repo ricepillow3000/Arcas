@@ -1,6 +1,7 @@
 import { $, show, turnOn } from "../utils/dom.js";
 import { keySaid, saveKey } from "../features/ai.js";
 import { forgetWorkbook } from "../features/forget.js";
+import { pcClear } from "../features/learned.js";
 import { act } from "../hooks/use-action.js";
 import { clearAll } from "../features/memory.js";
 import { sayLastScan } from "../features/scan.js";
@@ -37,8 +38,10 @@ export function initSettings() {
     const gone = await forgetWorkbook();
     show("undo-auto", false); // its list is gone with the rest
     sayLastScan(); // AH-157: the last check's numbers went too
+    // AH-247: the dismissed values and stopped checks this PC kept for files with the same columns go too
+    const pc = pcClear() ? " Also cleared on this PC: what Arcas kept for files with the same columns." : "";
     $("forget-state").textContent = gone.length
-      ? `Removed from this workbook: ${gone.join("; ")}. Your cells are as they were. Save the workbook to keep the change in the file; the next scan saves the setting that opens this pane again.`
-      : "This workbook holds nothing Arcas saved.";
+      ? `Removed from this workbook: ${gone.join("; ")}. Your cells are as they were. Save the workbook to keep the change in the file; the next scan saves the setting that opens this pane again.${pc}`
+      : `This workbook holds nothing Arcas saved.${pc}`;
   });
 }

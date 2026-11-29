@@ -569,7 +569,7 @@ if (mode === "flow") {
   ok((await page.evaluate(() => __log.length)) === beforeDismiss, "Dismiss (and opening the next row) writes no cell at all");
   ok(/^Row \d+/.test(await text("#fix-title")) && !(await text("#fix-title")).startsWith("Row 22"), "and moves to the next row - " + (await text("#fix-title")));
   // AH-228 P-19: since then, after what the Dismiss taught and before its Undo
-  ok((await text("#notice")) === "Dismissed. Units 7777 is fine on this sheet from now on. 1 of 5 rows done. Undo", "AH-171: Dismiss says how many rows are done - " + (await text("#notice")));
+  ok((await text("#notice")) === "Dismissed. Units 7777 is fine from now on, here and in files with the same columns. 1 of 5 rows done. Undo", "AH-171: Dismiss says how many rows are done - " + (await text("#notice")));
   { const l = await line(); ok(l.shown && Math.abs(l.wide - 0.2) < 1e-6, "AH-184: the line after Dismiss is 0.2 of the bar - " + JSON.stringify(l)); }
   // ... an Accept on top counts one more, and its Undo takes it back (row 11 as it was, for step 4)
   await back(); await openRow(11); await page.click("#fix-apply"); await idle();
@@ -2143,7 +2143,7 @@ if (mode === "live") { // AH-180, AH-181
     // measured once the card has turned in: since AH-228 the line is named when the card's fix is known, while it still turns
     await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"), null, { timeout: 5000 }).catch(() => {});
     const mute = await page.evaluate(() => { const b = document.getElementById("fix-mute"); return { said: b.textContent, shown: b.checkVisibility({ visibilityProperty: true }), h: b.getBoundingClientRect().height }; });
-    ok(mute.said === "Never check spelling in Region on this sheet" && mute.shown && mute.h >= 44, "AH-205: the card offers to stop the row's check in its column, 44 px tall - " + JSON.stringify(mute));
+    ok(mute.said === "Never check spelling in Region" && mute.shown && mute.h >= 44, "AH-205: the card offers to stop the row's check in its column, 44 px tall - " + JSON.stringify(mute));
     await contrast("a card with Stop checking");
     const quiet = await page.evaluate(() => { const m = document.getElementById("fix-mute"), c = getComputedStyle(m), b = getComputedStyle(document.getElementById("fix-dismiss")),
       first = [...document.querySelectorAll("#fix-view .row-buttons button")].find((x) => x.checkVisibility() && x.id !== "fix-mute");
@@ -2171,9 +2171,9 @@ if (mode === "live") { // AH-180, AH-181
     ok((await tagOn(62)) === null && (await tagOn(32)) === "Dismissed" && (await tagOn(11)) && (await tagOn(121)),
       `AH-205: the next Find problems no longer flags row 62's Cnetral; row 32 stays Dismissed and the rest are still there - ${await tagOn(62)}, ${await tagOn(32)}, ${await tagOn(11)}, ${await tagOn(121)}`);
     await openRow(121);
-    ok((await text("#fix-mute")) === "Never check blanks in Units on this sheet", "AH-205: a blank's card offers to stop checking blanks in its column - " + (await text("#fix-mute")));
+    ok((await text("#fix-mute")) === "Never check blanks in Units", "AH-205: a blank's card offers to stop checking blanks in its column - " + (await text("#fix-mute")));
     await page.click("#fix-mute"); await idle();
-    ok((await text("#notice")).startsWith("Arcas will not check blanks in Units on this sheet again."), "AH-205: the foot bar says what was learned - " + (await text("#notice")));
+    ok((await text("#notice")).startsWith("Arcas will not check blanks in Units again, here or in files with the same columns."), "AH-205: the foot bar says what was learned - " + (await text("#notice")));
     ok((await page.evaluate(() => JSON.stringify(__settings.anomalyHunterIgnored))) === '{"Bar":[["blank","Units"]]}', "AH-205: the stopped check is kept as its kind and column");
     if (await page.isVisible("#fix-back")) await back();
     await find();
@@ -2185,6 +2185,32 @@ if (mode === "live") { // AH-180, AH-181
     ok((await text("#forget-state")).includes("the codes of the values you dismissed; the checks you stopped"), "AH-205: Forget names both - " + (await text("#forget-state")));
     await find();
     ok((await tagOn(62)) && (await tagOn(151)) && !scans.at(-1).learned, "AH-205: after Forget the next scan learns nothing and flags rows 62 and 151 again"); }
+  // AH-247 (John: a new file every month with the same columns): what a Dismiss or "Never check" taught is kept on this PC
+  // under the sheet's column names, so the next month's workbook starts with it. A new file here: its workbook settings
+  // emptied and another sheet loaded with the same headers
+  { const tagOn = (r) => page.locator(`#flagged-list button:has-text("Row ${r} ") .sev`).textContent({ timeout: 2000 }).catch(() => null);
+    const newFile = (name, grid) => page.evaluate(([name, grid]) => { for (const k of Object.keys(__settings)) delete __settings[k]; __load(name, grid, [0]); }, [name, grid]);
+    const month = (name) => { const g = rows.map((r) => [...r]); g[31][1] = g[61][1] = "Cnetral"; g[150][2] = ""; return newFile(name, g); };
+    await month("May"); await find();
+    await openRow(32); await page.click("#fix-dismiss"); await idle();
+    if (await page.isVisible("#fix-back")) await back();
+    await openRow(121); await page.click("#fix-mute"); await idle();
+    if (await page.isVisible("#fix-back")) await back();
+    const kept = await page.evaluate(() => localStorage.getItem("anomalyHunterLearnedByColumns"));
+    ok(kept && !kept.includes("Cnetral"), "AH-247: the PC keeps a code of the dismissed value, never the value - " + kept);
+    await month("June"); await find();
+    ok((await tagOn(32)) === null && (await tagOn(62)) === null && (await tagOn(121)) === null && (await tagOn(151)) === null && (await tagOn(11)),
+      `AH-247: a new file with the same columns starts with the dismissed Cnetral and the stopped blanks learned, other mistakes still flagged - ${await tagOn(32)}, ${await tagOn(62)}, ${await tagOn(121)}, ${await tagOn(151)}, ${await tagOn(11)}`);
+    await page.locator("details.more:has(#forget-book)").evaluate((d) => (d.open = true));
+    await page.waitForFunction(() => [...document.querySelectorAll("#stopped-list li")].some((li) => li.textContent.startsWith("Blanks in Units on June")), null, { timeout: 3000 }).catch(() => {});
+    const listed = await page.evaluate(() => [...document.querySelectorAll("#stopped-list li")].map((li) => li.firstChild.textContent));
+    ok(listed.join() === "Blanks in Units on June", "AH-247: the stopped list names the check the PC copy muted on this sheet - " + listed.join());
+    await page.click("#stopped-list button"); await idle(); await find();
+    ok((await tagOn(121)) && (await tagOn(151)) && (await tagOn(32)) === null, "AH-247: Check again takes the stop out of the PC copy too, the dismissed value stays learned");
+    await page.click("#forget-book"); await idle();
+    ok(!(await page.evaluate(() => localStorage.getItem("anomalyHunterLearnedByColumns"))) && (await text("#forget-state")).includes("on this PC"), "AH-247: Forget clears the PC copy and says so - " + (await text("#forget-state")));
+    await month("July"); await find();
+    ok((await tagOn(32)) && (await tagOn(62)), "AH-247: after Forget a new file flags the value again"); }
   // AH-205: Check as you work uses what a Dismiss taught: "Cnetral" typed is flagged, dismissed, then typed again on
   // another row and only said checked
   { await page.evaluate(() => __activate("Sales"));
@@ -2276,9 +2302,9 @@ if (mode === "live") {
     "AH-217: Find problems sends the kept rules and lists the rows against them - " + JSON.stringify([await why(11), await why(21)]));
   // pass 1: row 11 is an honest exception, so its check is stopped in its column; row 21 is fixed by hand
   await openRow(11);
-  ok((await text("#fix-mute")) === "Never check subject rules in Amount on this sheet", "AH-217: a kept rule's card offers to stop it in its column - " + (await text("#fix-mute")));
+  ok((await text("#fix-mute")) === "Never check subject rules in Amount", "AH-217: a kept rule's card offers to stop it in its column - " + (await text("#fix-mute")));
   await page.click("#fix-mute"); await idle();
-  ok((await text("#notice")).startsWith("Arcas will not check subject rules in Amount on this sheet again."), "AH-217: the foot bar says the rule is stopped - " + (await text("#notice")));
+  ok((await text("#notice")).startsWith("Arcas will not check subject rules in Amount again, here or in files with the same columns."), "AH-217: the foot bar says the rule is stopped - " + (await text("#notice")));
   if (await page.isVisible("#fix-back")) await back();
   const fixed = +(ledger[20][4] * 0.6).toFixed(2);
   await page.evaluate((v) => __edit("Ledger", "F21", v), fixed);
@@ -2369,7 +2395,8 @@ if (mode === "flow2") {
   // more blank Units beside the planted rows
   const ux = rows.map((r) => [...r]);
   for (const [r, v] of [[31, -7], [41, -9], [141, -4], [61, ""], [71, ""], [91, ""]]) ux[r - 1][2] = v;
-  await page.evaluate((ux) => { __load("UX", ux, [0]); __activate("UX"); }, ux);
+  // AH-247: a sheet with these columns is a new file for the PC copy too: what the blocks above dismissed would mute it
+  await page.evaluate((ux) => { localStorage.removeItem("anomalyHunterLearnedByColumns"); __load("UX", ux, [0]); __activate("UX"); }, ux);
   await page.evaluate(() => { scrollTo(0, 0); document.activeElement?.blur(); });
   // P-04: a scan pressed for lands where its summary is, once, when it would be out of sight (a short pane stands in for
   // text at 200%, where the first row was at 1,418 px)
@@ -2421,7 +2448,7 @@ if (mode === "flow2") {
   await openRow(11);
   const card = await page.evaluate(() => { const y = (id) => document.getElementById(id).getBoundingClientRect();
     return { mute: document.getElementById("fix-mute").textContent, head: document.getElementById("reason-head").textContent, below: y("fix-reason").top > y("fix-apply").bottom }; });
-  ok(card.mute === "Never check the usual range in Units on this sheet" && card.head === "Why it was flagged" && card.below,
+  ok(card.mute === "Never check the usual range in Units" && card.head === "Why it was flagged" && card.below,
     "AH-228 P-02, P-05: the stop names the column the fix changes, and the reasons come under Accept - " + JSON.stringify(card));
   await page.click("#fix-apply"); await idle();
   const done = { title: await text("#fix-title"), label: await text("#fix-label"), said: await text("#fix-explanation") };
@@ -2439,16 +2466,16 @@ if (mode === "flow2") {
   // P-19: a Dismiss says what it taught, with Undo
   await openRow(22); await page.click("#fix-dismiss"); await idle();
   const taughtNote = await text("#notice");
-  ok(taughtNote.startsWith("Dismissed. Units 7777 is fine on this sheet from now on.") && (await page.isVisible("#notice-undo")), "AH-228 P-19: " + taughtNote);
+  ok(taughtNote.startsWith("Dismissed. Units 7777 is fine from now on, here and in files with the same columns.") && (await page.isVisible("#notice-undo")), "AH-228 P-19: " + taughtNote);
   await page.click("#notice-undo"); await idle();
   ok((await page.evaluate(() => __state.decided[20])) === undefined && (await text("#notice")).startsWith("Row 22 is back on your list"), "AH-228 P-19: Undo puts the row back - " + (await text("#notice")));
   // P-01, P-02: a duplicate's stop is the sheet's, said so; its Undo and Check again take it back
   if (await page.isVisible("#fix-view")) await back();
   await openRow(51);
-  ok((await text("#fix-mute")) === "Never check duplicates on this sheet", "AH-228 P-02: a duplicate's stop is said as the sheet's - " + (await text("#fix-mute")));
+  ok((await text("#fix-mute")) === "Never check duplicates", "AH-228 P-02: a duplicate's stop is said as the sheet's - " + (await text("#fix-mute")));
   await page.click("#fix-mute"); await idle();
   const stopped = () => page.$$eval("#stopped-list li", (lis) => lis.map((l) => l.textContent));
-  ok((await text("#notice")).startsWith("Arcas will not check duplicates on this sheet again.") && (await page.isVisible("#notice-undo")) && (await stopped()).join() === "Duplicates on UXCheck again",
+  ok((await text("#notice")).startsWith("Arcas will not check duplicates again, here or in files with the same columns.") && (await page.isVisible("#notice-undo")) && (await stopped()).join() === "Duplicates on UXCheck again",
     "AH-228 P-01: Never check says so with Undo, and lists the stop under Saved in this workbook - " + (await stopped()));
   await page.click("#notice-undo"); await idle();
   ok((await stopped()).length === 0 && (await page.evaluate(() => __state.decided[49])) === undefined, "AH-228 P-01: its Undo checks duplicates again and puts row 51 back");

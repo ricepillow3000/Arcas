@@ -14,6 +14,7 @@ export const LAST_SCAN_KEY = "anomalyHunterLastScan"; // the last check's number
 export const ACCEPTED_KEY = "anomalyHunterAccepted"; // AH-205: codes of the values dismissed, per column, saved inside the workbook
 export const IGNORED_KEY = "anomalyHunterIgnored"; // AH-205: the checks stopped, [kind, column], saved inside the workbook
 export const RULES_KEY = "anomalyHunterRules"; // AH-217: the subject rules that held, [kind and headers] per sheet, saved inside the workbook
+export const LEARNED_PC_KEY = "anomalyHunterLearnedByColumns"; // AH-247: codes of dismissed values and the checks stopped, by the sheet's column names: this PC (localStorage), across workbooks
 export const MEMORY_KEY = "anomalyHunterAiMemory"; // fixes the user accepted, for Ask AI: this PC (localStorage), across workbooks
 export const LIVE_KEY = "anomalyHunterLive"; // Check as you work (AH-181): this PC (localStorage), on unless turned off
 export const SOUND_KEY = "anomalyHunterSound"; // its chime: this PC (localStorage), on unless turned off
