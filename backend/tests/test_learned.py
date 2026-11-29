@@ -135,3 +135,41 @@ def test_a_user_who_dismisses_every_flag_still_has_new_mistakes_caught():
         {i: out[i]["reason"] for i in (50, 150, 170, 180)}
     # ...and the very values dismissed are quiet, as AH-205 promised
     assert all(out[i]["severity"] not in ("High", "Medium") for i in (30, 100) if [columns[2], str(rows[i][2])] in lazy)
+
+
+def dated_sheet():
+    """AH-247: 300 sales orders one a day, Units 7777 on row 22 and 130 on row 130, each Total the row's own Units x cost
+    (the verifier's sheet: a value that is fine also makes its date-ordered neighbours jump)."""
+    columns, rows = ["OrderDate", "Region", "Units", "UnitCost", "Total"], []
+    for i in range(300):
+        u, c = 40 + (i * 7) % 23, 1.99 + (i % 4)
+        rows.append([f"2026-{1 + i // 28:02d}-{1 + i % 28:02d}", ["East", "West", "Central"][i % 3], u, c, round(u * c, 2)])
+    for i, u in ((20, 7777), (129, 130)):
+        rows[i][2] = u
+        rows[i][4] = round(u * rows[i][3], 2)
+    return columns, rows
+
+
+def scan_dated(accept=()):
+    columns, rows = dated_sheet()
+    body = {"columns": columns, "rows": rows, **({"learned": {"accept": [list(a) for a in accept], "ignore": []}} if accept else {})}
+    r = create_app().test_client().post("/scan", json=body)
+    assert r.status_code == 200, r.get_json()
+    return r.get_json()["rows"]
+
+
+def test_a_value_dismissed_last_month_also_mutes_the_jump_and_the_odd_mix_it_causes_in_its_own_row():
+    before = scan_dated()
+    assert {k for k, _ in before[20]["kinds"]} >= {"series", "combination"} and "series" in {k for k, _ in before[129]["kinds"]}
+    _, rows = dated_sheet()
+    # what the pane teaches for a dismissed row: the cells its reasons name, as the pane writes them
+    taught = [(c, str(rows[i][j])) for i in (20, 129) for c, j in (("Units", 2), ("Total", 4))]
+    after = scan_dated(taught)
+    assert after[20]["severity"] is None and after[129]["severity"] is None, [after[20]["reason"], after[129]["reason"]]
+    assert {i: r["severity"] for i, r in enumerate(after) if i not in (20, 129)} == {i: r["severity"] for i, r in enumerate(before) if i not in (20, 129)}
+
+
+def test_a_jump_that_also_names_a_cell_nobody_said_was_fine_is_still_said():
+    after = scan_dated([("Units", "7777"), ("Units", "130")])  # the Totals were never said to be fine
+    assert "Total jumped sharply" in after[20]["reason"] and "Total jumped sharply" in after[129]["reason"]
+    assert "Units jumped sharply" not in after[20]["reason"]

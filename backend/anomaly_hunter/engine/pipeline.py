@@ -2710,6 +2710,7 @@ KINDS = ("duplicate", "type", "blank", "placeholder", "code", "far_date", "sum",
 ONE_CELL = frozenset(("limits", "spelling", "type", "code", "far_date", "date_form", "lost_zero", "placeholder",
                       "gene_date", "fraction", "whole_number", "named_bound", "shifted", "validation", "scale"))
 DETECTOR_KINDS = {"limits": "limits", "sequence": "series", "ecod": "combination"}
+SELF_CAUSED = frozenset(("series", "combination"))  # AH-247: what a value the user said is fine causes in its row: a jump, an odd mix
 GROUP_NORMAL = frozenset(("limits", "combination"))  # the whole column's judgments a group's own normal answers (AH-223)
 
 
@@ -2855,8 +2856,10 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
         def keep(kind, i, said):
             if i in dismissed:
                 return said
+            # AH-247: a jump or an odd mix names one cell: it is muted when that cell is one the user said is fine in its column
             out = [r for r in said if not ((kind, _about(r)) in ignored or kind in ONE_CELL and (i, _about(r)) in accepted
-                                           or kind in GROUP_NORMAL and (i, _about(r)) in normal)]
+                                           or kind in GROUP_NORMAL and (i, _about(r)) in normal
+                                           or kind in SELF_CAUSED and (i, _about(r)) in accepted)]
             if len(out) < len(said):
                 touched.add(i)
             return out
