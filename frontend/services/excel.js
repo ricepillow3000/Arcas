@@ -227,7 +227,7 @@ export async function unpaintCells(sheetName, cells, color, back) {
     fills.forEach((f, k) => {
       if (String(f.color).toUpperCase() !== color) return;
       const old = back[cells[k]];
-      if (old === undefined) return; // not remembered (the pane was closed since): the gold stays, never a guess
+      // no remembered fill (the pane was closed since) clears too: our gold must not stay on an old value
       if (old && String(old).toUpperCase() !== "#FFFFFF") f.color = old;
       else f.clear();
     });

@@ -7223,8 +7223,8 @@
   "id": "ready-short-form-loosen",
   "guard": "A short form is proven only where the engine says so; a misspelling or a lowercase guess stays a card (AH-255)",
   "file": "frontend/features/fix.js",
-  "old": "reason.includes(`${c} \"${v}\" looks like a short form of`)",
-  "new": "reason.includes(`${c} \"${v}\" looks like a`)",
+  "old": "p.text.startsWith(`${c} \"${v}\" looks like a short form of`)",
+  "new": "p.text.startsWith(`${c} \"${v}\" looks like a`)",
   "kind": "loosen",
   "tests": [
    "node frontend/selfcheck.js"
@@ -7234,8 +7234,8 @@
   "id": "ready-short-form-tighten",
   "guard": "A short form is proven only where the engine says so; a misspelling or a lowercase guess stays a card (AH-255)",
   "file": "frontend/features/fix.js",
-  "old": "reason.includes(`${c} \"${v}\" looks like a short form of`)",
-  "new": "reason.includes(`${c} \"${v}\" looks like a short formal of`)",
+  "old": "p.text.startsWith(`${c} \"${v}\" looks like a short form of`)",
+  "new": "p.text.startsWith(`${c} \"${v}\" looks like a short formal of`)",
   "kind": "tighten",
   "tests": [
    "node frontend/selfcheck.js"
@@ -7395,8 +7395,8 @@
   "id": "ready-short-column-loosen",
   "guard": "A short form is proven of the column the engine names, never of another column holding the same text (AH-255 round 1)",
   "file": "frontend/features/fix.js",
-  "old": "reason.includes(`${c} \"${v}\" looks like a short form of`)",
-  "new": "reason.includes(`\"${v}\" looks like a short form of`)",
+  "old": "p.text.startsWith(`${c} \"${v}\" looks like a short form of`)",
+  "new": "p.text.includes(`${c} \"${v}\" looks like a short form of`)",
   "kind": "loosen",
   "tests": [
    "node frontend/selfcheck.js"
@@ -7406,8 +7406,8 @@
   "id": "ready-short-column-tighten",
   "guard": "A short form is proven of the column the engine names, never of another column holding the same text (AH-255 round 1)",
   "file": "frontend/features/fix.js",
-  "old": "reason.includes(`${c} \"${v}\" looks like a short form of`)",
-  "new": "reason.includes(`${c}  \"${v}\" looks like a short form of`)",
+  "old": "p.text.startsWith(`${c} \"${v}\" looks like a short form of`)",
+  "new": "p.text.startsWith(`${c}  \"${v}\" looks like a short form of`)",
   "kind": "tighten",
   "tests": [
    "node frontend/selfcheck.js"
@@ -7463,8 +7463,8 @@
   "id": "ready-fill-unknown-loosen",
   "guard": "Undo leaves a fill it does not remember, never clears it (AH-255 round 1)",
   "file": "frontend/services/excel.js",
-  "old": "      if (old === undefined) return; // not remembered (the pane was closed since): the gold stays, never a guess\n",
-  "new": "",
+  "old": "      else f.clear();\n    });",
+  "new": "      else if (old !== undefined) f.clear();\n    });",
   "kind": "loosen",
   "tests": [
    "e2e"
@@ -7475,8 +7475,8 @@
   "id": "ready-fill-unknown-tighten",
   "guard": "Undo leaves a fill it does not remember, never clears it (AH-255 round 1)",
   "file": "frontend/services/excel.js",
-  "old": "if (old === undefined) return;",
-  "new": "if (old === undefined || old === \"#FFFFFF\") return;",
+  "old": "if (old && String(old).toUpperCase() !== \"#FFFFFF\") f.color = old;",
+  "new": "if (false && String(old).toUpperCase() !== \"#FFFFFF\") f.color = old;",
   "kind": "tighten",
   "tests": [
    "e2e"
@@ -7598,5 +7598,49 @@
    "e2e"
   ],
   "modes": "apply"
+ },
+ {
+  "id": "ready-apostrophe-loosen",
+  "guard": "A receipt text Excel could read as a formula keeps a leading apostrophe on top of the Text format, and Undo still finds its row (AH-255 round 2)",
+  "file": "frontend/features/ready.js",
+  "old": "typeof v === \"string\" && typedAsFormula(v) ? `'${v}` : v",
+  "new": "typeof v === \"string\" && false ? `'${v}` : v",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ready-apostrophe-tighten",
+  "guard": "A receipt text Excel could read as a formula keeps a leading apostrophe on top of the Text format, and Undo still finds its row (AH-255 round 2)",
+  "file": "frontend/features/ready.js",
+  "old": "typeof v === \"string\" && typedAsFormula(v) ? `'${v}` : v",
+  "new": "typeof v === \"string\" ? `'${v}` : v",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ready-bare-loosen",
+  "guard": "A receipt text Excel could read as a formula keeps a leading apostrophe on top of the Text format, and Undo still finds its row (AH-255 round 2)",
+  "file": "frontend/features/ready.js",
+  "old": "bare(s) === bare(sheet) && c === cell && bare(w) === bare(was) && bare(nw) === bare(now)",
+  "new": "s === sheet && c === cell && w === was && nw === now",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ready-bare-tighten",
+  "guard": "A receipt text Excel could read as a formula keeps a leading apostrophe on top of the Text format, and Undo still finds its row (AH-255 round 2)",
+  "file": "frontend/features/ready.js",
+  "old": "bare(s) === bare(sheet) && c === cell && bare(w) === bare(was) && bare(nw) === bare(now)",
+  "new": "bare(s) === bare(sheet) && c === cell && bare(w) === bare(was) && bare(nw) === bare(now) && false",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
  }
 ]

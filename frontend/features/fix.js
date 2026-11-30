@@ -83,7 +83,7 @@ export function recommendFix(columns, rows, i, limits, reason, startRow, startCo
     if (miss) {
       changes.push({ cell, new: maybe[c] });
       guessed = true, unsure.push(cell); // unsure: a past fix of this cell goes ahead of it (AH-219)
-      const short = reason.includes(`${c} "${v}" looks like a short form of`); // this column's, not another's with the same text
+      const short = issuesOf(reason).some((p) => p.text.startsWith(`${c} "${v}" looks like a short form of`)); // this column's own part: "Old Plan" is not "Plan"
       if (short) shorts.push({ change: changes.at(-1), old: v, kind: "short", why: `${c} said "${v}", a short form of "${maybe[c]}".` });
       const said = short ? `probably a short form of "${maybe[c]}"`
         : reason.includes(`"${v}" is lowercase where`) ? `lowercase where the column's other labels are capitalised ("${maybe[c]}")`

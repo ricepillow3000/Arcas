@@ -3,6 +3,7 @@ import { state } from "../hooks/use-state.js";
 import { $, show } from "../utils/dom.js";
 import { n } from "../utils/text.js";
 import { place } from "../utils/layout.js";
+import { typedAsFormula } from "../utils/sheet.js";
 import { busy, notice } from "../components/progress.js";
 import { plainError } from "../utils/errors.js";
 import { appendRows, markRows, paintCells, unpaintCells } from "../services/excel.js";
@@ -43,14 +44,17 @@ export function readyFixes(s, rows, decided, undos, limits, held = new Set(), co
   return out;
 }
 
-// Pure: the receipt's rows, values only: a number is a number, any text is written as text (services/excel.js formatsOf)
-export const receiptRows = (lines, sheet, when) => lines.map((l) => [when, sheet, l.cell, typed(l.old), typed(l.new), l.why]);
+// Pure: the receipt's rows, values only: a number is a number, any text is written as text (services/excel.js formatsOf) and,
+// should Excel read a Text cell's "=..." as a formula anyway, one that could be is given a leading apostrophe too
+const plain = (v) => (typeof v === "string" && typedAsFormula(v) ? `'${v}` : v);
+export const receiptRows = (lines, sheet, when) => lines.map((l) => [when, plain(sheet), l.cell, plain(typed(l.old)), plain(typed(l.new)), plain(l.why)]);
+const bare = (v) => String(v).replace(/^'/, "");
 
 // Pure: the receipt row (newest first) that wrote this change and is not marked Undone yet, or -1
 export function receiptRowOf(values, sheet, cell, was, now) {
   for (let r = values.length - 1; r > 0; r--) {
     const [, s, c, w, nw, why] = values[r];
-    if (s === sheet && c === cell && String(w) === String(was) && String(nw) === String(now) && !String(why).startsWith("Undone")) return r;
+    if (bare(s) === bare(sheet) && c === cell && bare(w) === bare(was) && bare(nw) === bare(now) && !String(why).startsWith("Undone")) return r;
   }
   return -1;
 }

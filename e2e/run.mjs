@@ -2578,13 +2578,14 @@ if (mode === "apply") {
   // round 1: the pane closed and opened again forgets the fill each cell had; an Undo from "Changes Arcas made" then leaves the
   // gold alone, never clears it
   await page.click("#ready-apply"); await idle();
+  await page.evaluate(() => __fill("Ready", "C22", "#00B0F0")); // the person colours C22 blue after Apply all: theirs, kept
   await page.reload(); await page.waitForSelector("#main-ui", { state: "visible" });
   await page.click("#history-box summary");
   await page.waitForFunction(() => document.querySelectorAll("#history-list li").length >= 2);
   for (let k = 0; k < 2; k++) { await page.locator("#history-list li button:not(:disabled)").first().click(); await page.waitForFunction((k) => document.querySelectorAll("#history-list button:disabled").length > k, k); }
   await page.waitForFunction(() => document.getElementById("history-state").textContent.startsWith("Undone"));
   const reopened = [await at("C12"), await at("C22")];
-  ok(reopened[0].v === -41 && reopened[1].v === 420 && reopened[0].fill === "#C9A85A" && reopened[1].fill === "#C9A85A", "AH-255 round 1: after a reload Undo puts the values back and leaves a fill it cannot remember - " + JSON.stringify(reopened));
+  ok(reopened[0].v === -41 && reopened[1].v === 420 && !reopened[0].fill && reopened[1].fill === "#00B0F0", "AH-255 round 2: after a reload Undo puts the values back, clears Arcas's own gold and leaves the person's blue - " + JSON.stringify(reopened));
   await page.evaluate(() => { __fill("Ready", "C12", null); __fill("Ready", "C22", null); });
   await page.reload(); await page.waitForSelector("#main-ui", { state: "visible" }); // a new session: nothing is Undone in it yet
   // the switch: off at first, kept in the workbook, and a scan then fixes the proven ones by itself
