@@ -2,9 +2,9 @@ import { APPLIED, PROVEN_KEY, SEV } from "../constants/index.js";
 import { state } from "../hooks/use-state.js";
 import { $, show } from "../utils/dom.js";
 import { n } from "../utils/text.js";
-import { typedAsFormula } from "../utils/sheet.js";
 import { place } from "../utils/layout.js";
 import { busy, notice } from "../components/progress.js";
+import { plainError } from "../utils/errors.js";
 import { appendRows, markRows, paintCells, unpaintCells } from "../services/excel.js";
 import { applyFix, recommendFix, typed, undoFix } from "./fix.js";
 import { listRows } from "../pages/results.js";
@@ -30,9 +30,11 @@ export function setProven(on) {
 
 // Pure: the rows the bar takes: flagged, not decided, not fixed, and every cell the card would write proven (a row with a
 // guess beside its slip stays a card). {i, changes, lines: [{cell, old, new, kind, why}]}, in sheet order
-export function readyFixes(s, rows, decided, undos, limits) {
+export function readyFixes(s, rows, decided, undos, limits, held = new Set(), codes = []) {
   const out = [];
+  if (s.sheet === RECEIPT) return out; // the receipt is Arcas's own writing, never a sheet to fix
   rows.forEach((r, i) => {
+    if (held.has(codes[i])) return; // Undone this session: not put back by the next scan
     // a slip needs the engine's "likely", a short form its own words: most rows of a big sheet are neither, and skip the work
     if (!SEV[r?.severity] || decided[i] || undos[i] || !(Object.keys(r.likely || {}).length || String(r.reason).includes("short form of"))) return;
     const t = place(s, i), rec = recommendFix(t.columns, t.rows, i, t.limits || limits, r.reason, t.startRow, t.startCol, r.likely, t.calc?.[i], r.maybe, r.formula, t.o, r.choices);
@@ -41,9 +43,8 @@ export function readyFixes(s, rows, decided, undos, limits) {
   return out;
 }
 
-// Pure: the receipt's rows, values only: a number is a number, and a text Excel would read as a formula is written as text
-const plain = (v) => (typeof v === "string" && typedAsFormula(v) ? `'${v}` : v);
-export const receiptRows = (lines, sheet, when) => lines.map((l) => [when, plain(sheet), l.cell, plain(typed(l.old)), plain(typed(l.new)), plain(l.why)]);
+// Pure: the receipt's rows, values only: a number is a number, any text is written as text (services/excel.js formatsOf)
+export const receiptRows = (lines, sheet, when) => lines.map((l) => [when, sheet, l.cell, typed(l.old), typed(l.new), l.why]);
 
 // Pure: the receipt row (newest first) that wrote this change and is not marked Undone yet, or -1
 export function receiptRowOf(values, sheet, cell, was, now) {
@@ -77,29 +78,41 @@ export function drawReady() {
   $("ready-title").textContent = lines.length ? (todo.length ? readySaid : madeSaid)(lines.length) : "";
   const more = lines.length - LINES;
   $("ready-list").replaceChildren(...lines.slice(0, LINES).map(line), ...(more > 0 ? [Object.assign(document.createElement("li"), { className: "more-rows", textContent: `and ${n(more)} more` })] : []));
-  $("ready-note").textContent = todo.length ? (made.length ? `${madeSaid(made.length)} before. Undo all puts them back. ` : "") + "Nothing in your sheet changes until you press Apply all." : state.ready.note;
+  const before = state.ready.note || (made.length ? `${madeSaid(made.length)} before. Undo all puts them back.` : "");
+  $("ready-note").textContent = todo.length ? [before, `Nothing ${before ? "more " : ""}in your sheet changes until you press Apply all.`].filter(Boolean).join(" ") : state.ready.note;
   show("ready-apply", todo.length > 0);
   show("ready-undo", made.length > 0);
 }
 
-// Apply all (by: it ran by itself right after a scan) -> how many fixes were written
+// Apply all (by: it ran by itself right after a scan) -> how many fixes were written. A fix Excel refuses is said as that; a
+// receipt or fill that fails after the cells were written still leaves them Undo all, and says so
 export async function applyAll(by = false) {
-  const todo = readyFixes(state.lastScan, state.lastRows, state.decided, state.undos, state.lastLimits), sheet = state.lastScan.sheet, made = [];
+  const todo = readyFixes(state.lastScan, state.lastRows, state.decided, state.undos, state.lastLimits, by ? state.ready.undone : undefined, state.codes);
+  const sheet = state.lastScan.sheet, made = [], refused = [];
   for (const [k, x] of todo.entries()) {
     busy(`Applying fix ${n(k + 1)} of ${n(todo.length)}…`, k / todo.length);
-    await applyFix({ i: x.i, sheet }, x.changes, sheet); // a row that moved since the scan is left alone: it has no Undo
+    const said = await applyFix({ i: x.i, sheet }, x.changes, sheet); // words when Excel refused; nothing when the row moved since the scan
     if (state.undos[x.i]) made.push(x);
+    else refused.push(said);
   }
-  const lines = made.flatMap((x) => x.lines), cells = lines.map((l) => l.cell);
+  const lines = made.flatMap((x) => x.lines), cells = lines.map((l) => l.cell), trouble = [];
+  state.ready.made.push(...made.map((x) => ({ i: x.i, code: state.undos[x.i].code, sheet, lines: x.lines })));
   if (lines.length) {
-    const was = await paintCells(sheet, cells, APPLIED);
-    cells.forEach((c, k) => (state.ready.fills[`${sheet}!${c}`] = was[k]));
-    await appendRows(RECEIPT, RECEIPT_HEAD, receiptRows(lines, sheet, stamp()));
-    state.ready.made.push(...made.map((x) => ({ i: x.i, code: state.undos[x.i].code, sheet, lines: x.lines })));
+    try {
+      const was = await paintCells(sheet, cells, APPLIED);
+      cells.forEach((c, k) => (state.ready.fills[`${sheet}!${c}`] = was[k]));
+    } catch (e) {
+      trouble.push(`the cells could not be coloured: ${plainError(e)}`);
+    }
+    try {
+      await appendRows(RECEIPT, RECEIPT_HEAD, receiptRows(lines, sheet, stamp()));
+    } catch (e) {
+      trouble.push(`the sheet ${RECEIPT} could not be written: ${plainError(e)}`);
+    }
   }
-  const left = todo.length - made.length;
-  state.ready.note = (lines.length ? `${by ? `Fixed ${n(lines.length)} proven mistake${lines.length === 1 ? "" : "s"} by itself.` : "Done."} Each change is written on the sheet ${RECEIPT}. Undo all puts them back.` : "")
-    + (left ? ` ${n(left)} ${left === 1 ? "row was" : "rows were"} left alone: changed since the scan. Click Find problems, then try again.` : "");
+  const left = refused.length, why = refused.find(Boolean) || "changed since the scan. Click Find problems, then try again.";
+  state.ready.note = (lines.length ? (trouble.length ? `Fixed, but ${trouble.join(" and ")} Undo all puts the old values back.` : `${by ? `Fixed ${n(lines.length)} proven mistake${lines.length === 1 ? "" : "s"} by itself.` : "Done."} Each change is written on the sheet ${RECEIPT}. Undo all puts them back.`) : "")
+    + (left ? ` ${n(left)} ${left === 1 ? "row was" : "rows were"} left alone: ${why}` : "");
   if (state.view === "results") listRows();
   return lines.length;
 }
@@ -120,6 +133,7 @@ export async function undoAll() {
 // After any Undo of a fix the pane wrote: the cell's own fill back, and its receipt row marked Undone (the row stays). `u` is
 // the pane's Undo record. The values are back already: a failure here is said in the console, never as a failed Undo
 export async function afterUndo(u) {
+  if (u.before) state.ready.undone.add(u.before);
   try {
     const cells = u.writes.map((w) => w.cell), key = (c) => `${u.sheet}!${c}`;
     await unpaintCells(u.sheet, cells, APPLIED, Object.fromEntries(cells.map((c) => [c, state.ready.fills[key(c)]])));

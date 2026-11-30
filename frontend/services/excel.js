@@ -169,6 +169,10 @@ export async function watchSelection(sheetName, handler) {
   }
 }
 
+// AH-255: the format each cell of rows is written under: a text as Text (a sheet named 2024, "Jun 5" or "=1+1" stay what they
+// are, never a number, a date or a formula), a number as a number
+export const formatsOf = (rows) => rows.map((r) => r.map((v) => (typeof v === "string" ? "@" : "General")));
+
 // AH-255: "What Arcas changed": a sheet in the person's own workbook, added the first time and appended to after. Values
 // only: `head` goes in once, with the first rows. Excel adds a tab at the end and leaves the person on the one they are on
 export async function appendRows(name, head, lines) {
@@ -176,10 +180,12 @@ export async function appendRows(name, head, lines) {
     let sheet = ctx.workbook.worksheets.getItemOrNullObject(name).load("isNullObject");
     await ctx.sync();
     if (sheet.isNullObject) sheet = ctx.workbook.worksheets.add(name);
-    const used = sheet.getUsedRangeOrNullObject().load("isNullObject, rowCount");
+    const used = sheet.getUsedRangeOrNullObject().load("isNullObject, rowIndex, rowCount");
     await ctx.sync();
-    const first = used.isNullObject, rows = first ? [head, ...lines] : lines, at = first ? 0 : used.rowCount;
-    sheet.getRangeByIndexes(at, 0, rows.length, head.length).values = rows;
+    const first = used.isNullObject, rows = first ? [head, ...lines] : lines, at = first ? 0 : used.rowIndex + used.rowCount;
+    const target = sheet.getRangeByIndexes(at, 0, rows.length, head.length);
+    target.numberFormat = formatsOf(rows);
+    target.values = rows;
     sheet.getRangeByIndexes(0, 0, at + rows.length, head.length).format.autofitColumns();
     await ctx.sync();
   });
@@ -221,6 +227,7 @@ export async function unpaintCells(sheetName, cells, color, back) {
     fills.forEach((f, k) => {
       if (String(f.color).toUpperCase() !== color) return;
       const old = back[cells[k]];
+      if (old === undefined) return; // not remembered (the pane was closed since): the gold stays, never a guess
       if (old && String(old).toUpperCase() !== "#FFFFFF") f.color = old;
       else f.clear();
     });

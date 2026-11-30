@@ -99,7 +99,7 @@ async function undoRecord(r) {
   const edited = cells.filter((c, k) => now[k] !== r.cells[k][4]);
   if (edited.length) return `${edited.join(", ")} changed after the fix, so Undo left ${edited.length > 1 ? "them" : "it"} alone.`;
   await writeCells(r.sheet, r.cells.map(([cell, value, format]) => ({ cell, value, format })));
-  await afterUndo({ sheet: r.sheet, writes: r.cells.map(([cell, value]) => ({ cell, value })), changes: r.cells.map((c) => ({ new: c[3] })) }); // AH-255
+  await afterUndo({ sheet: r.sheet, before: r.before, writes: r.cells.map(([cell, value]) => ({ cell, value })), changes: r.cells.map((c) => ({ new: c[3] })) }); // AH-255
   forgetUndo(r.sheet, r.code);
   saveDecisions(r.sheet, [[r.code, null], [r.before, r.was || null]]); // the Fixed goes; a Dismiss before it comes back
   for (const [, old, , nw] of r.cells) forget(null, old, nw); // Ask AI's memory of it too, as the card's Undo does

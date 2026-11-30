@@ -25,10 +25,10 @@
     const range = (r0, c0, nr, nc) => {
       window.__ranges = (window.__ranges || 0) + 1; // Excel objects made: highlights must only touch flagged rows
       const grid = (fn) => Array.from({ length: nr }, (_, i) => Array.from({ length: nc }, (_, j) => fn(cell(r0 + i, c0 + j), r0 + i, c0 + j)));
-      const set = (vals, asFormula) => { tell(); vals.forEach((row, i) => row.forEach((v, j) => {
+      const set = (vals, asFormula) => { if (ws.locked) throw new Error("The sheet is protected"); tell(); vals.forEach((row, i) => row.forEach((v, j) => {
         const k = cell(r0 + i, c0 + j);
         if (asFormula && typeof v === "string" && v.startsWith("=")) { k.f = v; k.v = v; }
-        else { k.f = null; k.v = typeof v === "string" && v.trim() !== "" && !isNaN(Number(v)) ? Number(v) : v; }
+        else { k.f = null; k.v = k.nf === "@" ? String(v) : typeof v === "string" && v.trim() !== "" && !isNaN(Number(v)) ? Number(v) : v; } // a Text-formatted cell keeps what it is given as text (AH-255)
         log.push(["write", name, L(c0 + j) + (r0 + i + 1), v]);
         ws.changed.forEach((h) => h({}));
       })); };
@@ -62,7 +62,9 @@
           clear() { this.color = null; } } },
       };
     };
-    const used = () => { let R = -1, C = -1; for (const k in cells) { if (cells[k].v === "" && !cells[k].fill) continue; const [r, c] = k.split(",").map(Number); R = Math.max(R, r); C = Math.max(C, c); } return R < 0 ? null : range(0, 0, R + 1, C + 1); };
+    // window.__usedFromData (AH-255): the used range starts at the first filled cell, as Excel's does, not always at A1
+    const used = () => { let R = -1, C = -1, r0 = 1e9, c0 = 1e9; for (const k in cells) { if (cells[k].v === "" && !cells[k].fill) continue; const [r, c] = k.split(",").map(Number); R = Math.max(R, r); C = Math.max(C, c); r0 = Math.min(r0, r); c0 = Math.min(c0, c); }
+      return R < 0 ? null : window.__usedFromData ? range(r0, c0, R - r0 + 1, C - c0 + 1) : range(0, 0, R + 1, C + 1); };
     Object.assign(ws, {
       isNullObject: false, cell, load() { return this; }, activate() { active = name; },
       getUsedRange: () => used(), getUsedRangeOrNullObject: () => used() || { isNullObject: true, load() { return this; } },
@@ -134,6 +136,7 @@
   };
   window.__edit = (name, a, v) => window.__paste(name, a, [[v]]); // fires onChanged, as the user's edit
   window.__paste = (name, a, grid) => { const [r, c] = parse(a); byUser = true; try { sheets[name].getRangeByIndexes(r, c, grid.length, grid[0].length).values = grid; } finally { byUser = false; } };
+  window.__lock = (n, on = true) => { sheets[n].locked = on; }; // AH-255: a protected sheet refuses every write
   window.__sheets = () => Object.keys(sheets); // AH-255: the tabs, to see "What Arcas changed" appear
   window.__changed = (n) => sheets[n].changed.length;
   window.__drop = (n) => { delete sheets[n]; };

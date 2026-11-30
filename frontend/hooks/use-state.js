@@ -14,7 +14,7 @@ export const state = {
   order: [], // the flagged rows, worst first, as the last scan listed them
   kind: null, // AH-228: the one kind of check the list shows (null: all)
   more: 0, // AH-228: how many times "Show the next 20" was pressed on this list
-  ready: { made: [], note: "", fills: {} }, // AH-255: what Apply all wrote ({i, code, sheet, lines}), the bar's note, each cell's fill before it
+  ready: { made: [], note: "", fills: {}, undone: new Set() }, // AH-255: what Apply all wrote ({i, code, sheet, lines}), the bar's note, each cell's fill before it
   aiAvailable: false,
   aiProvider: null, // the engine's /health ai_provider: "gemini", "relay", "free" (AH-151) or null
   working: false, // one sheet action at a time; while one runs the buttons are disabled, never silently queued

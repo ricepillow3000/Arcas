@@ -83,8 +83,9 @@ export function recommendFix(columns, rows, i, limits, reason, startRow, startCo
     if (miss) {
       changes.push({ cell, new: maybe[c] });
       guessed = true, unsure.push(cell); // unsure: a past fix of this cell goes ahead of it (AH-219)
-      if (reason.includes(`"${v}" looks like a short form of`)) shorts.push({ change: changes.at(-1), old: v, kind: "short", why: `${c} said "${v}", a short form of "${maybe[c]}".` });
-      const said = reason.includes(`"${v}" looks like a short form of`) ? `probably a short form of "${maybe[c]}"`
+      const short = reason.includes(`${c} "${v}" looks like a short form of`); // this column's, not another's with the same text
+      if (short) shorts.push({ change: changes.at(-1), old: v, kind: "short", why: `${c} said "${v}", a short form of "${maybe[c]}".` });
+      const said = short ? `probably a short form of "${maybe[c]}"`
         : reason.includes(`"${v}" is lowercase where`) ? `lowercase where the column's other labels are capitalised ("${maybe[c]}")`
           : `probably a misspelling of "${maybe[c]}", one letter off`;
       return void typos.push(`${c} says "${v}", ${said}`);
@@ -373,7 +374,7 @@ const tryAgain = (f) => $("fix-care").textContent === f.failed && show("fix-care
 export async function applyFix(f, changes, sheet) { // the fix, its changes and sheet as they were when Accept was clicked
   if (state.undos[f.i]) return;
   tryAgain(f);
-  $("fix-apply").disabled = true;
+  if (state.fix === f) $("fix-apply").disabled = true;
   const status = (t, ok = false) => { if (state.fix === f) ($("fix-status").textContent = t), $("fix-status").classList.toggle("tick", ok); };
   // AH-149: said on the card at once, in the same frame as the press; what follows says what the sheet really holds
   status("Writing to your sheet…");

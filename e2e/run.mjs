@@ -2526,6 +2526,7 @@ if (mode === "apply") {
   const sheet = [["OrderDate", "Region", "Units", "Items"], ...grid];
   const at = (a) => page.evaluate((a) => __cell("Ready", a), a);
   const receipt = () => page.evaluate((REC) => (__sheets().includes(REC) ? [1, 2, 3, 4, 5, 6, 7].map((r) => [..."ABCDEF"].map((c) => __cell(REC, c + r).v)) : null), REC);
+  const receiptAll = () => page.evaluate((REC) => Array.from({ length: 40 }, (_, r) => [..."ABCDEF"].map((c) => __cell(REC, c + (r + 1)).v)), REC);
   const bar = () => page.evaluate(() => { const b = document.getElementById("ready-bar");
     if (!b) return { shown: false, title: "", note: "", lines: [], apply: false, undo: false, high: false, side: true };
     return { shown: !b.hidden && b.checkVisibility(), title: document.getElementById("ready-title").textContent, note: document.getElementById("ready-note").textContent,
@@ -2574,6 +2575,18 @@ if (mode === "apply") {
   await page.click("#ready-undo"); await idle();
   ok((await at("C12")).v === -41 && (await at("C12")).fill === "#FF0000" && (await at("C22")).fill === "#FFEB9D", "AH-255: Undo all leaves a fill the person put on since - " + JSON.stringify([await at("C12"), await at("C22")]));
   await page.evaluate(() => __fill("Ready", "C12", "#FFEB9D"));
+  // round 1: the pane closed and opened again forgets the fill each cell had; an Undo from "Changes Arcas made" then leaves the
+  // gold alone, never clears it
+  await page.click("#ready-apply"); await idle();
+  await page.reload(); await page.waitForSelector("#main-ui", { state: "visible" });
+  await page.click("#history-box summary");
+  await page.waitForFunction(() => document.querySelectorAll("#history-list li").length >= 2);
+  for (let k = 0; k < 2; k++) { await page.locator("#history-list li button:not(:disabled)").first().click(); await page.waitForFunction((k) => document.querySelectorAll("#history-list button:disabled").length > k, k); }
+  await page.waitForFunction(() => document.getElementById("history-state").textContent.startsWith("Undone"));
+  const reopened = [await at("C12"), await at("C22")];
+  ok(reopened[0].v === -41 && reopened[1].v === 420 && reopened[0].fill === "#C9A85A" && reopened[1].fill === "#C9A85A", "AH-255 round 1: after a reload Undo puts the values back and leaves a fill it cannot remember - " + JSON.stringify(reopened));
+  await page.evaluate(() => { __fill("Ready", "C12", null); __fill("Ready", "C22", null); });
+  await page.reload(); await page.waitForSelector("#main-ui", { state: "visible" }); // a new session: nothing is Undone in it yet
   // the switch: off at first, kept in the workbook, and a scan then fixes the proven ones by itself
   await page.$eval("#auto-proven", (c) => (c.closest("details").open = true));
   ok(!(await page.isChecked("#auto-proven")) && (await page.evaluate((k) => __settings[k] ?? null, KEY)) === null, "AH-255: Fix proven mistakes by itself is off at first");
@@ -2583,8 +2596,11 @@ if (mode === "apply") {
   const b3 = await bar();
   ok((await at("C12")).v === 41 && (await at("C22")).v === 42 && (await at("B32")).v === "Wset" && b3.title === "2 fixes made" && b3.undo && !b3.apply && b3.note.startsWith("Fixed 2 proven mistakes by itself"),
     "AH-255: with the switch on a scan applies the proven ones by itself and says so - " + JSON.stringify(b3));
-  ok((await receipt()).slice(5, 7).map((r) => r[2]).join() === "C12,C22", "AH-255: by itself writes the receipt too");
+  ok((await receiptAll()).filter((r) => r[2]).slice(-2).map((r) => r[2]).join() === "C12,C22", "AH-255: by itself writes the receipt too");
   await page.click("#ready-undo"); await idle();
+  await find();
+  const stays = await bar();
+  ok((await at("C12")).v === -41 && stays.title === "2 fixes ready" && stays.apply, "AH-255 round 1: with the switch on, a fix Undone is not applied again by the next scan - " + JSON.stringify(stays));
   await page.uncheck("#auto-proven");
   await find();
   ok((await bar()).title === "2 fixes ready" && (await at("C12")).v === -41, "AH-255: with the switch off a scan only offers them");
@@ -2596,6 +2612,46 @@ if (mode === "apply") {
   await find();
   const wide = await bar();
   ok(wide.shown && wide.side && wide.high, "AH-255: the bar holds at 500 px - " + JSON.stringify(wide));
+  await page.setViewportSize({ width: 360, height: 900 });
+  const mine = (all, name) => all.filter((r) => String(r[1]) === name);
+  // round 1: a sheet named 2024 is text in the receipt, so Undo finds its row and marks it
+  await page.evaluate((rows) => __load("2024", rows, [0]), sheet);
+  await find(); await page.click("#ready-apply"); await idle();
+  await find();
+  const again = await bar();
+  ok(again.title === "2 fixes made" && again.undo && !(await page.isVisible("#ready-note")), "AH-255 round 1: scanned again, the fixes made box has no empty note line - " + JSON.stringify(again));
+  const y1 = mine(await receiptAll(), "2024");
+  ok(y1.length === 2 && y1.every((r) => typeof r[1] === "string"), "AH-255 round 1: a sheet named 2024 is written to the receipt as text - " + JSON.stringify(y1));
+  await page.click("#ready-undo"); await idle();
+  const y2 = mine(await receiptAll(), "2024");
+  ok(y2.length === 2 && y2.every((r) => String(r[5]).startsWith("Undone")), "AH-255 round 1: Undo all marks the 2024 rows Undone - " + JSON.stringify(y2));
+  await find();
+  // round 1: the person cleared the receipt's top rows: the next rows go under the newest, never over it
+  await page.evaluate(() => { window.__usedFromData = true; __paste("What Arcas changed", "A1", [["", "", "", "", "", ""], ["", "", "", "", "", ""]]); });
+  const before = await receiptAll(), kept = before.filter((r) => r[2]).map((r) => JSON.stringify(r)), last = before.findLastIndex((r) => r[2]);
+  await find(); await page.click("#ready-apply"); await idle();
+  const after = await receiptAll(), grown = after.filter((r) => r[2]).map((r) => JSON.stringify(r));
+  ok(kept.every((r) => grown.includes(r)) && grown.length === kept.length + 2 && after[last + 1][2] && after[last + 2][2], "AH-255 round 1: rows added under a receipt with its top rows cleared overwrite none - " + JSON.stringify([kept.length, grown.length]));
+  await page.click("#ready-undo"); await idle();
+  // round 1: a receipt Excel refuses to write (protected): the cells are fixed, Undo all is there, and the note says why
+  await page.evaluate(() => __lock("What Arcas changed"));
+  await failing(/protected|could not mark the receipt/, async () => {
+    await page.click("#ready-apply"); await idle();
+    const lock = await bar();
+    ok((await page.evaluate(() => __cell("2024", "C12").v)) === 41 && lock.undo && lock.title === "2 fixes made" && lock.note.startsWith("Fixed, but the sheet What Arcas changed could not be written"),
+      "AH-255 round 1: a receipt that cannot be written still leaves Undo all, and the note says so - " + JSON.stringify(lock));
+    await page.click("#ready-undo"); await idle();
+    ok((await page.evaluate(() => __cell("2024", "C12").v)) === -41, "AH-255 round 1: Undo all puts the value back even then");
+  });
+  await page.evaluate(() => __lock("What Arcas changed", false));
+  // round 1: a fix Excel refuses is said as that, not as "changed since the scan"
+  await failing(/InvalidOperationInCellEditMode/, async () => {
+    await page.evaluate(() => { window.__cellEdit = 2; });
+    await page.click("#ready-apply"); await idle();
+    const refused = await bar();
+    ok(refused.apply && refused.note.includes("Excel is busy editing a cell") && !refused.note.includes("changed since the scan") && (await page.evaluate(() => __cell("2024", "C12").v)) === -41,
+      "AH-255 round 1: a refused fix says why - " + JSON.stringify(refused));
+  });
 }
 
 // proof for people, at rest: the pointer off every button first (the full-page picture moved the page under it, and a
