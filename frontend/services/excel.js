@@ -144,9 +144,9 @@ export async function writeCells(sheetName, writes) {
     if (writes.length > 1 && Office.context.requirements?.isSetSupported?.("ExcelApi", "1.6")) ctx.application.suspendApiCalculationUntilNextSync();
     writes.forEach((w) => {
       const r = sheet.getRange(w.cell);
+      if (w.format !== undefined) r.numberFormat = [[w.format]];
       if (w.r1c1) r.formulasR1C1 = [[w.r1c1]];
       else r.formulas = [[w.value]];
-      if (w.format !== undefined) r.numberFormat = [[w.format]];
     });
     await ctx.sync();
   });

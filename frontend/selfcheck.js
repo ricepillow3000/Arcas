@@ -2,7 +2,7 @@
 import assert from "node:assert";
 import { esc, asNumber, versionSaid } from "./utils/text.js";
 import { cutNote, r1c1ToA1, tableFromGrid, isDateFormat, excelDate, rowFromAddress, colLetter, cellAt, sameRow, readAs, spots } from "./utils/sheet.js";
-import { issuesOf, recommendFix, typoKind, afterFix, unusualColumn, withPast } from "./features/fix.js";
+import { formatOf, issuesOf, numberOf, recommendFix, typoKind, afterFix, unusualColumn, withPast } from "./features/fix.js";
 import { plainReason, summaryOf, legendOf, flaggedRows, fairnessNote, fairnessTests, listOrder, levelChange, asLastScan, lastScanSaid, doneOf, allClear, shareOf, checkedIn, otherTabSaid } from "./features/scan.js";
 import { MEASURED, COLOR, OLD_COLOR } from "./constants/index.js";
 import { oddLines, rulesLines } from "./features/ai.js";
@@ -468,6 +468,10 @@ assert.equal(rec.guess, false);
 assert.equal(recommendFix(cols, data, 1, lim, "Units weird limit is 0; this is -5 (likely 5)", 0, 0, { Units: 5 }).guess, false, "an obvious typo (-5 for 5) is not a guess");
 // a value past the limits that the engine did NOT flag (a regular repeated toll; the row is flagged as a duplicate) stays
 assert.deepEqual(recommendFix(cols, data, 1, lim, "Flagged by 1 of 3: Duplicate of row 2", 0, 0).changes, [], "only columns the engine flagged");
+{ assert.deepEqual(["1234.50", "845.10\u00a0", "$1,234.50", "(500.00)", "-485.56", "22%"].map(numberOf), [1234.5, 845.1, 1234.5, -500, -485.56, 0.22]);
+  assert.deepEqual(["12%", "12.5%", "22.25 %", "1,234.50", "$5"].map(formatOf), ["0%", "0.0%", "0.00%", "General", "General"]);
+  const t = recommendFix(["Order", "Amount"], [["a", 5], ["b", "1,234.50"]], 1, {}, 'Amount "1,234.50" is typed as text, so Excel\'s SUM and AVERAGE skip it', 0, 0);
+  assert.deepEqual(t.changes, [{ cell: "B3", new: "1234.5", format: "General" }], JSON.stringify(t.changes)); }
 // AH-152: a Total whose own formula is one row off, or typed over: the card writes the column's own formula (known, sent
 // by the engine as R1C1), shown as Excel shows it for that row, ahead of the "does not add up" number
 { const odd = recommendFix(["Qty", "Price", "Total"], [[2, 5, 10], [3, 6, 21]], 1, { Total: [0, 50, 0, 90] },

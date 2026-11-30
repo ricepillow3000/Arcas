@@ -7196,5 +7196,27 @@
   "tests": [
    "e2e"
   ]
+ },
+ {
+  "id": "text-numbers-loosen",
+  "guard": "A number typed as text among numbers sent as numbers is flagged while under TEXT_SHARE (half) of the column's numbers (AH-250)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "TEXT_SHARE = 0.5\n",
+  "new": "TEXT_SHARE = 0.9\n",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_text_is_a_slip_while_under_half_of_the_numbers_and_the_columns_way_of_writing_from_half"
+  ]
+ },
+ {
+  "id": "text-numbers-tighten",
+  "guard": "A number typed as text among numbers sent as numbers is flagged while under TEXT_SHARE (half) of the column's numbers (AH-250)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "TEXT_SHARE = 0.5\n",
+  "new": "TEXT_SHARE = 0.4\n",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_text_is_a_slip_while_under_half_of_the_numbers_and_the_columns_way_of_writing_from_half"
+  ]
  }
 ]

@@ -2,6 +2,10 @@
 Columns that really share values (Origin/Destination, Home/Away) and real one-offs ("Desk") must stay quiet."""
 import random
 
+import pandas as pd
+
+from anomaly_hunter.engine.load import load_inputs
+from anomaly_hunter.engine.pipeline import score
 from anomaly_hunter.server import create_app
 
 C = create_app().test_client()
@@ -113,5 +117,12 @@ def test_a_number_typed_as_text_with_a_space_beside_it_is_flagged():
     assert as_text(cols, rows) == {40: "Medium", 140: "Medium", 240: "Medium"}
 
 
-def test_a_column_padded_on_more_than_one_percent_of_its_cells_is_how_it_is_written():
-    assert as_text(*counts((40, 140, 240, 280))) == {}  # 4 of 300
+def test_a_column_padded_on_more_than_one_percent_of_its_cells_is_how_it_is_written(tmp_path):
+    def spaced_in_a_file(rows):
+        p = tmp_path / f"{len(rows)}.csv"
+        pd.DataFrame(rows, columns=cols).to_csv(p, index=False)
+        df, types, errors, _ = load_inputs([p])
+        return [i for i, r in enumerate(score(df, types, errors, {}, None)[0]) if "typed as text" in r["reason"]]
+    cols, rows = counts((40, 140, 240, 280))  # 4 of 300: a file has no JSON types, so the padding is all it can read
+    assert spaced_in_a_file(rows) == []
+    assert spaced_in_a_file(counts((40, 140, 240))[1]) == [40, 140, 240]

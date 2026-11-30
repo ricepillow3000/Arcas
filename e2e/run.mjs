@@ -942,6 +942,61 @@ if (mode === "flow") {
     "AH-248: Undo of one decision brings the usual summary back - " + (await text("#summary")));
 }
 
+if (mode === "flow") {
+    const tx = await browser.newPage({ ignoreHTTPSErrors: true, viewport: { width: 360, height: 900 } });
+    const slipped = [];
+    tx.on("pageerror", (e) => slipped.push(e.message));
+    await tx.route("https://appsforoffice.microsoft.com/**", (r) => r.fulfill({ contentType: "text/javascript", body: fs.readFileSync(DIR + "fake-office.js", "utf8") }));
+    await tx.goto("https://127.0.0.1:5055/taskpane.html");
+    await tx.waitForSelector("#main-ui", { state: "visible" });
+    const ledger = [["Entry", "Account", "Amount", "Rate"]];
+    for (let i = 0; i < 60; i++) ledger.push([`E-${100 + i}`, ["Rent", "Fuel", "Cafe", "Pay"][i % 4], 100 + ((i * 37) % 900) + 0.25 * (i % 4), 0.05 + (i % 9) / 100]);
+    ledger[21][2] = "1234.5";
+    ledger[41][3] = "12.5%";
+    ledger[36][2] = "845.1 ";
+    await tx.evaluate((rows) => { __load("Ledger", rows); __format("Ledger", "C22", "@"); __format("Ledger", "C37", "@"); __format("Ledger", "D42", "@"); }, ledger);
+    await tx.click("#scan");
+    await tx.waitForFunction(() => !document.getElementById("scan").disabled && !__state.working);
+    const open = async (n) => {
+      await tx.click(`#flagged-list button:has-text("Row ${n} ")`);
+      await tx.waitForFunction((n) => !__state.working && document.getElementById("fix-title").textContent.startsWith(`Row ${n}`) && !document.getElementById("fix-view").hasAttribute("data-opening"), n);
+    };
+    const cardOf = () => tx.evaluate(() => ({ accept: document.getElementById("fix-apply").checkVisibility(), said: document.getElementById("fix-explanation").textContent,
+      c22: __cell("Ledger", "C22"), c37: __cell("Ledger", "C37"), d42: __cell("Ledger", "D42") }));
+    await open(22);
+    const t1 = await cardOf();
+    ok(t1.accept && t1.said.includes("Accept types the number 1234.5") && t1.said.includes("General") && t1.said.includes("Text") && t1.c22.v === "1234.5" && t1.c22.nf === "@",
+      "AH-250: a number typed as text gets a card that says it types the number and takes the Text format off, nothing written yet - " + JSON.stringify(t1));
+    await tx.click("#fix-apply");
+    await tx.waitForFunction(() => !__state.working && document.getElementById("fix-undo").checkVisibility());
+    const t2 = await cardOf();
+    ok(t2.c22.v === 1234.5 && t2.c22.nf === "General" && t2.c37.v === "845.1 " && t2.c37.nf === "@",
+      "AH-250: Accept writes the real number and sets the cell to General, and writes nothing in the other text cell - " + JSON.stringify(t2));
+    await tx.click("#fix-undo");
+    await tx.waitForFunction(() => !__state.working && document.getElementById("fix-apply").checkVisibility());
+    const t3 = await cardOf();
+    ok(t3.c22.v === "1234.5" && t3.c22.nf === "@", "AH-250: Undo puts the text and its Text format back - " + JSON.stringify(t3));
+    await tx.click("#fix-back");
+    await tx.waitForSelector("#results", { state: "visible" });
+    await open(37);
+    const t4 = await cardOf();
+    ok(t4.accept && t4.said.includes("Accept types the number 845.1"), "AH-250: a number with a hidden space beside it gets the same card - " + JSON.stringify(t4));
+    await tx.click("#fix-back");
+    await tx.waitForSelector("#results", { state: "visible" });
+    await open(42);
+    const t5 = await cardOf();
+    await tx.click("#fix-apply");
+    await tx.waitForFunction(() => !__state.working && document.getElementById("fix-undo").checkVisibility());
+    const t6 = await cardOf();
+    await tx.click("#fix-undo");
+    await tx.waitForFunction(() => !__state.working && document.getElementById("fix-apply").checkVisibility());
+    const t7 = await cardOf();
+    ok(t5.said.includes("0.0%") && t6.d42.v === 0.125 && t6.d42.nf === "0.0%" && t7.d42.v === "12.5%" && t7.d42.nf === "@",
+      "AH-250: 12.5% typed as text becomes the number 0.125 shown as 12.5% (format 0.0%), and Undo puts back the text and Text format - " + JSON.stringify([t5.said, t6.d42, t7.d42]));
+    ok(slipped.length === 0, "AH-250: no script error - " + JSON.stringify(slipped));
+    await tx.close();
+}
+
 // AH-209: flow mode's second half, a mode of its own. All of it ran in 145 s here against e2e/all.sh's 150 s limit;
 // from 7a on each step loads its own sheet or reloads, so it starts as well from a freshly opened Sales sheet
 if (mode === "flow2") {

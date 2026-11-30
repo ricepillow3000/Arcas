@@ -249,6 +249,23 @@ def type_errors(df, errors_log, column_types):
     return out, notes
 
 
+TEXT_SHARE = 0.5
+
+
+def text_numbers(df, column_types, skip):
+    """A number typed as text ("1234.50", "845.10 ", "$12.50") among cells the pane sent as numbers: Excel's SUM and
+    AVERAGE skip it, the commonest "my total is too low" on the forums (AH-250). A column the pane sent as text all
+    through, and a file (every cell text), is how it is written: only a minority of text cells is a slip each. The cells
+    AH-210 already named for their space are left to it."""
+    out = [[] for _ in range(len(df))]
+    for col, cells in df.attrs.get("texted", {}).items():
+        mine = {i: raw for i, raw in cells.items() if not skip[i] and i not in df.attrs["as_text"].get(col, ())}
+        if mine and len(cells) < TEXT_SHARE * df[col].notna().sum():
+            for i, raw in mine.items():
+                out[i].append(Why(f'{col} "{_short(raw)}" is typed as text, so Excel\'s SUM and AVERAGE skip it', col))
+    return out
+
+
 def lost_zeros(df, column_types, skip):
     """A digit code shorter than the width its column writes ("2134" among ZIPs "02134", EmployeeID "123" among "000101"):
     its leading zeros were lost, usually by a cell formatted as a number (AH-75). Flag only, never a fix: padding is a
@@ -2834,7 +2851,7 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
            ("gene_date", genes), ("date_order", before), ("record", same), ("balance", owed), ("scale", scaled),
            ("spelling", proven), ("key", keyed), ("own_scale", own), ("blank", gaps), ("subtotal", tot),
            ("validation", outside_list(df, skip, errors_log, invalid)), ("group", wrong_group(df, column_types, skip)),
-           ("series", jumps)] + (
+           ("series", jumps), ("type", text_numbers(df, column_types, skip))] + (
               [("rule", ruled)] if ruled else [])
     # all "worth a check" (Low): a lone top value (AH-29), one its row's arithmetic confirms (AH-74), a placeholder code
     # (AH-45), many repeats (AH-48), a date column of many forms (AH-76), a column pasted twice (AH-182)
