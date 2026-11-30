@@ -172,3 +172,10 @@ def test_honest_columns_with_mixed_widths_are_no_lost_zero(make, col):
 def test_a_zipless_code_column_flags_only_codes_one_or_two_digits_short_and_only_when_few(short, flagged):
     # a code 3 digits short is a different code, and when 8 of 150 are short the column is no fixed width
     assert lost(scan(*codes("ZIP", 150, 5, short)[:2]), "ZIP") == flagged
+
+
+@pytest.mark.parametrize("width, n, short, flagged", [(4, 150, {22: 3}, [22]), (3, 150, {22: 2, 77: 2, 120: 2}, []),
+                                                       (5, 20, {7: 4}, [7]), (5, 19, {7: 4}, [])])
+def test_a_zipless_code_column_needs_width_4_and_enough_cells_for_one_short_to_be_under_5_percent(width, n, short, flagged):
+    # 19 cells with one short is 94.7% one width: the 95% share already needs 20 cells, so no separate count guard
+    assert lost(scan(*codes("ZIP", n, width, short)[:2]), "ZIP") == flagged
