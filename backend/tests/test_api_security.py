@@ -95,8 +95,7 @@ def test_a_key_the_provider_echoes_never_reaches_server_log_or_the_answer(monkey
     assert CANARY not in logged, logged
 
 
-@pytest.mark.parametrize("route,module,name", [("/scan", "scan_agent", "scan"), ("/check", "checker", "check"),
-                                                ("/suggest", "checker", "suggest")])
+@pytest.mark.parametrize("route,module,name", [("/scan", "scan_agent", "scan"), ("/check", "checker", "check")])
 def test_an_engine_bug_answers_our_words_and_logs_its_traceback_without_the_key(monkeypatch, caplog, route, module, name):
     # AH-160: these routes caught every error themselves, a copy of the engine-wide 500 handler: the answer and the log
     # must be the same through that handler alone

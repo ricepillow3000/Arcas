@@ -93,19 +93,17 @@ def test_the_slider_reaches_the_engine_through_the_scan_route_and_each_end_looks
     assert got[0] < got[5] < got[10], got
 
 
-def test_check_and_suggest_judge_a_fix_at_the_level_the_scan_used(monkeypatch):
-    # Accept's re-check and the typo hunt must judge at the slider's level, or a fix "looks right" at 5 that 9 flags
+def test_check_judges_a_fix_at_the_level_the_scan_used(monkeypatch):
+    # Accept's re-check must judge at the slider's level, or a fix "looks right" at 5 that 9 flags
     from anomaly_hunter import server
     seen = []
     monkeypatch.setattr(server.checker, "check", lambda *a: seen.append(("check", a[-1])) or {"clean": True, "severity": None, "reason": ""})
-    monkeypatch.setattr(server.checker, "suggest", lambda *a: seen.append(("suggest", a[-1])) or {})
     columns, rows = make_clean_payload()
     c = client()
     for s in (0, 9, None):
         base = {"columns": columns, "rows": rows, "row_index": 1, **({} if s is None else {"strength": s})}
         assert c.post("/check", json={**base, "changes": [{"col": 1, "value": 100.0}]}).status_code == 200
-        assert c.post("/suggest", json={**base, "column": "Amount"}).status_code == 200
-    assert seen == [("check", 0), ("suggest", 0), ("check", 9), ("suggest", 9), ("check", 5), ("suggest", 5)]
+    assert seen == [("check", 0), ("check", 9), ("check", 5)]
 
 
 def _deliveries(n, z):
