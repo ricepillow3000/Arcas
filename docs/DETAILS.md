@@ -54,8 +54,7 @@ Click **Find problems in this sheet**. A progress line shows each step; the cell
 sheet) for a suggestion card. It needs no AI and no internet (e.g. 900 -> 90, "looks like a typo"; a misspelling's fix,
 or a typo the numbers cannot prove, is labelled a best guess). You see old -> new and choose: **Accept** writes it, then the checker scans the table again and the row's
 highlight goes once it looks right (**Undo** puts it back); **Dismiss** leaves the row as it is and opens the next one.
-A row that is only unusual gets a fix only when one typing slip (digits swapped, extra digit, decimal point, sign)
-explains it and makes the row normal again; otherwise the card says so and asks "Looks right?". Nothing is written into
+A row that is only unusual keeps its flag and reason; the card says what to check and asks "Looks right?". Nothing is written into
 a row that changed since the scan. **Remove highlights** puts the sheet's colors back as they were.
 
 ## How hard to look (0-10 slider)
