@@ -280,6 +280,26 @@ def test_every_privacy_page_says_the_workbook_keeps_the_numbers_of_the_last_chec
     assert "the numbers of the last check (how many rows it read and flagged, never a value)" in words("frontend/taskpane.html")
 
 
+def test_every_privacy_page_says_apply_all_writes_a_what_arcas_changed_sheet_into_your_workbook_and_forget_leaves_it():
+    """AH-255: Apply all (and Fix proven mistakes by itself, a switch kept in the workbook) writes into the person's own
+    workbook: the cells it fixes, and a sheet named What Arcas changed, values only. The pages, the pane's own hints and
+    Forget say so, and the pane keeps the switch under the key Forget removes."""
+    said = ("the Fix proven mistakes by itself switch (anomalyHunterApplyAll, kept only if you turn it on)",
+            "Apply all and Fix proven mistakes by itself change a cell only for a slip of extra zeros, a flipped sign or a short form the column spells out",
+            "a sheet named What Arcas changed to your workbook the first time, then a row for every cell it changes: when, the sheet, the cell, the old value, the new value and why, as plain values and never a formula",
+            "Undo all marks those rows Undone and deletes none",
+            "The sheet stays in the file until you delete it, and Forget what this workbook saved leaves it",
+            "the limits, the strength slider, the Fix proven mistakes by itself switch, the auto-fix list")
+    for page in PAGES:
+        assert [p for p in said if p not in words(page)] == [], page
+    pane = words("frontend/taskpane.html")
+    assert "adds a sheet named What Arcas changed to this workbook" in pane
+    assert "the Fix proven mistakes by itself switch" in pane
+    assert 'PROVEN_KEY = "anomalyHunterApplyAll"' in (ROOT / "frontend/constants/index.js").read_text(encoding="utf-8")
+    assert '[PROVEN_KEY, "the Fix proven mistakes by itself switch"]' in (ROOT / "frontend/features/forget.js").read_text(encoding="utf-8")
+    assert 'export const RECEIPT = "What Arcas changed";' in (ROOT / "frontend/features/ready.js").read_text(encoding="utf-8")
+
+
 def test_every_privacy_page_says_what_the_pane_reads_before_a_scan_and_that_it_sends_and_saves_nothing():
     """AH-169: Before you scan reads the sheet on this PC to say what a scan will check. The pages say how much it reads,
     and the pane reads exactly that much."""

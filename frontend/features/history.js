@@ -6,6 +6,7 @@ import { forgetUndo, kept } from "./undo-store.js";
 import { saveDecisions } from "./decisions.js";
 import { forget } from "./memory.js";
 import { undoFix } from "./fix.js";
+import { afterUndo } from "./ready.js";
 import { listRows } from "../pages/results.js";
 
 // AH-218 (John's master spec): every fix Accept wrote in this workbook, newest first, each with its own Undo, from the
@@ -98,6 +99,7 @@ async function undoRecord(r) {
   const edited = cells.filter((c, k) => now[k] !== r.cells[k][4]);
   if (edited.length) return `${edited.join(", ")} changed after the fix, so Undo left ${edited.length > 1 ? "them" : "it"} alone.`;
   await writeCells(r.sheet, r.cells.map(([cell, value, format]) => ({ cell, value, format })));
+  await afterUndo({ sheet: r.sheet, before: r.before, writes: r.cells.map(([cell, value]) => ({ cell, value })), changes: r.cells.map((c) => ({ new: c[3] })) }); // AH-255
   forgetUndo(r.sheet, r.code);
   saveDecisions(r.sheet, [[r.code, null], [r.before, r.was || null]]); // the Fixed goes; a Dismiss before it comes back
   for (const [, old, , nw] of r.cells) forget(null, old, nw); // Ask AI's memory of it too, as the card's Undo does

@@ -9,6 +9,7 @@ import { rowItem } from "../components/row-item.js";
 import { allClear, fairnessNote, fairnessTests, flaggedRows, kindLabel, kindsOf, legendOf, listed, listOrder, shownCount, summaryOf, undismissed, SHOWN_MAX, MORE } from "../features/scan.js";
 import { openFix } from "./fix.js";
 import { countUp, stagger, turnDone } from "../components/motion.js";
+import { drawReady } from "../features/ready.js";
 
 // Results show up: the summary, the color legend and the rows to check.
 export function renderResults(rows, s, fair) {
@@ -64,6 +65,7 @@ export function listRows(arrive = false, fresh = false) {
   $("list-title").textContent = done ? `Rows to check (${n(done)} of ${n(order.length)} done)` : "Rows to check";
   $("list-title").classList.toggle("tick", done > 0 && done === order.length); // every row done: a check mark, once
   finishLine();
+  drawReady(); // AH-255: the fixes ready (or made) at the top, in the frame the list is drawn
   // AH-228 P-21: one kind of check at a time, when the list holds 2+ kinds ("Totals 7", "Spelling 4"); All shows them all
   const kinds = kindsOf(order, lastRows);
   if (!kinds.some(([k]) => k === state.kind)) state.kind = null;

@@ -905,11 +905,14 @@ function woff2(file) {
   // numbers for stand-ins on this PC and that Check words sends its words as they are (127 bytes gzipped, held the same way)
   // AH-217 raised privacy.html's by 100: the twins' sentences that the workbook keeps the subject rules that held (their
   // kind and headers, never a cell) and every later scan checks them with no AI (106 bytes gzipped, held the same way)
+  // AH-255 raised privacy.html's by 100: the twins' sentences that Apply all writes a sheet named What Arcas changed into the
+  // person's own workbook, as plain values, and that Forget leaves it (65 bytes gzipped over, held word for word by
+  // test_privacy_promises.py)
   // AH-227 raised each cap by 1,350 to 1,650: the UX study's fixes, most of it shared by every page (styles.css about 700
   // bytes, home.js about 480, motion.js 160: the box's focus, its cell in view, the bar beside the sample, the pane's step
   // 3, the landing that skips the entrance, and the comments that say why), the rest each page's own words (the home
   // page's most: the how-to over the sheet, the phone's download, step 1's browser warning, the thank-you in the form)
-  const CAPS = { "index.html": 91550, "privacy.html": 87300, "support.html": 83900, "terms.html": 80850, "thanks.html": 79550, "checks.html": 80900, "cases.html": 80650, "code-signing.html": 80250 };
+  const CAPS = { "index.html": 91550, "privacy.html": 87400, "support.html": 83900, "terms.html": 80850, "thanks.html": 79550, "checks.html": 80900, "cases.html": 80650, "code-signing.html": 80250 };
   for (const p of PAGES) {
     const files = [p, ...new Set([...html[p].matchAll(/\s(?:src|href)="([a-z-]+\.(?:css|js))"/g)].map((m) => m[1]))];
     const sizes = files.map((f) => [f, zlib.gzipSync(fs.readFileSync(path.join(SITE, f)), { level: 9 }).length]);

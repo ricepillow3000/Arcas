@@ -95,6 +95,16 @@
       </section>
 
       <section id="results" hidden>
+        <!-- AH-255: the fixes Arcas is sure of, ready to apply in one press (features/ready.js) -->
+        <section id="ready-bar" aria-labelledby="ready-title" hidden>
+          <h2 id="ready-title"></h2>
+          <ul id="ready-list" class="fix-changes"></ul>
+          <p id="ready-note" class="hint" role="status" aria-live="polite"></p>
+          <div class="row-buttons">
+            <button id="ready-apply" class="primary">Apply all</button>
+            <button id="ready-undo" class="secondary" hidden>Undo all</button>
+          </div>
+        </section>
         <p id="summary" class="summary"></p>
         <p id="level-change" class="hint" role="status" hidden></p>
         <ul id="legend" class="legend"></ul>
@@ -211,6 +221,8 @@
         <summary>Auto-fix (optional)</summary>
         <label class="check"><input type="checkbox" id="auto-fix" /> Fix exact mistakes by itself</label>
         <p class="hint">Only capitals/spaces slips, like "east " where the column says "East", and only when one spelling is clearly the usual one. It never changes numbers and never guesses. After it fixes something, "Undo auto-fixes" puts it back.</p>
+        <label class="check"><input type="checkbox" id="auto-proven" /> Fix proven mistakes by itself</label>
+        <p class="hint">After each scan, Arcas applies the fixes it is sure of: an extra zero, a flipped sign, a short form the column spells out. It adds a sheet named What Arcas changed to this workbook and writes each change there. Undo all puts them back.</p>
       </details>
       <!-- AH-218: features/history.js lists the Undo records the workbook keeps -->
       <details id="history-box" class="more">
@@ -263,6 +275,7 @@
         <p class="hint">This workbook keeps:</p>
         <ul id="book-kept" class="hint">
           <li>the limits you changed and the strength slider</li>
+          <li>the Fix proven mistakes by itself switch, if you turned it on</li>
           <li>the last auto-fixes with their old values (for Undo auto-fixes)</li>
           <li>the old values and number formats of the cells you changed with Accept, and what Accept wrote (for Undo)</li>
           <li>a short code for each row you fixed or dismissed</li>
