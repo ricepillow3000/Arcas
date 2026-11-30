@@ -1,0 +1,149 @@
+"""AH-267: the engine runs in the pane's page (tools/web_engine.py builds it, frontend/engine/worker.js runs it). What it
+downloads is named by exact version and sha256 in tools/web_engine.lock.json, and a file with other bytes must stop the
+build. tools/web_parity.mjs proves the answers are the PC's; these hold the build."""
+import hashlib
+import io
+import json
+import re
+import subprocess
+import sys
+import tarfile
+import zipfile
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools"))
+import web_engine  # noqa: E402
+
+
+def norm(name):
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def constraint_pins():
+    return {norm(a): b.split()[0] for a, b in (line.strip().split("==", 1) for line in (ROOT / "constraints.txt").read_text().splitlines() if "==" in line)}
+
+
+def test_every_locked_file_is_named_by_exact_version_and_sha256_on_a_host_we_allow():
+    lock = web_engine.load_lock()
+    assert lock["packages"], "an empty lock builds an engine with nothing in it"
+    for p in lock["packages"]:
+        assert re.fullmatch(r"[0-9a-f]{64}", p["sha256"]) and p["version"][0].isdigit(), p["name"]
+        assert p["version"] in p["file"], f"{p['name']}: the file is not the locked version"
+        host = web_engine.urllib.parse.urlsplit(p["url"])
+        assert host.scheme == "https" and host.hostname in web_engine.HOSTS, p["url"]
+    assert re.fullmatch(r"[0-9a-f]{64}", lock["pyodide"]["tarball"]["sha256"])
+    assert set(lock["pyodide"]["files"]) == set(web_engine.RUNTIME)
+
+
+def test_a_version_that_differs_from_the_repos_pin_is_written_in_the_lock_and_is_true():
+    """Pyodide ships its own builds; the lock says which pin each one stands in for, and the parity check proves it does not matter."""
+    pins = constraint_pins()
+    for p in web_engine.load_lock()["packages"]:
+        assert p["pin"] == pins.get(norm(p["name"])), f"{p['name']}: the lock's pin {p['pin']} is not constraints.txt's"
+        if p["source"] == "pypi":
+            assert p["version"] == p["pin"], f"{p['name']}: a wheel we pick ourselves is the repo's pin"
+
+
+def test_the_web_engine_holds_every_package_the_app_imports_and_no_cryptography():
+    """cryptography is only for the PC's certificate: Pyodide's 47.0.0 carries advisories and the page never makes a cert."""
+    declared = {norm(re.split(r"[=<>\[]", d)[0]) for d in __import__("tomllib").loads((ROOT / "pyproject.toml").read_text())["project"]["dependencies"]}
+    locked = {p["name"] for p in web_engine.load_lock()["packages"]}
+    assert declared - {"cryptography"} <= locked, declared - {"cryptography"} - locked
+    assert "cryptography" not in locked and "cffi" not in locked
+
+
+def test_the_engine_starts_without_cryptography():
+    code = "import sys; sys.modules['cryptography'] = None; from anomaly_hunter.server import create_app; create_app()"
+    r = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True, env={**__import__("os").environ, "PYTHONPATH": str(ROOT / "backend")})  # noqa: S603
+    assert r.returncode == 0, r.stderr[-800:]
+
+
+def test_bytes_other_than_the_locked_ones_are_refused_and_the_right_ones_pass():
+    good = b"the file"
+    assert web_engine.checked("f", good, hashlib.sha256(good).hexdigest()) == good
+    with pytest.raises(web_engine.Bad, match="sha256 is .* the lock says"):
+        web_engine.checked("f", good + b"!", hashlib.sha256(good).hexdigest())
+
+
+def no_network(monkeypatch):
+    def refuse(*a, **k):
+        raise AssertionError("went to the network")
+    monkeypatch.setattr(web_engine.urllib.request, "urlopen", refuse)
+
+
+def test_a_cached_file_needs_no_network_but_a_changed_one_is_refused(tmp_path, monkeypatch):
+    no_network(monkeypatch)
+    data = b"cached"
+    want = hashlib.sha256(data).hexdigest()
+    (tmp_path / want).write_bytes(data)
+    assert web_engine.fetch("https://cdn.jsdelivr.net/x", want, tmp_path) == data
+    (tmp_path / want).write_bytes(b"swapped")
+    with pytest.raises(web_engine.Bad):
+        web_engine.fetch("https://cdn.jsdelivr.net/x", want, tmp_path)
+
+
+@pytest.mark.parametrize("url", ["http://cdn.jsdelivr.net/x", "https://evil.example/x", "file:///etc/passwd", "ftp://cdn.jsdelivr.net/x"])
+def test_only_https_on_the_three_hosts_is_fetched(url, tmp_path, monkeypatch):
+    no_network(monkeypatch)
+    with pytest.raises(web_engine.Bad, match="may only name https"):
+        web_engine.fetch(url, "0" * 64, tmp_path)
+
+
+def test_a_second_build_needs_no_network_and_the_folder_holds_what_the_lock_names(tmp_path, monkeypatch):
+    sha = lambda b: hashlib.sha256(b).hexdigest()  # noqa: E731
+    runtime = {n: n.encode() for n in web_engine.RUNTIME}
+    tar = io.BytesIO()
+    with tarfile.open(fileobj=tar, mode="w") as t:
+        for n, b in runtime.items():
+            info = tarfile.TarInfo(f"package/{n}")
+            info.size = len(b)
+            t.addfile(info, io.BytesIO(b))
+    wheel = b"a wheel"
+    lock = {"pyodide": {"version": "1", "tarball": {"url": "https://registry.npmjs.org/p.tgz", "sha256": sha(tar.getvalue())},
+                        "files": {n: sha(b) for n, b in runtime.items()}},
+            "packages": [{"name": "w", "version": "1", "file": "w-1.whl", "url": "https://cdn.jsdelivr.net/w", "sha256": sha(wheel),
+                          "source": "pyodide", "pin": None}]}
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    (cache / sha(tar.getvalue())).write_bytes(tar.getvalue())
+    (cache / sha(wheel)).write_bytes(wheel)
+    no_network(monkeypatch)
+    out = tmp_path / "out"
+    web_engine.build(out, lock, cache)
+    assert (out / "w-1.whl").read_bytes() == wheel and (out / "pyodide.mjs").read_bytes() == b"pyodide.mjs"
+    assert json.loads((out / "engine.json").read_text())["pyodide"] == ["w"]
+    (cache / sha(wheel)).write_bytes(b"swapped")  # the cache is not trusted either
+    with pytest.raises(web_engine.Bad):
+        web_engine.build(out, lock, cache)
+
+
+def test_engine_zip_is_the_same_bytes_each_time_and_holds_no_pycache():
+    cache = ROOT / "backend" / "anomaly_hunter" / "__pycache__"  # git-ignored; a compiled file must stay out of the zip
+    cache.mkdir(exist_ok=True)
+    stray = cache / "zz_web_engine_test.pyc"
+    stray.write_bytes(b"x")
+    try:
+        one, two = web_engine.zip_engine(), web_engine.zip_engine()
+    finally:
+        stray.unlink()
+    assert one == two
+    names = zipfile.ZipFile(io.BytesIO(one)).namelist()
+    assert "anomaly_hunter/server.py" in names and not [n for n in names if "__pycache__" in n]
+
+
+def test_the_audit_reads_every_locked_pin_strictly(monkeypatch):
+    """AH-267: cryptography 47.0.0 (Pyodide's build) carried 4 advisories while constraints.txt's 50.0.2 was clean."""
+    seen = {}
+
+    def fake(cmd, **kw):
+        seen["cmd"] = cmd
+        seen["lines"] = Path(cmd[cmd.index("-r") + 1]).read_text().split()
+        return subprocess.CompletedProcess(cmd, 7)
+
+    monkeypatch.setattr(web_engine.subprocess, "run", fake)
+    assert web_engine.audit() == 7, "pip-audit's own exit code is the layer's"
+    assert seen["lines"] == [f"{p['name']}=={p['version']}" for p in web_engine.load_lock()["packages"]]
+    assert {"--strict", "--no-deps", "--disable-pip"} <= set(seen["cmd"]), "a made-up pin must not pass as 'not found'"
