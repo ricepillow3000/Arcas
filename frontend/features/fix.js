@@ -202,7 +202,7 @@ const HINTS = [
     "respondent chose to skip, not a slip; leave it blank unless the answer is known"],
   // AH-62: a negative code the column writes for "no value" (a survey's -1, a turbine table's -9999), one note for them all
   [/ (-\d+) is written \d+ times: the column's code for no value$/, (m) => `${m[1]} is how this sheet writes "no value" in this ` +
-    `column, not a slip: these cells mean the value is not known; leave them, or turn them into blanks if your tool needs that`],
+    `column, not a slip: these cells mean the value is not known; leave them as they are, or turn them into blanks if you like`],
   [/ is blank in \d+ of \d+ rows where .+ would fill it, spread through the sheet$/, "blanks this many and this spread out are " +
     "usually values the source does not have, not slips; if the column must always be filled there, filter it for blanks and fill them in"],
   // AH-74: a value past its limit in a row whose own arithmetic holds - no single slip leaves a sum or a product right

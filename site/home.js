@@ -72,7 +72,7 @@
   // The sheet loads as a skeleton of itself (AH-89). It waits, bars where the values will be, until the sheet is 60%
   // on screen, or covers 60% of a screen it is taller than (a phone), or its row 11 is on the first screen (AH-171), and its entrance, if it is coming in, is a third of
   // the way; then one band of light crosses it in --skeleton-dur and the rows land one by one, --land-step apart. While
-  // a glide runs ("See a sample scan", motion.js) it waits for the glide to end: at 30% it played on the way down and
+  // a glide runs ("See what it finds", motion.js) it waits for the glide to end: at 30% it played on the way down and
   // had mostly finished by the time the visitor arrived (AH-99, John 2026-11-02). Never over values someone may already have seen
   // (scripts that came late, a visit back), never with reduced motion or without motion.js; a press anywhere on the
   // sheet ends it at once. Returns what lets it go.
