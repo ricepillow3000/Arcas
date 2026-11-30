@@ -186,7 +186,13 @@ def test_the_manifest_keeps_the_panes_page_running_for_the_life_of_the_workbook_
     assert re.findall(r"<Runtime\b[^>]*>", manifest) == ['<Runtime resid="Taskpane.Url" lifetime="long"/>']
     assert re.findall(r'<FunctionFile resid="([^"]+)"/>', manifest) == ["Taskpane.Url"]
     assert "<Requirements>" not in manifest and "SharedRuntime" not in re.sub(r"<!--.*?-->", "", manifest, flags=re.DOTALL)
-    assert re.findall(r"<Version>([\d.]+)</Version>", manifest) == ["1.0.10.0"]
+    assert re.findall(r"<Version>([\d.]+)</Version>", manifest) == ["1.0.11.0"]
+
+
+def test_the_ribbon_says_what_arcas_gives_you_and_never_calls_it_a_tool():
+    manifest = (Path(__file__).resolve().parents[2] / "frontend" / "manifest.xml").read_text(encoding="utf-8")
+    assert re.findall(r'<Description DefaultValue="([^"]+)"/>', manifest) == ["Finds mistakes in your sheet and suggests a fix for each. Never deletes data."]
+    assert 'id="Tip" DefaultValue="See what Arcas found in this sheet."' in manifest
 
 
 def test_health():

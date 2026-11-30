@@ -6,12 +6,12 @@
 <title>Arcas: consistent Excel data, with typos, formulas and numbers checked</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: https://*.goatcounter.com; font-src 'self'; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
-<meta name="description" content="Arcas helps keep an Excel sheet consistent: on your own PC it finds typos, broken formulas and numbers that don't add up, and suggests a fix.">
+<meta name="description" content="Arcas helps you get a consistent Excel sheet: on your own PC it finds typos, broken formulas and numbers that don't add up, and suggests a fix for each.">
 <link rel="canonical" href="https://ricepillow3000.github.io/Arcas-Excel-Tool/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Arcas">
 <meta property="og:title" content="Arcas: consistent Excel data, with typos, formulas and numbers checked">
-<meta property="og:description" content="Arcas helps keep an Excel sheet consistent: on your own PC it finds typos, broken formulas and numbers that don't add up, and suggests a fix.">
+<meta property="og:description" content="Arcas helps you get a consistent Excel sheet: on your own PC it finds typos, broken formulas and numbers that don't add up, and suggests a fix for each.">
 <meta property="og:url" content="https://ricepillow3000.github.io/Arcas-Excel-Tool/">
 <meta property="og:image" content="https://ricepillow3000.github.io/Arcas-Excel-Tool/assets/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -29,7 +29,7 @@
 <script src="boot.js"></script>
 <!-- structured data for search (AH-133): data blocks the browser never runs, so the CSP's script-src needs no change;
      tools/test_site.mjs checks each says what the page says, the questions word for word -->
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Arcas", "operatingSystem": "Windows", "applicationCategory": "BusinessApplication", "description": "Arcas helps keep an Excel sheet consistent: on your own PC it finds typos, broken formulas and numbers that don't add up, and suggests a fix.", "url": "https://ricepillow3000.github.io/Arcas-Excel-Tool/", "downloadUrl": "https://github.com/ricepillow3000/Arcas-Excel-Tool/releases/latest/download/Arcas.exe", "license": "https://github.com/ricepillow3000/Arcas-Excel-Tool/blob/main/LICENSE", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "author": {"@id": "https://ricepillow3000.github.io/Arcas-Excel-Tool/#maker"}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Arcas", "operatingSystem": "Windows", "applicationCategory": "BusinessApplication", "description": "Arcas helps you get a consistent Excel sheet: on your own PC it finds typos, broken formulas and numbers that don't add up, and suggests a fix for each.", "url": "https://ricepillow3000.github.io/Arcas-Excel-Tool/", "downloadUrl": "https://github.com/ricepillow3000/Arcas-Excel-Tool/releases/latest/download/Arcas.exe", "license": "https://github.com/ricepillow3000/Arcas-Excel-Tool/blob/main/LICENSE", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "author": {"@id": "https://ricepillow3000.github.io/Arcas-Excel-Tool/#maker"}}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "Person", "@id": "https://ricepillow3000.github.io/Arcas-Excel-Tool/#maker", "name": "John Nguyen", "image": "https://ricepillow3000.github.io/Arcas-Excel-Tool/assets/john-480.webp", "email": "mailto:john4000.nguyen@gmail.com", "sameAs": ["https://www.linkedin.com/in/johnnguyen3000/", "https://app.joinhandshake.com/profiles/74fwhv", "https://github.com/ricepillow3000"]}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Is Arcas free?", "acceptedAnswer": {"@type": "Answer", "text": "Yes, for any number of people, at home or at work. There are no seats, no licence server and no account, and the code is open source under the MIT License."}}, {"@type": "Question", "name": "Does my data leave my PC?", "acceptedAnswer": {"@type": "Answer", "text": "No, not when it checks your sheet. Arcas does all its checking on your own computer and sends nothing. Part of your sheet leaves your computer only when you click Ask AI, Check words with AI or Check subject rules with AI. Then it goes to Google, through John's own server first unless you saved your own Google key. The privacy page lists exactly what goes."}}, {"@type": "Question", "name": "What does it need?", "acceptedAnswer": {"@type": "Answer", "text": "A Windows 10 or 11 PC, 64-bit, with desktop Excel for Microsoft 365, and a Windows account that is an administrator on that PC. It does not run on a Mac or in Excel on the web, and Excel 2021 and 2024 are not tested yet. To check, open Excel and click File > Account. If it says Microsoft 365 under Product information, you have the right Excel. Click About Excel: the first line ends with 64-bit or 32-bit."}}, {"@type": "Question", "name": "Does it change my cells without asking?", "acceptedAnswer": {"@type": "Answer", "text": "No. A suggested fix changes nothing until you click Accept, and Dismiss skips it. Auto-fix, which stays off until you turn it on, fixes by itself only slips of capitals and spaces, such as \"east \" where the column says \"East\", never a number, and Undo auto-fixes puts them back."}}, {"@type": "Question", "name": "How do I reach John?", "acceptedAnswer": {"@type": "Answer", "text": "Write to him with the form on this page, which opens your message on GitHub, email him at john4000.nguyen@gmail.com, or call him at (770) 265-9930. John usually replies within 2 business days."}}]}</script>
 </head>
@@ -48,8 +48,8 @@
     <div class="wrap cols">
       <h1 class="hero-head" id="hero-title" data-enter="left">Every cell, <em>consistent</em></h1>
       <div class="hero-copy" data-enter="left">
-        <p>Arcas checks your small business's Excel price lists, orders and budgets, finds typos, broken formulas and numbers that don't add up, and suggests a fix.</p>
-        <div class="hero-cta"><a class="btn btn-primary" href="#download">Download for Windows</a><a class="btn btn-ghost" href="#preview" data-glide="frame">See a sample scan</a><a class="btn btn-plain" href="#contact" data-glide="top">Contact John</a></div>
+        <p>Your small business's price lists, orders and budgets, checked: a list of typos, broken formulas and numbers that don't add up, each with a suggested fix.</p>
+        <div class="hero-cta"><a class="btn btn-primary" href="#download">Download for Windows</a><a class="btn btn-ghost" href="#preview" data-glide="frame">See what it finds</a><a class="btn btn-plain" href="#contact" data-glide="top">Contact John</a></div>
         <p class="phone-only">Arcas runs on a Windows computer. Open this page on that computer to download it, or <a href="mailto:?subject=Arcas%20for%20Excel&amp;body=https%3A%2F%2Fricepillow3000.github.io%2FArcas-Excel-Tool%2F%23download">email yourself the link</a>.</p>
         <span class="note">Free. It opens inside desktop Excel on Windows.</span>
       </div>
@@ -257,7 +257,7 @@ Units jumped sharply near <span class="iso-date">2026-01-26</span>"</p>
        with the sample's rows is checks.html. A "Row N" here glides to the sample's own row (test_site_sample.py) -->
   <section class="section band-dark" id="checks" data-band aria-labelledby="checks-title">
     <div class="wrap cols" data-reveal-group>
-      <h2 class="sec-title reveal-item lift" data-depth="0.03" id="checks-title">What it checks</h2>
+      <h2 class="sec-title reveal-item lift" data-depth="0.03" id="checks-title">What it finds</h2>
       <ul class="check-list" data-reveal-group="rows">
         <li class="reveal-item"><span class="rule" aria-hidden="true"></span><h3>Spelling</h3><p>The same word typed two ways, such as "east " and "East". In the sample: <a class="to-row" href="#r31" data-glide="frame">Row 31</a></p></li>
         <li class="reveal-item"><span class="rule" aria-hidden="true"></span><h3>Formulas</h3><p>A cell that breaks its column's formula, or a number typed over one.</p></li>
@@ -317,7 +317,7 @@ Units jumped sharply near <span class="iso-date">2026-01-26</span>"</p>
 
   <section class="section band-panel" id="download" aria-labelledby="download-title">
     <div class="wrap cols" data-reveal-group>
-      <h2 class="sec-title reveal-item" data-depth="0.03" id="download-title">Install on your Windows PC</h2>
+      <h2 class="sec-title reveal-item" data-depth="0.03" id="download-title">Get Arcas on your Windows PC</h2>
       <p class="sec-lede calm reveal-item">On a work computer, ask your IT team first. Arcas installs only on a Windows account that is an administrator on that PC.</p>
       <div class="stage reveal-item">
         <!-- the mark: John's A of tiles in its gold ring (docs/design/logo/coin-157.svg, AH-203), one unit a pixel at its 157 px height so every row's flat edge lands on a whole pixel; nothing here carries a transform at rest -->
