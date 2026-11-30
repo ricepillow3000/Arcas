@@ -338,3 +338,12 @@ def test_the_running_app_file_is_deleted_only_after_the_user_closes_the_uninstal
     monkeypatch.setattr(app, "say", lambda *a, **k: events.append("message closed"))
     assert app.uninstall() == 0
     assert events == ["message closed", "delete timer"], events
+
+
+def test_both_privacy_pages_link_the_repo_by_its_new_name_arcas():
+    repo = "https://github.com/ricepillow3000/Arcas"
+    for page in ("site/privacy.html", "frontend/privacy.html"):
+        html = (ROOT / page).read_text(encoding="utf-8")
+        assert f'<a href="{repo}" target="_blank" rel="noopener">github.com/ricepillow3000/Arcas</a>' in html, page
+        assert f'href="{repo}/blob/main/LICENSE"' in html, page
+    assert f"{repo}/issues " in (ROOT / "PRIVACY.md").read_text(encoding="utf-8")
