@@ -16,6 +16,8 @@ engine() { (cd "$R" && exec env "$@" "$PY" "$D/engine.py" "$D/cert" &> "$D/engin
 rm -rf "$D/ai.log" "$D/cert/ai-cache" "$D/cert/latest-scan.csv" "$D/cert/latest-flags.csv"; (exec "$PY" "$D/stub_ai.py" "$D/ai.log" &> "$D/stub.out") & STUB=$!
 fail=0
 engine GEMINI_API_KEY=
+# a print is not a check (AH-260: flow2 crept to 146 of its 150 s and nobody read the line): the full run fails a mode with
+# under ROOM s left. A narrowed MODES run, how tools/mutate.py judges a mutant, keeps only the limit: the clock never kills one
 LIMIT=150 ROOM=30
 mode() { local t=$SECONDS s; (cd "$D" && timeout $LIMIT node run.mjs $1) || fail=1; s=$((SECONDS - t)); echo "== $1 took $s s of $LIMIT"
   [ -n "$MODES" ] || [ $s -le $((LIMIT - ROOM)) ] || { echo "== $1 took $s s of $LIMIT: over $((LIMIT - ROOM)), no room left. Split the mode in e2e/run.mjs (as AH-209 and AH-260 did); never raise the limit."; fail=1; }; }

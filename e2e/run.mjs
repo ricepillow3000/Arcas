@@ -1,5 +1,5 @@
 // Browser test of the REAL pane against the REAL engine, with fake-office.js standing in for Excel.
-// Run via e2e/all.sh (needs node + playwright with chromium, and the repo's .venv). Modes: flow flow2 apply ask ai live nokey.
+// Run via e2e/all.sh (needs node + playwright with chromium, and the repo's .venv). Modes: flow flow2 flow3 apply ask ai live nokey.
 import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import fs from "node:fs";
@@ -1661,6 +1661,8 @@ if (mode === "nokey") { // engine started with no key: John's free AI through th
   await page.fill("#ai-key", "");
 }
 
+// AH-260: flow2 ran 144 s of its 150 again; this half opens pages of its own and never reads the shared one, so it is a
+// mode of its own, flow3
 if (mode === "flow3") {
   // AH-94: under reduced motion the same states come without movement: no entrance, the skeleton without its light, a
   // hovered row filled but not lifted, the card shown without a turn, the list back without a fade
