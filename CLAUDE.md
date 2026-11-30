@@ -5,10 +5,12 @@ flags wrong cells and suggests fixes. Optional AI help goes to Google directly o
 
 ## The goal: results, not a tool (John, 2026-11-30)
 Nobody wants a tool; they want their sheet right. When a person opens a workbook, the mistakes Arcas can prove are
-already fixed, a "What Arcas changed" sheet says what changed, why, and how to undo it, and they are asked only about
-what Arcas cannot prove, one tap each. Judge every change by one question: does the person do less work to end up with
-a correct sheet? Never at the price of a wrong fix: a fix applied without asking is one measured 0 wrong on the benches
-and on real tables (AH-254); everything else is a question, never a silent change.
+ready, a "What Arcas changed" sheet says what changed, why, and how to undo it, and they are asked only about what
+Arcas cannot prove, one tap each. Arcas does the work; the person stays in control: proven fixes wait behind one "Apply
+all" tap until the person turns on doing it by itself, every change is shown and can be undone, and their answers are
+remembered. Judge every change by one question: does the person do less work to end up with a correct sheet? Never at
+the price of a wrong fix: a fix applied without asking is one measured 0 wrong on the benches and on real tables
+(AH-254); everything else is a question, never a silent change.
 
 ## Four rules for every change (John, 2026-11-06)
 1. Think before coding: write down your assumptions. If something is unclear, stop and ask.
