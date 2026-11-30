@@ -30,7 +30,7 @@ PHRASES = (
     "absolutely right", "i hope this helps", "in conclusion", "it is important to note", "here's the thing",
     "let that sink in", "as an ai language model", "experts say", "serves as", "certainly, here",
     "would you like me to", "despite these changes", "a rich", "elevate", "unlock", "effortless", "revolutionary",
-    "just", "simply",
+    "just", "simply", "tool", "tools",
 )
 BANNED = re.compile(r"(?<![\w-])(" + "|".join(re.escape(p) for p in PHRASES) + r")(?![\w-])", re.I)
 # "just" is filler in everything the pane and the site say today; a real use ("a just cause") would be listed here
@@ -510,3 +510,9 @@ def test_the_website_and_the_privacy_and_support_pages_never_use_the_engine_room
     pages = [*ROOT.glob("site/*.html"), ROOT / "frontend/privacy.html", ROOT / "frontend/support.html", ROOT / "PRIVACY.md"]
     found = [f"{p.relative_to(ROOT).as_posix()}: {w}" for p in sorted(pages) for w in jargon(p.read_text(encoding="utf-8"))]
     assert found == [], "\n".join(found)
+
+
+def test_the_readme_opens_with_what_you_get_not_what_arcas_is():
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert "Hi there! Arcas finds the mistakes hiding in your Excel spreadsheets, like extra zeros, typos and totals that don't add up, and gives you a suggested fix for each one." in readme
+    assert "## What you get" in readme and "## What it does" not in readme and "free add-in" not in readme

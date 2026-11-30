@@ -236,7 +236,7 @@ The rest of the promises, all in `tools/test_site.mjs --browser`:
 - Skeleton: below the fold the sheet waits with bars inside their cells and no light moving; framed on screen it plays
   one sweep, and the attribute is gone 1.3 to 2.4 s later with every value coloured again; CLS 0; a press ends it at
   once; none under reduced motion or on a visit back. Scrolled by hand to 30% in view it still waits, at 70% it plays;
-  after "See a sample scan" it is still waiting when the glide arrives and is gone 1.2 to 2.6 s after.
+  after "See what it finds" it is still waiting when the glide arrives and is gone 1.2 to 2.6 s after.
 - Download: with GitHub's answer 1.2 s away, the list shows its bars (the exact fallback markup still inside `#sha`
   and `#rel`) until the answer, good or a 403; an instant answer still shows them for 650 to 1200 ms; none on a visit
   back.
