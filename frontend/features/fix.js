@@ -28,6 +28,12 @@ export function typoKind(v, fix) {
   return `${k > 0 ? "extra" : "missing"} zeros, ${k > 0 ? "x" : "÷"}${10 ** Math.abs(k)}`;
 }
 
+export function numberOf(raw) {
+  const t = String(raw).trim(), n = Number(t.replace(/[()%$€£,\s]/g, "")) * (/^\(.*\)$/.test(t) ? -1 : 1);
+  return t.endsWith("%") ? +(n / 100).toPrecision(15) : n;
+}
+const TYPED_AS_TEXT = /" is (?:typed as text, so Excel's SUM and AVERAGE skip it|a number typed as text, a space beside it)/;
+
 // Pure: the reason's "Total 170.43 does not add up: Units × UnitCost = -14.95" parts -> [{text, total, rule, cols}]
 const addUps = (reason) => String(reason || "").replace(/^Flagged by \d+ of \d+: /, "").split("; ")
   .map((s) => /^(.+) (\S+) does not add up: ((.+?) [×+] (.+)) = \S+$/.exec(s)).filter(Boolean)
@@ -55,6 +61,8 @@ export function recommendFix(columns, rows, i, limits, reason, startRow, startCo
       return void changes.push({ cell, new: r1c1ToA1(formula[c], row, startCol + j), r1c1: formula[c] });
     }
     const lim = limits && limits[c], lo = lim && lim[2], hi = lim && lim[3];
+    const text = typeof v === "string" && Number.isFinite(numberOf(v)) && v.trim() !== ""
+      && issuesOf(reason).some(({ text: t }) => t.startsWith(`${c} "`) && TYPED_AS_TEXT.test(t));
     const past = (a, b) => typeof v === "number" && ((a != null && v < a) || (b != null && v > b));
     // AH-160: never a spelling Excel would read as a formula (a full-width ＝ is =): the engine once offered one
     const variant = likely && typeof likely[c] === "string" && typeof v === "string" && !typedAsFormula(likely[c]); // "sales" where the column says "Sales"
@@ -71,9 +79,15 @@ export function recommendFix(columns, rows, i, limits, reason, startRow, startCo
     // is the engine's typo, kept over the arithmetic where the rule holds with it within its rounding: "the row's own
     // numbers say 3314.28" was untrue beside Clicks × CPC = 3314.7 (AH-128)
     const sum = typeof v === "number" && likely && likely[c] != null && likely[c] !== -v ? sums.find((s) => s.cols.includes(c)) : null;
-    if (!(variant || miss || weak || blank || outside || sum)) return;
+    if (!(variant || miss || weak || blank || outside || sum || text)) return;
     seen.add(c);
     if (calc && String(calc[j]).startsWith("=")) return void calcCells.push(cell); // never type over a formula
+    if (text) {
+      changes.push({ cell, new: String(numberOf(v)), format: "General" });
+      words++;
+      return void typos.push(`${c} "${v.trim()}" is text, so Excel's SUM and AVERAGE skip it. Accept types the number ${numberOf(v)} ` +
+        "and sets the cell's format to General, since a number typed into a Text cell stays text");
+    }
     if (variant) {
       changes.push({ cell, new: likely[c] });
       words++;
@@ -377,7 +391,7 @@ export async function applyFix(f, changes, sheet) { // the fix, its changes and 
       return status(`Nothing written: row ${startRow + moved + 2} changed since the scan (edited, sorted or rows added). Click Find problems, then try again.`);
     const cells = changes.map((c) => c.cell);
     const olds = await readCells(sheet, cells), formats = await readCells(sheet, cells, "numberFormat");
-    await writeCells(sheet, changes.map((c) => ({ cell: c.cell, value: c.new, r1c1: c.r1c1 })));
+    await writeCells(sheet, changes.map((c) => ({ cell: c.cell, value: c.new, r1c1: c.r1c1, format: c.format })));
     const after = await readCells(sheet, cells); // exactly what Excel made of it ("12%" -> 0.12): Undo checks against this
     // the row as the next scan will read it: its code is what "fixed" is kept under in the workbook
     const [fixed] = await readRows(sheet, [{ row: startRow + 1 + f.i, col: startCol, width: columns.length }]);

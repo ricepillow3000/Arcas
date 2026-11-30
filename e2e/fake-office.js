@@ -28,7 +28,7 @@
       const set = (vals, asFormula) => { tell(); vals.forEach((row, i) => row.forEach((v, j) => {
         const k = cell(r0 + i, c0 + j);
         if (asFormula && typeof v === "string" && v.startsWith("=")) { k.f = v; k.v = v; }
-        else { k.f = null; k.v = typeof v === "string" && v.trim() !== "" && !isNaN(Number(v)) ? Number(v) : v; }
+        else { k.f = null; k.v = typeof v === "string" && k.nf !== "@" && v.trim() !== "" && !isNaN(Number(v)) ? Number(v) : v; }
         log.push(["write", name, L(c0 + j) + (r0 + i + 1), v]);
         ws.changed.forEach((h) => h({}));
       })); };
@@ -140,7 +140,8 @@
   window.__merge = (name, areas) => { sheets[name].merged = areas; }; // AH-212: kept in this page only
   window.__validate = (name, range, list) => { (sheets[name].validation ||= []).push({ range, list }); }; // AH-213: this page only
   window.__formula = (name, a, f) => { const [r, c] = parse(a); sheets[name].cell(r, c).f = f; }; // value stays as loaded
-  window.__cell = (name, a) => { const [r, c] = parse(a); const k = sheets[name].cells[r + "," + c] || {}; return { v: k.v, f: k.f, fill: k.fill }; };
+  window.__cell = (name, a) => { const [r, c] = parse(a); const k = sheets[name].cells[r + "," + c] || {}; return { v: k.v, f: k.f, fill: k.fill, nf: k.nf }; };
+  window.__format = (name, a, nf) => { const [r, c] = parse(a); sheets[name].cell(r, c).nf = nf; };
   window.__userSelect = (name, address) => { sheets[name].selected.forEach((h) => h({ address })); bookSelected.forEach((h) => h({ address, worksheetId: name })); };
   window.__activate = (n) => { active = n; setTimeout(() => bookActivated.forEach((h) => h({ worksheetId: n, type: "WorksheetActivated" }))); };
   window.__log = log; window.__settings = settings; window.__handlers = (n) => sheets[n].selected.length;

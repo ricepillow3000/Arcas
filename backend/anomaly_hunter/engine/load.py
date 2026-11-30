@@ -358,4 +358,10 @@ def load_from_records(columns, rows):
     # dedupe headers pandas-style (Name, Name.1), skipping names already taken: dup label breaks df[c]
     cols = unique(map(str, columns), lambda c, k: f"{c}.{k}", 1)
     df = pd.DataFrame([["" if v is None else str(v) for v in r] for r in rows], columns=cols)
-    return df, *_coerce(df, cols)
+    types, errors = _coerce(df, cols)
+    texted = {}
+    for j, c in enumerate(cols):
+        if types[c] == "number":
+            texted[c] = {i: r[j] for i, r in enumerate(rows) if isinstance(r[j], str) and df[c].iat[i] == df[c].iat[i] and r[j].strip() != "-"}
+    df.attrs["texted"] = _Shared(texted)
+    return df, types, errors
