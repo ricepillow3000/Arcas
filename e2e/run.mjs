@@ -1661,7 +1661,7 @@ if (mode === "nokey") { // engine started with no key: John's free AI through th
   await page.fill("#ai-key", "");
 }
 
-if (mode === "flow2") {
+if (mode === "flow3") {
   // AH-94: under reduced motion the same states come without movement: no entrance, the skeleton without its light, a
   // hovered row filled but not lifted, the card shown without a turn, the list back without a fade
   {

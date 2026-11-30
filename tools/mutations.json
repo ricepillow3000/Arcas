@@ -3728,7 +3728,7 @@
   "tests": [
    "e2e"
   ],
-  "modes": "flow2"
+  "modes": "flow3"
  },
  {
   "id": "list-cap-tighten",
@@ -3740,7 +3740,7 @@
   "tests": [
    "e2e"
   ],
-  "modes": "flow2"
+  "modes": "flow3"
  },
  {
   "id": "live-strength-loosen",
@@ -5082,7 +5082,7 @@
   "tests": [
    "e2e"
   ],
-  "modes": "flow2"
+  "modes": "flow3"
  },
  {
   "id": "layout-sent-tighten",
@@ -5094,7 +5094,7 @@
   "tests": [
    "e2e"
   ],
-  "modes": "flow2"
+  "modes": "flow3"
  },
  {
   "id": "subtotal-full-loosen",
@@ -5293,7 +5293,7 @@
   "tests": [
    "e2e"
   ],
-  "modes": "flow2"
+  "modes": "flow3"
  },
  {
   "id": "subtotal-sent-loosen",
@@ -5928,7 +5928,7 @@
   "tests": [
    "e2e"
   ],
-  "modes": "flow2"
+  "modes": "flow3"
  },
  {
   "id": "history-edited-tighten",
@@ -5940,7 +5940,7 @@
   "tests": [
    "e2e"
   ],
-  "modes": "flow2"
+  "modes": "flow3"
  },
  {
   "id": "write-hold-loosen",
@@ -5952,7 +5952,7 @@
   "tests": [
    "e2e"
   ],
-  "modes": "flow2"
+  "modes": "flow3"
  },
  {
   "id": "write-hold-tighten",
@@ -5964,7 +5964,7 @@
   "tests": [
    "e2e"
   ],
-  "modes": "flow2"
+  "modes": "flow3"
  },
  {
   "id": "live-hold-rule-loosen",
@@ -6174,7 +6174,7 @@
   "tests": [
    "e2e"
   ],
-  "modes": "flow2"
+  "modes": "flow3"
  },
  {
   "id": "past-kind-kept-tighten",
@@ -6186,7 +6186,7 @@
   "tests": [
    "e2e"
   ],
-  "modes": "flow2"
+  "modes": "flow3"
  },
  {
   "id": "past-undo-loosen",
@@ -6198,7 +6198,7 @@
   "tests": [
    "e2e"
   ],
-  "modes": "flow2"
+  "modes": "flow3"
  },
  {
   "id": "past-fits-loosen",
@@ -6232,7 +6232,7 @@
   "tests": [
    "e2e"
   ],
-  "modes": "flow2"
+  "modes": "flow3"
  },
  {
   "id": "live-reopen-shared-loosen",
@@ -6999,7 +6999,7 @@
   "tests": [
    "e2e"
   ],
-  "modes": "flow2"
+  "modes": "flow3"
  },
  {
   "id": "choices-pane-count-loosen",
@@ -7011,7 +7011,7 @@
   "tests": [
    "e2e"
   ],
-  "modes": "flow2"
+  "modes": "flow3"
  },
  {
   "id": "choices-pane-stack-loosen",
@@ -7023,7 +7023,7 @@
   "tests": [
    "e2e"
   ],
-  "modes": "flow2"
+  "modes": "flow3"
  },
  {
   "id": "choices-pane-dismiss-tighten",
@@ -7035,7 +7035,7 @@
   "tests": [
    "e2e"
   ],
-  "modes": "flow2"
+  "modes": "flow3"
  },
  {
   "id": "fix-body-foot-loosen",
@@ -7047,7 +7047,7 @@
   "tests": [
    "e2e"
   ],
-  "modes": "flow2"
+  "modes": "flow3"
  },
  {
   "id": "mute-quiet-loosen",
@@ -7071,7 +7071,7 @@
   "tests": [
    "e2e"
   ],
-  "modes": "flow2"
+  "modes": "flow3"
  },
  {
   "id": "status-hold-tighten",
@@ -7083,7 +7083,7 @@
   "tests": [
    "e2e"
   ],
-  "modes": "flow2"
+  "modes": "flow3"
  },
  {
   "id": "choices-pane-label-tighten",
@@ -7095,7 +7095,7 @@
   "tests": [
    "e2e"
   ],
-  "modes": "flow2"
+  "modes": "flow3"
  },
  {
   "id": "choices-pane-fold-tighten",
@@ -7107,7 +7107,7 @@
   "tests": [
    "e2e"
   ],
-  "modes": "flow2"
+  "modes": "flow3"
  },
  {
   "id": "summary-dismissed-loosen",
