@@ -329,8 +329,10 @@ export function withPast(rec, columns, row, kinds, calc, rowNum, startCol) {
 // verdict): a misspelling or short form of the fix's own value, a "(maybe 2)". {column: guess}, as a scan row's `maybe`
 export const guessesOf = (reason, changes, columns, startCol) => Object.fromEntries(changes.flatMap((c) => {
   const col = columns[cellAt(c.cell).col - startCol];
-  if (col && reason.includes(`(maybe ${c.new})`)) return [[col, Number(c.new)]];
-  return col && reason.includes(`${col} "`) && reason.includes(` of "${c.new}"`) ? [[col, c.new]] : [];
+  const said = col ? issuesOf(reason).map((p) => p.text) : [];
+  if (said.some((t) => t.startsWith(`${col} weird limit is`) && t.includes(`(maybe ${c.new})`))) return [[col, Number(c.new)]];
+  const own = (t) => t.startsWith(`${col} "`) && (t.endsWith(` of "${c.new}"`) || (t.includes('" is lowercase where') && t.slice(col.length + 2, t.indexOf('" is lowercase')) === String(c.new).toLowerCase()));
+  return said.some(own) ? [[col, c.new]] : [];
 }));
 
 export const typed = (v) => (typeof v === "string" && v.trim() !== "" && Number.isFinite(+v) ? +v : v); // "90" lands in Excel as 90

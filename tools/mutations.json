@@ -7890,23 +7890,78 @@
   "modes": "ask"
  },
  {
-  "id": "ask-guesses-other-loosen",
-  "guard": "An Undo kept in the workbook puts back the guess the engine's sentence names, so the row asks its Change question again (AH-256)",
-  "file": "frontend/features/fix.js",
-  "old": " && reason.includes(` of \"${c.new}\"`) ? [[col, c.new]]",
-  "new": " ? [[col, c.new]]",
-  "kind": "loosen",
-  "tests": [
-   "node frontend/selfcheck.js"
-  ]
- },
- {
   "id": "ask-guesses-maybe-tighten",
   "guard": "An Undo kept in the workbook puts back the guess the engine's sentence names, so the row asks its Change question again (AH-256)",
   "file": "frontend/features/fix.js",
   "old": "return [[col, Number(c.new)]]",
   "new": "return [[col, c.new]]",
   "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ask-guesses-other-loosen",
+  "guard": "An Undo kept in the workbook puts back the guess the engine's sentence names, read only from its own column's sentence, so the row asks its Change question again (AH-256)",
+  "file": "frontend/features/fix.js",
+  "old": "(t.endsWith(` of \"${c.new}\"`) ||",
+  "new": "(true ||",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ask-guesses-lower-loosen",
+  "guard": "An Undo kept in the workbook puts back the guess the engine's sentence names, read only from its own column's sentence, so the row asks its Change question again (AH-256)",
+  "file": "frontend/features/fix.js",
+  "old": "=== String(c.new).toLowerCase()",
+  "new": "!== undefined",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ask-guesses-lower-tighten",
+  "guard": "An Undo kept in the workbook puts back the guess the engine's sentence names, read only from its own column's sentence, so the row asks its Change question again (AH-256)",
+  "file": "frontend/features/fix.js",
+  "old": "t.includes('\" is lowercase where') &&",
+  "new": "false &&",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ask-guesses-col-loosen",
+  "guard": "An Undo kept in the workbook puts back the guess the engine's sentence names, read only from its own column's sentence, so the row asks its Change question again (AH-256)",
+  "file": "frontend/features/fix.js",
+  "old": "const own = (t) => t.startsWith(`${col} \"`) &&",
+  "new": "const own = (t) => t.includes(` \"`) &&",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ask-guesses-col-tighten",
+  "guard": "An Undo kept in the workbook puts back the guess the engine's sentence names, read only from its own column's sentence, so the row asks its Change question again (AH-256)",
+  "file": "frontend/features/fix.js",
+  "old": "const own = (t) => t.startsWith(`${col} \"`) &&",
+  "new": "const own = (t) => t.startsWith(`${col} \".`) &&",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ask-guesses-maybe-col-loosen",
+  "guard": "An Undo kept in the workbook puts back the guess the engine's sentence names, read only from its own column's sentence, so the row asks its Change question again (AH-256)",
+  "file": "frontend/features/fix.js",
+  "old": "t.startsWith(`${col} weird limit is`) && ",
+  "new": "",
+  "kind": "loosen",
   "tests": [
    "node frontend/selfcheck.js"
   ]

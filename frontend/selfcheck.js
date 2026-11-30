@@ -525,6 +525,11 @@ assert.deepEqual(guessesOf('Region "Wset" looks like a misspelling of "West"', [
 assert.deepStrictEqual(guessesOf("Floors weird limit is 5; this is 20 (maybe 2)", [{ cell: "B2", new: "2" }], ["Id", "Floors"], 0), { Floors: 2 });
 assert.deepEqual(guessesOf("Units weird limit is 101; this is 420 (likely 42)", [{ cell: "B2", new: "42" }], ["Id", "Units"], 0), {}, "a slip is not a guess");
 assert.deepEqual(guessesOf('Region "Wset" looks like a misspelling of "West"', [{ cell: "B2", new: "East" }], ["Id", "Region"], 0), {}, "another value is not the sentence's");
+assert.deepEqual(guessesOf('Item "east" is lowercase where the column\'s other labels are capitalised', [{ cell: "A2", new: "East" }], ["Item"], 0), { Item: "East" }, "a lowercase guess comes back too");
+assert.deepEqual(guessesOf('Item "east" is lowercase where the column\'s other labels are capitalised', [{ cell: "A2", new: "West" }], ["Item"], 0), {}, "another value is not the lowercase one's");
+assert.deepEqual(guessesOf('Ship Region "Esat" looks like a misspelling of "East"', [{ cell: "A2", new: "East" }], ["Region", "Ship Region"], 0), {}, "a guess is read only from its own column's sentence");
+assert.deepEqual(guessesOf('Ship Region "Esat" looks like a misspelling of "East"', [{ cell: "B2", new: "East" }], ["Region", "Ship Region"], 0), { "Ship Region": "East" });
+assert.deepEqual(guessesOf("Q3 weird limit is 0.2; this is 0.04 (maybe 0.4)", [{ cell: "A2", new: "0.4" }], ["Q2", "Q3"], 0), {}, "a maybe is read only from its own column's sentence");
 // AH-256: the rows left over after the proven fixes become one-tap questions in the list: a guessed fix asks "Change old to new
 // in its column?" (Yes writes it, No dismisses it); a row that is only unusual asks "Looks right?". Every other row stays a card
 {
