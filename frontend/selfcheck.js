@@ -10,6 +10,7 @@ import { read as readLimit } from "./pages/limits.js";
 import { strengthHint, asStrength, levelAt, levelWord, KEY_WAIT } from "./pages/strength.js";
 import { exactFixes, safeUndo } from "./features/autofix.js";
 import { formatsOf } from "./services/excel.js";
+import { questionOf, ASK_RIGHT } from "./features/ask.js";
 import { readyFixes, readySaid, madeSaid, receiptRows, receiptRowOf, provenOn, setProven, RECEIPT, RECEIPT_HEAD } from "./features/ready.js";
 import { readdirSync, readFileSync } from "node:fs";
 import { inflateSync } from "node:zlib";
@@ -517,6 +518,38 @@ assert.ok(mr.guess && mr.explanation.includes("misspelling"));
   assert.equal(receiptRowOf(sheet, "Other", "B3", 420, 42), -1);
   assert.equal(receiptRowOf([...sheet, [...got[0]]], "Sales", "B3", 420, 42), 3, "the newest copy is the one marked");
   assert.equal(receiptRowOf([RECEIPT_HEAD, [...got[0].slice(0, 5), "Undone. x"]], "Sales", "B3", 420, 42), -1, "an Undone row is not marked twice");
+}
+
+// AH-256: the rows left over after the proven fixes become one-tap questions in the list: a guessed fix asks "Change old to new
+// in its column?" (Yes writes it, No dismisses it); a row that is only unusual asks "Looks right?". Every other row stays a card
+{
+  const sc = (cols, data, calc) => ({ columns: cols, rows: data, startRow: 0, startCol: 0, calc, names: undefined });
+  const ask = (s, rows, i = 0, decided = {}, undos = {}, lim = null) => questionOf(s, rows, i, decided, undos, lim);
+  const mis = { severity: "Low", reason: 'Item "Pencl" looks like a misspelling of "Pencil"', maybe: { Item: "Pencil" } };
+  const q = ask(sc(["Item"], [["Pencl"]]), [mis]);
+  assert.deepEqual([q.kind, q.ask, q.i, q.changes], ["change", 'Change "Pencl" to "Pencil" in Item?', 0, [{ cell: "A2", new: "Pencil" }]], "a misspelling asks");
+  assert.deepEqual(q.lines, [{ cell: "A2", old: "Pencl", new: "Pencil", kind: "guess", why: 'Item said "Pencl", probably "Pencil". You said yes.' }], "its receipt line");
+  const weak = ask(sc(["Who", "Floors"], [["a", 20]]), [{ severity: "Low", reason: "Floors weird limit is 5; this is 20 (maybe 2)", maybe: { Floors: 2 } }], 0, {}, {}, { Floors: [1, 5, 0, 5] });
+  assert.equal(weak?.ask, 'Change 20 to 2 in Floors?', "a number guess says the numbers plain");
+  assert.equal(ask(sc(["Id", "Plan"], [["a", "Std"]]), [{ severity: "Low", reason: 'Plan "Std" looks like a short form of "Standard"', maybe: { Plan: "Standard" } }], 0), null, "a short form is proven: the Apply all bar's, never asked");
+  const why = (v, k) => `Flagged by 1 of 2: Units weird limit is 101; this is ${v} (likely ${k})`;
+  assert.equal(ask(sc(["Id", "Units"], [["a", 420]]), [{ severity: "Medium", reason: why(420, 42), likely: { Units: 42 } }], 0, {}, {}, { Units: [10, 80, 20, 101] }), null, "a proven slip is the bar's");
+  assert.equal(ask(sc(["Units"], [[4]]), [{ severity: "Medium", reason: "Units weird limit is 101; this is 4 (likely 40)", likely: { Units: 40 } }], 0, {}, {}, { Units: [10, 80, 20, 101] }), null, "a missing zero stays a card to read");
+  assert.equal(ask(sc(["Item"], [["east "]]), [{ severity: "Low", reason: "x", likely: { Item: "East" } }]), null, "a capitals fix is a card");
+  assert.equal(ask(sc(["Units", "Item"], [[420, "Pencl"]]), [{ severity: "Medium", reason: why(420, 42) + '; Item "Pencl" looks like a misspelling of "Pencil"', likely: { Units: 42 }, maybe: { Item: "Pencil" } }], 0, {}, {}, { Units: [10, 80, 0, 101] }), null, "two cells to change stay a card");
+  const two2 = ask(sc(["Item", "Color"], [["Pencl", "Rde"]]), [{ severity: "Low", reason: 'Item "Pencl" looks like a misspelling of "Pencil"; Color "Rde" looks like a misspelling of "Red"', maybe: { Item: "Pencil", Color: "Red" } }]);
+  assert.equal(two2, null, "two guessed cells are a card, never one question");
+  assert.equal(ask(sc(["Item"], [["Pencl"]], [["=A1"]]), [mis]), null, "a cell holding a formula is never typed over");
+  assert.equal(ask(sc(["Item"], [["Pencl"]]), [mis], 0, { 0: "dismissed" }), null, "a dismissed row is not asked again");
+  assert.equal(ask(sc(["Item"], [["Pencl"]]), [mis], 0, {}, { 0: {} }), null, "a fixed row is not asked again");
+  assert.equal(ask(sc(["Item"], [["Pencl"]]), [{ ...mis, severity: null }]), null, "a row that is not flagged is not asked");
+  assert.equal(ask({ ...sc(["Item"], [["Pencl"]]), sheet: RECEIPT }, [mis]), null, "the receipt sheet is never asked about");
+  const odd = { severity: "Low", reason: "Flagged by 1 of 3: Index is unusual relative to its local trend near 2024-03-11 00:00:00; Index jumped sharply near 2024-03-11 00:00:00" };
+  const r = ask(sc(["Day", "Index"], [["a", 5]]), [odd]);
+  assert.deepEqual([r.kind, r.ask, r.changes], ["right", ASK_RIGHT, undefined], "a row that is only unusual asks");
+  assert.equal(ASK_RIGHT, "Looks right?");
+  assert.equal(ask(sc(["Units"], [[""]]), [{ severity: "Low", reason: "Flagged by 0 of 4: Blank cell in column Units, which is otherwise filled" }], 0, {}, {}, { Units: [1, 2, 0, 3] }), null, "a blank has a note to read: a card");
+  assert.equal(ask(sc(["Day"], [["x"]]), [{ severity: "Low", reason: "Flagged by 1 of 2: Duplicate of row 2" }]), null, "a double entry has a note to read: a card");
 }
 
 // auto-fix: only the engine's exact fixes, on known columns; text must match exactly for Undo

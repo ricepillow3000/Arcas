@@ -41,6 +41,9 @@ const addUps = (reason) => String(reason || "").replace(/^Flagged by \d+ of \d+:
   .map((s) => /^(.+) (\S+) does not add up: ((.+?) [×+] (.+)) = \S+$/.exec(s)).filter(Boolean)
   .map((m) => ({ text: m[0], total: `${m[1]} ${m[2]}`, rule: m[3], cols: [m[1], m[4], m[5]] }));
 
+// What a card says of a row with no fix and nothing to look for: the list asks "Looks right?" for it (features/ask.js)
+export const UNCLEAR = "Nothing here is clearly broken, but the values are unusual together. Check them against the source; if they're right, leave them.";
+
 // Pure: instant fix for a flagged row, no AI. A cell is written only when its value is known: an obvious typo the engine
 // spotted, the row's own arithmetic, the column's usual spelling. Never a median: on 40 real sheets (2026-10-16) the
 // median card filled 17,000 cells that were blank on purpose and overwrote real values (169 delegates -> 39); 3 of
@@ -177,8 +180,7 @@ export function recommendFix(columns, rows, i, limits, reason, startRow, startCo
       const many = / are (?:above|below) their usual limit of /.test(text); // AH-242: two cells named, the advice said once
       if (m) notes.push(`${text.replace(/\.$/, "")}: ${typeof hint === "function" ? hint(m, many) : hint}. Check ${many ? "them" : "it"} against the source.`);
     }
-  if (!notes.length)
-    notes.push("Nothing here is clearly broken, but the values are unusual together. Check them against the source; if they're right, leave them.");
+  if (!notes.length) notes.push(UNCLEAR);
   // AH-255: the fixes the "Apply all" bar may write (AH-254: 0 wrong on 161 planted sheets, 0 changes on 86 real tables): extra
   // zeros (x10, x100 and larger), a sign flip, a short form the column spells out. A missing zero, a misspelling, a "maybe",
   // the row's own arithmetic and a column's formula stay cards the person reads

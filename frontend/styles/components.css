@@ -164,6 +164,14 @@ the empty state, and held at its usual height while it reads, so nothing moves w
 .flagged-list button:focus-visible { outline-offset: -2px; outline-color: var(--navy); } /* AH-228 P-07: gold-hi was 2.25:1 on the field; it is for navy grounds */
 /* pressed (AH-120): the lifted row sets down most of the way */
 .flagged-list button:active:not(:disabled) { transform: translateY(0) scale(1.01); transition-duration: .08s; }
+/* AH-256: a question under its row's own button: the question, then Yes and No. They are the card's outlined buttons, so the
+   list row's hover (lift, sweep, shadow) is turned off for them */
+.ask-q { margin: 0 var(--s3); font: 700 13px/1.4 var(--sans); color: var(--navy); overflow-wrap: anywhere; }
+.ask-btns { display: flex; flex-wrap: wrap; gap: var(--s2); margin: var(--s2) var(--s3) var(--s3); }
+.flagged-list .ask-btns button, .flagged-list .ask-btns button:is(:hover, :focus-visible, :active):not(:disabled) { display: block; width: auto; min-width: 88px; margin: 0; padding: var(--s2) var(--s3);
+  background: transparent; border: 1px solid var(--navy); color: var(--navy); transform: none; transition: none; }
+.flagged-list .ask-btns button::after { display: none; }
+.flagged-list .ask-btns button:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
 .row-head { display: flex; align-items: center; gap: var(--s2); font: 700 13px/1.3 var(--sans); font-variant-numeric: tabular-nums; color: var(--navy); }
 .row-head .sev { margin-left: auto; font: 700 var(--fs--1)/1.4 var(--sans); color: var(--muted); }
 .sev-High .row-head .sev { color: var(--wine); }

@@ -123,9 +123,10 @@ const stopSaid = (pair) => stopWords(pair, (col) => shownAs(col, state.lastScan?
 // back as it was, its card with it, and the card says so
 // AH-205: and the sheet learns at once: each value a check of one cell named is fine in its column from the next scan
 // (features/learned.js), saved with the decision. stop: the check "Stop checking ..." stops, saved the same way.
+// AH-256: f and next let the list dismiss a row with no card open (its Yes on "Looks right?", its No): then `next` redraws the
+// list where a card's Dismiss opens the next card
 // -> true when the row was dismissed
-export async function dismissFix(stop = null) {
-  const f = state.fix;
+export async function dismissFix(stop = null, f = state.fix, next = nextFix) {
   if (!f) return false;
   const was = state.decided[f.i] || null, code = state.codes[f.i];
   const learnt = { values: [], kinds: [] };
@@ -136,14 +137,14 @@ export async function dismissFix(stop = null) {
     saveDecisions(f.sheet, [[code, "dismissed"]]);
     await fillRow(f.i, false);
   })();
-  const [saved, moved] = await Promise.allSettled([kept, nextFix()]);
+  const [saved, moved] = await Promise.allSettled([kept, next()]);
   if (saved.status === "rejected") return putBack(f, was, code, saved.reason, learnt).then(() => false);
   if (moved.status === "rejected") throw moved.reason;
   // AH-171, AH-228 P-19: the foot bar says what the Dismiss taught, how many rows are done, and offers Undo
   const t = place(state.lastScan, f.i), shown = (c) => shownAs(c, state.lastScan?.names);
   const said = learnt.values.length ? `Dismissed. ${taughtSaid(state.lastRows[f.i]?.kinds, t.columns, state.lastScan.rows[f.i], shown)}` : `Dismissed row ${t.startRow + f.i + 2}.`;
   f.undo = undoing(f, was, code, learnt);
-  if (!stop) notice([said, doneOf(state.order, state.decided), state.fix ? "" : "Click Find problems to check the whole sheet again."].filter(Boolean).join(" "),
+  if (!stop) notice([said, doneOf(state.order, state.decided), state.order.some((i) => !state.decided[i]) ? "" : "Click Find problems to check the whole sheet again."].filter(Boolean).join(" "),
     shareOf(state.order, state.decided), f.undo);
   return true;
 }

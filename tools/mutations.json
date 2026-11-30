@@ -7664,5 +7664,129 @@
   "tests": [
    "backend/tests/test_numbers_typed_as_text.py::test_text_is_a_slip_while_under_half_of_the_numbers_and_the_columns_way_of_writing_from_half"
   ]
+ },
+ {
+  "id": "ask-proven-loosen",
+  "guard": "A row is asked about only when its one guessed cell or its being merely unusual is all there is to it; proven fixes, formulas, two cells and every other row stay as they were (AH-256)",
+  "file": "frontend/features/ask.js",
+  "old": "if (rec.choices || rec.proven.length) return null;",
+  "new": "if (rec.choices) return null;",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ask-proven-tighten",
+  "guard": "A row is asked about only when its one guessed cell or its being merely unusual is all there is to it; proven fixes, formulas, two cells and every other row stay as they were (AH-256)",
+  "file": "frontend/features/ask.js",
+  "old": "if (rec.choices || rec.proven.length) return null;",
+  "new": "if (rec.choices || rec.proven.length || rec.guess) return null;",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ask-one-cell-loosen",
+  "guard": "A row is asked about only when its one guessed cell or its being merely unusual is all there is to it; proven fixes, formulas, two cells and every other row stay as they were (AH-256)",
+  "file": "frontend/features/ask.js",
+  "old": "if (!rec.guess || rec.changes.length !== 1) return null;",
+  "new": "if (!rec.guess) return null;",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ask-one-cell-tighten",
+  "guard": "A row is asked about only when its one guessed cell or its being merely unusual is all there is to it; proven fixes, formulas, two cells and every other row stay as they were (AH-256)",
+  "file": "frontend/features/ask.js",
+  "old": "if (!rec.guess || rec.changes.length !== 1) return null;",
+  "new": "if (!rec.guess || rec.changes.length !== 1 || t.rows[i].length > 1) return null;",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ask-unusual-loosen",
+  "guard": "A row is asked about only when its one guessed cell or its being merely unusual is all there is to it; proven fixes, formulas, two cells and every other row stay as they were (AH-256)",
+  "file": "frontend/features/ask.js",
+  "old": "rec.explanation === UNCLEAR ?",
+  "new": "true ?",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ask-unusual-tighten",
+  "guard": "A row is asked about only when its one guessed cell or its being merely unusual is all there is to it; proven fixes, formulas, two cells and every other row stay as they were (AH-256)",
+  "file": "frontend/features/ask.js",
+  "old": "rec.explanation === UNCLEAR ?",
+  "new": "rec.explanation === UNCLEAR && r.severity === \"Medium\" ?",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ask-decided-loosen",
+  "guard": "A row is asked about only when its one guessed cell or its being merely unusual is all there is to it; proven fixes, formulas, two cells and every other row stay as they were (AH-256)",
+  "file": "frontend/features/ask.js",
+  "old": "|| decided[i] || undos[i]) return null;",
+  "new": "|| undos[i]) return null;",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ask-decided-tighten",
+  "guard": "A row is asked about only when its one guessed cell or its being merely unusual is all there is to it; proven fixes, formulas, two cells and every other row stay as they were (AH-256)",
+  "file": "frontend/features/ask.js",
+  "old": "|| decided[i] || undos[i]) return null;",
+  "new": "|| decided[i] || undos[i] || i === 0) return null;",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ask-yes-receipt-loosen",
+  "guard": "Yes on a question writes through Accept's own path, then paints the cell gold and adds a receipt row; the answered line keeps focus (AH-256)",
+  "file": "frontend/features/ask.js",
+  "old": "await record(sheet, [{ i: q.i, lines: q.lines }]);",
+  "new": "await record(sheet, []);",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "ask"
+ },
+ {
+  "id": "ask-focus-loosen",
+  "guard": "Yes on a question writes through Accept's own path, then paints the cell gold and adds a receipt row; the answered line keeps focus (AH-256)",
+  "file": "frontend/features/ask.js",
+  "old": "await run(); stay(q.i);",
+  "new": "await run();",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "ask"
+ },
+ {
+  "id": "ask-no-dismiss-tighten",
+  "guard": "No and Yes on Looks right? dismiss through the card's own Dismiss, kept after a reload (AH-256)",
+  "file": "frontend/features/ask.js",
+  "old": "const gone = () => dismissFix(null, { i: q.i, sheet: state.lastScan.sheet }, async () => listRows());",
+  "new": "const gone = () => listRows();",
+  "kind": "tighten",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "ask"
  }
 ]
