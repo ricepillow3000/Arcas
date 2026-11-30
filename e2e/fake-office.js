@@ -57,7 +57,7 @@
           return { isNullObject: !bad.length, address: bad.join(","), load() { return this; } }; },
         getCellProperties() { return { value: grid((k) => ({ format: { fill: { color: k.fill || "#FFFFFF" } } })) }; },
         get numberFormat() { return grid((k) => k.nf); }, set numberFormat(v) { v.forEach((row, i) => row.forEach((f, j) => (cell(r0 + i, c0 + j).nf = f))); },
-        format: { fill: { load() { return this; }, get color() { const all = grid((k) => k.fill ?? null).flat(); return all.every((x) => x === all[0]) ? all[0] ?? "#FFFFFF" : null; },
+        format: { autofitColumns() {}, fill: { load() { return this; }, get color() { const all = grid((k) => k.fill ?? null).flat(); return all.every((x) => x === all[0]) ? all[0] ?? "#FFFFFF" : null; },
           set color(x) { for (let i = 0; i < nr; i++) for (let j = 0; j < nc; j++) cell(r0 + i, c0 + j).fill = x; },
           clear() { this.color = null; } } },
       };
@@ -134,6 +134,7 @@
   };
   window.__edit = (name, a, v) => window.__paste(name, a, [[v]]); // fires onChanged, as the user's edit
   window.__paste = (name, a, grid) => { const [r, c] = parse(a); byUser = true; try { sheets[name].getRangeByIndexes(r, c, grid.length, grid[0].length).values = grid; } finally { byUser = false; } };
+  window.__sheets = () => Object.keys(sheets); // AH-255: the tabs, to see "What Arcas changed" appear
   window.__changed = (n) => sheets[n].changed.length;
   window.__drop = (n) => { delete sheets[n]; };
   window.__fill = (name, a, color) => { const [r, c] = parse(a); sheets[name].cell(r, c).fill = color; };

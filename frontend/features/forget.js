@@ -1,4 +1,4 @@
-import { ACCEPT_UNDO_KEY, ACCEPTED_KEY, DECISIONS_KEY, HIGHLIGHT_KEY, IGNORED_KEY, KEY, LAST_SCAN_KEY, RULES_KEY, STRENGTH_KEY, UNDO_KEY } from "../constants/index.js";
+import { ACCEPT_UNDO_KEY, ACCEPTED_KEY, DECISIONS_KEY, HIGHLIGHT_KEY, IGNORED_KEY, KEY, LAST_SCAN_KEY, PROVEN_KEY, RULES_KEY, STRENGTH_KEY, UNDO_KEY } from "../constants/index.js";
 import { ours } from "../utils/errors.js";
 
 // What the pane keeps inside the workbook (its document settings), named as the Privacy page names them. It stays in
@@ -7,6 +7,7 @@ import { ours } from "../utils/errors.js";
 export const WORKBOOK_KEYS = [
   [KEY, "the limits you changed"],
   [STRENGTH_KEY, "the strength slider"],
+  [PROVEN_KEY, "the Fix proven mistakes by itself switch"],
   [UNDO_KEY, "the list of auto-fixes with their old values"],
   [ACCEPT_UNDO_KEY, "the old values of the cells you changed with Accept"],
   [DECISIONS_KEY, "the codes of the rows you fixed or dismissed"],

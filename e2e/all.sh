@@ -17,7 +17,7 @@ rm -rf "$D/ai.log" "$D/cert/ai-cache" "$D/cert/latest-scan.csv" "$D/cert/latest-
 fail=0
 engine GEMINI_API_KEY=
 # each mode's time beside its 150 s limit (AH-209: flow had grown to 145 s here before anyone saw it)
-for m in ${MODES:-flow flow2 ai live}; do echo "== $m"; t=$SECONDS; (cd "$D" && timeout 150 node run.mjs $m) || fail=1; echo "== $m took $((SECONDS - t)) s of 150"; done
+for m in ${MODES:-flow flow2 apply ai live}; do echo "== $m"; t=$SECONDS; (cd "$D" && timeout 150 node run.mjs $m) || fail=1; echo "== $m took $((SECONDS - t)) s of 150"; done
 echo "== launch"; (cd "$D" && timeout 60 node launch.mjs) || fail=1
 end "$ENGINE"; sleep 1; engine GEMINI_API_KEY=
 echo "== nokey"; (cd "$D" && timeout 150 node run.mjs nokey) || fail=1

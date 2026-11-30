@@ -9,6 +9,7 @@ import { oddLines, rulesLines } from "./features/ai.js";
 import { read as readLimit } from "./pages/limits.js";
 import { strengthHint, asStrength, levelAt, levelWord, KEY_WAIT } from "./pages/strength.js";
 import { exactFixes, safeUndo } from "./features/autofix.js";
+import { readyFixes, readySaid, madeSaid, receiptRows, receiptRowOf, provenOn, setProven, RECEIPT, RECEIPT_HEAD } from "./features/ready.js";
 import { readdirSync, readFileSync } from "node:fs";
 import { inflateSync } from "node:zlib";
 import { hash, rowHash, codes, codeAt, asBook, decide, PER_SHEET, SHEETS } from "./features/decisions.js";
@@ -441,6 +442,67 @@ assert.ok(mr.guess && mr.explanation.includes("misspelling"));
   assert.deepEqual(recommendFix(["Item"], [["Pencl"]], 0, {}, "x", 0, 0, {}, null, { Item: "@SUM(A1)" }).changes, []);
   assert.deepEqual(recommendFix(["Item"], [["east"]], 0, {}, "x", 0, 0, { Item: "East" }).changes, [{ cell: "A2", new: "East" }]);
   assert.deepEqual(recommendFix(["Item"], [["-5 kg"]], 0, {}, "x", 0, 0, { Item: "-5" }).changes, [{ cell: "A2", new: "-5" }]); }
+
+// AH-255: the "Apply all" bar holds only fixes the engine proves (AH-254: 0 wrong on 161 planted sheets, 0 changes on 86 real
+// tables): a slip of extra zeros, a sign flip, a short form the column spells out. Every other fix stays a card to read
+{
+  const lim = { Units: [10, 80, 20, 101] }, why = (v, k) => `Flagged by 1 of 2: Units weird limit is 101; this is ${v} (likely ${k})`;
+  const at = (v, k, l = lim) => recommendFix(["Id", "Units"], [["a", 40], ["b", v]], 1, l, why(v, k), 0, 0, { Units: k });
+  const x10 = at(420, 42), x100 = at(4200, 42), flip = at(-41, 41, { Units: [10, 80, 0, 101] }), low = at(4, 40);
+  assert.deepEqual(x10.proven, [{ cell: "B3", old: 420, new: "42", kind: "slip", why: "Units said 420, with an extra zero. It should be 42." }]);
+  assert.deepEqual(x100.proven.map((p) => [p.kind, p.why]), [["slip", "Units said 4200, with extra zeros. It should be 42."]], "x100 and larger count too");
+  assert.deepEqual(flip.proven.map((p) => [p.kind, p.cell, p.why]), [["sign", "B3", "Units said -41, and its sign looks flipped. It should be 41."]]);
+  assert.deepEqual(low.changes, [{ cell: "B3", new: "40" }]);
+  assert.deepEqual(low.proven, [], "a missing zero is a fix on the card, never in the bar");
+  const sf = recommendFix(["Id", "Plan"], [["a", "Std"]], 0, null, 'Plan "Std" looks like a short form of "Standard"', 0, 0, null, null, { Plan: "Standard" });
+  assert.deepEqual(sf.proven, [{ cell: "B2", old: "Std", new: "Standard", kind: "short", why: 'Plan said "Std", a short form of "Standard".' }]);
+  assert.deepEqual(recommendFix(["Item"], [["Pencl"]], 0, {}, 'Item "Pencl" looks like a misspelling of "Pencil"', 0, 0, {}, null, { Item: "Pencil" }).proven, []);
+  assert.deepEqual(recommendFix(["Item"], [["pencil"]], 0, {}, 'Item "pencil" is lowercase where the rest are capitalised', 0, 0, {}, null, { Item: "Pencil" }).proven, []);
+  assert.deepEqual(recommendFix(["Item"], [["east "]], 0, {}, "x", 0, 0, { Item: "East" }).proven, [], "a capitals and spaces fix is the exact auto-fix's, not the bar's");
+  assert.deepEqual(recommendFix(["Who", "Q3"], [["a", 4], ["b", 0.04]], 1, { Q3: [0.3, 0.7, 0.2, 0.8] }, "Q3 weird limit is 0.2; this is 0.04 (maybe 0.4)", 0, 0, {}, null, { Q3: 0.4 }).proven, [], "a maybe is a guess");
+  const sum = recommendFix(["Qty", "Price", "Total"], [[2, 5, 100]], 0, { Total: [0, 50, 0, 90] }, "Total 100 does not add up: Qty × Price = 10; Total weird limit is 90; this is 100 (likely 10)", 0, 0, { Total: 10 });
+  assert.deepEqual([sum.changes.length, sum.proven], [1, []], "the row's own arithmetic is a card, never the bar");
+  const all = recommendFix(["A", "B", "C"], [[8, 400, 600]], 0, { B: [10, 80, 0, 101], C: [10, 80, 0, 101] }, "B weird limit is 101; this is 400 (likely 40); C weird limit is 101; this is 600 (likely 60)", 0, 0, { B: 40, C: 60 });
+  assert.deepEqual(all.proven, [], "two cells off by the same step are a real row, not two slips");
+  const mixed = recommendFix(["Id", "Units", "Item"], [["a", 420, "Pencl"]], 0, { Units: [10, 80, 20, 101] }, why(420, 42) + '; Item "Pencl" looks like a misspelling of "Pencil"', 0, 0, { Units: 42 }, null, { Item: "Pencil" });
+  assert.deepEqual([mixed.changes.length, mixed.proven.length], [2, 1], "a row with a guess beside its slip is not all proven");
+  // which rows the bar takes: every change proven, none decided, none already fixed
+  const s = { columns: ["Id", "Units"], rows: [["a", 40], ["b", 420], ["c", 41], ["d", 4200], ["e", 40]], startRow: 0, startCol: 0, calc: [null, null, null, [null, "=R1C1"], null] };
+  const rows = [null, { severity: "Medium", reason: why(420, 42), likely: { Units: 42 } }, null, { severity: "Medium", reason: why(4200, 42), likely: { Units: 42 } }, { severity: "Low", reason: "x" }];
+  const ready = readyFixes(s, rows, {}, {}, { Units: [10, 80, 0, 101] });
+  assert.deepEqual(ready.map((r) => [r.i, r.changes]), [[1, [{ cell: "B3", new: "42" }]]], "a cell holding a formula is never in the bar");
+  const two = { columns: ["Id", "Units", "Item"], rows: [["a", 420, "Pencl"], ["b", 420, "Pencil"]], startRow: 0, startCol: 0 };
+  const twoRows = [{ severity: "Medium", reason: why(420, 42) + '; Item "Pencl" looks like a misspelling of "Pencil"', likely: { Units: 42 }, maybe: { Item: "Pencil" } }, { severity: "Medium", reason: why(420, 42), likely: { Units: 42 } }];
+  assert.deepEqual(readyFixes(two, twoRows, {}, {}, { Units: [10, 80, 0, 101] }).map((r) => r.i), [1], "a row with a misspelling beside its slip stays a card, whole");
+  const plans = { columns: ["Id", "Plan"], rows: [["a", "Std"]], startRow: 0, startCol: 0 };
+  assert.deepEqual(readyFixes(plans, [{ severity: "Low", reason: 'Plan "Std" looks like a short form of "Standard"', maybe: { Plan: "Standard" } }], {}, {}, null).map((r) => [r.i, r.changes]), [[0, [{ cell: "B2", new: "Standard" }]]], "a short form row is in the bar");
+  assert.deepEqual(readyFixes(s, rows, { 1: "dismissed" }, {}, { Units: [10, 80, 0, 101] }), [], "a dismissed row stays out");
+  assert.deepEqual(readyFixes(s, rows, {}, { 1: {} }, { Units: [10, 80, 0, 101] }), [], "a fixed row stays out");
+  assert.deepEqual([readySaid(1), readySaid(2), madeSaid(1), madeSaid(3)], ["1 fix ready", "2 fixes ready", "1 fix made", "3 fixes made"]);
+  // the switch is off unless turned on, and is kept in the workbook
+  { const kept = {};
+    globalThis.Office = { context: { document: { settings: { get: (k) => kept[k] ?? null, set: (k, v) => (kept[k] = v), remove: (k) => delete kept[k], saveAsync() { kept.saved = (kept.saved || 0) + 1; } } } } };
+    assert.equal(provenOn(), false, "off at first");
+    setProven(true);
+    assert.deepEqual([provenOn(), kept.anomalyHunterApplyAll], [true, true]);
+    setProven(false);
+    assert.deepEqual([provenOn(), "anomalyHunterApplyAll" in kept, kept.saved], [false, false, 2], "off removes the key and saves");
+    kept.anomalyHunterApplyAll = "yes";
+    assert.equal(provenOn(), false, "only true turns it on");
+    delete globalThis.Office; }
+  // the receipt: When, Sheet, Cell, Was, Now, Why, values only; Undo marks a row, never deletes it
+  assert.equal(RECEIPT, "What Arcas changed");
+  assert.deepEqual(RECEIPT_HEAD, ["When", "Sheet", "Cell", "Was", "Now", "Why"]);
+  const lines = [{ cell: "B3", old: 420, new: "42", why: x10.proven[0].why }, { cell: "C9", old: "=1+1", new: "2", why: "A. B." }];
+  const got = receiptRows(lines, "Sales", "2026-11-30 09:05");
+  assert.deepEqual(got[0], ["2026-11-30 09:05", "Sales", "B3", 420, 42, x10.proven[0].why]);
+  assert.equal(got[1][3], "'=1+1", "an old value that reads as a formula is written as text, never a formula");
+  const sheet = [RECEIPT_HEAD, ...got];
+  assert.equal(receiptRowOf(sheet, "Sales", "B3", 420, 42), 1);
+  assert.equal(receiptRowOf(sheet, "Other", "B3", 420, 42), -1);
+  assert.equal(receiptRowOf([...sheet, [...got[0]]], "Sales", "B3", 420, 42), 3, "the newest copy is the one marked");
+  assert.equal(receiptRowOf([RECEIPT_HEAD, [...got[0].slice(0, 5), "Undone. x"]], "Sales", "B3", 420, 42), -1, "an Undone row is not marked twice");
+}
 
 // auto-fix: only the engine's exact fixes, on known columns; text must match exactly for Undo
 // undo auto-fixes never types a formula or writes off-grid, whatever the workbook's stored undo says (2026-10-15

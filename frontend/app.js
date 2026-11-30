@@ -22,6 +22,7 @@ import { initMotion } from "./components/motion.js";
 import { plainError } from "./utils/errors.js";
 import { sayProfile } from "./features/profile.js";
 import { initLive } from "./features/live.js";
+import { applyAll, provenOn, setProven, undoAll } from "./features/ready.js";
 import { initHistory } from "./features/history.js";
 import { initStopped } from "./features/learned.js";
 
@@ -88,6 +89,10 @@ else {
     initStrength(act(runScan));
     $("auto-fix").checked = autoOn(); // off unless turned on, on this PC
     $("auto-fix").onchange = () => setAuto($("auto-fix").checked);
+    $("auto-proven").checked = provenOn(); // AH-255: kept in the workbook, off unless turned on
+    $("auto-proven").onchange = () => setProven($("auto-proven").checked);
+    $("ready-apply").onclick = act(() => applyAll());
+    $("ready-undo").onclick = act(undoAll);
     $("power-bi").checked = powerBiOn(); // off unless turned on: no copy of the sheet is kept
     $("power-bi").onchange = () => setPowerBi($("power-bi").checked);
     $("undo-auto").onclick = act(async () => {

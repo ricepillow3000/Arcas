@@ -36,6 +36,7 @@ export function initSettings() {
     $("forget-state").textContent = "";
     const gone = await forgetWorkbook();
     show("undo-auto", false); // its list is gone with the rest
+    $("auto-proven").checked = false; // AH-255: so is its switch
     sayLastScan(); // AH-157: the last check's numbers went too
     $("forget-state").textContent = gone.length
       ? `Removed from this workbook: ${gone.join("; ")}. Your cells are as they were. Save the workbook to keep the change in the file; the next scan saves the setting that opens this pane again.`

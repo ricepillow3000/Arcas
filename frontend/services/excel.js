@@ -168,3 +168,62 @@ export async function watchSelection(sheetName, handler) {
     console.error("could not watch selection", e); // list clicks still work
   }
 }
+
+// AH-255: "What Arcas changed": a sheet in the person's own workbook, added the first time and appended to after. Values
+// only: `head` goes in once, with the first rows. Excel adds a tab at the end and leaves the person on the one they are on
+export async function appendRows(name, head, lines) {
+  await Excel.run(async (ctx) => {
+    let sheet = ctx.workbook.worksheets.getItemOrNullObject(name).load("isNullObject");
+    await ctx.sync();
+    if (sheet.isNullObject) sheet = ctx.workbook.worksheets.add(name);
+    const used = sheet.getUsedRangeOrNullObject().load("isNullObject, rowCount");
+    await ctx.sync();
+    const first = used.isNullObject, rows = first ? [head, ...lines] : lines, at = first ? 0 : used.rowCount;
+    sheet.getRangeByIndexes(at, 0, rows.length, head.length).values = rows;
+    sheet.getRangeByIndexes(0, 0, at + rows.length, head.length).format.autofitColumns();
+    await ctx.sync();
+  });
+}
+
+// AH-255: rewrite one column of a sheet's rows that `find` picks out of what the sheet holds now: find(values) -> [[row in
+// values, new text]]. A sheet that is gone has nothing to mark
+export async function markRows(name, col, find) {
+  await Excel.run(async (ctx) => {
+    const sheet = ctx.workbook.worksheets.getItemOrNullObject(name).load("isNullObject");
+    await ctx.sync();
+    if (sheet.isNullObject) return;
+    const used = sheet.getUsedRangeOrNullObject().load("isNullObject, values, rowIndex, columnIndex");
+    await ctx.sync();
+    if (used.isNullObject) return;
+    for (const [k, text] of find(used.values)) sheet.getRangeByIndexes(used.rowIndex + k, used.columnIndex + col, 1, 1).values = [[text]];
+    await ctx.sync();
+  });
+}
+
+// AH-255: each cell's fill as it is now, then every one set to `color`
+export async function paintCells(sheetName, cells, color) {
+  return Excel.run(async (ctx) => {
+    const sheet = ctx.workbook.worksheets.getItem(sheetName), fills = cells.map((c) => sheet.getRange(c).format.fill.load("color"));
+    await ctx.sync();
+    const was = fills.map((f) => f.color);
+    fills.forEach((f) => (f.color = color));
+    await ctx.sync();
+    return was;
+  });
+}
+
+// AH-255: each cell still wearing `color` goes back to `back[cell]`: its own fill, or none. A cell the person recoloured since
+// is theirs now and stays
+export async function unpaintCells(sheetName, cells, color, back) {
+  await Excel.run(async (ctx) => {
+    const sheet = ctx.workbook.worksheets.getItem(sheetName), fills = cells.map((c) => sheet.getRange(c).format.fill.load("color"));
+    await ctx.sync();
+    fills.forEach((f, k) => {
+      if (String(f.color).toUpperCase() !== color) return;
+      const old = back[cells[k]];
+      if (old && String(old).toUpperCase() !== "#FFFFFF") f.color = old;
+      else f.clear();
+    });
+    await ctx.sync();
+  });
+}

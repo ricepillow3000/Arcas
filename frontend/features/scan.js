@@ -12,6 +12,7 @@ import { renderResults } from "../pages/results.js";
 import { onSelect } from "../pages/fix.js";
 import { strength } from "../pages/strength.js";
 import { autoFix, autoOn, autoUndo } from "./autofix.js";
+import { applyAll, provenOn } from "./ready.js";
 import { codes, decisionsFor, rowHash } from "./decisions.js";
 import { KIND_WORDS, learnedFor } from "./learned.js";
 import { rulesFor } from "./rules.js";
@@ -91,6 +92,7 @@ async function scan(auto, held, t0, stop) {
   state.undos = undosFor(s, keys); // an accepted fix found again keeps its Undo, after a reload too (AH-118)
   Object.assign(state, { hashes, codes: keys, decided });
   $("sheet-name").textContent = s.sheet;
+  if (auto !== false) state.ready.note = ""; // AH-255: what the last scan's Apply all said is past
   renderResults(body.rows, s, body.fairness);
   // AH-228 P-32: how long it took, in the summary's own line ("Done in 1 second." stood in a box over the results)
   const secs = Math.max(1, Math.round((Date.now() - t0) / 1000));
@@ -122,6 +124,9 @@ async function scan(auto, held, t0, stop) {
   if (!settings.get("Office.AutoShowTaskpaneWithDocument")) {
     settings.set("Office.AutoShowTaskpaneWithDocument", true);
     settings.saveAsync();
+  }
+  if (auto !== false && provenOn()) { // AH-255: the proven fixes written right after the scan, the bar saying so
+    await applyAll(true);
   }
   if (auto !== false && autoOn()) { // step 3: exact slips fixed, then the sheet checked again so the list is current
     busy("Fixing exact mistakes…");

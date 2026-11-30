@@ -1,5 +1,5 @@
 // Browser test of the REAL pane against the REAL engine, with fake-office.js standing in for Excel.
-// Run via e2e/all.sh (needs node + playwright with chromium, and the repo's .venv). Modes: flow flow2 ai live nokey.
+// Run via e2e/all.sh (needs node + playwright with chromium, and the repo's .venv). Modes: flow flow2 apply ai live nokey.
 import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import fs from "node:fs";
@@ -2513,6 +2513,89 @@ if (mode === "flow2") {
   ok((await page.evaluate(() => __state.decided[119])) === "fixed" && (await text("#notice")).startsWith("Row 121 looks right now."), "AH-228 P-08: right now, the row is Fixed - " + (await text("#notice")));
   if (await page.isVisible("#fix-view")) await back();
   await contrast("AH-228: the list with its kind buttons");
+}
+
+// AH-255 (John, 2026-11-30: "results handed to them, not a tool"): after a scan, a bar says "N fixes ready" and one Apply all
+// writes the proven ones (a slip of extra zeros, a flipped sign, a short form). The misspelling and the row's own
+// arithmetic stay cards. Every change is written to a sheet "What Arcas changed", Undo all puts it all back, and a switch
+// kept in the workbook does it right after a scan
+if (mode === "apply") {
+  const REC = "What Arcas changed", KEY = "anomalyHunterApplyAll";
+  const grid = Array.from({ length: 60 }, (_, i) => [46028 + i, ["East", "West", "Central"][i % 3], 40 + ((i * 7) % 23), 10 + ((i * 3) % 9)]);
+  grid[10][2] = -grid[10][2]; grid[20][2] *= 10; grid[30][1] = "Wset";
+  const sheet = [["OrderDate", "Region", "Units", "Items"], ...grid];
+  const at = (a) => page.evaluate((a) => __cell("Ready", a), a);
+  const receipt = () => page.evaluate((REC) => (__sheets().includes(REC) ? [1, 2, 3, 4, 5, 6, 7].map((r) => [..."ABCDEF"].map((c) => __cell(REC, c + r).v)) : null), REC);
+  const bar = () => page.evaluate(() => { const b = document.getElementById("ready-bar");
+    if (!b) return { shown: false, title: "", note: "", lines: [], apply: false, undo: false, high: false, side: true };
+    return { shown: !b.hidden && b.checkVisibility(), title: document.getElementById("ready-title").textContent, note: document.getElementById("ready-note").textContent,
+      lines: [...document.querySelectorAll("#ready-list li")].map((l) => l.textContent), apply: !document.getElementById("ready-apply").hidden, undo: !document.getElementById("ready-undo").hidden,
+      high: [...b.querySelectorAll("button")].filter((x) => x.checkVisibility()).every((x) => x.getBoundingClientRect().height >= 44), side: document.documentElement.scrollWidth <= innerWidth }; });
+  // the sales sheet's one x10 and one minus sign sit in rows that do not add up: their fixes are the row's own arithmetic, cards to read
+  await find();
+  const none = await bar();
+  ok(!none.shown, "AH-255: a sheet whose fixes are all cards shows no bar - " + JSON.stringify(none));
+  await page.evaluate((rows) => { __load("Ready", rows, [0]); __fill("Ready", "C22", "#00B0F0"); }, sheet); // C22 wears the person's own blue
+  await find();
+  const b0 = await bar();
+  ok(b0.shown && b0.title === "2 fixes ready" && b0.lines.length === 2 && b0.lines[0].startsWith("C12: -41 → 41") && b0.lines[1].startsWith("C22: 420 → 42") && b0.apply && !b0.undo,
+    "AH-255: the bar says 2 fixes ready, each as cell, old to new, and not the misspelling - " + JSON.stringify(b0));
+  ok(b0.high && b0.side, "AH-255: the bar's buttons are a finger tall and the pane does not scroll sideways at 360 px - " + JSON.stringify(b0));
+  ok((await at("C12")).v === -41 && (await at("C22")).v === 420 && (await at("B32")).v === "Wset" && (await receipt()) === null, "AH-255: nothing is written until Apply all");
+  await shot("apply-ready");
+  await contrast("AH-255: the Fixes ready bar");
+  await page.click("#ready-apply"); await idle();
+  const b1 = await bar();
+  ok((await at("C12")).v === 41 && (await at("C22")).v === 42 && (await at("B32")).v === "Wset", "AH-255: Apply all wrote both slips and left the misspelling");
+  const fills = [(await at("C12")).fill, (await at("C22")).fill, (await at("D12")).fill];
+  ok(fills[0] === "#C9A85A" && fills[1] === "#C9A85A" && !fills[2], "AH-255: each applied cell wears the one fill, the brand's gold, and nothing else is coloured - " + JSON.stringify(fills));
+  ok(b1.title === "2 fixes made" && b1.lines.length === 2 && !b1.apply && b1.undo && b1.high, "AH-255: the bar says what was made, with Undo all - " + JSON.stringify(b1));
+  const rec1 = await receipt();
+  ok(JSON.stringify(rec1.slice(0, 3).map((r) => r.slice(1, 5))) === JSON.stringify([["Sheet", "Cell", "Was", "Now"], ["Ready", "C12", -41, 41], ["Ready", "C22", 420, 42]]) && !rec1[3][0] && rec1[0][0] === "When" && rec1[0][5] === "Why"
+    && /^\d{4}-\d\d-\d\d \d\d:\d\d$/.test(rec1[1][0]) && rec1[1][5].endsWith(".") && rec1[2][5].includes("extra zero"), "AH-255: the receipt sheet has its header and a row per change - " + JSON.stringify(rec1));
+  ok(await page.evaluate(() => __log.every(([k, , a, v]) => k !== "write" || typeof v !== "string" || !v.startsWith("=") || a === "A1")), "AH-255: nothing the pane wrote into the receipt is a formula");
+  await shot("apply-made");
+  await openRow(32);
+  ok((await text("#fix-label")).startsWith("Best guess") && (await page.isVisible("#fix-apply")) && (await text("#fix-apply")) === "Accept", "AH-255: the misspelling is still a card to read - " + (await text("#fix-label")));
+  await back();
+  await page.click("#ready-undo"); await idle();
+  const b2 = await bar(), rec2 = await receipt();
+  const put = [await at("C12"), await at("C22"), await at("D12")];
+  ok(put[0].v === -41 && put[1].v === 420 && put[0].fill === "#FFEB9D" && put[1].fill === "#FFEB9D" && !put[2].fill, "AH-255: Undo all puts both values back and the rows are highlighted to check again, not gold - " + JSON.stringify(put));
+  ok(b2.title === "2 fixes ready" && b2.apply && !b2.undo && rec2[1][5].startsWith("Undone") && rec2[2][5].startsWith("Undone") && rec2[1][3] === -41 && !rec2[3][0],
+    "AH-255: Undo all marks the receipt rows Undone and deletes none, and the 2 fixes are ready again - " + JSON.stringify([b2, rec2]));
+  await page.click("#clear-highlights"); await idle();
+  ok((await at("C22")).fill === "#00B0F0" && !(await at("C12")).fill, "AH-255: after Apply all and Undo all the person's own blue is still on C22 once the highlights come off");
+  await page.click("#clear-highlights"); await idle();
+  await page.click("#ready-apply"); await idle();
+  const rec3 = await receipt();
+  ok((await at("C12")).v === 41 && rec3[3][2] === "C12" && rec3[4][2] === "C22" && rec3[0][0] === "When" && !rec3[5][0], "AH-255: a second Apply all adds rows under the first, and one header - " + JSON.stringify(rec3));
+  await page.evaluate(() => __fill("Ready", "C12", "#FF0000")); // the person colours C12 red after Apply all: it is theirs now
+  await page.click("#ready-undo"); await idle();
+  ok((await at("C12")).v === -41 && (await at("C12")).fill === "#FF0000" && (await at("C22")).fill === "#FFEB9D", "AH-255: Undo all leaves a fill the person put on since - " + JSON.stringify([await at("C12"), await at("C22")]));
+  await page.evaluate(() => __fill("Ready", "C12", "#FFEB9D"));
+  // the switch: off at first, kept in the workbook, and a scan then fixes the proven ones by itself
+  await page.$eval("#auto-proven", (c) => (c.closest("details").open = true));
+  ok(!(await page.isChecked("#auto-proven")) && (await page.evaluate((k) => __settings[k] ?? null, KEY)) === null, "AH-255: Fix proven mistakes by itself is off at first");
+  await page.check("#auto-proven");
+  ok((await page.evaluate((k) => __settings[k], KEY)) === true, "AH-255: turning it on is kept in the workbook's settings");
+  await find();
+  const b3 = await bar();
+  ok((await at("C12")).v === 41 && (await at("C22")).v === 42 && (await at("B32")).v === "Wset" && b3.title === "2 fixes made" && b3.undo && !b3.apply && b3.note.startsWith("Fixed 2 proven mistakes by itself"),
+    "AH-255: with the switch on a scan applies the proven ones by itself and says so - " + JSON.stringify(b3));
+  ok((await receipt()).slice(5, 7).map((r) => r[2]).join() === "C12,C22", "AH-255: by itself writes the receipt too");
+  await page.click("#ready-undo"); await idle();
+  await page.uncheck("#auto-proven");
+  await find();
+  ok((await bar()).title === "2 fixes ready" && (await at("C12")).v === -41, "AH-255: with the switch off a scan only offers them");
+  await page.check("#auto-proven");
+  await page.$eval("#forget-book", (b) => (b.closest("details").open = true));
+  await page.click("#forget-book"); await idle();
+  ok((await page.evaluate((k) => __settings[k] ?? null, KEY)) === null && (await page.evaluate((REC) => __sheets().includes(REC), REC)), "AH-255: Forget removes the switch and leaves the receipt sheet, which is the person's");
+  await page.setViewportSize({ width: 500, height: 900 });
+  await find();
+  const wide = await bar();
+  ok(wide.shown && wide.side && wide.high, "AH-255: the bar holds at 500 px - " + JSON.stringify(wide));
 }
 
 // proof for people, at rest: the pointer off every button first (the full-page picture moved the page under it, and a
