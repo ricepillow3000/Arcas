@@ -43,7 +43,7 @@ jobs:
             f = 'The \\localhost\C$ catalog path exists' }
           $R = @{ A = @{}; B = @{} }; $E = @{ A = @{}; B = @{} }; $N = @{ A = @(); B = @() }
 
-          function Run($exe, $argv) { $o = & $exe @argv 2>&1 | Out-String; [pscustomobject]@{ code = $LASTEXITCODE; text = $o.Trim() } }
+          function Run($exe, $argv) { $o = (& $exe @argv 2>&1 | ForEach-Object { "$_" }) -join ' '; [pscustomobject]@{ code = $LASTEXITCODE; text = $o.Trim() } }
           function WaitFor([int]$sec, [scriptblock]$cond) {   # a named state, a bounded loop
             $t = [Diagnostics.Stopwatch]::StartNew()
             while ($t.Elapsed.TotalSeconds -lt $sec) { if (& $cond) { return $true }; Start-Sleep -Milliseconds 500 }
@@ -187,6 +187,16 @@ jobs:
                 $cacheUnc = '\\localhost\' + $env:LOCALAPPDATA.Substring(0, 1) + '$' + $env:LOCALAPPDATA.Substring(2) + "\Packages\$fam\LocalCache\Local\AnomalyHunter\addin"
                 @{ ok = (Test-Path -LiteralPath $unc); ev = "$unc ($src) exists=$(Test-Path -LiteralPath $unc); same folder inside the package, $cacheUnc exists=$(Test-Path -LiteralPath $cacheUnc)" } }
 
+              # the app's own certutil call is a black box: when the CA did not land, run the same command inside the package and keep its words
+              if ($R[$v]['b'] -eq 'no') {
+                $stage = 'asking certutil inside the package why the CA did not land'
+                $ca = "$env:LOCALAPPDATA\Packages\$fam\LocalCache\Local\AnomalyHunter\ca.pem"
+                $said = "$out\certutil-$v.txt"
+                Invoke-CommandInDesktopPackage -PackageFamilyName $fam -AppId Arcas -Command 'cmd.exe' -Args "/c certutil -user -addstore Root `"$ca`" > `"$said`" 2>&1" -PreventBreakaway -ErrorAction Stop
+                if (-not (WaitFor 60 { (Test-Path $said) -and (Select-String -Quiet 'CertUtil:' $said) })) { $N[$v] += 'certutil inside the package said nothing within 60 s' }
+                else { $N[$v] += "certutil -user -addstore Root (ca.pem), run inside the package: $((Get-Content $said) -join ' / ')" }
+                $N[$v] += "real PC after that certutil: $(RealState)" }
+
               $stage = 'uninstalling the package'
               Remove-AppxPackage -Package $pkg.PackageFullName -ErrorAction Stop
               $N[$v] += "after uninstalling the package: package listed=$([bool](Get-AppxPackage -Name $name)); package data folder $env:LOCALAPPDATA\Packages\$fam exists=$(Test-Path "$env:LOCALAPPDATA\Packages\$fam"); $(RealState)"
@@ -212,6 +222,7 @@ jobs:
               $md += '', "### Variant $v raw evidence", '```'
               foreach ($id in $ids) { $md += "($id) $($R[$v][$id]): $($E[$v][$id])" }
               $md += $N[$v]; $md += '```' }
+            $md | ForEach-Object { Say $_ }
             $md -join "`n" | Add-Content -Path $env:GITHUB_STEP_SUMMARY -Encoding utf8
             Remove-Item "$out\Arcas.exe", "$out\*.msix", "$out\*.pfx", "$out\pkgA", "$out\pkgB" -Recurse -Force -ErrorAction SilentlyContinue   # the artifact is for the logs and screenshots
           }
