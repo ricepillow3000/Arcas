@@ -256,6 +256,7 @@ def test_a_merge_reaches_the_release_job_and_nothing_else_does():
     # release job's `github.event_name == 'push'` was false on every merge, and the public download sat at the
     # 26 Nov build. The chain is checked as behaviour: the robot's event, the event the build accepts, and the
     # release job's own condition read term by term, so a loosened branch or a wrong event cannot pass.
+    import ast
     import pathlib
     import re
     import yaml
@@ -273,7 +274,20 @@ def test_a_merge_reaches_the_release_job_and_nothing_else_does():
     py = py.replace("github.event_name", "event").replace("github.ref", "ref")
 
     def runs(event, ref):
-        return bool(eval(py, {"__builtins__": {}}, {"event": event, "ref": ref}))
+        names = {"event": event, "ref": ref}
+
+        def walk(n):
+            if isinstance(n, ast.BoolOp) and isinstance(n.op, (ast.And, ast.Or)):
+                vals = [walk(v) for v in n.values]
+                return all(vals) if isinstance(n.op, ast.And) else any(vals)
+            if isinstance(n, ast.Compare) and len(n.ops) == 1 and isinstance(n.ops[0], ast.Eq):
+                return walk(n.left) == walk(n.comparators[0])
+            if isinstance(n, ast.Name) and n.id in names:
+                return names[n.id]
+            if isinstance(n, ast.Constant) and isinstance(n.value, str):
+                return n.value
+            raise AssertionError(f"the release rule uses something this test does not read: {ast.dump(n)}")
+        return walk(ast.parse(py.strip(), mode="eval").body)
     main = "refs/heads/main"
     assert runs("push", main)
     assert runs("workflow_dispatch", main)
