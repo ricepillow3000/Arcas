@@ -3,6 +3,13 @@
 Excel add-in: a task pane (`frontend/`) talks to a local HTTPS engine (`backend/anomaly_hunter/`, 127.0.0.1:5055) that
 flags wrong cells and suggests fixes. Optional AI help goes to Google directly or through the invite relay (`relay/`).
 
+## The goal: results, not a tool (John, 2026-11-30)
+Nobody wants a tool; they want their sheet right. When a person opens a workbook, the mistakes Arcas can prove are
+already fixed, a "What Arcas changed" sheet says what changed, why, and how to undo it, and they are asked only about
+what Arcas cannot prove, one tap each. Judge every change by one question: does the person do less work to end up with
+a correct sheet? Never at the price of a wrong fix: a fix applied without asking is one measured 0 wrong on the benches
+and on real tables (AH-254); everything else is a question, never a silent change.
+
 ## Four rules for every change (John, 2026-11-06)
 1. Think before coding: write down your assumptions. If something is unclear, stop and ask.
 2. Simplest code first: nothing nobody asked for. If 200 lines could be 50, write the 50.
