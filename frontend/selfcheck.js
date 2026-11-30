@@ -2,7 +2,7 @@
 import assert from "node:assert";
 import { esc, asNumber, versionSaid } from "./utils/text.js";
 import { cutNote, r1c1ToA1, tableFromGrid, isDateFormat, excelDate, rowFromAddress, colLetter, cellAt, sameRow, readAs, spots } from "./utils/sheet.js";
-import { formatOf, issuesOf, numberOf, recommendFix, typoKind, afterFix, unusualColumn, withPast } from "./features/fix.js";
+import { guessesOf, formatOf, issuesOf, numberOf, recommendFix, typoKind, afterFix, unusualColumn, withPast } from "./features/fix.js";
 import { plainReason, summaryOf, legendOf, flaggedRows, fairnessNote, fairnessTests, listOrder, levelChange, asLastScan, lastScanSaid, doneOf, allClear, shareOf, checkedIn, otherTabSaid } from "./features/scan.js";
 import { MEASURED, COLOR, OLD_COLOR } from "./constants/index.js";
 import { oddLines, rulesLines } from "./features/ai.js";
@@ -520,6 +520,11 @@ assert.ok(mr.guess && mr.explanation.includes("misspelling"));
   assert.equal(receiptRowOf([RECEIPT_HEAD, [...got[0].slice(0, 5), "Undone. x"]], "Sales", "B3", 420, 42), -1, "an Undone row is not marked twice");
 }
 
+// AH-256: a row's guess read back from the engine's own sentence, for an Undo kept in the workbook (it keeps no verdict)
+assert.deepEqual(guessesOf('Region "Wset" looks like a misspelling of "West"', [{ cell: "B2", new: "West" }], ["Id", "Region"], 0), { Region: "West" });
+assert.deepStrictEqual(guessesOf("Floors weird limit is 5; this is 20 (maybe 2)", [{ cell: "B2", new: "2" }], ["Id", "Floors"], 0), { Floors: 2 });
+assert.deepEqual(guessesOf("Units weird limit is 101; this is 420 (likely 42)", [{ cell: "B2", new: "42" }], ["Id", "Units"], 0), {}, "a slip is not a guess");
+assert.deepEqual(guessesOf('Region "Wset" looks like a misspelling of "West"', [{ cell: "B2", new: "East" }], ["Id", "Region"], 0), {}, "another value is not the sentence's");
 // AH-256: the rows left over after the proven fixes become one-tap questions in the list: a guessed fix asks "Change old to new
 // in its column?" (Yes writes it, No dismisses it); a row that is only unusual asks "Looks right?". Every other row stays a card
 {
@@ -539,11 +544,18 @@ assert.ok(mr.guess && mr.explanation.includes("misspelling"));
   assert.equal(ask(sc(["Units", "Item"], [[420, "Pencl"]]), [{ severity: "Medium", reason: why(420, 42) + '; Item "Pencl" looks like a misspelling of "Pencil"', likely: { Units: 42 }, maybe: { Item: "Pencil" } }], 0, {}, {}, { Units: [10, 80, 0, 101] }), null, "two cells to change stay a card");
   const two2 = ask(sc(["Item", "Color"], [["Pencl", "Rde"]]), [{ severity: "Low", reason: 'Item "Pencl" looks like a misspelling of "Pencil"; Color "Rde" looks like a misspelling of "Red"', maybe: { Item: "Pencil", Color: "Red" } }]);
   assert.equal(two2, null, "two guessed cells are a card, never one question");
+  { fakeStorage();
+    remember("Item", "fix", "Pencl", "Pencils", "spelling");
+    assert.equal(ask(sc(["Item"], [["Pencl"]]), [{ ...mis, kinds: [["spelling", "Item"]] }]), null, "a fix you made before is the card's first offer: the list never asks for another value than Accept writes");
+    assert.equal(ask(sc(["Item"], [["Pencl"]]), [mis])?.kind, "change", "no kinds on the row: nothing remembered applies");
+    clearAll(); }
   assert.equal(ask(sc(["Item"], [["Pencl"]], [["=A1"]]), [mis]), null, "a cell holding a formula is never typed over");
   assert.equal(ask(sc(["Item"], [["Pencl"]]), [mis], 0, { 0: "dismissed" }), null, "a dismissed row is not asked again");
   assert.equal(ask(sc(["Item"], [["Pencl"]]), [mis], 0, {}, { 0: {} }), null, "a fixed row is not asked again");
   assert.equal(ask(sc(["Item"], [["Pencl"]]), [{ ...mis, severity: null }]), null, "a row that is not flagged is not asked");
   assert.equal(ask({ ...sc(["Item"], [["Pencl"]]), sheet: RECEIPT }, [mis]), null, "the receipt sheet is never asked about");
+  for (const reason of ['Item "Pencl" looks like a misspelling of "Pencil"', 'Plan "Std" looks like a short form of "Standard"', 'Item "east" is lowercase where the rest are capitalised']) // an Undo after a reload: the sentence stays, the guess does not
+    assert.equal(ask(sc(["Item"], [["Pencl"]]), [{ severity: "Low", reason }]), null, "a guess's own sentence with no guess left is a card, never Looks right?: " + reason);
   const odd = { severity: "Low", reason: "Flagged by 1 of 3: Index is unusual relative to its local trend near 2024-03-11 00:00:00; Index jumped sharply near 2024-03-11 00:00:00" };
   const r = ask(sc(["Day", "Index"], [["a", 5]]), [odd]);
   assert.deepEqual([r.kind, r.ask, r.changes], ["right", ASK_RIGHT, undefined], "a row that is only unusual asks");
@@ -1011,7 +1023,7 @@ for (const f of readdirSync(new URL(".", import.meta.url)).filter((f) => f.endsW
   assert.equal(down, "Arcas has stopped. Arcas is trying again by itself. Wait half a minute and press Try again. If that doesn't work, open your Downloads folder, double-click Arcas.exe, then press Try again. Try again", "the engine down at start");
   assert.ok(file("services/api.js").includes('throw ours("Arcas has stopped. Wait half a minute and try again. If that doesn\'t work, open your Downloads folder, double-click Arcas.exe, then try again.")'), "the engine down mid-call");
   // AH-228 P-17: the colours are said beside Remove highlights, where the list's hint said them first in 43 words
-  assert.ok(html.includes('<p id="list-hint" class="hint">Worst first. Click a row to see the fix. Check each one before you accept: you know your data best.</p>'), "the list's hint is its short form");
+  assert.ok(html.includes('<p id="list-hint" class="hint">Worst first. Answer each one, or tap a row to see why. You know your data best.</p>'), "the list's hint is its short form");
   assert.ok(html.includes('<button id="clear-highlights" class="secondary">Remove highlights</button>\n        <p id="highlight-hint" class="hint">The cells to check are coloured in your sheet. This changes no values. Remove highlights takes the colour off.</p>'), "the colours are said beside Remove highlights");
   assert.ok(/<summary>AI help \(optional, free\)<\/summary>\s*<p class="hint">Optional\. Arcas finds problems without AI\.<\/p>/.test(html), "AI help does not open by saying it is optional");
   assert.ok(file("features/fix.js").includes("Check it against the original receipt, invoice or report before you click Accept."), "a fix card's check against the source");

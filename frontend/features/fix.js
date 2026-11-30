@@ -325,6 +325,14 @@ export function withPast(rec, columns, row, kinds, calc, rowNum, startCol) {
     explanation: others.length ? `${said} ${rec.explanation}` : said };
 }
 
+// Pure: the guesses an Undo kept in the workbook put back, read from the engine's sentence about the old values (the file keeps no
+// verdict): a misspelling or short form of the fix's own value, a "(maybe 2)". {column: guess}, as a scan row's `maybe`
+export const guessesOf = (reason, changes, columns, startCol) => Object.fromEntries(changes.flatMap((c) => {
+  const col = columns[cellAt(c.cell).col - startCol];
+  if (col && reason.includes(`(maybe ${c.new})`)) return [[col, Number(c.new)]];
+  return col && reason.includes(`${col} "`) && reason.includes(` of "${c.new}"`) ? [[col, c.new]] : [];
+}));
+
 export const typed = (v) => (typeof v === "string" && v.trim() !== "" && Number.isFinite(+v) ? +v : v); // "90" lands in Excel as 90
 
 // Pure: a row as it should look after a fix: the scanned row with the fix's cells (those in sheet row rowNum) typed in.
@@ -476,7 +484,7 @@ export async function undoFix(f, foot = true) {
     // the file): the row as it is again is checked once more, the way an Accept is
     const v = u.verdict ? null : await checkFix(f, u.writes.map((w) => ({ cell: w.cell, new: w.value }))).catch(() => null);
     state.lastScan.rows[f.i] = u.row;
-    state.lastRows[f.i] = u.verdict || (v ? { ...state.lastRows[f.i], severity: v.severity, reason: v.reason }
+    state.lastRows[f.i] = u.verdict || (v ? { ...state.lastRows[f.i], severity: v.severity, reason: v.reason, maybe: guessesOf(v.reason, u.changes, columns, startCol) }
       : { ...state.lastRows[f.i], severity: "Low", reason: "Undo put the old values back. Click Find problems to check this row again" });
     if (u.was) state.decided[f.i] = u.was;
     else delete state.decided[f.i];

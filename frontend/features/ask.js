@@ -5,7 +5,7 @@ import { cellAt, shownAs } from "../utils/sheet.js";
 import { place } from "../utils/layout.js";
 import { act } from "../hooks/use-action.js";
 import { notice } from "../components/progress.js";
-import { applyFix, recommendFix, UNCLEAR } from "./fix.js";
+import { applyFix, recommendFix, UNCLEAR, withPast } from "./fix.js";
 import { RECEIPT, record } from "./ready.js";
 import { dismissFix, openFix } from "../pages/fix.js";
 import { listRows } from "../pages/results.js";
@@ -15,6 +15,8 @@ import { listRows } from "../pages/results.js";
 // a row that is only unusual asks Looks right? (Yes is the card's Looks right, Show me opens the card). Every other row stays
 // a card: a fix to read, a value to find by hand. The proven fixes stay in the Apply all bar, never asked.
 export const ASK_RIGHT = "Looks right?";
+// a guess's own sentence: a row that says it is a card (an Undo after a reload keeps the sentence, not the guess)
+const GUESSED = /looks like a (?:misspelling|short form) of|is lowercase where/;
 
 // Pure: row i's question, or null -> {i, kind: "change", ask, changes, lines} | {i, kind: "right", ask}
 export function questionOf(s, rows, i, decided, undos, limits) {
@@ -22,8 +24,8 @@ export function questionOf(s, rows, i, decided, undos, limits) {
   if (s.sheet === RECEIPT || !SEV[r?.severity] || decided[i] || undos[i]) return null;
   const t = place(s, i), rec = recommendFix(t.columns, t.rows, i, t.limits || limits, r.reason, t.startRow, t.startCol, r.likely, t.calc?.[i], r.maybe, r.formula, t.o, r.choices);
   // a slip, a formula or two answers to pick from give no guess; only a guess and a row that is merely unusual are asked
-  if (rec.choices || rec.proven.length) return null;
-  if (!rec.changes.length) return rec.explanation === UNCLEAR ? { i, kind: "right", ask: ASK_RIGHT } : null;
+  if (rec.choices || rec.proven.length || withPast(rec, t.columns, t.rows[i], r.kinds, t.calc?.[i], t.startRow + 2 + i, t.startCol).past) return null; // the card offers your earlier fix first
+  if (!rec.changes.length) return rec.explanation === UNCLEAR && !GUESSED.test(r.reason) ? { i, kind: "right", ask: ASK_RIGHT } : null;
   if (!rec.guess || rec.changes.length !== 1) return null;
   const [c] = rec.changes, j = cellAt(c.cell).col - t.startCol, old = t.rows[i][j], col = shownAs(t.columns[j], s.names);
   const say = (v) => (typeof old === "number" ? v : `"${v}"`);

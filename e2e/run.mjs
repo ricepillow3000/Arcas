@@ -2490,7 +2490,7 @@ if (mode === "flow2") {
   const box = await page.$eval("#flagged-list", (l) => ({ y: getComputedStyle(l).overflowY, inner: l.scrollHeight - l.clientHeight }));
   ok(box.y === "visible" && box.inner <= 1, "AH-228 P-03: the list does not scroll inside the scrolling pane - " + JSON.stringify(box));
   // P-17: the list's hint is short, and what the colours are is said beside Remove highlights
-  ok((await text("#list-hint")) === "Worst first. Click a row to see the fix. Check each one before you accept: you know your data best."
+  ok((await text("#list-hint")) === "Worst first. Answer each one, or tap a row to see why. You know your data best."
     && (await page.isVisible("#highlight-hint")) && (await page.evaluate(() => document.getElementById("clear-highlights").nextElementSibling.id)) === "highlight-hint",
     "AH-228 P-17: the list's hint in 18 words, the colours said beside Remove highlights");
   // P-21: one kind at a time, All to reset; each button 44 px tall
@@ -2760,13 +2760,16 @@ if (mode === "ask") {
   await page.click("#fix-undo"); await idle();
   ok((await at("B32")).v === "Wset", "AH-256: Undo puts the old value back");
   await back();
-  ok(!!(await rowOf(32))?.ask || (await rowOf(32))?.tag !== "Fix accepted", "AH-256: after Undo the row is a question again or at least no longer accepted - " + JSON.stringify(await rowOf(32)));
+  ok((await rowOf(32))?.ask === true, "AH-256: after Undo the row is a question again - " + JSON.stringify(await rowOf(32)));
   await page.click('#flagged-list li:has-text("Row 32 ") .ask-btns button:has-text("Yes")'); await idle();
   await page.reload(); await page.waitForSelector("#main-ui", { state: "visible" });
   await find();
   const again = await asks();
   ok((await at("B32")).v === "West" && (await at("B52")).v === "East" && again.filter((x) => x.row === 32 || x.row === 52).every((x) => x.done && !x.ask), "AH-256: after a reload the written fixes stay written, listed Fixed, and are not asked again - " + JSON.stringify(again.map((x) => [x.row, x.tag])));
   ok(again.find((x) => x.row === 42)?.tag === "Dismissed" && again.find((x) => x.row === 72)?.tag === "Dismissed" && !again.some((x) => x.ask), "AH-256: after a reload the No and the Looks right? are still Dismissed and nothing is asked again - " + JSON.stringify(again.map((x) => [x.row, x.tag, x.ask])));
+  await openRow(32); await page.click("#fix-undo"); await idle(); await back();
+  const undone = await rowOf(32);
+  ok((await at("B32")).v === "Wset" && undone?.ask === true && undone.q === 'Change "Wset" to "West" in Region?', "AH-256: Undo after a reload brings back the same Change question, never Looks right? - " + JSON.stringify(undone));
   await page.evaluate((rows) => __load("Asked", rows, [0]), sheet);
   await page.setViewportSize({ width: 500, height: 900 });
   await find();
