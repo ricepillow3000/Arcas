@@ -4,7 +4,7 @@
 
 <img src="docs/design/logo/coin-157.svg" width="80" height="80" alt="The Arcas logo: a capital A made of tiles, wine at the top to navy at the bottom, in a gold ring">
 
-Hi there! Arcas is a free add-in for Microsoft Excel that finds the mistakes hiding in your spreadsheets.
+Hi there! Arcas finds the mistakes hiding in your Excel spreadsheets, like extra zeros, typos and totals that don't add up, and gives you a suggested fix for each one.
 
 I'm John, a student at Georgia State University in Atlanta. Checking a spreadsheet by hand always felt soul-sucking to me,
 hunting through hundreds of rows for one wrong number. So I built Arcas. It does the hunting, and you get the results.
@@ -17,12 +17,12 @@ Double-click it and follow the few clicks Excel shows you. Windows may warn you 
 ([here's why](https://ricepillow3000.github.io/Arcas-Excel-Tool/code-signing.html)): click **More info**, then **Run anyway**. Need help? The website walks you through it:
 https://ricepillow3000.github.io/Arcas-Excel-Tool/
 
-## What it does
+## What you get
 
-- **Finds the mistakes.** Extra zeros, typos, the same word spelled two ways, totals that don't add up, and dates that make no sense.
-- **Colors the cells to check.** Orange means probably wrong. Pale yellow means worth a quick look.
-- **Suggests a fix.** Click a cell to see the idea. You choose to accept it or leave it, and you can always undo.
-- **Asks AI for help, if you want.** Describe the fix you need in plain words and AI writes it for you.
+- **A list of the mistakes.** Extra zeros, typos, the same word spelled two ways, totals that don't add up, and dates that make no sense.
+- **The cells to check, colored.** Orange means probably wrong. Pale yellow means worth a quick look.
+- **A suggested fix for each one.** Click a cell to see the idea. You choose to accept it or leave it, and you can always undo.
+- **AI help, if you want it.** Describe the fix you need in plain words and AI writes it for you.
 
 ## Is my data safe?
 

@@ -510,3 +510,9 @@ def test_the_website_and_the_privacy_and_support_pages_never_use_the_engine_room
     pages = [*ROOT.glob("site/*.html"), ROOT / "frontend/privacy.html", ROOT / "frontend/support.html", ROOT / "PRIVACY.md"]
     found = [f"{p.relative_to(ROOT).as_posix()}: {w}" for p in sorted(pages) for w in jargon(p.read_text(encoding="utf-8"))]
     assert found == [], "\n".join(found)
+
+
+def test_the_readme_opens_with_what_you_get_not_what_arcas_is():
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert "Hi there! Arcas finds the mistakes hiding in your Excel spreadsheets, like extra zeros, typos and totals that don't add up, and gives you a suggested fix for each one." in readme
+    assert "## What you get" in readme and "## What it does" not in readme and "free add-in" not in readme
