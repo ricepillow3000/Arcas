@@ -7,7 +7,7 @@
 Hi there! Arcas is a free add-in for Microsoft Excel that finds the mistakes hiding in your spreadsheets.
 
 I'm John, a student at Georgia State University in Atlanta. Checking a spreadsheet by hand always felt soul-sucking to me,
-hunting through hundreds of rows for one wrong number. So I built a tool that does the hunting for you.
+hunting through hundreds of rows for one wrong number. So I built Arcas. It does the hunting, and you get the results.
 
 ## Try it
 
