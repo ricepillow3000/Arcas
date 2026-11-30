@@ -1,0 +1,225 @@
+# AH-265, a measurement and not a product change: can Arcas.exe ship through the Microsoft Store?
+# It packs the released Arcas.exe as an MSIX the way a Store desktop app is (full trust), installs it on a fresh
+# Windows PC, lets the app run its own install inside the package, then asks from a normal PowerShell what really
+# landed in the user's PC. Two packages: A is plain, B turns off file and registry virtualization.
+# A "no" is a result, so the job passes whenever the measuring ran. This branch never merges to main.
+name: store-test
+
+on:
+  push:
+    branches: ["claude/ah-265-*"]
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7 - only the clicker that answers Windows' prompts
+        with:
+          sparse-checkout: packaging
+          path: tests
+
+      - name: Pack Arcas.exe as an MSIX, install it, run its install inside the package, look from outside
+        shell: powershell
+        run: |
+          $ProgressPreference = 'SilentlyContinue'
+          $ErrorActionPreference = 'Continue'   # curl.exe writes to stderr; every call that must stop says -ErrorAction Stop
+          $out = Join-Path $env:RUNNER_TEMP 'store'; New-Item -ItemType Directory -Force $out | Out-Null
+          $log = "$out\evidence.log"
+          function Say($m) { Write-Host "$m"; Add-Content -Path $log -Value "$m" }
+          $catKey = 'HKCU:\Software\Microsoft\Office\16.0\WEF\TrustedCatalogs\{3f9a1c2e-7b4d-4e8a-9c61-5d2e8f0b7a13}'
+          $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+          $ah = Join-Path $env:LOCALAPPDATA 'AnomalyHunter'
+          $ids = 'a', 'b', 'c', 'd', 'e', 'f'
+          $label = @{
+            a = 'TrustedCatalogs key is in the real HKCU'
+            b = 'Arcas CA is in CurrentUser\Root'
+            c = 'Files are in the real %LOCALAPPDATA%\AnomalyHunter'
+            d = 'Run value is in the real HKCU'
+            e = 'https://127.0.0.1:5055/health answers from outside the package'
+            f = 'The \\localhost\C$ catalog path exists' }
+          $R = @{ A = @{}; B = @{} }; $E = @{ A = @{}; B = @{} }; $N = @{ A = @(); B = @() }
+
+          function Run($exe, $argv) { $o = & $exe @argv 2>&1 | Out-String; [pscustomobject]@{ code = $LASTEXITCODE; text = $o.Trim() } }
+          function WaitFor([int]$sec, [scriptblock]$cond) {   # a named state, a bounded loop
+            $t = [Diagnostics.Stopwatch]::StartNew()
+            while ($t.Elapsed.TotalSeconds -lt $sec) { if (& $cond) { return $true }; Start-Sleep -Milliseconds 500 }
+            return [bool](& $cond) }
+          function Health { $r = Run curl.exe @('-sS', '-k', '--max-time', '5', 'https://127.0.0.1:5055/health'); ($r.code -eq 0 -and $r.text -match 'ok') }
+          # the install step itself: Arcas.exe with no "serve"; the engine it leaves running has "serve" in its command line
+          function InstallerRunning { @(Get-CimInstance Win32_Process -Filter "Name='Arcas.exe'" | Where-Object { $_.CommandLine -notmatch '\bserve\b' }).Count -gt 0 }
+          function RealState {
+            $ca = @(Get-ChildItem Cert:\CurrentUser\Root | Where-Object Subject -match 'Anomaly Hunter local CA').Count
+            "catalog key=$(Test-Path $catKey) run value=$([bool](Get-ItemProperty $runKey -ErrorAction SilentlyContinue).AnomalyHunter) CA=$ca folder=$(Test-Path $ah) engine answers=$(Health) Arcas processes=$(@(Get-Process Arcas -ErrorAction SilentlyContinue).Count)" }
+          function Reset-Real {   # back to a fresh PC; the clicker is running because removing a root CA asks "Yes/No"
+            Get-Process Arcas -ErrorAction SilentlyContinue | Stop-Process -Force
+            Get-Process Arcas -ErrorAction SilentlyContinue | Wait-Process -Timeout 20 -ErrorAction SilentlyContinue
+            Remove-Item $catKey -Recurse -ErrorAction SilentlyContinue
+            Remove-Item 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Arcas' -Recurse -ErrorAction SilentlyContinue
+            Remove-ItemProperty $runKey -Name AnomalyHunter -ErrorAction SilentlyContinue
+            Get-ChildItem Cert:\CurrentUser\Root | Where-Object Subject -match 'Anomaly Hunter local CA' | ForEach-Object { Remove-Item "Cert:\CurrentUser\Root\$($_.Thumbprint)" -ErrorAction SilentlyContinue }
+            Remove-Item $ah -Recurse -Force -ErrorAction SilentlyContinue }
+
+          Say "runner: $((Get-CimInstance Win32_OperatingSystem).Caption) $((Get-CimInstance Win32_OperatingSystem).Version)"
+
+          # 1. the exe users get
+          Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/ricepillow3000/Arcas/releases/latest/download/Arcas.exe' -OutFile "$out\Arcas.exe" -ErrorAction Stop
+          Say "downloaded Arcas.exe: $((Get-Item "$out\Arcas.exe").Length) bytes, file version $((Get-Item "$out\Arcas.exe").VersionInfo.FileVersion)"
+
+          # 2. a throwaway signing certificate, trusted for sideloading on this runner only
+          $mk = @'
+          $c = New-SelfSignedCertificate -Type Custom -Subject 'CN=ArcasStoreTest' -KeyUsage DigitalSignature -FriendlyName 'ArcasStoreTest' -CertStoreLocation 'Cert:\CurrentUser\My' -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}')
+          Export-Certificate -Cert $c -FilePath "$env:OUT\test.cer" | Out-Null
+          Export-PfxCertificate -Cert $c -FilePath "$env:OUT\test.pfx" -Password (ConvertTo-SecureString -AsPlainText -Force 'test-only') | Out-Null
+          Import-Certificate -FilePath "$env:OUT\test.cer" -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
+          '@
+          $env:OUT = $out; $mkFile = "$out\mk-cert.ps1"; Set-Content $mkFile $mk
+          & powershell -NoProfile -ExecutionPolicy Bypass -File $mkFile
+          if (-not (Test-Path "$out\test.pfx")) { throw 'test certificate was not made' }
+
+          $kit = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin\*\x64\makeappx.exe' |
+            Sort-Object { [version](Split-Path (Split-Path $_.DirectoryName -Parent) -Leaf) } -Descending | Select-Object -First 1
+          $makeappx = $kit.FullName; $signtool = Join-Path $kit.DirectoryName 'signtool.exe'
+          Say "Windows SDK tools: $makeappx"
+
+          Add-Type -AssemblyName System.Drawing
+          function Logo($path, $size) {
+            $b = New-Object Drawing.Bitmap $size, $size; $g = [Drawing.Graphics]::FromImage($b)
+            $g.Clear([Drawing.Color]::FromArgb(31, 58, 95)); $g.Dispose()
+            $b.Save($path, [Drawing.Imaging.ImageFormat]::Png); $b.Dispose() }
+          function Build-Msix($v) {
+            $dir = "$out\pkg$v"; New-Item -ItemType Directory -Force "$dir\Assets" | Out-Null
+            Copy-Item "$out\Arcas.exe" $dir
+            Logo "$dir\Assets\StoreLogo.png" 50; Logo "$dir\Assets\Square44x44Logo.png" 44; Logo "$dir\Assets\Square150x150Logo.png" 150
+            $props = ''; $caps = '<rescap:Capability Name="runFullTrust" />'
+            if ($v -eq 'B') {
+              $props = '<desktop6:RegistryWriteVirtualization>disabled</desktop6:RegistryWriteVirtualization><desktop6:FileSystemWriteVirtualization>disabled</desktop6:FileSystemWriteVirtualization>'
+              $caps += '<rescap:Capability Name="unvirtualizedResources" />' }
+            $xml = @(
+              '<?xml version="1.0" encoding="utf-8"?>',
+              '<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10" xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10" xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities" xmlns:desktop6="http://schemas.microsoft.com/appx/manifest/desktop/windows10/6" IgnorableNamespaces="uap rescap desktop6">',
+              "  <Identity Name=`"ArcasStoreTest$v`" Publisher=`"CN=ArcasStoreTest`" Version=`"1.0.0.0`" ProcessorArchitecture=`"x64`" />",
+              "  <Properties><DisplayName>Arcas store test $v</DisplayName><PublisherDisplayName>test</PublisherDisplayName><Logo>Assets\StoreLogo.png</Logo>$props</Properties>",
+              '  <Dependencies><TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.19041.0" /></Dependencies>',
+              '  <Resources><Resource Language="en-us" /></Resources>',
+              '  <Applications><Application Id="Arcas" Executable="Arcas.exe" EntryPoint="Windows.FullTrustApplication">',
+              "    <uap:VisualElements DisplayName=`"Arcas store test $v`" Description=`"AH-265 measurement`" BackgroundColor=`"transparent`" Square150x150Logo=`"Assets\Square150x150Logo.png`" Square44x44Logo=`"Assets\Square44x44Logo.png`" />",
+              '  </Application></Applications>',
+              "  <Capabilities>$caps</Capabilities>",
+              '</Package>')
+            Set-Content -Path "$dir\AppxManifest.xml" -Value $xml -Encoding UTF8
+            $r = Run $makeappx @('pack', '/d', $dir, '/p', "$out\ArcasStoreTest$v.msix", '/o'); Say $r.text
+            if ($r.code -ne 0) { throw "MakeAppx failed: $($r.text)" }
+            $r = Run $signtool @('sign', '/fd', 'SHA256', '/f', "$out\test.pfx", '/p', 'test-only', "$out\ArcasStoreTest$v.msix"); Say $r.text
+            if ($r.code -ne 0) { throw "SignTool failed: $($r.text)" } }
+
+          function Row($v, $id, [scriptblock]$probe) {
+            try { $res = & $probe; $cell = if ($res.ok) { 'yes' } else { 'no' }; $ev = $res.ev }
+            catch { $cell = "not measured: $($_.Exception.Message)"; $ev = $cell }
+            $R[$v][$id] = $cell; $E[$v][$id] = $ev
+            Say "[$v] ($id) $cell  <- $ev" }
+
+          function Measure-Variant($v) {
+            $stage = 'building the package'; $why = ''; $hand = $null; $fam = $null
+            $name = "ArcasStoreTest$v"; $proof = "$out\proof$v"
+            try {
+              Build-Msix $v
+              $stage = 'installing the package'
+              try { Add-AppxPackage -Path "$out\$name.msix" -ErrorAction Stop }
+              catch {
+                $refusal = ($_.Exception.Message -replace '\s+', ' ')
+                $N[$v] += "Windows refused to install the package: $refusal"
+                foreach ($id in $ids) { $R[$v][$id] = 'no (Windows refused to install the package)'; $E[$v][$id] = "Add-AppxPackage: $refusal" }
+                Say "[$v] refused: $refusal"; return }
+              $pkg = Get-AppxPackage -Name $name; $fam = $pkg.PackageFamilyName
+              Say "[$v] installed $($pkg.PackageFullName) at $($pkg.InstallLocation), family $fam"
+
+              $stage = 'starting the clicker'
+              $hand = Start-Process powershell -PassThru -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "$env:GITHUB_WORKSPACE\tests\packaging\click-like-a-user.ps1", $proof, '15'
+              if (-not (WaitFor 60 { (Test-Path "$proof\clicks.log") -and (Select-String -Quiet 'ready' "$proof\clicks.log") })) { throw 'the clicker never said ready' }
+              $stage = 'resetting the real PC'
+              Reset-Real
+              $N[$v] += "real PC before the run: $(RealState)"
+
+              $stage = 'starting the app inside the package'
+              $how = "explorer.exe shell:AppsFolder\$fam!Arcas"
+              Start-Process explorer.exe "shell:AppsFolder\$fam!Arcas"
+              $up = { (InstallerRunning) -or (Health) }
+              if (-not (WaitFor 90 $up)) {
+                $how = "Invoke-CommandInDesktopPackage (explorer shell:AppsFolder started nothing in 90 s)"
+                Invoke-CommandInDesktopPackage -PackageFamilyName $fam -AppId Arcas -Command "$($pkg.InstallLocation)\Arcas.exe" -PreventBreakaway -ErrorAction Stop
+                if (-not (WaitFor 90 $up)) { throw 'the packaged app never started' } }
+              $N[$v] += "started with: $how"
+              $stage = 'waiting for the install to finish'
+              if (-not (WaitFor 300 { -not (InstallerRunning) })) { $N[$v] += 'the install process was still running after 300 s' }
+              if (-not (WaitFor 60 { Health })) { $N[$v] += 'the engine did not answer within 60 s of the install ending' }
+              Start-Sleep 2   # the clicker logs its last click
+              $N[$v] += "real PC after the run: $(RealState)"
+
+              $stage = 'looking from outside'
+              Row $v 'a' {
+                $k = Get-ItemProperty $catKey -ErrorAction SilentlyContinue
+                $hive = @(Get-ChildItem "$env:LOCALAPPDATA\Packages\$fam\SystemAppData\Helium" -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Name) $($_.Length) bytes" })
+                @{ ok = [bool]$k; ev = "real HKCU key: $(if ($k) { 'Url=' + $k.Url } else { 'absent' }); package registry hive files: $(if ($hive) { $hive -join ', ' } else { 'none' })" } }
+              Row $v 'b' {
+                $ca = @(Get-ChildItem Cert:\CurrentUser\Root | Where-Object Subject -match 'Anomaly Hunter local CA')
+                @{ ok = ($ca.Count -gt 0); ev = "CurrentUser\Root: $(if ($ca) { ($ca | ForEach-Object { "$($_.Subject) $($_.Thumbprint)" }) -join '; ' } else { 'no Anomaly Hunter local CA' })" } }
+              Row $v 'c' {
+                $cache = "$env:LOCALAPPDATA\Packages\$fam\LocalCache\Local\AnomalyHunter"
+                $real = @(Get-ChildItem $ah -Recurse -File -ErrorAction SilentlyContinue | Select-Object -First 8 | ForEach-Object { $_.FullName.Substring($ah.Length + 1) })
+                $inPkg = @(Get-ChildItem $cache -Recurse -File -ErrorAction SilentlyContinue | Select-Object -First 8 | ForEach-Object { $_.FullName.Substring($cache.Length + 1) })
+                @{ ok = (Test-Path "$ah\Arcas.exe"); ev = "real $ah\Arcas.exe exists=$(Test-Path "$ah\Arcas.exe"), real files: $(if ($real) { $real -join ', ' } else { 'none' }); inside the package at $cache exists=$(Test-Path "$cache\Arcas.exe"), files: $(if ($inPkg) { $inPkg -join ', ' } else { 'none' })" } }
+              Row $v 'd' {
+                $val = (Get-ItemProperty $runKey -ErrorAction SilentlyContinue).AnomalyHunter
+                @{ ok = [bool]$val; ev = "real HKCU Run AnomalyHunter = $(if ($val) { $val } else { 'absent' })" } }
+              Row $v 'e' {
+                $any = Run curl.exe @('-sS', '-k', '--max-time', '5', 'https://127.0.0.1:5055/health')
+                $trusted = Run curl.exe @('-sS', '--ssl-no-revoke', '--max-time', '5', 'https://127.0.0.1:5055/health')
+                @{ ok = ($any.code -eq 0 -and $any.text -match 'ok'); ev = "curl -k: exit $($any.code) '$($any.text)'; curl with Windows' own trust: exit $($trusted.code) '$($trusted.text)'" } }
+              Row $v 'f' {
+                $k = Get-ItemProperty $catKey -ErrorAction SilentlyContinue
+                $unc = '\\localhost\' + $ah.Substring(0, 1) + '$' + $ah.Substring(2) + '\addin'
+                $src = 'computed for the real folder, the key is absent'
+                if ($k) { $unc = $k.Url; $src = 'from the key' }
+                $cacheUnc = '\\localhost\' + $env:LOCALAPPDATA.Substring(0, 1) + '$' + $env:LOCALAPPDATA.Substring(2) + "\Packages\$fam\LocalCache\Local\AnomalyHunter\addin"
+                @{ ok = (Test-Path -LiteralPath $unc); ev = "$unc ($src) exists=$(Test-Path -LiteralPath $unc); same folder inside the package, $cacheUnc exists=$(Test-Path -LiteralPath $cacheUnc)" } }
+
+              $stage = 'uninstalling the package'
+              Remove-AppxPackage -Package $pkg.PackageFullName -ErrorAction Stop
+              $N[$v] += "after uninstalling the package: package listed=$([bool](Get-AppxPackage -Name $name)); package data folder $env:LOCALAPPDATA\Packages\$fam exists=$(Test-Path "$env:LOCALAPPDATA\Packages\$fam"); $(RealState)"
+            }
+            catch { $why = "$stage failed: $($_.Exception.Message)"; Say "[$v] $why" }
+            finally {
+              try { Reset-Real } catch { }
+              if ($hand) { Start-Sleep 2; Stop-Process $hand -ErrorAction SilentlyContinue }
+              Get-Content "$proof\clicks.log" -ErrorAction SilentlyContinue | ForEach-Object { Say "[$v clicker] $_" }
+              Get-AppxPackage -Name $name -ErrorAction SilentlyContinue | Remove-AppxPackage -ErrorAction SilentlyContinue
+              foreach ($id in $ids) { if (-not $R[$v].ContainsKey($id)) { $R[$v][$id] = "not measured: $(if ($why) { $why } else { 'did not get that far' })"; $E[$v][$id] = $R[$v][$id] } } } }
+
+          try {
+            Measure-Variant 'A'
+            Measure-Variant 'B'
+          }
+          finally {
+            $md = @('## AH-265: can Arcas ship through the Microsoft Store?', '',
+              "Released Arcas.exe packed as a full-trust MSIX and installed on a fresh $((Get-CimInstance Win32_OperatingSystem).Caption). A is a plain package; B also turns off file and registry virtualization (unvirtualizedResources). Each cell asks a normal, un-packaged PowerShell what really landed in the user's PC.", '',
+              '| Check | A: plain package | B: virtualization off |', '|---|---|---|')
+            foreach ($id in $ids) { $md += "| $($label[$id].Replace('\', '\\')) | $($R.A[$id]) | $($R.B[$id]) |" }
+            foreach ($v in 'A', 'B') {
+              $md += '', "### Variant $v raw evidence", '```'
+              foreach ($id in $ids) { $md += "($id) $($R[$v][$id]): $($E[$v][$id])" }
+              $md += $N[$v]; $md += '```' }
+            $md -join "`n" | Add-Content -Path $env:GITHUB_STEP_SUMMARY -Encoding utf8
+            Remove-Item "$out\Arcas.exe", "$out\*.msix", "$out\*.pfx", "$out\pkgA", "$out\pkgB" -Recurse -Force -ErrorAction SilentlyContinue   # the artifact is for the logs and screenshots
+          }
+
+      - name: Keep the logs and screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
+        with:
+          name: store-test-evidence
+          path: ${{ runner.temp }}\store
+          if-no-files-found: warn
