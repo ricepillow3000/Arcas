@@ -29,8 +29,12 @@ export function typoKind(v, fix) {
   return `${k > 0 ? "extra" : "missing"} zeros, ${k > 0 ? "x" : "÷"}${10 ** Math.abs(k)}`;
 }
 
+// a minus after the number ("830-", "1,234.50-") is exactly the negative number, in this one shape (AH-252)
+const TRAILING_MINUS = /^[$€£]?((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)-$/;
 export function numberOf(raw) {
-  const t = String(raw).trim(), n = Number(t.replace(/[()%$€£,\s]/g, "")) * (/^\(.*\)$/.test(t) ? -1 : 1);
+  const t = String(raw).trim(), tail = TRAILING_MINUS.exec(t);
+  if (tail) return -Number(tail[1].replace(/,/g, ""));
+  const n = Number(t.replace(/[()%$€£,\s]/g, "")) * (/^\(.*\)$/.test(t) ? -1 : 1);
   return t.endsWith("%") ? +(n / 100).toPrecision(15) : n;
 }
 export const formatOf = (raw) => (/%\s*$/.test(raw) ? `0${/\.(\d+)\s*%/.test(raw) ? "." + "0".repeat(/\.(\d+)\s*%/.exec(raw)[1].length) : ""}%` : "General");
@@ -101,6 +105,7 @@ export function recommendFix(columns, rows, i, limits, reason, startRow, startCo
       const short = issuesOf(reason).some((p) => p.text.startsWith(`${c} "${v}" looks like a short form of`)); // this column's own part: "Old Plan" is not "Plan"
       if (short) shorts.push({ change: changes.at(-1), old: v, kind: "short", why: `${c} said "${v}", a short form of "${maybe[c]}".` });
       const said = short ? `probably a short form of "${maybe[c]}"`
+        : reason.includes(`${c} "${v}" has a lookalike letter`) ? `has a lookalike letter: "${maybe[c]}" is the code the column holds`
         : reason.includes(`"${v}" is lowercase where`) ? `lowercase where the column's other labels are capitalised ("${maybe[c]}")`
           : `probably a misspelling of "${maybe[c]}", one letter off`;
       return void typos.push(`${c} says "${v}", ${said}`);

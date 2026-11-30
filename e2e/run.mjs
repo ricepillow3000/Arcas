@@ -954,7 +954,9 @@ if (mode === "flow") {
     ledger[21][2] = "1234.5";
     ledger[41][3] = "12.5%";
     ledger[36][2] = "845.1 ";
-    await tx.evaluate((rows) => { __load("Ledger", rows); __format("Ledger", "C22", "@"); __format("Ledger", "C37", "@"); __format("Ledger", "D42", "@"); }, ledger);
+    ledger[49][2] = "830-";
+    ledger[29][1] = "R\u0435nt";
+    await tx.evaluate((rows) => { __load("Ledger", rows); __format("Ledger", "C22", "@"); __format("Ledger", "C37", "@"); __format("Ledger", "D42", "@"); __format("Ledger", "C50", "@"); }, ledger);
     await tx.click("#scan");
     await tx.waitForFunction(() => !document.getElementById("scan").disabled && !__state.working);
     const open = async (n) => {
@@ -993,6 +995,21 @@ if (mode === "flow") {
     const t7 = await cardOf();
     ok(t5.said.includes("0.0%") && t6.d42.v === 0.125 && t6.d42.nf === "0.0%" && t7.d42.v === "12.5%" && t7.d42.nf === "@",
       "AH-250: 12.5% typed as text becomes the number 0.125 shown as 12.5% (format 0.0%), and Undo puts back the text and Text format - " + JSON.stringify([t5.said, t6.d42, t7.d42]));
+    await tx.click("#fix-back");
+    await tx.waitForSelector("#results", { state: "visible" });
+    await open(50);
+    const t8 = await cardOf();
+    await tx.click("#fix-apply");
+    await tx.waitForFunction(() => !__state.working && document.getElementById("fix-undo").checkVisibility());
+    const t9 = await tx.evaluate(() => __cell("Ledger", "C50"));
+    ok(t8.accept && t8.said.includes("Accept types the number -830") && t9.v === -830 && t9.nf === "General",
+      "AH-252: 830- (the minus after the number) gets a card that types -830 and sets General - " + JSON.stringify([t8.said, t9]));
+    await tx.click("#fix-back");
+    await tx.waitForSelector("#results", { state: "visible" });
+    await open(30);
+    const t10 = await cardOf();
+    ok(t10.accept && t10.said.includes("lookalike letter") && t10.said.includes('"Rent"'),
+      "AH-252: a code typed with a Cyrillic letter gets a card that offers the plain code the column holds - " + JSON.stringify(t10.said));
     ok(slipped.length === 0, "AH-250: no script error - " + JSON.stringify(slipped));
     await tx.close();
 }
