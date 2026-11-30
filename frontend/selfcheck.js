@@ -3,7 +3,7 @@ import assert from "node:assert";
 import { esc, asNumber, versionSaid } from "./utils/text.js";
 import { cutNote, r1c1ToA1, tableFromGrid, isDateFormat, excelDate, rowFromAddress, colLetter, cellAt, sameRow, readAs, spots } from "./utils/sheet.js";
 import * as fixFeature from "./features/fix.js";
-import { guessesOf, formatOf, issuesOf, numberOf, recommendFix, typoKind, afterFix, unusualColumn, withPast } from "./features/fix.js";
+import { guessesOf, formatOf, issuesOf, numberOf, recommendFix, typoKind, afterFix, withPast } from "./features/fix.js";
 import { plainReason, summaryOf, legendOf, flaggedRows, fairnessNote, fairnessTests, listOrder, levelChange, asLastScan, lastScanSaid, doneOf, allClear, shareOf, checkedIn, otherTabSaid } from "./features/scan.js";
 import { MEASURED, COLOR, OLD_COLOR } from "./constants/index.js";
 import { oddLines, rulesLines } from "./features/ai.js";
