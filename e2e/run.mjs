@@ -949,11 +949,12 @@ if (mode === "flow") {
     await tx.route("https://appsforoffice.microsoft.com/**", (r) => r.fulfill({ contentType: "text/javascript", body: fs.readFileSync(DIR + "fake-office.js", "utf8") }));
     await tx.goto("https://127.0.0.1:5055/taskpane.html");
     await tx.waitForSelector("#main-ui", { state: "visible" });
-    const ledger = [["Entry", "Account", "Amount"]];
-    for (let i = 0; i < 60; i++) ledger.push([`E-${100 + i}`, ["Rent", "Fuel", "Cafe", "Pay"][i % 4], 100 + ((i * 37) % 900) + 0.25 * (i % 4)]);
+    const ledger = [["Entry", "Account", "Amount", "Rate"]];
+    for (let i = 0; i < 60; i++) ledger.push([`E-${100 + i}`, ["Rent", "Fuel", "Cafe", "Pay"][i % 4], 100 + ((i * 37) % 900) + 0.25 * (i % 4), 0.05 + (i % 9) / 100]);
     ledger[21][2] = "1234.5";
+    ledger[41][3] = "12.5%";
     ledger[36][2] = "845.1 ";
-    await tx.evaluate((rows) => { __load("Ledger", rows); __format("Ledger", "C22", "@"); __format("Ledger", "C37", "@"); }, ledger);
+    await tx.evaluate((rows) => { __load("Ledger", rows); __format("Ledger", "C22", "@"); __format("Ledger", "C37", "@"); __format("Ledger", "D42", "@"); }, ledger);
     await tx.click("#scan");
     await tx.waitForFunction(() => !document.getElementById("scan").disabled && !__state.working);
     const open = async (n) => {
@@ -961,7 +962,7 @@ if (mode === "flow") {
       await tx.waitForFunction((n) => !__state.working && document.getElementById("fix-title").textContent.startsWith(`Row ${n}`) && !document.getElementById("fix-view").hasAttribute("data-opening"), n);
     };
     const cardOf = () => tx.evaluate(() => ({ accept: document.getElementById("fix-apply").checkVisibility(), said: document.getElementById("fix-explanation").textContent,
-      c22: __cell("Ledger", "C22"), c37: __cell("Ledger", "C37") }));
+      c22: __cell("Ledger", "C22"), c37: __cell("Ledger", "C37"), d42: __cell("Ledger", "D42") }));
     await open(22);
     const t1 = await cardOf();
     ok(t1.accept && t1.said.includes("Accept types the number 1234.5") && t1.said.includes("General") && t1.said.includes("Text") && t1.c22.v === "1234.5" && t1.c22.nf === "@",
@@ -980,6 +981,18 @@ if (mode === "flow") {
     await open(37);
     const t4 = await cardOf();
     ok(t4.accept && t4.said.includes("Accept types the number 845.1"), "AH-250: a number with a hidden space beside it gets the same card - " + JSON.stringify(t4));
+    await tx.click("#fix-back");
+    await tx.waitForSelector("#results", { state: "visible" });
+    await open(42);
+    const t5 = await cardOf();
+    await tx.click("#fix-apply");
+    await tx.waitForFunction(() => !__state.working && document.getElementById("fix-undo").checkVisibility());
+    const t6 = await cardOf();
+    await tx.click("#fix-undo");
+    await tx.waitForFunction(() => !__state.working && document.getElementById("fix-apply").checkVisibility());
+    const t7 = await cardOf();
+    ok(t5.said.includes("0.0%") && t6.d42.v === 0.125 && t6.d42.nf === "0.0%" && t7.d42.v === "12.5%" && t7.d42.nf === "@",
+      "AH-250: 12.5% typed as text becomes the number 0.125 shown as 12.5% (format 0.0%), and Undo puts back the text and Text format - " + JSON.stringify([t5.said, t6.d42, t7.d42]));
     ok(slipped.length === 0, "AH-250: no script error - " + JSON.stringify(slipped));
     await tx.close();
 }

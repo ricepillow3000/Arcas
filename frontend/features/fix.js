@@ -32,6 +32,7 @@ export function numberOf(raw) {
   const t = String(raw).trim(), n = Number(t.replace(/[()%$€£,\s]/g, "")) * (/^\(.*\)$/.test(t) ? -1 : 1);
   return t.endsWith("%") ? +(n / 100).toPrecision(15) : n;
 }
+export const formatOf = (raw) => (/%\s*$/.test(raw) ? `0${/\.(\d+)\s*%/.test(raw) ? "." + "0".repeat(/\.(\d+)\s*%/.exec(raw)[1].length) : ""}%` : "General");
 const TYPED_AS_TEXT = /" is (?:typed as text, so Excel's SUM and AVERAGE skip it|a number typed as text, a space beside it)/;
 
 // Pure: the reason's "Total 170.43 does not add up: Units × UnitCost = -14.95" parts -> [{text, total, rule, cols}]
@@ -83,10 +84,10 @@ export function recommendFix(columns, rows, i, limits, reason, startRow, startCo
     seen.add(c);
     if (calc && String(calc[j]).startsWith("=")) return void calcCells.push(cell); // never type over a formula
     if (text) {
-      changes.push({ cell, new: String(numberOf(v)), format: "General" });
+      changes.push({ cell, new: String(numberOf(v)), format: formatOf(v) });
       words++;
       return void typos.push(`${c} "${v.trim()}" is text, so Excel's SUM and AVERAGE skip it. Accept types the number ${numberOf(v)} ` +
-        "and sets the cell's format to General, since a number typed into a Text cell stays text");
+        `and sets the cell's format to ${formatOf(v)}, since a number typed into a Text cell stays text`);
     }
     if (variant) {
       changes.push({ cell, new: likely[c] });
