@@ -769,7 +769,10 @@ function woff2(file) {
   // (Formulas had no row there), and the page has one heading over the table, its h1
   const heads = [...html["checks.html"].matchAll(/<tr class="reveal-item"><th scope="row"><span class="rule" aria-hidden="true"><\/span>([^<]+)<\/th>/g)].map((m) => m[1].replace(/&#39;|&apos;/g, "'"));
   for (const name of [...checks.matchAll(/<h3>([^<]+)<\/h3>/g)].map((m) => m[1])) assert.ok(heads.some((h) => h === name || h.startsWith(name + " ")), `checks.html has no row for the home page's "${name}": ${heads}`);
-  assert.ok(/<h1 [^>]*id="checks-title"[^>]*>Every check Arcas runs<\/h1>/.test(html["checks.html"]) && !/<h2\b/.test((/<main[\s\S]*<\/main>/.exec(html["checks.html"]) || [""])[0]), "checks.html: the h1 is not the table's one heading");
+  assert.ok(/<h1 [^>]*id="checks-title"[^>]*>Every mistake Arcas looks for<\/h1>/.test(html["checks.html"]) && !/<h2\b/.test((/<main[\s\S]*<\/main>/.exec(html["checks.html"]) || [""])[0]), "checks.html: the h1 is not the table's one heading");
+  // AH-257 (John, 2026-11-30: "make Arcas not a tool anymore but the result"): the pages say what you get first
+  assert.ok(/<h2 [^>]*id="checks-title">What it finds<\/h2>/.test(html["index.html"]) && />See what it finds<\/a>/.test(html["index.html"]) && /id="download-title">Get Arcas on your Windows PC</.test(html["index.html"]), "index.html: the checks heading, the sample button or the download heading still say the old words");
+  for (const [p, want] of [["index.html", /a consistent Excel sheet/], ["checks.html", /kinds of mistake Arcas looks for/]]) for (const k of ["description", "og:description"]) assert.ok(want.test(metaOf(html[p], k.startsWith("og:") ? "property" : "name", k)[0] || ""), `${p}: its ${k} does not say what you get`);
   // AH-196 (John, 2026-11-18): the Fairness note is one line under the table, word for word, never in a row: inside the
   // Fairness row (#123) it took the table from 866 to 923 px, past the 1440 x 900 screen its nine rows fit
   const FAIR_NOTE = "This is a data-quality signal, not a legal or compliance finding about discrimination: it says whether the numbers in this sheet look even, and nothing about whether anything is fair or lawful.";
@@ -847,7 +850,7 @@ function woff2(file) {
   want(/@media \(max-width: 359px\)[^{]*\{[^}]*\.wide-only \{ display: none; \}/.test(css), "W-23 styles.css: the notice line is not shorter under 360 px");
   // W-24, W-33: eight checks; Ask AI runs only when asked; the part that names the sample, as a phone shows it too
   const lede = words((/<section class="page-head">[\s\S]*?<p class="calm"[^>]*>([\s\S]*?)<\/p>/.exec(checks) || ["", ""])[1]);
-  want(lede === 'Eight checks read every row of your sheet. Ask AI runs only when you ask. Each check\'s "In the sample" says where the sample on the home page has one.', `W-24 checks.html's lede: ${lede}`);
+  want(lede === 'Arcas reads every row of your sheet for eight kinds of mistake. Ask AI runs only when you ask. Each check\'s "In the sample" says where the sample on the home page has one.', `W-24 checks.html's lede: ${lede}`);
   // W-28: on a phone the key is one line and the overlap note goes
   want(/@media \(max-width: 760px\)[\s\S]*\.typology \.overlap \{ display: none; \}/.test(css), "W-28 styles.css: the overlap note still shows on a phone");
   // W-30: the support card names John's phone and email once, and its button says what it does, like the home form's
@@ -1888,7 +1891,7 @@ console.log("AH-171: the sample plays on the first screen at 1280 x 800 and 1440
   assert.equal(await loadingOf(p), null, "a press on the sheet did not end its skeleton");
   await done(t, "skeleton ended by a press", [API]);
 }
-// AH-99: the skeleton waits for "See a sample scan"'s glide to land (played on the way down, it had mostly finished by
+// AH-99: the skeleton waits for "See what it finds"'s glide to land (played on the way down, it had mostly finished by
 // the time the visitor arrived), and scrolled by hand it waits until the sheet is 60% in view: 30% is not enough
 {
   const t = await open("index.html", { width: 1440, height: 600, init: () => {
@@ -1956,7 +1959,7 @@ for (const [name, api, sha] of [["a good answer", json(release), "ab".repeat(32)
   assert.ok(m.off - m.on >= 650 && m.off - m.on <= 1200, `a quick answer's skeleton showed for ${Math.round(m.off - m.on)} ms`);
   await done(t, "download skeleton with a quick answer", [API]);
 }
-// the glide (AH-91): "See a sample scan" scrolls there by the clock, never a jump, and frames the sheet and the button under
+// the glide (AH-91): "See what it finds" scrolls there by the clock, never a jump, and frames the sheet and the button under
 // it below the sticky bar with the checks still below the fold; then the button glides on to the checks, whose heading
 // turns up like a card; a wheel ends a glide where it is; no frame is asked for once it has ended
 const glideTo = async (p, sel, until) => {
@@ -1979,7 +1982,7 @@ for (const width of [1440, 1280]) {
   const g = await glideTo(p, 'a[data-glide="frame"][href="#preview"]', "#preview");
   const end = await p.evaluate(() => { const bar = document.querySelector(".bar").getBoundingClientRect().bottom, f = document.getElementById("preview").getBoundingClientRect(), n = document.querySelector(".next-up").getBoundingClientRect();
     return { y: scrollY, bar, top: f.top, bottom: n.bottom, checks: document.getElementById("checks").getBoundingClientRect().top, h: innerHeight, focus: document.activeElement.id }; });
-  assert.ok(g.mid > y0 && g.mid < end.y, `${width}px: "See a sample scan" jumped (${y0} -> ${g.mid} at 300 ms -> ${end.y})`);
+  assert.ok(g.mid > y0 && g.mid < end.y, `${width}px: "See what it finds" jumped (${y0} -> ${g.mid} at 300 ms -> ${end.y})`);
   assert.ok(g.ms >= 1500 && g.ms <= 3000, `${width}px: the glide to the sample took ${g.ms} ms`);
   assert.ok(end.top >= end.bar && end.bottom <= end.h && end.checks >= end.h && end.focus === "preview", `${width}px: the glide's end does not frame the sheet: ${JSON.stringify(end)}`);
   assert.ok(Math.abs((end.top - end.bar) - (end.h - end.bottom)) <= 2, `${width}px: the sheet is not centred below the bar: ${JSON.stringify(end)}`);
@@ -2012,7 +2015,7 @@ for (const width of [1440, 1280]) {
   const t = await open("index.html", { width: 1440, motion: "reduce" });
   const p = t.page;
   await p.click('a[data-glide="frame"][href="#preview"]'); await p.waitForTimeout(50);
-  assert.deepEqual(await p.evaluate(() => [location.hash, Math.round(document.getElementById("preview").getBoundingClientRect().top)]), ["#preview", 88], "reduced motion: See a sample scan does not jump");
+  assert.deepEqual(await p.evaluate(() => [location.hash, Math.round(document.getElementById("preview").getBoundingClientRect().top)]), ["#preview", 88], "reduced motion: See what it finds does not jump");
   await done(t, "glide with reduced motion", [API]);
 }
 // the filters' navy fill, the page turn and the raised cell (AH-92)
