@@ -4,10 +4,10 @@ The details behind the [README](../README.md): installing, what each check looks
 
 ## Install step by step
 You need a Windows computer with the desktop version of Excel. Nothing else.
-1. **[Download Arcas.exe](https://github.com/ricepillow3000/Arcas-Excel-Tool/releases/latest/download/Arcas.exe)**
+1. **[Download Arcas.exe](https://github.com/ricepillow3000/Arcas/releases/latest/download/Arcas.exe)**
    (one file, everything inside). If your browser says it "isn't commonly downloaded": click **...** > **Keep** > **Keep anyway**.
 2. **Double-click it.** A blue "Windows protected your PC" box appears: click **More info**, then **Run anyway**. (The file
-   isn't code-signed yet, so Windows doesn't know it: [Code signing policy](https://ricepillow3000.github.io/Arcas-Excel-Tool/code-signing.html). Some PCs ask "Open File - Security Warning" instead: click **Run**.)
+   isn't code-signed yet, so Windows doesn't know it: [Code signing policy](https://ricepillow3000.github.io/Arcas/code-signing.html). Some PCs ask "Open File - Security Warning" instead: click **Run**.)
 3. Click **Yes** when Windows asks to trust the certificate. It is Arcas's own and works only on this PC.
 4. Excel opens a **Start here** workbook. Follow its 5 clicks, once: **Home > Add-ins > More Add-ins > SHARED FOLDER >
    Arcas > Add**. Then try **Find problems** on its Practice sheet: it finds the 5 problems hidden there.

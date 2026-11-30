@@ -1,6 +1,6 @@
 # Arcas
 
-![tests](https://github.com/ricepillow3000/Arcas-Excel-Tool/actions/workflows/security.yml/badge.svg) ![Windows build](https://github.com/ricepillow3000/Arcas-Excel-Tool/actions/workflows/build-exe.yml/badge.svg)
+![tests](https://github.com/ricepillow3000/Arcas/actions/workflows/security.yml/badge.svg) ![Windows build](https://github.com/ricepillow3000/Arcas/actions/workflows/build-exe.yml/badge.svg)
 
 <img src="docs/design/logo/coin-157.svg" width="80" height="80" alt="The Arcas logo: a capital A made of tiles, wine at the top to navy at the bottom, in a gold ring">
 
@@ -11,11 +11,11 @@ hunting through hundreds of rows for one wrong number. So I built Arcas. It does
 
 ## Try it
 
-**[Download Arcas.exe](https://github.com/ricepillow3000/Arcas-Excel-Tool/releases/latest/download/Arcas.exe)**
+**[Download Arcas.exe](https://github.com/ricepillow3000/Arcas/releases/latest/download/Arcas.exe)**
 
 Double-click it and follow the few clicks Excel shows you. Windows may warn you because the file is new and not signed yet
-([here's why](https://ricepillow3000.github.io/Arcas-Excel-Tool/code-signing.html)): click **More info**, then **Run anyway**. Need help? The website walks you through it:
-https://ricepillow3000.github.io/Arcas-Excel-Tool/
+([here's why](https://ricepillow3000.github.io/Arcas/code-signing.html)): click **More info**, then **Run anyway**. Need help? The website walks you through it:
+https://ricepillow3000.github.io/Arcas/
 
 ## What you get
 
@@ -45,7 +45,7 @@ under the [MIT License](LICENSE).
 ## Want to dig deeper?
 
 How it works, how to build it and how to test it: [How Arcas works](docs/DETAILS.md).
-Found a problem? [Open an issue](https://github.com/ricepillow3000/Arcas-Excel-Tool/issues).
+Found a problem? [Open an issue](https://github.com/ricepillow3000/Arcas/issues).
 
 ## Say hi
 

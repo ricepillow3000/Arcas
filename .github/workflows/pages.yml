@@ -1,4 +1,4 @@
-# The website (site/) on GitHub Pages: https://ricepillow3000.github.io/Arcas-Excel-Tool/
+# The website (site/) on GitHub Pages: https://ricepillow3000.github.io/Arcas/
 # Published only from main, only after the website check passes. Needs Settings > Pages > Source: "GitHub Actions" once.
 name: Website
 
