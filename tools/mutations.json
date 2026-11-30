@@ -7939,5 +7939,306 @@
   "tests": [
    "backend/tests/test_lookalike_letters.py::test_a_code_with_a_lookalike_letter_is_flagged_and_its_card_offers_the_code_the_column_holds"
   ]
+ },
+ {
+  "id": "ask-proven-loosen",
+  "guard": "A row is asked about only when its one guessed cell or its being merely unusual is all there is to it; proven fixes, formulas, two cells and every other row stay as they were (AH-256)",
+  "file": "frontend/features/ask.js",
+  "old": "if (rec.choices || rec.proven.length ||",
+  "new": "if (rec.choices ||",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ask-proven-tighten",
+  "guard": "A row is asked about only when its one guessed cell or its being merely unusual is all there is to it; proven fixes, formulas, two cells and every other row stay as they were (AH-256)",
+  "file": "frontend/features/ask.js",
+  "old": "if (rec.choices || rec.proven.length ||",
+  "new": "if (rec.choices || rec.proven.length || rec.guess ||",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ask-one-cell-loosen",
+  "guard": "A row is asked about only when its one guessed cell or its being merely unusual is all there is to it; proven fixes, formulas, two cells and every other row stay as they were (AH-256)",
+  "file": "frontend/features/ask.js",
+  "old": "if (!rec.guess || rec.changes.length !== 1) return null;",
+  "new": "if (!rec.guess) return null;",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ask-one-cell-tighten",
+  "guard": "A row is asked about only when its one guessed cell or its being merely unusual is all there is to it; proven fixes, formulas, two cells and every other row stay as they were (AH-256)",
+  "file": "frontend/features/ask.js",
+  "old": "if (!rec.guess || rec.changes.length !== 1) return null;",
+  "new": "if (!rec.guess || rec.changes.length !== 1 || t.rows[i].length > 1) return null;",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ask-unusual-loosen",
+  "guard": "A row is asked about only when its one guessed cell or its being merely unusual is all there is to it; proven fixes, formulas, two cells and every other row stay as they were (AH-256)",
+  "file": "frontend/features/ask.js",
+  "old": "rec.explanation === UNCLEAR && !GUESSED.test(r.reason) ?",
+  "new": "true ?",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ask-unusual-tighten",
+  "guard": "A row is asked about only when its one guessed cell or its being merely unusual is all there is to it; proven fixes, formulas, two cells and every other row stay as they were (AH-256)",
+  "file": "frontend/features/ask.js",
+  "old": "rec.explanation === UNCLEAR && !GUESSED.test(r.reason) ?",
+  "new": "rec.explanation === UNCLEAR && !GUESSED.test(r.reason) && r.severity === \"Medium\" ?",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ask-decided-loosen",
+  "guard": "A row is asked about only when its one guessed cell or its being merely unusual is all there is to it; proven fixes, formulas, two cells and every other row stay as they were (AH-256)",
+  "file": "frontend/features/ask.js",
+  "old": "|| decided[i] || undos[i]) return null;",
+  "new": "|| undos[i]) return null;",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ask-decided-tighten",
+  "guard": "A row is asked about only when its one guessed cell or its being merely unusual is all there is to it; proven fixes, formulas, two cells and every other row stay as they were (AH-256)",
+  "file": "frontend/features/ask.js",
+  "old": "|| decided[i] || undos[i]) return null;",
+  "new": "|| decided[i] || undos[i] || i === 0) return null;",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ask-yes-receipt-loosen",
+  "guard": "Yes on a question writes through Accept's own path, then paints the cell gold and adds a receipt row; the answered line keeps focus (AH-256)",
+  "file": "frontend/features/ask.js",
+  "old": "await record(sheet, [{ i: q.i, lines: q.lines }]);",
+  "new": "await record(sheet, []);",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "ask"
+ },
+ {
+  "id": "ask-focus-loosen",
+  "guard": "Yes on a question writes through Accept's own path, then paints the cell gold and adds a receipt row; the answered line keeps focus (AH-256)",
+  "file": "frontend/features/ask.js",
+  "old": "await run(); stay(q.i);",
+  "new": "await run();",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "ask"
+ },
+ {
+  "id": "ask-no-dismiss-loosen",
+  "guard": "No and Yes on Looks right? dismiss through the card's own Dismiss, kept after a reload (AH-256)",
+  "file": "frontend/features/ask.js",
+  "old": "const gone = () => dismissFix(null, { i: q.i, sheet: state.lastScan.sheet }, async () => listRows());",
+  "new": "const gone = () => listRows();",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "ask"
+ },
+ {
+  "id": "ask-past-loosen",
+  "guard": "A row is asked about only when its one guessed cell or its being merely unusual is all there is to it; proven fixes, formulas, two cells, a fix you made before and every other row stay as they were (AH-256)",
+  "file": "frontend/features/ask.js",
+  "old": " || withPast(rec, t.columns, t.rows[i], r.kinds, t.calc?.[i], t.startRow + 2 + i, t.startCol).past) return null;",
+  "new": ") return null;",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ask-past-tighten",
+  "guard": "A row is asked about only when its one guessed cell or its being merely unusual is all there is to it; proven fixes, formulas, two cells, a fix you made before and every other row stay as they were (AH-256)",
+  "file": "frontend/features/ask.js",
+  "old": " || withPast(rec, t.columns, t.rows[i], r.kinds, t.calc?.[i], t.startRow + 2 + i, t.startCol).past) return null;",
+  "new": " || withPast(rec, t.columns, t.rows[i], r.kinds, t.calc?.[i], t.startRow + 2 + i, t.startCol).past || rec.guess) return null;",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ask-receipt-loosen",
+  "guard": "A row is asked about only when its one guessed cell or its being merely unusual is all there is to it; proven fixes, formulas, two cells, a fix you made before and every other row stay as they were (AH-256)",
+  "file": "frontend/features/ask.js",
+  "old": "if (s.sheet === RECEIPT || ",
+  "new": "if (",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ask-receipt-tighten",
+  "guard": "A row is asked about only when its one guessed cell or its being merely unusual is all there is to it; proven fixes, formulas, two cells, a fix you made before and every other row stay as they were (AH-256)",
+  "file": "frontend/features/ask.js",
+  "old": "if (s.sheet === RECEIPT || ",
+  "new": "if (true || ",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ask-severity-loosen",
+  "guard": "A row is asked about only when its one guessed cell or its being merely unusual is all there is to it; proven fixes, formulas, two cells, a fix you made before and every other row stay as they were (AH-256)",
+  "file": "frontend/features/ask.js",
+  "old": "!SEV[r?.severity] || decided[i]",
+  "new": "decided[i]",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ask-severity-tighten",
+  "guard": "A row is asked about only when its one guessed cell or its being merely unusual is all there is to it; proven fixes, formulas, two cells, a fix you made before and every other row stay as they were (AH-256)",
+  "file": "frontend/features/ask.js",
+  "old": "!SEV[r?.severity] || decided[i]",
+  "new": "!SEV[r?.severity] || r.severity === \"Low\" || decided[i]",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ask-guessed-loosen",
+  "guard": "A row is asked about only when its one guessed cell or its being merely unusual is all there is to it; proven fixes, formulas, two cells, a fix you made before and every other row stay as they were (AH-256)",
+  "file": "frontend/features/ask.js",
+  "old": " && !GUESSED.test(r.reason) ?",
+  "new": " ?",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ask-guessed-tighten",
+  "guard": "A row is asked about only when its one guessed cell or its being merely unusual is all there is to it; proven fixes, formulas, two cells, a fix you made before and every other row stay as they were (AH-256)",
+  "file": "frontend/features/ask.js",
+  "old": " && !GUESSED.test(r.reason) ?",
+  "new": " && !/./.test(r.reason) ?",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ask-undo-guess-loosen",
+  "guard": "An Undo kept in the workbook puts back the guess the engine's sentence names, so the row asks its Change question again (AH-256)",
+  "file": "frontend/features/fix.js",
+  "old": "reason: v.reason, maybe: guessesOf(v.reason, u.changes, columns, startCol) }",
+  "new": "reason: v.reason }",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "ask"
+ },
+ {
+  "id": "ask-guesses-maybe-tighten",
+  "guard": "An Undo kept in the workbook puts back the guess the engine's sentence names, so the row asks its Change question again (AH-256)",
+  "file": "frontend/features/fix.js",
+  "old": "return [[col, Number(c.new)]]",
+  "new": "return [[col, c.new]]",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ask-guesses-other-loosen",
+  "guard": "An Undo kept in the workbook puts back the guess the engine's sentence names, read only from its own column's sentence, so the row asks its Change question again (AH-256)",
+  "file": "frontend/features/fix.js",
+  "old": "(t.endsWith(` of \"${c.new}\"`) ||",
+  "new": "(true ||",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ask-guesses-lower-loosen",
+  "guard": "An Undo kept in the workbook puts back the guess the engine's sentence names, read only from its own column's sentence, so the row asks its Change question again (AH-256)",
+  "file": "frontend/features/fix.js",
+  "old": "=== String(c.new).toLowerCase()",
+  "new": "!== undefined",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ask-guesses-lower-tighten",
+  "guard": "An Undo kept in the workbook puts back the guess the engine's sentence names, read only from its own column's sentence, so the row asks its Change question again (AH-256)",
+  "file": "frontend/features/fix.js",
+  "old": "t.includes('\" is lowercase where') &&",
+  "new": "false &&",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ask-guesses-col-loosen",
+  "guard": "An Undo kept in the workbook puts back the guess the engine's sentence names, read only from its own column's sentence, so the row asks its Change question again (AH-256)",
+  "file": "frontend/features/fix.js",
+  "old": "const own = (t) => t.startsWith(`${col} \"`) &&",
+  "new": "const own = (t) => t.includes(` \"`) &&",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ask-guesses-col-tighten",
+  "guard": "An Undo kept in the workbook puts back the guess the engine's sentence names, read only from its own column's sentence, so the row asks its Change question again (AH-256)",
+  "file": "frontend/features/fix.js",
+  "old": "const own = (t) => t.startsWith(`${col} \"`) &&",
+  "new": "const own = (t) => t.startsWith(`${col} \".`) &&",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ask-guesses-maybe-col-loosen",
+  "guard": "An Undo kept in the workbook puts back the guess the engine's sentence names, read only from its own column's sentence, so the row asks its Change question again (AH-256)",
+  "file": "frontend/features/fix.js",
+  "old": "t.startsWith(`${col} weird limit is`) && ",
+  "new": "",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
  }
 ]

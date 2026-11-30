@@ -10,6 +10,7 @@ import { allClear, fairnessNote, fairnessTests, flaggedRows, kindLabel, kindsOf,
 import { openFix } from "./fix.js";
 import { countUp, stagger, turnDone } from "../components/motion.js";
 import { drawReady } from "../features/ready.js";
+import { askItem, questionOf } from "../features/ask.js";
 
 // Results show up: the summary, the color legend and the rows to check.
 export function renderResults(rows, s, fair) {
@@ -72,7 +73,11 @@ export function listRows(arrive = false, fresh = false) {
   filters(kinds);
   const rows = listed(order, lastRows, state.kind), shown = shownCount(rows.length, state.more || 0);
   const before = new Map([...$("flagged-list").children].map((li) => [li.dataset.i, li])); // the rows as last drawn
-  $("flagged-list").replaceChildren(...rows.slice(0, shown).map((i) => rowItem({ ...lastRows[i], i }, place(state.lastScan, i).startRow, act((b) => openFix(i, true, b)), status(i))));
+  $("flagged-list").replaceChildren(...rows.slice(0, shown).map((i) => {
+    const q = questionOf(state.lastScan, lastRows, i, decided, state.undos, state.lastLimits), at = place(state.lastScan, i).startRow; // AH-256: what is left to ask
+    const li = rowItem({ ...lastRows[i], i }, at, act((b) => openFix(i, true, b)), status(i));
+    return q ? askItem(q, li, at + i + 2) : li;
+  }));
   if (arrive) stagger($("flagged-list").children); // a new list arrives row by row; a redraw (Back, a fix) does not
   // AH-184: a row decided since the list was last drawn turns to its done look in front of you. A loop, never an arrow: a
   // closure over `before` shares this call's context with the rows' click handlers, and each list held the last one (7a)

@@ -805,7 +805,7 @@ function woff2(file) {
   assert.equal(note.replace(/<[^>]+>/g, "").trim(), "Real sheets are messier than test sheets. When Arcas misses something, tell John, and the next version learns from it.", "no line right under the proof strip that says Arcas can miss");
   assert.ok(note.includes('<a href="#contact">tell John</a>') && ids(home).includes("contact"), "the line under the proof strip does not link the contact form");
   assert.ok(/(?:^|\})\s*\.proof-note\s*\{[^}]*max-width:\s*var\(--measure\)/.test(css), "styles.css: the line under the proof strip is not held to the measure");
-  assert.ok(/<p id="list-hint" class="hint">[^<]*Check each one before you accept: you know your data best\.[^<]*<\/p>/.test(pane), "the pane's list does not ask to check each row before Accept");
+  assert.ok(/<p id="list-hint" class="hint">[^<]*Answer each one, or tap a row to see why\. You know your data best\.[^<]*<\/p>/.test(pane), "the pane's list does not say the person knows their data best");
 }
 // ---- AH-227 (the UX study, 2026-11-25; W- for the website, P- for the privacy page). Each item a person met: a focus
 // ring they could not see, a how-to under the table, two names for one check, tech words, a phone sent to an .exe ----

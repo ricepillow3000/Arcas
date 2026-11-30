@@ -1,5 +1,5 @@
 // Browser test of the REAL pane against the REAL engine, with fake-office.js standing in for Excel.
-// Run via e2e/all.sh (needs node + playwright with chromium, and the repo's .venv). Modes: flow flow2 apply ai live nokey.
+// Run via e2e/all.sh (needs node + playwright with chromium, and the repo's .venv). Modes: flow flow2 apply ask ai live nokey.
 import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import fs from "node:fs";
@@ -86,7 +86,7 @@ const matchesEngine = async () => {
   last.rows.forEach((r, i) => SEV_WORDS[r.severity] && flagged.set(i + 2, SEV_WORDS[r.severity])); // the header is row 1
   const words = await page.evaluate(async (rs) => { const { plainReason } = await import("./features/scan.js"); return rs.map((r) => plainReason(r.reason)); }, last.rows);
   // a button without "Row N" or a severity fails this check instead of stopping the run
-  const shown = await page.$$eval("#flagged-list button", (bs) => bs.map((b) => [+(/^Row (\d+)/.exec(b.innerText) || [])[1], b.querySelector(".sev")?.textContent, b.querySelector(".row-why")?.textContent]));
+  const shown = await page.$$eval("#flagged-list li > button", (bs) => bs.map((b) => [+(/^Row (\d+)/.exec(b.innerText) || [])[1], b.querySelector(".sev")?.textContent, b.querySelector(".row-why")?.textContent]));
   const unnamed = shown.filter(([row, tag]) => !Number.isInteger(row) || tag == null);
   if (unnamed.length) return { ok: false, why: "list buttons without a row number or severity: " + JSON.stringify(unnamed) };
   const decided = /^(Fixed|Fix accepted|Dismissed)$/;
@@ -361,7 +361,7 @@ if (mode === "flow") {
         filter: document.getElementById("kind-filter").checkVisibility(), first: Math.round(row.getBoundingClientRect().top + scrollY) }; });
     ok(/^Checked in \d+ seconds?\.$/.test(m.time) && m.weight === "400" && m.size >= 13 && m.size <= 14 && m.muted, "AH-228 fix round 1: Checked in N seconds is hint text after the finding - " + JSON.stringify(m));
     ok(!m.filter && m.first <= 560, "AH-228 fix round 1: 5 rows listed: no kind buttons, the first row at most 560 px down at 360 px - " + JSON.stringify(m)); }
-  const listed = await page.$$eval("#flagged-list button", (bs) => bs.slice(0, 5).map((b) => b.innerText.split("\n")[0]));
+  const listed = await page.$$eval("#flagged-list li > button", (bs) => bs.slice(0, 5).map((b) => b.innerText.split("\n")[0]));
   ok(["11", "22", "51", "81", "121"].every((r) => listed.some((l) => l.startsWith(`Row ${r}`))), "all 5 planted problems listed first - " + listed);
   ok(!(await text("#flagged-list")).includes("weird limit"), "no jargon in the list");
   // a sales sheet's Region alone says nothing about people: no fairness sentence, no checks listed (AH-39: a place or an
@@ -785,7 +785,7 @@ if (mode === "flow") {
   ok(calls.length === c4 && (await page.evaluate(() => localStorage.getItem("anomalyHunterPowerBi"))) === "1", "turning Power BI on sends nothing by itself and is kept on this PC");
   await find();
   ok(scans.at(-1).power_bi === true && scans.at(-1).sheet === "Sales" && scans.at(-1).start_row === 0, "Power BI on: sent with where the table sits");
-  const paneRows = await page.$$eval("#flagged-list button", (bs) => bs.map((b) => +/^Row (\d+)/.exec(b.innerText)[1]).sort((a, b) => a - b));
+  const paneRows = await page.$$eval("#flagged-list li > button", (bs) => bs.map((b) => +/^Row (\d+)/.exec(b.innerText)[1]).sort((a, b) => a - b));
   const flagsCsv = records(FLAGS), scanCsv = records(CSV);
   const csvRows = flagsCsv.slice(1).map((r) => +r[2]).sort((a, b) => a - b);
   ok(flagsCsv[0].join() === "Scanned At,Sheet,Excel Row,Severity,Bucket,Reason,Suggested Fix,Magnitude,Status" && flagsCsv.slice(1).every((r) => r[1] === "Sales"),
@@ -1210,7 +1210,7 @@ if (mode === "flow2") {
     await page.click("#scan"); await idle(); await page.waitForSelector("#results", { state: "visible" });
     for (let t = 0; replies.length === r0 && t < 100; t++) await page.waitForTimeout(50);
     const flagged = replies.at(-1).rows.filter((r) => SEV_WORDS[r.severity]).length;
-    const list = await page.evaluate(() => ({ buttons: document.querySelectorAll("#flagged-list li[data-i] button").length, more: [...document.querySelectorAll("#flagged-list .more-rows")].map((li) => li.textContent) })); // rows (AH-228: the more line has its own button)
+    const list = await page.evaluate(() => ({ buttons: document.querySelectorAll("#flagged-list li[data-i] > button").length, more: [...document.querySelectorAll("#flagged-list .more-rows")].map((li) => li.textContent) })); // rows (AH-228: the more line has its own button)
     const longest = await page.evaluate(() => __longest);
     ok(flagged >= 5000 && list.buttons === 50 && list.more.length === 1 && list.more[0].startsWith(`+ ${(flagged - 50).toLocaleString("en-US")} more,`),
       `${flagged} rows flagged: 50 listed and one "+ N more" line with the rest - ${JSON.stringify(list)}`);
@@ -1748,7 +1748,7 @@ if (mode === "flow2") {
       const { renderResults } = await import("./pages/results.js");
       const row = { bucket: "Irregularities", cells: ["Total"], exact: {}, formula: {}, likely: {}, maybe: {}, magnitude: 0, reason: "Total 10 does not add up: Qty × Price = 1", severity: "Medium" };
       const rows = Array.from({ length: count }, () => ({ ...row }));
-      Object.assign(__state, { lastRows: rows, lastScan: { startRow: 0 }, decided: {} });
+      Object.assign(__state, { lastRows: rows, lastScan: { startRow: 0, columns: ["Total"], rows: rows.map(() => [10]) }, decided: {} }); // a scan always has its columns: the list asks about each row it draws
       renderResults(rows, {}, null);
       const list = document.getElementById("flagged-list");
       const out = { rows: list.querySelectorAll("li[data-i] button").length, next: list.querySelector(".more-rows button")?.textContent, more: [...list.querySelectorAll(".more-rows")].map((li) => li.textContent), nodes: list.querySelectorAll("*").length };
@@ -1803,9 +1803,9 @@ if (mode === "flow2") {
     }, [sheet, sums]);
     await lay.click("#scan");
     await lay.waitForFunction(() => !document.getElementById("scan").disabled && !__state.working);
-    const got = await lay.evaluate(() => ({ list: [...document.querySelectorAll("#flagged-list button")].map((b) => b.innerText.split("\n")[0]),
+    const got = await lay.evaluate(() => ({ list: [...document.querySelectorAll("#flagged-list li > button")].map((b) => b.innerText.split("\n")[0]),
       fills: ["F8", "C50", "F17", "B6", "A8", "D60", "C60"].map((a) => !!__cell("Layout", a).fill), notes: document.getElementById("book-notes").innerText,
-      row60: [...document.querySelectorAll("#flagged-list button")].map((b) => b.innerText).find((t) => /^Row 60\b/.test(t)) || "" }));
+      row60: [...document.querySelectorAll("#flagged-list li > button")].map((b) => b.innerText).find((t) => /^Row 60\b/.test(t)) || "" }));
     const [one, two] = sent;
     ok(sent.length === 2 && JSON.stringify(one.columns) === '["Item","Region","Costs Jan","Costs Feb","Costs Mar","Total"]' && one.start_row === 3
       && one.rows[1][1] === "North" && one.rows[12].every((v) => v === "") && one.formulas?.[12][2] === "=SUM(R[-12]C:R[-1]C)" && one.formulas[1].every((f) => f === null)
@@ -2044,7 +2044,7 @@ if (mode === "flow2") {
     await his.waitForFunction(() => document.querySelectorAll("#history-list li").length === 1);
     await his.locator("#history-list li button").click(); await ready();
     const viaCard = await his.evaluate(() => ({ c22: __cell("Sales", "C22").v, notice: document.getElementById("history-state").textContent, kept: (__settings.anomalyHunterAcceptUndo || []).length,
-      tag: [...document.querySelectorAll("#flagged-list button")].find((b) => /^Row 22\b/.test(b.innerText))?.querySelector(".sev")?.textContent }));
+      tag: [...document.querySelectorAll("#flagged-list li > button")].find((b) => /^Row 22\b/.test(b.innerText))?.querySelector(".sev")?.textContent }));
     ok(viaCard.c22 === 7777 && viaCard.notice === "Undone. C22 on Sales is back to what it was." && viaCard.kept === 0 && viaCard.tag !== "Fixed" && slipped.length === 0,
       "AH-218: with a scan showing, the list's Undo goes through the card's Undo: the cell, the record and the row's tag - " + JSON.stringify({ viaCard, slipped }));
     await his.click("#history-box summary"); await his.click("#history-box summary"); // closed, then opened again
@@ -2507,12 +2507,12 @@ if (mode === "flow2") {
   const box = await page.$eval("#flagged-list", (l) => ({ y: getComputedStyle(l).overflowY, inner: l.scrollHeight - l.clientHeight }));
   ok(box.y === "visible" && box.inner <= 1, "AH-228 P-03: the list does not scroll inside the scrolling pane - " + JSON.stringify(box));
   // P-17: the list's hint is short, and what the colours are is said beside Remove highlights
-  ok((await text("#list-hint")) === "Worst first. Click a row to see the fix. Check each one before you accept: you know your data best."
+  ok((await text("#list-hint")) === "Worst first. Answer each one, or tap a row to see why. You know your data best."
     && (await page.isVisible("#highlight-hint")) && (await page.evaluate(() => document.getElementById("clear-highlights").nextElementSibling.id)) === "highlight-hint",
     "AH-228 P-17: the list's hint in 18 words, the colours said beside Remove highlights");
   // P-21: one kind at a time, All to reset; each button 44 px tall
   const kinds = () => page.$$eval("#kind-filter button", (bs) => bs.map((b) => [b.textContent, b.getAttribute("aria-pressed"), b.getBoundingClientRect().height]));
-  const all = await kinds(), rowsListed = () => page.$$eval("#flagged-list button", (bs) => bs.map((b) => +/^Row (\d+)/.exec(b.innerText)[1]));
+  const all = await kinds(), rowsListed = () => page.$$eval("#flagged-list li > button", (bs) => bs.map((b) => +/^Row (\d+)/.exec(b.innerText)[1]));
   const every = await rowsListed();
   ok(all.length >= 3 && /^All \d+$/.test(all[0][0]) && +all[0][0].slice(4) > 10 && all[0][1] === "true" && all.every(([, , h]) => h >= 44) && all.some(([t]) => t === "Duplicates 1"),
     "AH-228 P-21: kind buttons over the list of more than 10 rows, All pressed - " + JSON.stringify(all));
@@ -2725,6 +2725,73 @@ if (mode === "apply") {
     ok(refused.apply && refused.note.includes("Excel is busy editing a cell") && !refused.note.includes("changed since the scan") && (await page.evaluate(() => __cell("2024", "C12").v)) === -41,
       "AH-255 round 1: a refused fix says why - " + JSON.stringify(refused));
   });
+}
+
+// AH-256 (John, 2026-11-30: "asks one-tap questions only for the unsure ones"): the rows left over after the proven fixes are
+// questions in the list: a guessed fix asks Change "Wset" to "West" in Region? (Yes writes it as Accept does, No dismisses it),
+// a row that is only unusual asks Looks right? (Yes dismisses it, Show me opens its card). Other rows stay a card to open
+if (mode === "ask") {
+  const grid = Array.from({ length: 150 }, (_, i) => [46028 + i, ["East", "West", "Central"][i % 3], +(200 + 30 * Math.sin(i / 9) + ((i * 7) % 5 - 2) * 0.4).toFixed(1)]);
+  grid[30][1] = "Wset"; grid[40][1] = "Cntral"; grid[50][1] = "Esat"; grid[70][2] = +(grid[70][2] + 45).toFixed(1);
+  const sheet = [["OrderDate", "Region", "Index"], ...grid];
+  const at = (a) => page.evaluate((a) => __cell("Asked", a), a);
+  const asks = () => page.$$eval("#flagged-list li", (ls) => ls.map((l) => ({ row: +(/^Row (\d+)/.exec(l.textContent) || [])[1], ask: l.classList.contains("ask"), done: l.classList.contains("done"), tag: l.querySelector(".sev")?.textContent,
+    q: l.querySelector(".ask-q")?.textContent ?? null, buttons: [...l.querySelectorAll(".ask-btns button")].map((b) => [b.textContent, b.getAttribute("aria-label"), b.getBoundingClientRect().height]) })));
+  const rowOf = async (r) => (await asks()).find((x) => x.row === r);
+  await page.evaluate((rows) => __load("Asked", rows, [0]), sheet);
+  await find();
+  const list = await asks();
+  const WIDTHS = [320, 360, 500], heights = {};
+  for (const w of WIDTHS) {
+    await page.setViewportSize({ width: w, height: 900 });
+    await page.waitForTimeout(150);
+    heights[w] = await page.evaluate(() => [Math.round(document.getElementById("flagged-list").getBoundingClientRect().top + scrollY), document.documentElement.scrollHeight, document.documentElement.scrollWidth <= innerWidth]);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/ask-list-${w}.png`, fullPage: true });
+  }
+  await page.setViewportSize({ width: 360, height: 900 });
+  console.log("heights (list top, page, no sideways scroll) by width:", JSON.stringify(heights));
+  ok(list.length >= 4, "AH-256: the sheet lists its three misspellings and its one unusual row - " + JSON.stringify(list.map((x) => x.row)));
+  const wset = await rowOf(32), cntral = await rowOf(42), esat = await rowOf(52), bump = await rowOf(72);
+  ok(wset?.ask && wset.q === 'Change "Wset" to "West" in Region?' && wset.buttons.map((b) => b[0]).join() === "Yes,No",
+    "AH-256: a guessed fix asks Change old to new in its column, with Yes and No - " + JSON.stringify(wset));
+  ok(wset?.buttons.every(([, label, h]) => h >= 44 && label.includes("row 32") && label.includes("Region")), "AH-256: each button is a finger tall and says its row and column - " + JSON.stringify(wset?.buttons));
+  ok(bump?.ask && bump.q === "Looks right?" && bump.buttons.map((b) => b[0]).join() === "Yes,Show me", "AH-256: a row that is only unusual asks Looks right? with Yes and Show me - " + JSON.stringify(bump));
+  ok((await at("B32")).v === "Wset", "AH-256: nothing is written until Yes");
+  await page.click('#flagged-list li:has-text("Row 32 ") .ask-btns button:has-text("Yes")'); await idle();
+  ok((await at("B32")).v === "West" && (await rowOf(32))?.done && (await rowOf(32)).tag === "Fixed" && !(await rowOf(32)).ask, "AH-256: Yes writes the guess and the line turns to its done look - " + JSON.stringify(await rowOf(32)));
+  ok((await at("B32")).fill === "#C9A85A", "AH-256: the written cell wears the one gold fill - " + JSON.stringify(await at("B32")));
+  await page.click('#flagged-list li:has-text("Row 42 ") .ask-btns button:has-text("No")'); await idle();
+  ok((await at("B42")).v === "Cntral" && (await rowOf(42))?.tag === "Dismissed" && (await rowOf(42)).done, "AH-256: No leaves the cell as it is and the line is Dismissed - " + JSON.stringify(await rowOf(42)));
+  await page.focus('#flagged-list li:has-text("Row 52 ") .ask-btns button:has-text("Yes")');
+  await page.keyboard.press("Enter"); await idle();
+  ok((await at("B52")).v === "East", "AH-256: the keyboard answers too: Enter on Yes wrote East - " + (await at("B52")).v);
+  ok(await page.evaluate(() => document.activeElement?.closest("li")?.dataset.i === "50"), "AH-256: focus stays on the row that was answered");
+  await page.click('#flagged-list li:has-text("Row 72 ") .ask-btns button:has-text("Show me")'); await idle();
+  await page.waitForSelector("#fix-view", { state: "visible" });
+  ok((await text("#fix-title")).startsWith("Row 72:"), "AH-256: Show me opens that row's card - " + (await text("#fix-title")));
+  await back();
+  await page.click('#flagged-list li:has-text("Row 72 ") .ask-btns button:has-text("Yes")'); await idle();
+  ok((await rowOf(72))?.tag === "Dismissed" && (await at("C72")).v === grid[70][2], "AH-256: Yes on Looks right? dismisses the row and changes nothing - " + JSON.stringify(await rowOf(72)));
+  await openRow(32);
+  ok(await page.isVisible("#fix-undo"), "AH-256: an answered Yes keeps its Undo on the row's card");
+  await page.click("#fix-undo"); await idle();
+  ok((await at("B32")).v === "Wset", "AH-256: Undo puts the old value back");
+  await back();
+  ok((await rowOf(32))?.ask === true, "AH-256: after Undo the row is a question again - " + JSON.stringify(await rowOf(32)));
+  await page.click('#flagged-list li:has-text("Row 32 ") .ask-btns button:has-text("Yes")'); await idle();
+  await page.reload(); await page.waitForSelector("#main-ui", { state: "visible" });
+  await find();
+  const again = await asks();
+  ok((await at("B32")).v === "West" && (await at("B52")).v === "East" && again.filter((x) => x.row === 32 || x.row === 52).every((x) => x.done && !x.ask), "AH-256: after a reload the written fixes stay written, listed Fixed, and are not asked again - " + JSON.stringify(again.map((x) => [x.row, x.tag])));
+  ok(again.find((x) => x.row === 42)?.tag === "Dismissed" && again.find((x) => x.row === 72)?.tag === "Dismissed" && !again.some((x) => x.ask), "AH-256: after a reload the No and the Looks right? are still Dismissed and nothing is asked again - " + JSON.stringify(again.map((x) => [x.row, x.tag, x.ask])));
+  await openRow(32); await page.click("#fix-undo"); await idle(); await back();
+  const undone = await rowOf(32);
+  ok((await at("B32")).v === "Wset" && undone?.ask === true && undone.q === 'Change "Wset" to "West" in Region?', "AH-256: Undo after a reload brings back the same Change question, never Looks right? - " + JSON.stringify(undone));
+  await page.evaluate((rows) => __load("Asked", rows, [0]), sheet);
+  await page.setViewportSize({ width: 500, height: 900 });
+  await find();
+  ok((await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)), "AH-256: no sideways scroll at 500 px");
+  await contrast("AH-256: the list with its questions");
 }
 
 // proof for people, at rest: the pointer off every button first (the full-page picture moved the page under it, and a
