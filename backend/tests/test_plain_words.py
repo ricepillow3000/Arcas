@@ -30,7 +30,7 @@ PHRASES = (
     "absolutely right", "i hope this helps", "in conclusion", "it is important to note", "here's the thing",
     "let that sink in", "as an ai language model", "experts say", "serves as", "certainly, here",
     "would you like me to", "despite these changes", "a rich", "elevate", "unlock", "effortless", "revolutionary",
-    "just", "simply",
+    "just", "simply", "tool", "tools",
 )
 BANNED = re.compile(r"(?<![\w-])(" + "|".join(re.escape(p) for p in PHRASES) + r")(?![\w-])", re.I)
 # "just" is filler in everything the pane and the site say today; a real use ("a just cause") would be listed here
