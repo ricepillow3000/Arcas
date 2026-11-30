@@ -749,7 +749,7 @@ assert.ok((fixSk.match(/class="sk-bar /g) || []).length >= 2 && !/\bid=/.test(fi
   "the fix card's skeleton: still bars at the top of its fix area, no id");
 // AH-157: the last check's line sits under the empty state's heading, never before it (#empty-state p:first-child)
 // AH-228 P-34: and it never repeats the button above it ("Click Find problems to check the sheet that is open.")
-assert.ok(/<section id="empty-state"[^>]*>\s*<p>Arcas checks the sheet that is open\.<\/p>\s*<p id="last-scan" hidden><\/p>/.test(html), "the empty state's heading stays first, the last check under it");
+assert.ok(/<section id="empty-state"[^>]*>\s*<p>Arcas looks for mistakes in the sheet that is open and lists what it finds\.<\/p>\s*<p id="last-scan" hidden><\/p>/.test(html), "the empty state's heading stays first, the last check under it");
 assert.ok(/toggleAttribute\("data-opening"/.test(file("pages/fix.js")), "a row's card shows its skeleton by data-opening while it opens");
 assert.ok(!/\bstyle=|<style/.test(html), "the pane CSP refuses inline styles");
 // the entrance is unhurried (John: "it seems like I'm rushing the user") and still at rest well inside launch's 2 s
