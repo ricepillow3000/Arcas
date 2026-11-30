@@ -276,7 +276,7 @@ def lost_zeros(df, column_types, skip):
         # ...only as many as the column's codes write: a ZIP "02134" among ZIP+4s "021341234" (2 leading zeros at most)
         # cannot have lost 4, and 44 were flagged on one grants table (AH-173)
         full = v[v.str.fullmatch(r"\d+") & (v.str.len() == width)]
-        zeros = (full.str.len() - full.str.lstrip("0").str.len()).max()
+        zeros = (full.str.len() - full.str.lstrip("0").str.len()).max() or 2  # none kept a zero: up to 2 (AH-251)
         for i in v.index[v.str.fullmatch(r"\d+") & (v.str.len() < width) & (width - v.str.len() <= zeros)]:
             k = len(v[i])
             out[i].append(Why(f'{col} "{v[i]}" is {k} digit{"s" if k > 1 else ""} where the column writes {width}: '

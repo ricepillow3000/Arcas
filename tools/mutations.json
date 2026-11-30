@@ -7218,5 +7218,82 @@
   "tests": [
    "backend/tests/test_numbers_typed_as_text.py::test_text_is_a_slip_while_under_half_of_the_numbers_and_the_columns_way_of_writing_from_half"
   ]
+ },
+ {
+  "id": "zeroless-header-loosen",
+  "guard": "A code column that lost every leading zero (AH-251)",
+  "file": "backend/anomaly_hunter/engine/load.py",
+  "old": "if (ID_NAME.search(str(s.name)) and width >= 4",
+  "new": "if (True and width >= 4",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_leading_zeros.py::test_honest_columns_with_mixed_widths_are_no_lost_zero"
+  ]
+ },
+ {
+  "id": "zeroless-share-loosen",
+  "guard": "A code column that lost every leading zero (AH-251)",
+  "file": "backend/anomaly_hunter/engine/load.py",
+  "old": "and (w == width).mean() >= 0.95\n",
+  "new": "and (w == width).mean() >= 0.9\n",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_leading_zeros.py::test_a_zipless_code_column_flags_only_codes_one_or_two_digits_short_and_only_when_few"
+  ]
+ },
+ {
+  "id": "zeroless-share-tighten",
+  "guard": "A code column that lost every leading zero (AH-251)",
+  "file": "backend/anomaly_hunter/engine/load.py",
+  "old": "and (w == width).mean() >= 0.95\n",
+  "new": "and (w == width).mean() >= 0.99\n",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_leading_zeros.py::test_a_zipless_code_column_flags_only_codes_one_or_two_digits_short_and_only_when_few"
+  ]
+ },
+ {
+  "id": "zeroless-short-loosen",
+  "guard": "A code column that lost every leading zero (AH-251)",
+  "file": "backend/anomaly_hunter/engine/load.py",
+  "old": "short.max() <= 2 and",
+  "new": "short.max() <= 3 and",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_leading_zeros.py::test_a_zipless_code_column_flags_only_codes_one_or_two_digits_short_and_only_when_few"
+  ]
+ },
+ {
+  "id": "zeroless-short-tighten",
+  "guard": "A code column that lost every leading zero (AH-251)",
+  "file": "backend/anomaly_hunter/engine/load.py",
+  "old": "short.max() <= 2 and",
+  "new": "short.max() <= 1 and",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_leading_zeros.py::test_a_code_column_where_no_cell_kept_its_zero_still_flags_the_short_ones"
+  ]
+ },
+ {
+  "id": "zeroless-sequence-loosen",
+  "guard": "A code column that lost every leading zero (AH-251)",
+  "file": "backend/anomaly_hunter/engine/load.py",
+  "old": "\n                     and not _in_sequence(pd.to_numeric(digits))) else 0",
+  "new": "\n                     ) else 0",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_leading_zeros.py::test_honest_columns_with_mixed_widths_are_no_lost_zero"
+  ]
+ },
+ {
+  "id": "zeroless-flag-tighten",
+  "guard": "A code column that lost every leading zero (AH-251)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": ".max() or 2  # none kept",
+  "new": ".max() or 1  # none kept",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_leading_zeros.py::test_a_code_column_where_no_cell_kept_its_zero_still_flags_the_short_ones"
+  ]
  }
 ]

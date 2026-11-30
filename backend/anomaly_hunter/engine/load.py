@@ -35,6 +35,10 @@ def _is_id(name, num):
     # "No" is a row number - unless its numbers repeat: nitric oxide "NO" readings were skipped as an ID (2026-10-16)
     if ID_NAME.search(str(name)) and not (re.search(r"(^|[^a-z])no\.?\s*$", str(name), re.I) and num.nunique() < 0.95 * len(num)):
         return True
+    return _in_sequence(num)
+
+
+def _in_sequence(num):
     u = num.drop_duplicates().sort_values()
     return len(num) >= 20 and len(u) >= 0.95 * len(num) and u.diff().median() <= 2
 
@@ -110,7 +114,10 @@ def _padded(s):
     a code that lost its zeros ("2134") went unseen and the fairness report named groups "2134" and "7102", values no
     cell holds (chaos audit, AH-75). 90% of the cells digits, 90% of those one width of 3+, 2+ of them led by a 0: a
     quantity is no fixed width (one "007" among counts stays a number), and a Month or Hour typed "01"-"12" (width 2)
-    keeps the bounds its name sets."""
+    keeps the bounds its name sets.
+    Excel may have stripped every zero (AH-251: 147 ZIPs of 5 digits, 3 of 4, none led by 0): a column whose header names
+    a code (a header word only: sequential ids grow) with 20+ digit cells, 95% one width of 4+ and the rest 1-2 digits
+    short, none in sequence, is read as written to that width. A code 3 short is another code."""
     v = s[~_blank(s)].astype(str).str.strip()
     v = v[~v.str.fullmatch(NO_VALUE)]
     digits = v[v.str.fullmatch(r"\d+")]
@@ -119,7 +126,12 @@ def _padded(s):
     w = digits.str.len()
     width = int(w.mode().iloc[0])
     led = (w == width) & digits.str.startswith("0")
-    return width if width >= 3 and (w == width).mean() >= 0.9 and led.sum() >= 2 else 0
+    if width >= 3 and (w == width).mean() >= 0.9 and led.sum() >= 2:
+        return width
+    short = width - w[w < width]
+    return width if (ID_NAME.search(str(s.name)) and width >= 4 and len(digits) >= 20 and (w == width).mean() >= 0.95
+                     and len(short) and short.max() <= 2 and (w <= width).all()
+                     and not _in_sequence(pd.to_numeric(digits))) else 0
 
 
 # stand-ins for a missing value. Not "NA" (a ticker, a country) or "None" (a real category)
