@@ -769,7 +769,7 @@ function woff2(file) {
   // (Formulas had no row there), and the page has one heading over the table, its h1
   const heads = [...html["checks.html"].matchAll(/<tr class="reveal-item"><th scope="row"><span class="rule" aria-hidden="true"><\/span>([^<]+)<\/th>/g)].map((m) => m[1].replace(/&#39;|&apos;/g, "'"));
   for (const name of [...checks.matchAll(/<h3>([^<]+)<\/h3>/g)].map((m) => m[1])) assert.ok(heads.some((h) => h === name || h.startsWith(name + " ")), `checks.html has no row for the home page's "${name}": ${heads}`);
-  assert.ok(/<h1 [^>]*id="checks-title"[^>]*>Every mistake Arcas looks for<\/h1>/.test(html["checks.html"]) && !/<h2\b/.test((/<main[\s\S]*<\/main>/.exec(html["checks.html"]) || [""])[0]), "checks.html: the h1 is not the table's one heading");
+  assert.ok(/<h1 [^>]*id="checks-title"[^>]*>Every mistake Arcas finds<\/h1>/.test(html["checks.html"]) && !/<h2\b/.test((/<main[\s\S]*<\/main>/.exec(html["checks.html"]) || [""])[0]), "checks.html: the h1 is not the table's one heading");
   // AH-257 (John, 2026-11-30: "make Arcas not a tool anymore but the result"): the pages say what you get first
   assert.ok(/<h2 [^>]*id="checks-title">What it finds<\/h2>/.test(html["index.html"]) && />See what it finds<\/a>/.test(html["index.html"]) && /id="download-title">Get Arcas on your Windows PC</.test(html["index.html"]), "index.html: the checks heading, the sample button or the download heading still say the old words");
   for (const [p, want] of [["index.html", /a consistent Excel sheet/], ["checks.html", /kinds of mistake Arcas looks for/]]) for (const k of ["description", "og:description"]) assert.ok(want.test(metaOf(html[p], k.startsWith("og:") ? "property" : "name", k)[0] || ""), `${p}: its ${k} does not say what you get`);
