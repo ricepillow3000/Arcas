@@ -7198,6 +7198,452 @@
   ]
  },
  {
+  "id": "ready-kinds-loosen",
+  "guard": "The Apply all bar takes only fixes the engine proves: extra zeros, a flipped sign, a short form the column spells out (AH-255)",
+  "file": "frontend/features/fix.js",
+  "old": "(x.kind === \"sign flipped\" || x.kind.startsWith(\"extra zeros\"))",
+  "new": "(x.kind === \"sign flipped\" || /zeros/.test(x.kind))",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ready-kinds-tighten",
+  "guard": "The Apply all bar takes only fixes the engine proves: extra zeros, a flipped sign, a short form the column spells out (AH-255)",
+  "file": "frontend/features/fix.js",
+  "old": "(x.kind === \"sign flipped\" || x.kind.startsWith(\"extra zeros\"))",
+  "new": "(x.kind.startsWith(\"extra zeros\"))",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ready-short-form-loosen",
+  "guard": "A short form is proven only where the engine says so; a misspelling or a lowercase guess stays a card (AH-255)",
+  "file": "frontend/features/fix.js",
+  "old": "p.text.startsWith(`${c} \"${v}\" looks like a short form of`)",
+  "new": "p.text.startsWith(`${c} \"${v}\" looks like a`)",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ready-short-form-tighten",
+  "guard": "A short form is proven only where the engine says so; a misspelling or a lowercase guess stays a card (AH-255)",
+  "file": "frontend/features/fix.js",
+  "old": "p.text.startsWith(`${c} \"${v}\" looks like a short form of`)",
+  "new": "p.text.startsWith(`${c} \"${v}\" looks like a short formal of`)",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ready-whole-row-loosen",
+  "guard": "A row joins the Apply all bar only when every cell its card would write is proven (AH-255)",
+  "file": "frontend/features/ready.js",
+  "old": "if (rec.proven.length && rec.proven.length === rec.changes.length)",
+  "new": "if (rec.proven.length)",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ready-whole-row-tighten",
+  "guard": "A row joins the Apply all bar only when every cell its card would write is proven (AH-255)",
+  "file": "frontend/features/ready.js",
+  "old": "if (rec.proven.length && rec.proven.length === rec.changes.length)",
+  "new": "if (rec.proven.length > 1 && rec.proven.length === rec.changes.length)",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ready-receipt-row-loosen",
+  "guard": "Undo marks the receipt row Undone once, never deletes it, and finds the row by sheet, cell, old and new value (AH-255)",
+  "file": "frontend/features/ready.js",
+  "old": " && !String(why).startsWith(\"Undone\")) return r;",
+  "new": ") return r;",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ready-receipt-row-tighten",
+  "guard": "Undo marks the receipt row Undone once, never deletes it, and finds the row by sheet, cell, old and new value (AH-255)",
+  "file": "frontend/features/ready.js",
+  "old": "for (let r = values.length - 1; r > 0; r--) {",
+  "new": "for (let r = values.length - 1; r > 1; r--) {",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ready-switch-loosen",
+  "guard": "Fix proven mistakes by itself is off unless it is turned on, and only true turns it on (AH-255)",
+  "file": "frontend/features/ready.js",
+  "old": "export const provenOn = () => settings().get(PROVEN_KEY) === true;",
+  "new": "export const provenOn = () => settings().get(PROVEN_KEY) !== false;",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ready-switch-tighten",
+  "guard": "Fix proven mistakes by itself is off unless it is turned on, and only true turns it on (AH-255)",
+  "file": "frontend/features/ready.js",
+  "old": "export const provenOn = () => settings().get(PROVEN_KEY) === true;",
+  "new": "export const provenOn = () => settings().get(PROVEN_KEY) === \"yes\";",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ready-forget-loosen",
+  "guard": "Forget what this workbook saved removes the Fix proven mistakes by itself switch (AH-255)",
+  "file": "frontend/features/forget.js",
+  "old": "  [PROVEN_KEY, \"the Fix proven mistakes by itself switch\"],\n",
+  "new": "",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js",
+   "backend/tests/test_privacy_promises.py::test_every_privacy_page_says_apply_all_writes_a_what_arcas_changed_sheet_into_your_workbook_and_forget_leaves_it"
+  ]
+ },
+ {
+  "id": "ready-fill-loosen",
+  "guard": "Each cell Apply all wrote wears the brand's gold, and Undo puts back only a cell still wearing it (AH-255)",
+  "file": "frontend/constants/index.js",
+  "old": "export const APPLIED = \"#C9A85A\";",
+  "new": "export const APPLIED = \"#FFEB9D\";",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "apply"
+ },
+ {
+  "id": "ready-unpaint-loosen",
+  "guard": "Each cell Apply all wrote wears the brand's gold, and Undo puts back only a cell still wearing it (AH-255)",
+  "file": "frontend/services/excel.js",
+  "old": "      if (String(f.color).toUpperCase() !== color) return;\n",
+  "new": "",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "apply"
+ },
+ {
+  "id": "ready-undone-loosen",
+  "guard": "Undo all marks the receipt rows Undone, in the Why column, and deletes none (AH-255)",
+  "file": "frontend/features/ready.js",
+  "old": "seen[r][5] = `Undone. ${seen[r][5]}`;",
+  "new": "seen[r][5] = `${seen[r][5]}`;",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "apply"
+ },
+ {
+  "id": "ready-undone-tighten",
+  "guard": "Undo all marks the receipt rows Undone, in the Why column, and deletes none (AH-255)",
+  "file": "frontend/features/ready.js",
+  "old": "await markRows(RECEIPT, 5, (values) => {",
+  "new": "await markRows(RECEIPT, 4, (values) => {",
+  "kind": "tighten",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "apply"
+ },
+ {
+  "id": "ready-auto-loosen",
+  "guard": "With the switch on a scan applies the proven fixes by itself, once, and the bar says so (AH-255)",
+  "file": "frontend/features/scan.js",
+  "old": "if (auto !== false && provenOn()) {",
+  "new": "if (auto !== false) {",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "apply"
+ },
+ {
+  "id": "ready-auto-tighten",
+  "guard": "With the switch on a scan applies the proven fixes by itself, once, and the bar says so (AH-255)",
+  "file": "frontend/features/scan.js",
+  "old": "if (auto !== false && provenOn()) {",
+  "new": "if (false && provenOn()) {",
+  "kind": "tighten",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "apply"
+ },
+ {
+  "id": "ready-short-column-loosen",
+  "guard": "A short form is proven of the column the engine names, never of another column holding the same text (AH-255 round 1)",
+  "file": "frontend/features/fix.js",
+  "old": "p.text.startsWith(`${c} \"${v}\" looks like a short form of`)",
+  "new": "p.text.includes(`${c} \"${v}\" looks like a short form of`)",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ready-short-column-tighten",
+  "guard": "A short form is proven of the column the engine names, never of another column holding the same text (AH-255 round 1)",
+  "file": "frontend/features/fix.js",
+  "old": "p.text.startsWith(`${c} \"${v}\" looks like a short form of`)",
+  "new": "p.text.startsWith(`${c}  \"${v}\" looks like a short form of`)",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ready-formats-loosen",
+  "guard": "The receipt writes every text as Text and every number as a number, so Undo finds its row (AH-255 round 1)",
+  "file": "frontend/services/excel.js",
+  "old": "(typeof v === \"string\" ? \"@\" : \"General\")",
+  "new": "(false ? \"@\" : \"General\")",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ready-formats-tighten",
+  "guard": "The receipt writes every text as Text and every number as a number, so Undo finds its row (AH-255 round 1)",
+  "file": "frontend/services/excel.js",
+  "old": "(typeof v === \"string\" ? \"@\" : \"General\")",
+  "new": "(true ? \"@\" : \"General\")",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ready-append-loosen",
+  "guard": "The receipt appends under its newest row, however many top rows the person cleared (AH-255 round 1)",
+  "file": "frontend/services/excel.js",
+  "old": "used.rowIndex + used.rowCount",
+  "new": "used.rowCount",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "apply"
+ },
+ {
+  "id": "ready-append-tighten",
+  "guard": "The receipt appends under its newest row, however many top rows the person cleared (AH-255 round 1)",
+  "file": "frontend/services/excel.js",
+  "old": "used.rowIndex + used.rowCount",
+  "new": "used.rowIndex + used.rowCount + 1",
+  "kind": "tighten",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "apply"
+ },
+ {
+  "id": "ready-fill-unknown-loosen",
+  "guard": "Undo leaves a fill it does not remember, never clears it (AH-255 round 1)",
+  "file": "frontend/services/excel.js",
+  "old": "      else f.clear();\n    });",
+  "new": "      else if (old !== undefined) f.clear();\n    });",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "apply"
+ },
+ {
+  "id": "ready-fill-unknown-tighten",
+  "guard": "Undo leaves a fill it does not remember, never clears it (AH-255 round 1)",
+  "file": "frontend/services/excel.js",
+  "old": "if (old && String(old).toUpperCase() !== \"#FFFFFF\") f.color = old;",
+  "new": "if (false && String(old).toUpperCase() !== \"#FFFFFF\") f.color = old;",
+  "kind": "tighten",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "apply"
+ },
+ {
+  "id": "ready-receipt-failure-loosen",
+  "guard": "A receipt that cannot be written never costs the person their Undo all or stops the scan, and the note says so (AH-255 round 1)",
+  "file": "frontend/features/ready.js",
+  "old": "      trouble.push(`the sheet ${RECEIPT} could not be written: ${plainError(e)}`);",
+  "new": "      throw e;",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "apply"
+ },
+ {
+  "id": "ready-receipt-failure-tighten",
+  "guard": "A receipt that cannot be written never costs the person their Undo all or stops the scan, and the note says so (AH-255 round 1)",
+  "file": "frontend/features/ready.js",
+  "old": "(trouble.length ? `Fixed, but",
+  "new": "(trouble.length > 1 ? `Fixed, but",
+  "kind": "tighten",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "apply"
+ },
+ {
+  "id": "ready-refused-loosen",
+  "guard": "A fix Excel refuses is said as that, not as a row that changed since the scan (AH-255 round 1)",
+  "file": "frontend/features/ready.js",
+  "old": "    else refused.push(said);",
+  "new": "    else refused.push(undefined);",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "apply"
+ },
+ {
+  "id": "ready-receipt-skip-loosen",
+  "guard": "The receipt sheet is never scanned for fixes (AH-255 round 1)",
+  "file": "frontend/features/ready.js",
+  "old": "if (s.sheet === RECEIPT) return out;",
+  "new": "if (false) return out;",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ready-receipt-skip-tighten",
+  "guard": "The receipt sheet is never scanned for fixes (AH-255 round 1)",
+  "file": "frontend/features/ready.js",
+  "old": "if (s.sheet === RECEIPT) return out;",
+  "new": "if (s.sheet !== RECEIPT) return out;",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ready-held-loosen",
+  "guard": "A fix Undone this session is not put back by the next scan with the switch on (AH-255 round 1)",
+  "file": "frontend/features/ready.js",
+  "old": "if (held.has(codes[i])) return;",
+  "new": "if (false) return;",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ready-held-tighten",
+  "guard": "A fix Undone this session is not put back by the next scan with the switch on (AH-255 round 1)",
+  "file": "frontend/features/ready.js",
+  "old": "if (held.has(codes[i])) return;",
+  "new": "if (!held.has(codes[i])) return;",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ready-undone-set-loosen",
+  "guard": "A fix Undone this session is not put back by the next scan with the switch on (AH-255 round 1)",
+  "file": "frontend/features/ready.js",
+  "old": "  if (u.before) state.ready.undone.add(u.before);\n",
+  "new": "",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "apply"
+ },
+ {
+  "id": "ready-undone-set-tighten",
+  "guard": "A fix Undone this session is not put back by the next scan with the switch on (AH-255 round 1)",
+  "file": "frontend/features/ready.js",
+  "old": "state.ready.undone.add(u.before)",
+  "new": "state.ready.undone.add(u.code)",
+  "kind": "tighten",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "apply"
+ },
+ {
+  "id": "ready-note-empty-loosen",
+  "guard": "The fixes made box shows no empty note line (AH-255 round 1)",
+  "file": "frontend/styles/components.css",
+  "old": "#ready-note:empty { display: none; }\n",
+  "new": "",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "apply"
+ },
+ {
+  "id": "ready-apostrophe-loosen",
+  "guard": "A receipt text Excel could read as a formula keeps a leading apostrophe on top of the Text format, and Undo still finds its row (AH-255 round 2)",
+  "file": "frontend/features/ready.js",
+  "old": "typeof v === \"string\" && typedAsFormula(v) ? `'${v}` : v",
+  "new": "typeof v === \"string\" && false ? `'${v}` : v",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ready-apostrophe-tighten",
+  "guard": "A receipt text Excel could read as a formula keeps a leading apostrophe on top of the Text format, and Undo still finds its row (AH-255 round 2)",
+  "file": "frontend/features/ready.js",
+  "old": "typeof v === \"string\" && typedAsFormula(v) ? `'${v}` : v",
+  "new": "typeof v === \"string\" ? `'${v}` : v",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ready-bare-loosen",
+  "guard": "A receipt text Excel could read as a formula keeps a leading apostrophe on top of the Text format, and Undo still finds its row (AH-255 round 2)",
+  "file": "frontend/features/ready.js",
+  "old": "bare(s) === bare(sheet) && c === cell && bare(w) === bare(was) && bare(nw) === bare(now)",
+  "new": "s === sheet && c === cell && w === was && nw === now",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ready-bare-tighten",
+  "guard": "A receipt text Excel could read as a formula keeps a leading apostrophe on top of the Text format, and Undo still finds its row (AH-255 round 2)",
+  "file": "frontend/features/ready.js",
+  "old": "bare(s) === bare(sheet) && c === cell && bare(w) === bare(was) && bare(nw) === bare(now)",
+  "new": "bare(s) === bare(sheet) && c === cell && bare(w) === bare(was) && bare(nw) === bare(now) && false",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
   "id": "text-numbers-loosen",
   "guard": "A number typed as text among numbers sent as numbers is flagged while under TEXT_SHARE (half) of the column's numbers (AH-250)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",

@@ -431,15 +431,6 @@ def create_app(scan_csv=None):
             return {"error": "'row_index' and 'changes' [{col, value}] must point inside the table"}, 400
         return checker.check([str(c) for c in body["columns"]], body["rows"], body.get("limits"), i, changes, _strength(body))
 
-    @app.post("/suggest")
-    def suggest_route():
-        """Agent 3 for an only-unusual row: the one typing slip that would make it normal, or {}."""
-        body = _sheet()
-        i, cols = body.get("row_index"), [str(c) for c in body["columns"]]
-        if not (type(i) is int and 0 <= i < len(body["rows"]) and isinstance(body.get("column"), str) and body["column"] in cols):
-            return {"error": "'row_index' and 'column' must point inside the table"}, 400
-        return checker.suggest(cols, body["rows"], body.get("limits"), i, body["column"], _strength(body))
-
     return app
 
 

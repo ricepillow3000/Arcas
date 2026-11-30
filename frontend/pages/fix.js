@@ -7,7 +7,7 @@ import { act } from "../hooks/use-action.js";
 import { busy, notice } from "../components/progress.js";
 import { showAccepted, showFix } from "../components/fix-preview.js";
 import { doneOf, plainReason, shareOf } from "../features/scan.js";
-import { recheckFix, recommendFix, suggestTypo, withPast } from "../features/fix.js";
+import { recheckFix, recommendFix, withPast } from "../features/fix.js";
 import { fillRow } from "../features/highlight.js";
 import { listRows } from "./results.js";
 import { saveDecisions } from "../features/decisions.js";
@@ -24,7 +24,7 @@ export function onSelect(e) {
   if (i !== null && open && !(state.fix && state.fix.i === i)) act(() => openFix(i, false))();
 }
 
-// AH-157: while a row opens (Excel reads it, the engine may look for a typo) its fix area shows still bars, not an empty
+// AH-157: while a row opens (Excel reads it) its fix area shows still bars, not an empty
 // held box (taskpane.html .fix-sk). The newest opening takes them off when it ends, however it ends
 let opening = 0;
 // AH-170: focus goes to the card's title when it opens from the list or Next row (the button pressed was hidden, and
@@ -82,9 +82,7 @@ async function openRow(i, selectInSheet, from, focus) { // from: the list's butt
   if (u) return showAccepted(f, u);
   let rec = recommendFix(columns, rows, i, t.limits || state.lastLimits, r.reason, startRow, startCol, r.likely, f.calc, r.maybe, r.formula, t.o, r.choices);
   rec = withPast(rec, columns, rows[i], r.kinds, f.calc, startRow + 2 + i, startCol); // AH-219: the user's own fix of this slip
-  if (state.fix === f) rec = await suggestTypo(f, r, rec).catch(() => rec); // no typo found or engine busy: the advice stays
   const label = rec.choices ? `${rec.choices.length === 3 ? "Three" : "Two"} possible fixes` : !rec.changes.length ? "What to check" : rec.past ? "Your earlier fix: check it before you accept"
-    : rec.typo ? "Possible typo: check it before you accept"
     : rec.guess ? "Best guess: check it before you accept" : "Suggested fix";
   if (state.fix !== f) return;
   // AH-228 P-02: the check named under Dismiss is the one about the column the fix changes, never only the row's first

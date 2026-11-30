@@ -47,7 +47,7 @@ opens a question form on GitHub, email john4000.nguyen@gmail.com, or call (770) 
   in the folder above, sealed like a code you paste. The kit folder keeps its own invite-code.txt as plain text, as John made it. A kit has no Arcas.exe, `addin\manifest.xml` or Start here.xlsx: Excel lists the
   add-in from the kit's `frontend` folder. Uninstall a kit with `install.bat /u`, then delete the kit folder.
   Like the app's uninstall, it also deletes Excel's add-in cache (the Wef folder), so other web add-ins may need to be added again.
-- Your workbook keeps the limits you changed, the strength slider, a list of the last auto-fixes with their old
+- Your workbook keeps the limits you changed, the strength slider, the Fix proven mistakes by itself switch (`anomalyHunterApplyAll`, kept only if you turn it on), a list of the last auto-fixes with their old
   values and a copy of each fixed row (so Undo works), the old values and number formats of the cells you changed with **Accept**, and what Accept wrote in them (so
   Undo still works after the pane is closed and opened again), a short code for each row you fixed or dismissed (worked out
   from the row's values, never the values themselves, so the row is still Fixed or Dismissed when the pane opens
@@ -59,7 +59,7 @@ opens a question form on GitHub, email john4000.nguyen@gmail.com, or call (770) 
   and opened again), the numbers of the last check (the sheet's name, when it ran, the slider's level, and how many
   rows it read and flagged, never a value or a reason, so the pane can say them when the file opens again), and a
   setting that opens the pane with that file. Highlights are fill colours in your cells.
-  A fix changes your cells only when you click **Accept**, or when auto-fix runs, if you turned it on.
+  A fix changes your cells only when you click **Accept**, or when auto-fix runs, if you turned it on. Apply all and Fix proven mistakes by itself change a cell only for a slip of extra zeros, a flipped sign or a short form the column spells out, and each adds a sheet named What Arcas changed to your workbook the first time, then a row for every cell it changes: when, the sheet, the cell, the old value, the new value and why, as plain values and never a formula. Undo all marks those rows Undone and deletes none. The sheet stays in the file until you delete it, and Forget what this workbook saved leaves it.
 - The pane saves the auto-fix switch (`anomalyHunterAutoFix`) and the Power BI switch (`anomalyHunterPowerBi`) in
   Excel's storage for the pane (its localStorage) on this PC. Ask AI's memory (`anomalyHunterAiMemory`) is saved there
   too: up to 200 fixes you accepted with **Accept**, in any workbook, each with its column name, the kind of fix, and
@@ -135,7 +135,7 @@ can be charged by Google for what AI help uses; without billing, the free tier c
   also delete `invite-code.txt` from the kit folder. A `GEMINI_API_KEY` setting keeps AI help on.
 - You can delete `ai-cache`, `server.log` or `server.log.1` in the folder above whenever you like.
 - **Forget what this workbook saved** (in the pane, under Options > Saved in this workbook) removes everything the pane
-  saved in the open workbook: the limits, the strength slider, the auto-fix list with its old values, the old values
+  saved in the open workbook: the limits, the strength slider, the Fix proven mistakes by itself switch, the auto-fix list with its old values, the old values
   Accept keeps for Undo, the code of each row you fixed or dismissed, the codes of the values you dismissed and the
   checks you stopped, the subject rules that held, the colours your highlighted cells had before,
   the numbers of the last check, and the setting that opens the pane with the file. It changes no cell. Save the workbook

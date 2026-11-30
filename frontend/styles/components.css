@@ -232,7 +232,7 @@ details.more[open] summary { margin-bottom: var(--s3); }
 .fix-result h3 { padding-top: var(--s3); border-top: 1px solid var(--rule); }
 /* a line of 60 characters at most (AH-149): at 500 px and wider the card's sentences ran 70 and more */
 .fix-result p, #fix-changes { max-width: 60ch; }
-/* the fix comes after the row is read from Excel (and, for an odd row, after the engine looks for a typo): the space
+/* the fix comes after the row is read from Excel: the space
    it lands in is held from the start, so the card's buttons stay where they were when it arrives (AH-149) */
 .fix-body { min-height: 9.5rem; display: flex; flex-direction: column; justify-content: flex-end; }
 /* AH-228 P-16: the line under the buttons is held for one line, so what Accept or I fixed it says moves nothing under it */
@@ -329,3 +329,14 @@ details.more[open] summary { margin-bottom: var(--s3); }
 #stopped-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s1) var(--s3); padding: var(--s2) 0; border-top: 1px solid var(--rule); font-size: 13px; overflow-wrap: anywhere; }
 #stopped-list .secondary { flex: none; width: auto; margin: 0; }
 #history-state { min-height: 4.5em; margin: var(--s2) 0 0; } /* three lines held: what an Undo did never moves the list's foot */
+
+/* AH-255: the fixes ready (or made) at the top of the results, in the card's own box. The note is held at three lines and
+   the list keeps its lines when Apply all turns "ready" into "made", so nothing under it moves when it is pressed */
+#ready-bar { background: var(--field); border: 1px solid var(--navy); border-radius: 0; padding: var(--s4); margin: var(--s3) 0 var(--s4); }
+#ready-bar h2 { margin: 0 0 var(--s2); padding-top: 0; }
+#ready-bar h2::before { position: static; display: inline-block; width: 10px; height: 10px; margin-right: var(--s2); vertical-align: .12em; background: var(--wine); transform: none; animation: none; }
+#ready-bar .row-buttons { margin-top: var(--s4); }
+#ready-note { min-height: 3lh; margin: var(--s2) 0 0; }
+#ready-note:empty { display: none; }
+#ready-list .why { display: block; color: var(--muted); font-size: var(--fs--1); }
+#ready-list .more-rows { color: var(--muted); }

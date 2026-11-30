@@ -4,7 +4,7 @@ import { $, show } from "../utils/dom.js";
 import { cellAt, colLetter, r1c1ToA1, readAs, sameRow, typedAsFormula } from "../utils/sheet.js";
 import { local, place, sentOf } from "../utils/layout.js";
 import { setApplied } from "../components/fix-preview.js";
-import { busy, notice } from "../components/progress.js";
+import { notice } from "../components/progress.js";
 import { post } from "../services/api.js";
 import { readCells, readRows, writeCells } from "../services/excel.js";
 import { fillRow } from "./highlight.js";
@@ -13,6 +13,7 @@ import { codeAt, rowHash, saveDecisions } from "./decisions.js";
 import { isOurs, plainError } from "../utils/errors.js";
 import { forgetUndo, saveUndo } from "./undo-store.js";
 import { forget, pastFix, remember } from "./memory.js";
+import { afterUndo } from "./ready.js";
 
 // Fix one row: the instant suggested fix (no AI), and Apply / Undo.
 // Pure: a reason -> its parts ("Units weird limit is 0; this is -5" stays ONE part)
@@ -49,7 +50,7 @@ const addUps = (reason) => String(reason || "").replace(/^Flagged by \d+ of \d+:
 // formula = {column: R1C1}: the column's own formula for a cell that broke it (AH-152), written back ahead of anything else.
 export function recommendFix(columns, rows, i, limits, reason, startRow, startCol, likely, calc, maybe, formula, o = 0, choices = null) {
   const row = startRow + 2 + i;
-  const changes = [], typos = [], slips = [], calcCells = [], seen = new Set(); // seen: columns already explained
+  const changes = [], typos = [], slips = [], shorts = [], calcCells = [], seen = new Set(); // seen: columns already explained
   let words = 0; // AH-228 P-39: the capitals/spaces fixes: the column's own word, no receipt to check it against
   let guessed = false; // a misspelling's fix is a guess too
   const unsure = []; // the cells whose value is a guess
@@ -97,7 +98,9 @@ export function recommendFix(columns, rows, i, limits, reason, startRow, startCo
     if (miss) {
       changes.push({ cell, new: maybe[c] });
       guessed = true, unsure.push(cell); // unsure: a past fix of this cell goes ahead of it (AH-219)
-      const said = reason.includes(`"${v}" looks like a short form of`) ? `probably a short form of "${maybe[c]}"`
+      const short = issuesOf(reason).some((p) => p.text.startsWith(`${c} "${v}" looks like a short form of`)); // this column's own part: "Old Plan" is not "Plan"
+      if (short) shorts.push({ change: changes.at(-1), old: v, kind: "short", why: `${c} said "${v}", a short form of "${maybe[c]}".` });
+      const said = short ? `probably a short form of "${maybe[c]}"`
         : reason.includes(`"${v}" is lowercase where`) ? `lowercase where the column's other labels are capitalised ("${maybe[c]}")`
           : `probably a misspelling of "${maybe[c]}", one letter off`;
       return void typos.push(`${c} says "${v}", ${said}`);
@@ -116,7 +119,7 @@ export function recommendFix(columns, rows, i, limits, reason, startRow, startCo
     if (typo != null && outside) { // engine spotted an obvious typo: extra/missing zeros or a flipped sign
       changes.push({ cell, new: String(typo) });
       if (sums.some((s) => s.cols.includes(c))) solved.add(c); // the flip is what makes the row add up
-      slips.push({ c, kind: typoKind(v, typo), change: changes[changes.length - 1], text: `${c} is ${v}, which looks like a typo for ${typo} (${typoKind(v, typo)})` });
+      slips.push({ c, kind: typoKind(v, typo), old: v, change: changes[changes.length - 1], text: `${c} is ${v}, which looks like a typo for ${typo} (${typoKind(v, typo)})` });
       return void typos.push(slips[slips.length - 1].text);
     }
     seen.delete(c); // no value known (a blank, an extreme value): the advice below says what to check
@@ -176,7 +179,15 @@ export function recommendFix(columns, rows, i, limits, reason, startRow, startCo
     }
   if (!notes.length)
     notes.push("Nothing here is clearly broken, but the values are unusual together. Check them against the source; if they're right, leave them.");
-  return { explanation: notes.join(" "), changes, guess: guessed, unsure, choices: offered }; // guess = a misspelling's fix, or a typo the numbers cannot prove
+  // AH-255: the fixes the "Apply all" bar may write (AH-254: 0 wrong on 161 planted sheets, 0 changes on 86 real tables): extra
+  // zeros (x10, x100 and larger), a sign flip, a short form the column spells out. A missing zero, a misspelling, a "maybe",
+  // the row's own arithmetic and a column's formula stay cards the person reads
+  const proven = [...slips.filter((x) => changes.includes(x.change) && (x.kind === "sign flipped" || x.kind.startsWith("extra zeros"))).map((x) => {
+    const sign = x.kind === "sign flipped", one = x.kind.endsWith("x10");
+    return { change: x.change, old: x.old, kind: sign ? "sign" : "slip",
+      why: `${x.c} said ${x.old}, ${sign ? "and its sign looks flipped" : `with ${one ? "an extra zero" : "extra zeros"}`}. It should be ${x.change.new}.` };
+  }), ...shorts.filter((x) => changes.includes(x.change))].map(({ change, ...p }) => ({ cell: change.cell, old: p.old, new: change.new, kind: p.kind, why: p.why }));
+  return { explanation: notes.join(" "), changes, guess: guessed, unsure, choices: offered, proven }; // guess = a misspelling's fix, or a typo the numbers cannot prove
 }
 
 // a far-off date got "Nothing here is clearly broken" (12 of 12 on 40 real sheets, 2026-10-16)
@@ -263,38 +274,11 @@ const HINTS = [
     "usual cause; move it under the group its code belongs to, or correct its code"],
 ];
 
-// Pure: the column an "only unusual" reason points at (an odd mix across columns, or a break in a series), else null
-export function unusualColumn(reason, columns) {
-  for (const { text } of issuesOf(reason)) {
-    const m = /^Unusual combination of values, mainly (.+)$/.exec(text) || /^(.+?) (?:is unusual relative to its local trend|jumped sharply)/.exec(text);
-    if (m && columns.includes(m[1])) return m[1];
-  }
-  return null;
-}
-
-// A row that is only unusual gets no instant fix. Agent 3 hunts for the one typing slip (digits swapped, extra digit,
-// decimal point, sign) that makes the row normal again; none or two = the advice stays, nothing is guessed.
-export async function suggestTypo(f, r, rec) {
-  const t = place(state.lastScan, f.i), { columns, rows, startRow, startCol } = t;
-  const col = unusualColumn(r.reason, columns), j = columns.indexOf(col);
-  if (rec.changes.length || !col || String(f.calc?.[j] ?? "").startsWith("=")) return rec;
-  busy("Looking for a likely typo…");
-  // the row's own table as the scan sent it (AH-212): its rows alone, row f.i its row f.i - o
-  const s = await post("/suggest", { columns, rows: sentOf(local(t)).rows, limits: t.limits || state.lastLimits, strength: state.lastStrength,
-    row_index: f.i - (t.o || 0), column: col });
-  if (s.value === undefined) return rec;
-  const v = rows[f.i][j];
-  return { typo: true, guess: true, changes: [{ cell: `${colLetter(startCol + j)}${startRow + 2 + f.i}`, new: String(s.value) }],
-    explanation: `Nothing here is clearly broken, but the values are unusual together. ${col} ${v} could be a typo for ` +
-      `${s.value} (${s.kind}): with ${s.value} the whole row looks normal again. If ${v} is right, click Dismiss.` };
-}
-
 // AH-219 (John, 2026-11-25: "promote repeated manual fixes to high-confidence 1-click fixes", never applied by itself):
 // a fix the user accepted before for this same slip (memory.pastFix: its column, its kind, its old value) is offered
 // first on the card, with a line that says so, and written only by Accept, as any card's fix. A value the engine proves
 // for that cell (the column's formula, the row's own arithmetic, a typo the numbers prove, the usual capitals) keeps the
-// engine's card as it is; a guess (a misspelling, a "maybe") gives way to it, and so does Agent 3's, which is never asked
-// once a fix is on the card. The line stands in for the engine's advice (the reasons above still name every cell), so
+// engine's card as it is; a guess (a misspelling, a "maybe") gives way to it. The line stands in for the engine's advice (the reasons above still name every cell), so
 // the card fits the fix area it holds while it opens: with both, Accept dropped 48 px at 320 px (fix round 1). Only a
 // fix of another cell keeps the engine's words, which say why. kinds: the row's [kind, column]; calc: its formulas
 export function withPast(rec, columns, row, kinds, calc, rowNum, startCol) {
@@ -378,7 +362,7 @@ const tryAgain = (f) => $("fix-care").textContent === f.failed && show("fix-care
 export async function applyFix(f, changes, sheet) { // the fix, its changes and sheet as they were when Accept was clicked
   if (state.undos[f.i]) return;
   tryAgain(f);
-  $("fix-apply").disabled = true;
+  if (state.fix === f) $("fix-apply").disabled = true;
   const status = (t, ok = false) => { if (state.fix === f) ($("fix-status").textContent = t), $("fix-status").classList.toggle("tick", ok); };
   // AH-149: said on the card at once, in the same frame as the press; what follows says what the sheet really holds
   status("Writing to your sheet…");
@@ -455,6 +439,7 @@ export async function undoFix(f, foot = true) {
       return say(`Undo left the sheet alone: row ${rowNum} changed after the fix (edited, sorted or rows added).`);
     if (edited.length) return say(`${edited.join(", ")} changed after the fix, so Undo left the row alone.`);
     await writeCells(u.sheet, u.writes); // back on the sheet it was applied to
+    await afterUndo(u); // AH-255: a cell Apply all coloured gets its own fill back, and its receipt row says Undone
     delete state.undos[f.i];
     forgetUndo(u.sheet, u.code);
     for (const [h, old, nw] of remembered(u, columns, startCol)) forget(h, old, nw);

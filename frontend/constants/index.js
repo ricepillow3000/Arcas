@@ -14,6 +14,7 @@ export const LAST_SCAN_KEY = "anomalyHunterLastScan"; // the last check's number
 export const ACCEPTED_KEY = "anomalyHunterAccepted"; // AH-205: codes of the values dismissed, per column, saved inside the workbook
 export const IGNORED_KEY = "anomalyHunterIgnored"; // AH-205: the checks stopped, [kind, column], saved inside the workbook
 export const RULES_KEY = "anomalyHunterRules"; // AH-217: the subject rules that held, [kind and headers] per sheet, saved inside the workbook
+export const PROVEN_KEY = "anomalyHunterApplyAll"; // AH-255: "Fix proven mistakes by itself", saved inside the workbook, off unless turned on
 export const MEMORY_KEY = "anomalyHunterAiMemory"; // fixes the user accepted, for Ask AI: this PC (localStorage), across workbooks
 export const LIVE_KEY = "anomalyHunterLive"; // Check as you work (AH-181): this PC (localStorage), on unless turned off
 export const SOUND_KEY = "anomalyHunterSound"; // its chime: this PC (localStorage), on unless turned off
@@ -46,6 +47,9 @@ export const SEV = { High: "Very likely wrong", Medium: "Probably wrong", Low: "
 // highlights names, still wearing one of these, is ours (features/highlight.js, AH-150)
 export const COLOR = { High: "#FFC7CF", Medium: "#FFEB9D", Low: "#FFFFCD" };
 export const OLD_COLOR = ["#FFC7CE", "#FFEB9C", "#FFFFCC"];
+// AH-255: the fill of a cell Apply all wrote: the brand's gold-hi (the rulebook's B1: navy, wine, gold, paper), a colour
+// no highlight above wears, so a fixed cell never reads as one still to check
+export const APPLIED = "#C9A85A";
 
 export const CAP = 50; // rows listed in the pane; all of them are highlighted in the sheet
 
