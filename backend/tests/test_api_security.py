@@ -251,6 +251,44 @@ def test_every_workflow_action_is_pinned_to_a_commit():
     assert not loose, loose
 
 
+def test_a_merge_reaches_the_release_job_and_nothing_else_does():
+    # AH-266: since the merge robot (GITHUB_TOKEN merges fire no push workflows) dispatches build-exe.yml itself, the
+    # release job's `github.event_name == 'push'` was false on every merge, and the public download sat at the
+    # 26 Nov build. The chain is checked as behaviour: the robot's event, the event the build accepts, and the
+    # release job's own condition read term by term, so a loosened branch or a wrong event cannot pass.
+    import pathlib
+    import re
+    import yaml
+    flows = pathlib.Path(__file__).resolve().parents[2] / ".github" / "workflows"
+    robot = (flows / "agent-automerge.yml").read_text(encoding="utf-8")
+    build = yaml.safe_load((flows / "build-exe.yml").read_text(encoding="utf-8"))
+    after = re.search(r'AFTER_MERGE:\s*"([^"]*)"', robot).group(1).split()
+    assert "build-exe.yml" in after
+    assert re.search(r'gh workflow run "\$w" --ref "\$BASE"', robot)  # on the base branch, a workflow_dispatch event
+    assert "workflow_dispatch" in build[True]  # PyYAML reads the key `on` as True
+
+    cond = build["jobs"]["release"]["if"]
+    assert re.fullmatch(r"(?:github\.event_name|github\.ref|'[^']*'|==|&&|\|\||\(|\)|\s)+", cond), cond
+    py = cond.replace("&&", " and ").replace("||", " or ")
+    py = py.replace("github.event_name", "event").replace("github.ref", "ref")
+
+    def runs(event, ref):
+        return bool(eval(py, {"__builtins__": {}}, {"event": event, "ref": ref}))
+    main = "refs/heads/main"
+    assert runs("push", main)
+    assert runs("workflow_dispatch", main)
+    for event in ("push", "workflow_dispatch", "pull_request", "schedule"):
+        for ref in ("refs/heads/claude/ah-1", "refs/heads/main2", "refs/tags/v1", "refs/pull/5/merge"):
+            assert not runs(event, ref), (event, ref)
+    assert not runs("pull_request", main)
+    assert not runs("schedule", main)
+
+    release = build["jobs"]["release"]
+    assert set(release["needs"]) == {"exe", "new-user"}
+    writers = [name for name, job in build["jobs"].items() if job.get("permissions", {}).get("contents") == "write"]
+    assert writers == ["release"]
+
+
 def test_the_daily_probe_checks_the_public_website_and_the_download_link():
     # AH-124 (John's 20 before going public, "uptime"): the relay was probed every day, the website and Arcas.exe
     # never, so a broken Pages deploy or a release without its exe would have waited for a user to say so. Every

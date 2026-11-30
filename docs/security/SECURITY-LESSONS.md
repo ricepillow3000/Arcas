@@ -66,7 +66,7 @@ caller gets the same routes. The only admin powers sit outside the code, in acco
 
 | Power | Where | Who can use it |
 |---|---|---|
-| Publish the installer every new user downloads | GitHub push to `main` (`build-exe.yml` release job) | Anyone with write access to the repo: keep it to John, with 2FA and branch protection on `main` |
+| Publish the installer every new user downloads | GitHub push to `main`, or the merge robot's dispatch of `build-exe.yml` on `main` (release job) | Anyone with write access to the repo: keep it to John, with 2FA and branch protection on `main` |
 | Change the relay, its Gemini key, the invite list, the daily caps | Cloudflare account (`wrangler deploy`, `wrangler secret put GEMINI_KEY / TOKENS`, `[vars]` in `relay/wrangler.toml`) | John's Cloudflare login |
 | Mint or revoke invite codes | `relay/tokens.json` on John's PC, then `wrangler secret put TOKENS` | John's PC |
 | The Google key itself | John's Google Cloud project | John |

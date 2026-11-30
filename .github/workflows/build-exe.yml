@@ -1,7 +1,8 @@
 # Builds the one-file Windows app, dist/Arcas.exe, then tests it on a Windows PC with Python taken away, then
-# (main only, once a fresh PC installed and used it) publishes it as the latest Release: the README's one download
-# link, .../releases/latest/download/Arcas.exe - no GitHub account, no zip, no 90-day expiry. PyInstaller
-# builds for the OS it runs on, so the Windows file is built here, on Windows.
+# (main only, from a push or a dispatch: the merge robot starts it that way, AH-266; once a fresh PC installed and
+# used it) publishes it as the latest Release: the README's one download link, .../releases/latest/download/Arcas.exe
+# - no GitHub account, no zip, no 90-day expiry. PyInstaller builds for the OS it runs on, so the Windows file is
+# built here, on Windows.
 # The app was AnomalyHunter.exe before AH-101: the artifact's name, the install folder, the Run value and the
 # certificate's name stay as they were, so an update installed over an old install finds them (the upgrade check below).
 name: Build Arcas.exe
@@ -283,10 +284,11 @@ jobs:
           name: new-user-proof
           path: ${{ runner.temp }}/proof
 
-  # The download link users get: only a build a fresh PC installed and used, only from main
+  # The download link users get: only a build a fresh PC installed and used, only from main. A merge made by the robot
+  # fires no push, so it starts this workflow by dispatch (agent-automerge.yml): that counts too, on main alone (AH-266)
   release:
     needs: [exe, new-user]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     permissions:
       contents: write   # this job only: create the Release
