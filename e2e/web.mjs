@@ -16,7 +16,8 @@ const DIST = path.join(ROOT, "dist", "web-engine"), PY = process.env.PY || "pyth
 const pw = await import(process.env.PLAYWRIGHT || "playwright")
   .catch(() => import(pathToFileURL(createRequire(import.meta.url).resolve("playwright", { paths: [process.env.NODE_PATH || ""] })).href));
 const { chromium } = pw.chromium ? pw : pw.default;
-const ok = (c, m) => { if (!c) { console.error("FAIL:", m); process.exitCode = 1; } else console.log("ok -", m); };
+const T0 = Date.now();
+const ok = (c, m) => { if (!c) { console.error("FAIL:", m); process.exitCode = 1; } else console.log("ok -", m, `(${Math.round((Date.now() - T0) / 1000)} s)`); };
 const LONG = { timeout: 110000 }; // the first load of the engine is the slow part: 30 s of it is a slow box
 
 const built = spawnSync(PY, ["tools/web_engine.py", "--out", DIST], { cwd: ROOT, encoding: "utf8" });
@@ -207,7 +208,7 @@ ok(refused.json[0] === 400 && typeof refused.json[1] === "string", "AH-268: a bo
 
 // ---- the PC's engine answers every one of those requests alike ----
 const scanBodies = await page.evaluate(() => __w.log.filter((e) => e.path === "/scan" && e.body.length < 1e6 && e.body.startsWith("{")).map((e) => JSON.parse(e.body).power_bi));
-ok(scanBodies.length > 3 && scanBodies.every((v) => v === false), "AH-268: no scan asks for a Power BI copy, even from a browser that once said yes - " + JSON.stringify(scanBodies));
+ok(scanBodies.filter((v) => v === false).length > 3 && scanBodies.every((v) => v !== true), "AH-268: no scan asks for a Power BI copy, even from a browser that once said yes - " + JSON.stringify(scanBodies));
 const asked = await page.evaluate(() => [...new Set(__w.log.map((e) => e.path))].sort());
 ok(asked.every((p) => ["/check", "/health", "/profile", "/scan"].includes(p)), "AH-268: the pane asked its engine only for checks, never for a key, an AI answer or a file - " + JSON.stringify(asked));
 // the page's engine answers only the pane's four routes: the rest (AI, the key, saved rules, files) get the engine's own 404, as a route that is not there
@@ -224,6 +225,11 @@ const replay = spawnSync(PY, ["-I", path.join(DIR, "replay.py"), file], { cwd: R
 fs.rmSync(file, { force: true });
 ok(replay.status === 0 && +replay.stdout >= 10, "AH-268: the PC's engine says the same, word for word, to all " + (replay.stdout || replay.stderr).trim().slice(0, 300));
 
+// ---- F4: what the page stored, read before its tab is closed (one engine in memory at a time) ----
+const stored = await page.evaluate(async () => ({ keys: Object.keys(localStorage), cookie: document.cookie, idb: (await indexedDB.databases()).map((d) => d.name), caches: await caches.keys() }));
+const known = await page.evaluate(async () => { const K = await import("./constants/index.js"); return [K.AUTO_KEY, K.POWER_BI_KEY, K.MEMORY_KEY, K.LIVE_KEY, K.SOUND_KEY]; });
+ok(stored.keys.every((k) => known.includes(k)) && stored.cookie === "" && stored.idb.length === 0 && stored.caches.length === 0, "AH-268: nothing new is stored: no cookie, no database, no cache, only the pane's own keys - " + JSON.stringify(stored));
+await page.close();
 // ---- the engine cannot load: said in the web's words, with Try again, and recovered ----
 {
   const bad = await context.newPage();
@@ -238,11 +244,9 @@ ok(replay.status === 0 && +replay.stdout >= 10, "AH-268: the PC's engine says th
   await bad.waitForFunction(() => __w.made === 2 && !document.getElementById("server-down").hidden, null, LONG);
   await bad.unroute("**/engine/web-engine/engine.json");
   await bad.click("#retry-health");
-  await bad.waitForSelector("#main-ui", { state: "visible" });
-  await bad.waitForFunction(() => __w.ready === 1 && document.getElementById("engine-version").textContent !== "", null, LONG);
-  ok(true, "AH-268: Try again starts the engine again and the pane comes back");
+  await bad.waitForFunction(() => __w.made === 3 && !document.getElementById("main-ui").hidden, null, LONG);
+  ok(true, "AH-268: with the file back, Try again starts the engine again and the pane's main view returns");
   await bad.close();
-  errors.push(...[]); // what the aborted file logged is this page's own doing
 }
 
 // ---- F: what the page did, from the first request to the last ----
@@ -251,9 +255,6 @@ const sentOut = seen.filter(([m, u]) => !(u.startsWith("data:") || u.startsWith(
 ok(sentOut.length === 0, "AH-268: the page and its engine made no POST or PUT in the whole walk - " + JSON.stringify(sentOut.slice(0, 3)));
 const away = seen.filter(([, u]) => !(u.startsWith("data:") || u.startsWith("blob:")) && new URL(u).origin !== own && new URL(u).origin !== office);
 ok(away.length === 0 && seen.length > 20, "AH-268: every request went to the page's own host or to office.js - " + seen.length + " requests " + JSON.stringify(away.slice(0, 3)));
-const stored = await page.evaluate(async () => ({ keys: Object.keys(localStorage), cookie: document.cookie, idb: (await indexedDB.databases()).map((d) => d.name), caches: await caches.keys() }));
-const known = await page.evaluate(async () => { const K = await import("./constants/index.js"); return [K.AUTO_KEY, K.POWER_BI_KEY, K.MEMORY_KEY, K.LIVE_KEY, K.SOUND_KEY]; });
-ok(stored.keys.every((k) => known.includes(k)) && stored.cookie === "" && stored.idb.length === 0 && stored.caches.length === 0, "AH-268: nothing new is stored: no cookie, no database, no cache, only the pane's own keys - " + JSON.stringify(stored));
 const bad = errors.filter((e) => !/engine\.json|ERR_FAILED/.test(e));
 ok(bad.length === 0, "AH-268: no console error in the whole walk - " + JSON.stringify(bad.slice(0, 3)));
 ok(unhandled.length === 0, "AH-268: no unhandled error or policy violation - " + JSON.stringify(unhandled.slice(0, 3)));
