@@ -8553,5 +8553,60 @@
    "node tools/web_parity.mjs",
    "e2e"
   ]
+ },
+ {
+  "id": "web-name-loosen",
+  "guard": "A locked file name stays inside the folder and is the file its address names",
+  "file": "tools/web_engine.py",
+  "old": "        if not re.fullmatch(r\"[A-Za-z0-9][A-Za-z0-9._+-]*\", p[\"file\"]) or \"..\" in p[\"file\"]:",
+  "new": "        if False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_a_locked_file_name_that_could_leave_the_folder_is_refused"
+  ]
+ },
+ {
+  "id": "web-name-dots-loosen",
+  "guard": "A locked file name stays inside the folder and is the file its address names",
+  "file": "tools/web_engine.py",
+  "old": "        if not re.fullmatch(r\"[A-Za-z0-9][A-Za-z0-9._+-]*\", p[\"file\"]) or \"..\" in p[\"file\"]:",
+  "new": "        if not re.fullmatch(r\"[A-Za-z0-9][A-Za-z0-9._+-]*\", p[\"file\"]):",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_a_locked_file_name_that_could_leave_the_folder_is_refused"
+  ]
+ },
+ {
+  "id": "web-name-tighten",
+  "guard": "A locked file name stays inside the folder and is the file its address names",
+  "file": "tools/web_engine.py",
+  "old": "        if not re.fullmatch(r\"[A-Za-z0-9][A-Za-z0-9._+-]*\", p[\"file\"]) or \"..\" in p[\"file\"]:",
+  "new": "        if not re.fullmatch(r\"[A-Za-z0-9][A-Za-z0-9_+-]*\", p[\"file\"]) or \"..\" in p[\"file\"]:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_every_real_wheel_name_in_the_lock_is_a_plain_file_name"
+  ]
+ },
+ {
+  "id": "web-name-url-loosen",
+  "guard": "A locked file name stays inside the folder and is the file its address names",
+  "file": "tools/web_engine.py",
+  "old": "        if p[\"file\"] != urllib.parse.urlsplit(p[\"url\"]).path.rsplit(\"/\", 1)[-1]:",
+  "new": "        if False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_a_locked_file_name_must_be_the_last_part_of_its_address"
+  ]
+ },
+ {
+  "id": "web-name-url-tighten",
+  "guard": "A locked file name stays inside the folder and is the file its address names",
+  "file": "tools/web_engine.py",
+  "old": "        if p[\"file\"] != urllib.parse.urlsplit(p[\"url\"]).path.rsplit(\"/\", 1)[-1]:",
+  "new": "        if p[\"file\"] != urllib.parse.urlsplit(p[\"url\"]).path.rsplit(\"/\", 1)[0]:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_every_real_wheel_name_in_the_lock_is_a_plain_file_name"
+  ]
  }
 ]

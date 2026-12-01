@@ -132,7 +132,18 @@ def relock(version=None, cache=None, constraints=ROOT / "constraints.txt"):
                          "source": "pypi", "pin": v})
     lock = {"relock": RELOCK, "pyodide": {"version": version, "tarball": {"url": f"https://registry.npmjs.org/pyodide/-/pyodide-{version}.tgz",
                                                                           "sha256": sha(tar)}, "files": files}, "packages": packages}
-    return json.dumps(lock, indent=1) + "\n"
+    return json.dumps(plain(lock), indent=1) + "\n"
+
+
+def plain(lock):
+    """The lock, or Bad when a file name could reach outside the folder or is not the file its address names: build()
+    writes each one to out/<name>, and "../escaped.txt" with a right hash once wrote outside it (AH-267 review)."""
+    for p in lock["packages"]:
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._+-]*", p["file"]) or ".." in p["file"]:
+            raise Bad(f"{p['name']}: {p['file']!r} is not a plain file name")
+        if p["file"] != urllib.parse.urlsplit(p["url"]).path.rsplit("/", 1)[-1]:
+            raise Bad(f"{p['name']}: {p['file']!r} is not the file its address names")
+    return lock
 
 
 def load_lock(path=LOCK):
@@ -140,7 +151,7 @@ def load_lock(path=LOCK):
     for p in lock["packages"]:
         if not re.fullmatch(r"[0-9a-f]{64}", p["sha256"]):
             raise Bad(f"{p['name']}: not a sha256")
-    return lock
+    return plain(lock)
 
 
 def zip_engine(src=ROOT / "backend" / "anomaly_hunter"):
