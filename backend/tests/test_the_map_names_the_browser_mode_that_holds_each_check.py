@@ -13,7 +13,7 @@ ID = re.compile(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)+")
 def modes():
     src = (ROOT / "e2e/all.sh").read_text(encoding="utf-8")
     listed = re.search(r"\$\{MODES:-([^}]*)\}", src).group(1).split()
-    return listed + re.findall(r'echo "== (\w+)"; mode', src)
+    return listed + ["web"] + re.findall(r'echo "== (\w+)"; mode', src)
 
 
 def blocks():
@@ -28,6 +28,7 @@ def blocks():
             held[name].append(line)
         if line == "}":
             name = None
+    held["web"] = [(ROOT / "e2e/web.mjs").read_text(encoding="utf-8")]  # AH-268: the page with no engine has a file of its own
     return {mode: "\n".join(lines) for mode, lines in held.items()}
 
 

@@ -46,7 +46,7 @@ Add a piece only when its "add it when" signal shows up in a measurement, and sa
 | N+1 calls | every Excel loop batches `context.sync()` (10 syncs read 2M cells) | `services/excel.js`, `highlight.js` | a new per-row Excel call |
 | Database indexing, connection pooling | not applicable: no database; every answer closes its connection | | a database |
 | Cold start | 2.6 s to the first `/health`; the exe unpacks in 10-30 s once at logon | stress test, `app.py` | |
-| Engine in a page (AH-267) | a Web Worker runs the real Flask app in Pyodide: 12.9 s cold to ready, a 50,000-row scan 10 s with the page's frames never waiting over 17 ms; 38.7 MB folder, fetched once and cached by the browser | `frontend/engine/worker.js`, `tools/web_engine.py`, `tools/web_parity.mjs` | the pane is wired to it (AH-268) and a measurement says the cold start or the folder's size loses people |
+| Engine in a page (AH-267) | a Web Worker runs the real Flask app in Pyodide: 12.9 s cold to ready, a 50,000-row scan 10 s with the page's frames never waiting over 17 ms; 38.7 MB folder, fetched once and cached by the browser | `frontend/engine/worker.js`, `tools/web_engine.py`, `tools/web_parity.mjs` | a measurement says the cold start or the folder's size loses people (AH-268 wired it: the pane opens at once and a scan waits for it, counting the seconds; Stop gives a worker up and starts another, since a scan inside Pyodide cannot be interrupted without headers a static host cannot send) |
 
 ## Delivery
 | Piece | Here | Where | Add more when |

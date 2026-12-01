@@ -119,6 +119,8 @@ jobs:
         run: python tools/web_engine.py --relock --check
       - name: Web engine against the PC's engine (every bench sheet, bad bodies, a 50,000-row scan)
         run: NODE_PATH="$RUNNER_TEMP/pw/node_modules" node tools/web_parity.mjs
+      - name: The pane served by a plain web host with no engine on the PC (AH-268, e2e mode web)
+        run: NODE_PATH="$RUNNER_TEMP/pw/node_modules" node e2e/web.mjs
 
   zap:
     needs: checks
