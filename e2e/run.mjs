@@ -862,12 +862,12 @@ if (mode === "flow") {
     ok(o.scans === 1 && (await paneList()) === was && !o.touched.length && o.said === "Checked when this file opened. Nothing in your workbook was changed.",
       `AH-261: reopened with Check as you work on, one scan by itself, the same list (${was}), said ready, and nothing written - ${JSON.stringify(o)}, list ${await paneList()}`);
     // only the sheet that check read: another tab in front, or that sheet grown past what Check as you work takes, waits for a tap
-    await page.evaluate(() => __load("Notes", [["Note"], ["call back"]])); // the tab in front from now on
+    await page.evaluate(() => __load("Notes", [["Note", "Day"], ["call back", 1], ["send the form", 2], ["pay", 3]])); // in front from now on, a table any scan would send
     const other = await reopen();
     await page.evaluate(() => { __activate("Sales"); __fill("Sales", "A20002", "#FFFFFF"); }); // a formatted cell on row 20,002: 20,002 used rows
     const grown = await reopen();
     await page.evaluate(() => __fill("Sales", "A20002", null));
-    ok(!other.scans && !other.started && !other.touched.length && !grown.scans && !grown.started && !grown.touched.length,
+    ok([other, grown].every((o) => !o.scans && !o.started && !o.touched.length && !o.said),
       `AH-261: no open check with another tab in front, nor on the checked sheet grown past ${20000} rows - ${JSON.stringify({ other, grown })}`); }
   await find();
   ok((await tag(11)) === "Fixed" && (await tag(22)) === "Dismissed", `after a reload: row 11 Fixed, row 22 Dismissed - ${await tag(11)}, ${await tag(22)}`);
@@ -2083,6 +2083,8 @@ if (mode === "flow3") {
   // card's own Undo does the work
   {
     const his = await browser.newPage({ ignoreHTTPSErrors: true, viewport: { width: 360, height: 900 } });
+    // its reload is "before any scan": the record's own Undo, not a listed row's, so no open check (AH-261) lists the rows first
+    await his.addInitScript(() => localStorage.setItem("anomalyHunterLive", "0"));
     const slipped = [];
     his.on("pageerror", (e) => slipped.push(e.message));
     await his.route("https://appsforoffice.microsoft.com/**", (r) => r.fulfill({ contentType: "text/javascript", body: fs.readFileSync(DIR + "fake-office.js", "utf8") }));
