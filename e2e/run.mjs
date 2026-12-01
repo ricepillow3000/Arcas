@@ -592,8 +592,8 @@ if (mode === "flow") {
   ok(await page.waitForFunction(() => document.getElementById("fix-view").getAnimations().length > 0, null, { polling: "raf", timeout: 3000 }).then(() => true, () => false),
     "Dismiss: the next row's card turns in like a page");
   await idle();
-  ok(calls.slice(c2).every(([p, b]) => p === "/suggest" && b.row_index !== 20) && (await page.evaluate(() => Object.values(__settings.anomalyHunterDecisions?.Sales || {}).includes("dismissed"))),
-    "Dismiss asks the engine nothing about the row (the next card may look for a typo: /suggest, never for row 22) and keeps Dismissed in the workbook - " + JSON.stringify(calls.slice(c2).map(([p, b]) => [p, b?.row_index])));
+  ok(calls.slice(c2).length === 0 && (await page.evaluate(() => Object.values(__settings.anomalyHunterDecisions?.Sales || {}).includes("dismissed"))),
+    "Dismiss asks the engine nothing and keeps Dismissed in the workbook - " + JSON.stringify(calls.slice(c2).map(([p, b]) => [p, b?.row_index])));
   ok((await cell("C22")).v === 7777 && (await cell("C22")).fill === null && (await cell("B22")).fill === "#00B0F0", "Dismiss keeps the value and removes only our highlight");
   ok((await page.evaluate(() => __log.length)) === beforeDismiss, "Dismiss (and opening the next row) writes no cell at all");
   ok(/^Row \d+/.test(await text("#fix-title")) && !(await text("#fix-title")).startsWith("Row 22"), "and moves to the next row - " + (await text("#fix-title")));
@@ -954,7 +954,9 @@ if (mode === "flow") {
     ledger[21][2] = "1234.5";
     ledger[41][3] = "12.5%";
     ledger[36][2] = "845.1 ";
-    await tx.evaluate((rows) => { __load("Ledger", rows); __format("Ledger", "C22", "@"); __format("Ledger", "C37", "@"); __format("Ledger", "D42", "@"); }, ledger);
+    ledger[49][2] = "830-";
+    ledger[29][1] = "R\u0435nt";
+    await tx.evaluate((rows) => { __load("Ledger", rows); __format("Ledger", "C22", "@"); __format("Ledger", "C37", "@"); __format("Ledger", "D42", "@"); __format("Ledger", "C50", "@"); }, ledger);
     await tx.click("#scan");
     await tx.waitForFunction(() => !document.getElementById("scan").disabled && !__state.working);
     const open = async (n) => {
@@ -993,6 +995,21 @@ if (mode === "flow") {
     const t7 = await cardOf();
     ok(t5.said.includes("0.0%") && t6.d42.v === 0.125 && t6.d42.nf === "0.0%" && t7.d42.v === "12.5%" && t7.d42.nf === "@",
       "AH-250: 12.5% typed as text becomes the number 0.125 shown as 12.5% (format 0.0%), and Undo puts back the text and Text format - " + JSON.stringify([t5.said, t6.d42, t7.d42]));
+    await tx.click("#fix-back");
+    await tx.waitForSelector("#results", { state: "visible" });
+    await open(50);
+    const t8 = await cardOf();
+    await tx.click("#fix-apply");
+    await tx.waitForFunction(() => !__state.working && document.getElementById("fix-undo").checkVisibility());
+    const t9 = await tx.evaluate(() => __cell("Ledger", "C50"));
+    ok(t8.accept && t8.said.includes("Accept types the number -830") && t9.v === -830 && t9.nf === "General",
+      "AH-252: 830- (the minus after the number) gets a card that types -830 and sets General - " + JSON.stringify([t8.said, t9]));
+    await tx.click("#fix-back");
+    await tx.waitForSelector("#results", { state: "visible" });
+    await open(30);
+    const t10 = await cardOf();
+    ok(t10.accept && t10.said.includes("lookalike letter") && t10.said.includes('"Rent"'),
+      "AH-252: a code typed with a Cyrillic letter gets a card that offers the plain code the column holds - " + JSON.stringify(t10.said));
     ok(slipped.length === 0, "AH-250: no script error - " + JSON.stringify(slipped));
     await tx.close();
 }
@@ -2083,7 +2100,7 @@ if (mode === "flow2") {
     const k = posts.length;
     const again = await open(40);
     ok(fixed !== 7777 && again.label === "Your earlier fix: check it before you accept" && again.first === `C40: 7777 → ${fixed}`
-      && again.why === `You fixed this the same way before: Units 7777 became ${fixed}.` && again.accept && !posts.slice(k).includes("/suggest"),
+      && again.why === `You fixed this the same way before: Units 7777 became ${fixed}.` && again.accept,
       "AH-219: a later identical slip's card offers the fix accepted before, first, and says so - " + JSON.stringify({ first, again, fixed, posts: posts.slice(k) }));
     ok(again.shift === 0 && first.shift === 0 && again.ys.length === 2 && again.ys[0] === again.ys[1],
       "AH-219: nothing moves while the card opens with the line: Accept and Dismiss stay where the held fix area put them - " + JSON.stringify([first.shift, again.shift, again.ys]));
@@ -2781,6 +2798,7 @@ if (mode === "ask") {
 // hover caught half-way read as a button turned off, AH-149 review r2)
 if (process.env.SHOTS) { await page.mouse.move(0, 0); await page.waitForTimeout(400); await page.screenshot({ path: `${process.env.SHOTS}/pane-${mode}.png`, fullPage: true }); }
 const real = errors.filter((e) => !(mode === "nokey" && e.includes("status of 400"))); // the junk key gets the engine's 400 on purpose
+ok(!calls.some(([p]) => p === "/suggest"), "AH-259: the pane never asks the engine to guess a typo, in any mode (73 of 73 real guesses were wrong) - " + JSON.stringify(calls.filter(([p]) => p === "/suggest").map(([, b]) => [b?.row_index, b?.column])));
 ok(real.length === 0, "no page errors " + JSON.stringify(real));
 ok(unhandled.length === 0, "no unhandled promise rejection or uncaught error on the page in this mode - " + JSON.stringify(unhandled));
 // a browser that does not trust the engine's key refuses each new TLS connection once and retries (AH-43). Windows CI's

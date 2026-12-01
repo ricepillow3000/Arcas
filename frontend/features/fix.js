@@ -4,7 +4,7 @@ import { $, show } from "../utils/dom.js";
 import { cellAt, colLetter, r1c1ToA1, readAs, sameRow, typedAsFormula } from "../utils/sheet.js";
 import { local, place, sentOf } from "../utils/layout.js";
 import { setApplied } from "../components/fix-preview.js";
-import { busy, notice } from "../components/progress.js";
+import { notice } from "../components/progress.js";
 import { post } from "../services/api.js";
 import { readCells, readRows, writeCells } from "../services/excel.js";
 import { fillRow } from "./highlight.js";
@@ -29,8 +29,12 @@ export function typoKind(v, fix) {
   return `${k > 0 ? "extra" : "missing"} zeros, ${k > 0 ? "x" : "÷"}${10 ** Math.abs(k)}`;
 }
 
+// a minus after the number ("830-", "1,234.50-") is exactly the negative number, in this one shape (AH-252)
+const TRAILING_MINUS = /^[$€£]?((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)-$/;
 export function numberOf(raw) {
-  const t = String(raw).trim(), n = Number(t.replace(/[()%$€£,\s]/g, "")) * (/^\(.*\)$/.test(t) ? -1 : 1);
+  const t = String(raw).trim(), tail = TRAILING_MINUS.exec(t);
+  if (tail) return -Number(tail[1].replace(/,/g, ""));
+  const n = Number(t.replace(/[()%$€£,\s]/g, "")) * (/^\(.*\)$/.test(t) ? -1 : 1);
   return t.endsWith("%") ? +(n / 100).toPrecision(15) : n;
 }
 export const formatOf = (raw) => (/%\s*$/.test(raw) ? `0${/\.(\d+)\s*%/.test(raw) ? "." + "0".repeat(/\.(\d+)\s*%/.exec(raw)[1].length) : ""}%` : "General");
@@ -104,6 +108,7 @@ export function recommendFix(columns, rows, i, limits, reason, startRow, startCo
       const short = issuesOf(reason).some((p) => p.text.startsWith(`${c} "${v}" looks like a short form of`)); // this column's own part: "Old Plan" is not "Plan"
       if (short) shorts.push({ change: changes.at(-1), old: v, kind: "short", why: `${c} said "${v}", a short form of "${maybe[c]}".` });
       const said = short ? `probably a short form of "${maybe[c]}"`
+        : reason.includes(`${c} "${v}" has a lookalike letter`) ? `has a lookalike letter: "${maybe[c]}" is the code the column holds`
         : reason.includes(`"${v}" is lowercase where`) ? `lowercase where the column's other labels are capitalised ("${maybe[c]}")`
           : `probably a misspelling of "${maybe[c]}", one letter off`;
       return void typos.push(`${c} says "${v}", ${said}`);
@@ -276,38 +281,11 @@ const HINTS = [
     "usual cause; move it under the group its code belongs to, or correct its code"],
 ];
 
-// Pure: the column an "only unusual" reason points at (an odd mix across columns, or a break in a series), else null
-export function unusualColumn(reason, columns) {
-  for (const { text } of issuesOf(reason)) {
-    const m = /^Unusual combination of values, mainly (.+)$/.exec(text) || /^(.+?) (?:is unusual relative to its local trend|jumped sharply)/.exec(text);
-    if (m && columns.includes(m[1])) return m[1];
-  }
-  return null;
-}
-
-// A row that is only unusual gets no instant fix. Agent 3 hunts for the one typing slip (digits swapped, extra digit,
-// decimal point, sign) that makes the row normal again; none or two = the advice stays, nothing is guessed.
-export async function suggestTypo(f, r, rec) {
-  const t = place(state.lastScan, f.i), { columns, rows, startRow, startCol } = t;
-  const col = unusualColumn(r.reason, columns), j = columns.indexOf(col);
-  if (rec.changes.length || !col || String(f.calc?.[j] ?? "").startsWith("=")) return rec;
-  busy("Looking for a likely typo…");
-  // the row's own table as the scan sent it (AH-212): its rows alone, row f.i its row f.i - o
-  const s = await post("/suggest", { columns, rows: sentOf(local(t)).rows, limits: t.limits || state.lastLimits, strength: state.lastStrength,
-    row_index: f.i - (t.o || 0), column: col });
-  if (s.value === undefined) return rec;
-  const v = rows[f.i][j];
-  return { typo: true, guess: true, changes: [{ cell: `${colLetter(startCol + j)}${startRow + 2 + f.i}`, new: String(s.value) }],
-    explanation: `Nothing here is clearly broken, but the values are unusual together. ${col} ${v} could be a typo for ` +
-      `${s.value} (${s.kind}): with ${s.value} the whole row looks normal again. If ${v} is right, click Dismiss.` };
-}
-
 // AH-219 (John, 2026-11-25: "promote repeated manual fixes to high-confidence 1-click fixes", never applied by itself):
 // a fix the user accepted before for this same slip (memory.pastFix: its column, its kind, its old value) is offered
 // first on the card, with a line that says so, and written only by Accept, as any card's fix. A value the engine proves
 // for that cell (the column's formula, the row's own arithmetic, a typo the numbers prove, the usual capitals) keeps the
-// engine's card as it is; a guess (a misspelling, a "maybe") gives way to it, and so does Agent 3's, which is never asked
-// once a fix is on the card. The line stands in for the engine's advice (the reasons above still name every cell), so
+// engine's card as it is; a guess (a misspelling, a "maybe") gives way to it. The line stands in for the engine's advice (the reasons above still name every cell), so
 // the card fits the fix area it holds while it opens: with both, Accept dropped 48 px at 320 px (fix round 1). Only a
 // fix of another cell keeps the engine's words, which say why. kinds: the row's [kind, column]; calc: its formulas
 export function withPast(rec, columns, row, kinds, calc, rowNum, startCol) {

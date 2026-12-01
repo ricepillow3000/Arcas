@@ -240,7 +240,7 @@ details.more[open] summary { margin-bottom: var(--s3); }
 .fix-result h3 { padding-top: var(--s3); border-top: 1px solid var(--rule); }
 /* a line of 60 characters at most (AH-149): at 500 px and wider the card's sentences ran 70 and more */
 .fix-result p, #fix-changes { max-width: 60ch; }
-/* the fix comes after the row is read from Excel (and, for an odd row, after the engine looks for a typo): the space
+/* the fix comes after the row is read from Excel: the space
    it lands in is held from the start, so the card's buttons stay where they were when it arrives (AH-149) */
 .fix-body { min-height: 9.5rem; display: flex; flex-direction: column; justify-content: flex-end; }
 /* AH-228 P-16: the line under the buttons is held for one line, so what Accept or I fixed it says moves nothing under it */

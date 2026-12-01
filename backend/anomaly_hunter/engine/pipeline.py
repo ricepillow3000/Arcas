@@ -199,6 +199,9 @@ def _serial(text):
     return (datetime.date(1899, 12, 30 if n > 60 else 31) + datetime.timedelta(days=int(n))).isoformat()
 
 
+TRAILING_MINUS = re.compile(r"[$€£]?((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)-")
+
+
 def type_errors(df, errors_log, column_types):
     """Text in a number or date column. A text shape the column repeats 5+ times is its own code system (partisan lean
     "R+51.5", district "16A": 8,000 false rows on one real sheet, 2026-10-16), not a slip; placeholders and missing-value
@@ -240,6 +243,10 @@ def type_errors(df, errors_log, column_types):
         if kind == "date" and (day := _serial(text)):
             out[i].append(Why(f"{col} {say(float(text))} is a number in a column of dates (an Excel date serial for {day}?)", col))
             continue
+        if kind == "number" and (m := TRAILING_MINUS.fullmatch(text)):  # AH-252: "830-" is -830, written the accountant's way
+            out[i].append(Why(f'{col} "{raw}" is typed as text, so Excel\'s SUM and AVERAGE skip it (the minus sign is after the '
+                              f"number: {say(-float(m[1].replace(',', '')))})", col))
+            continue
         out[i].append(Why(f"Excel error {raw} in {col}" if EXCEL_ERROR.match(text) else f'Placeholder "{raw}" in column {col}'
                           if PLACEHOLDER.fullmatch(text) else f'Text "{raw}" in {kind} column {col}', col))
     for col, cells in df.attrs.get("as_text", {}).items():  # AH-210: "48 " typed as text among numbers
@@ -250,6 +257,40 @@ def type_errors(df, errors_log, column_types):
 
 
 TEXT_SHARE = 0.5
+
+PLAIN = str.maketrans("İıАВЕКМНОРСТХаеорсухіјѕΑΒΕΖΗΙΚΜΝΟΡΤΥΧο", "IiABEKMHOPCTXaeopcyxijsABEZHIKMNOPTYXo")
+LOOKALIKE = re.compile("[" + "".join(map(chr, PLAIN)) + "]")
+LOOK_SHARE = 0.01  # a lookalike in at most max(2, this share) of a column's cells is a slip; a column that writes them is how it is written
+LOOK_SHAPE = 5  # other cells that write the code's shape when the column does not hold the plain code itself
+
+
+def lookalikes(df, column_types, skip):
+    """AH-252: a code typed with a letter that only looks like the plain one (a dotted capital İ for I, Cyrillic А, Е, О,
+    Greek Ο): a lookup, a pivot and COUNTIF never match it and the eye cannot tell. Only where it is alone and every
+    non-ASCII letter of the cell has a plain twin: İstanbul in a Turkish list, José, Москва and a column written all in
+    Cyrillic are how they are written. The plain form must be a code the column holds (then the card offers it, a guess
+    the user confirms) or have the shape of LOOK_SHAPE other cells with a digit (flag only). -> (reasons, {col: plain} per row)"""
+    out, maybe = [[] for _ in range(len(df))], [{} for _ in range(len(df))]
+    for col, t in column_types.items():
+        if t != "text":
+            continue
+        s = df[col][~skip].dropna().astype(str).str.strip()
+        hit = s.str.contains(LOOKALIKE)
+        if not hit.any() or hit.sum() > max(2, LOOK_SHARE * len(s)):
+            continue
+        held, shapes = set(s[~hit]), collections.Counter(map(_shape, s[~hit]))
+        for i in s.index[hit]:
+            plain = s[i].translate(PLAIN)
+            if not plain.isascii():
+                continue
+            exact = plain in held
+            if exact or any(c.isdigit() for c in plain) and shapes[_shape(plain)] >= LOOK_SHAPE:
+                swaps = ", ".join(dict.fromkeys(f"{c} for {c.translate(PLAIN)}" for c in s[i] if LOOKALIKE.fullmatch(c)))
+                out[i].append(Why(f'{col} "{_short(s[i])}" has a lookalike letter ({swaps}), so it will not match '
+                                  + (f'"{_short(plain)}"' if exact else "the column's other codes"), col))
+                if exact:
+                    maybe[i][col] = plain
+    return out, maybe
 
 
 def text_numbers(df, column_types, skip):
@@ -276,7 +317,7 @@ def lost_zeros(df, column_types, skip):
         # ...only as many as the column's codes write: a ZIP "02134" among ZIP+4s "021341234" (2 leading zeros at most)
         # cannot have lost 4, and 44 were flagged on one grants table (AH-173)
         full = v[v.str.fullmatch(r"\d+") & (v.str.len() == width)]
-        zeros = (full.str.len() - full.str.lstrip("0").str.len()).max()
+        zeros = (full.str.len() - full.str.lstrip("0").str.len()).max() or 2  # none kept a zero: up to 2 (AH-251)
         for i in v.index[v.str.fullmatch(r"\d+") & (v.str.len() < width) & (width - v.str.len() <= zeros)]:
             k = len(v[i])
             out[i].append(Why(f'{col} "{v[i]}" is {k} digit{"s" if k > 1 else ""} where the column writes {width}: '
@@ -2840,6 +2881,9 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
     code, coded_top = codes(df, column_types, skip)
     spell, spell_fix, missed, spell_maybe, spell_exact = spellings(df, column_types, skip)
     proven = coded_spellings(df, column_types, skip, spell_maybe)  # AH-198: "Acounts Payable" on Account 2000
+    look, look_maybe = lookalikes(df, column_types, skip)  # AH-252: a code with a Cyrillic or dotted letter
+    for fix, found in zip(spell_maybe, look_maybe, strict=True):
+        fix.update(found)
     keyed = same_by_key(df, column_types, skip, computed)  # AH-198 fix round 2: a part's one unit cost
     gaps, explained = group_gaps(df, column_types, skip, computed)  # AH-208: a close date on one open claim
     # ...and a blank its label's slip explains is that slip, never a cell left out too (AH-211)
@@ -2849,7 +2893,7 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
     hyg = [("duplicate", dup), ("type", typ), ("blank", blank), ("placeholder", hole), ("code", code), ("far_date", far),
            ("sum", add), ("spelling", spell), ("lost_zero", zeros), ("date_form", forms), ("formula", calc), ("order", above),
            ("gene_date", genes), ("date_order", before), ("record", same), ("balance", owed), ("scale", scaled),
-           ("spelling", proven), ("key", keyed), ("own_scale", own), ("blank", gaps), ("subtotal", tot),
+           ("spelling", proven), ("spelling", look), ("key", keyed), ("own_scale", own), ("blank", gaps), ("subtotal", tot),
            ("validation", outside_list(df, skip, errors_log, invalid)), ("group", wrong_group(df, column_types, skip)),
            ("series", jumps), ("type", text_numbers(df, column_types, skip))] + (
               [("rule", ruled)] if ruled else [])

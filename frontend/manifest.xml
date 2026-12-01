@@ -10,14 +10,14 @@
        (AH-220); no SharedRuntime requirement is set, so an Excel without it still installs Arcas and checks only while
        the pane is open;
        an icon URL is never retired: Excel kept the 1.0.5.0 manifest across upgrades (AH-154, server.OLD_ICONS) -->
-  <Version>1.0.11.0</Version>
+  <Version>1.0.12.0</Version>
   <ProviderName>ricepillow3000</ProviderName>
   <DefaultLocale>en-US</DefaultLocale>
   <DisplayName DefaultValue="Arcas"/>
   <Description DefaultValue="Finds mistakes in your sheet and suggests a fix for each. Never deletes data."/>
   <IconUrl DefaultValue="https://127.0.0.1:5055/assets/crest4-32.png"/>
   <HighResolutionIconUrl DefaultValue="https://127.0.0.1:5055/assets/crest4-64.png"/>
-  <SupportUrl DefaultValue="https://github.com/ricepillow3000/Arcas-Excel-Tool"/>
+  <SupportUrl DefaultValue="https://github.com/ricepillow3000/Arcas"/>
   <Hosts>
     <Host Name="Workbook"/>
   </Hosts>
