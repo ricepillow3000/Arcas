@@ -1,4 +1,5 @@
 {
+ "relock": "python tools/web_engine.py --relock",
  "pyodide": {
   "version": "314.0.8",
   "tarball": {

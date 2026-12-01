@@ -154,3 +154,13 @@ def test_ci_runs_the_full_browser_parity_check_not_only_its_self_test():
     would stay green while the web engine's answers drifted from the PC's."""
     ci = " ".join(" ".join(f.read_text().split()) for f in (ROOT / ".github" / "workflows").glob("*.yml"))
     assert re.search(r"node tools/web_parity\.mjs(?! --)", ci), "no CI step runs the whole parity check"
+
+
+def test_relock_writes_the_committed_lock_again_byte_for_byte(monkeypatch):
+    """AH-267 fix round 1: the lock is made by `python tools/web_engine.py --relock`, never by hand, so anyone can make it
+    again. With the download cache warm it needs no network (and may not use it); cold, it downloads once and warms it."""
+    if (web_engine.cache_dir() / "urls.json").exists():
+        no_network(monkeypatch)
+    text = web_engine.relock()
+    assert text == web_engine.LOCK.read_text(encoding="utf-8"), f"{web_engine.RELOCK} does not write the committed lock"
+    assert json.loads(text)["relock"] == web_engine.RELOCK, "the lock names the command that makes it"

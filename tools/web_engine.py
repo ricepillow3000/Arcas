@@ -1,6 +1,8 @@
 """Builds the web engine (AH-267): the Arcas engine running inside the Excel pane, no exe, nothing to install.
     python tools/web_engine.py [--out dist/web-engine]     build the folder frontend/engine/worker.js loads
     python tools/web_engine.py --audit                      pip-audit (strict) on name==version of every package in it
+    python tools/web_engine.py --relock [--pyodide 314.0.8] write tools/web_engine.lock.json again, from the Pyodide version
+                                                            (the lock's own, unless given) and constraints.txt's pins
 Everything downloaded is named in tools/web_engine.lock.json by exact version and sha256, and a file whose bytes are not
 those fails the build, so a changed CDN or registry file can never get into the folder. Files are cached by their sha256
 (dist/web-engine-cache, or $ARCAS_WEB_CACHE): a second build needs no network. The folder holds the Pyodide runtime, the
@@ -24,6 +26,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 LOCK = Path(__file__).with_name("web_engine.lock.json")
 HOSTS = {"registry.npmjs.org", "cdn.jsdelivr.net", "files.pythonhosted.org"}  # the only places the lock may name
+RELOCK = "python tools/web_engine.py --relock"
+RELOCK_HOSTS = HOSTS | {"pypi.org"}  # where a lock is made from: PyPI's file list for a version
+# what the engine imports. Pyodide builds these (and what they need); the pure ones it lacks are PyPI wheels at constraints.txt's pin
+PYODIDE_TOP = ("numpy", "pandas", "scipy", "jinja2", "markupsafe", "click", "pydantic")
+PURE = ("flask", "werkzeug", "itsdangerous", "blinker", "openpyxl", "et-xmlfile", "defusedxml")
 RUNTIME = ("pyodide.mjs", "pyodide.asm.mjs", "pyodide.asm.wasm", "python_stdlib.zip", "pyodide-lock.json")
 
 
@@ -47,23 +54,85 @@ def checked(name, data, want):
     return data
 
 
+def get(url, hosts):
+    """The bytes at an https address on one of `hosts`; nothing else is ever opened."""
+    parts = urllib.parse.urlsplit(url)
+    if parts.scheme != "https" or parts.hostname not in hosts:
+        raise Bad(f"{url}: the lock may only name https addresses on {', '.join(sorted(hosts))}")
+    # nosemgrep: dynamic-urllib-use-detected - https only, on the hosts above, and the bytes are checked by the caller
+    with urllib.request.urlopen(url, timeout=120) as r:  # noqa: S310
+        return r.read()
+
+
+def keep(cache, data):
+    """`data` in the cache under its sha256, never half-written under the name a later run trusts."""
+    cache.mkdir(parents=True, exist_ok=True)
+    tmp = cache / f"{sha(data)}.part"
+    tmp.write_bytes(data)
+    tmp.replace(cache / sha(data))
+
+
 def fetch(url, want, cache=None):
     """One locked file: from the cache when it is there (and still the right bytes), else from its address."""
     cache = cache or cache_dir()
     kept = cache / want
     if kept.exists():
         return checked(url, kept.read_bytes(), want)
-    parts = urllib.parse.urlsplit(url)
-    if parts.scheme != "https" or parts.hostname not in HOSTS:
-        raise Bad(f"{url}: the lock may only name https addresses on {', '.join(sorted(HOSTS))}")
-    # nosemgrep: dynamic-urllib-use-detected - https only, on the three hosts above, and the bytes are checked below
-    with urllib.request.urlopen(url, timeout=120) as r:  # noqa: S310
-        data = checked(url, r.read(), want)
-    cache.mkdir(parents=True, exist_ok=True)
-    tmp = kept.with_name(f"{want}.part")
-    tmp.write_bytes(data)
-    tmp.replace(kept)  # a half-written file never gets the name a later run trusts
+    data = checked(url, get(url, HOSTS), want)
+    keep(cache, data)
     return data
+
+
+def norm(name):
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def learned(url, cache):
+    """A file whose hash the lock does not have yet: the cache's urls.json remembers which bytes this address gave, so a
+    second --relock needs no network; the first one writes down what it read."""
+    index = cache / "urls.json"
+    seen = json.loads(index.read_text(encoding="utf-8")) if index.exists() else {}
+    if url in seen and (cache / seen[url]).exists():
+        return checked(url, (cache / seen[url]).read_bytes(), seen[url])
+    data = get(url, RELOCK_HOSTS)
+    keep(cache, data)
+    cache.mkdir(parents=True, exist_ok=True)
+    index.write_text(json.dumps({**seen, url: sha(data)}, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    return data
+
+
+def relock(version=None, cache=None, constraints=ROOT / "constraints.txt"):
+    """The text of a lock for `version` of Pyodide (the committed lock's when None) and the pins in `constraints`."""
+    cache = cache or cache_dir()
+    version = version or load_lock()["pyodide"]["version"]
+    pins = {norm(a): b.split()[0] for a, b in (line.strip().split("==", 1) for line in constraints.read_text(encoding="utf-8").splitlines() if "==" in line)}
+    base = f"https://cdn.jsdelivr.net/pyodide/v{version}/full/"
+    tar = learned(f"https://registry.npmjs.org/pyodide/-/pyodide-{version}.tgz", cache)
+    with tarfile.open(fileobj=io.BytesIO(tar)) as t:
+        files = {n: sha(t.extractfile(f"package/{n}").read()) for n in RUNTIME}
+        index = {norm(k): v for k, v in json.loads(t.extractfile("package/pyodide-lock.json").read())["packages"].items()}
+    need, todo = set(), list(PYODIDE_TOP)
+    while todo:  # the packages and everything they need, as Pyodide's own lock says
+        n = norm(todo.pop())
+        if n not in need:
+            need.add(n)
+            todo += index[n]["depends"]
+    packages = []
+    for n in sorted(need):
+        p = index[n]
+        checked(base + p["file_name"], learned(base + p["file_name"], cache), p["sha256"])  # Pyodide's lock vouches for its own wheels
+        packages.append({"name": n, "version": p["version"], "file": p["file_name"], "url": base + p["file_name"], "sha256": p["sha256"],
+                         "source": "pyodide", "pin": pins.get(n)})
+    for n in PURE:
+        v = pins[n]
+        listing = json.loads(learned(f"https://pypi.org/pypi/{n}/{v}/json", cache))
+        wheel = next(u for u in listing["urls"] if u["packagetype"] == "bdist_wheel")
+        checked(wheel["url"], learned(wheel["url"], cache), wheel["digests"]["sha256"])  # and PyPI's listing for ours
+        packages.append({"name": n, "version": v, "file": wheel["filename"], "url": wheel["url"], "sha256": wheel["digests"]["sha256"],
+                         "source": "pypi", "pin": v})
+    lock = {"relock": RELOCK, "pyodide": {"version": version, "tarball": {"url": f"https://registry.npmjs.org/pyodide/-/pyodide-{version}.tgz",
+                                                                          "sha256": sha(tar)}, "files": files}, "packages": packages}
+    return json.dumps(lock, indent=1) + "\n"
 
 
 def load_lock(path=LOCK):
@@ -116,6 +185,10 @@ def main(argv):
     try:
         if "--audit" in argv:
             return audit()
+        if "--relock" in argv:
+            LOCK.write_text(relock(argv[argv.index("--pyodide") + 1] if "--pyodide" in argv else None), encoding="utf-8")
+            print(f"wrote {LOCK.relative_to(ROOT)}")
+            return 0
         out = Path(argv[argv.index("--out") + 1]) if "--out" in argv else ROOT / "dist" / "web-engine"
         size = build(out.resolve())
     except Bad as e:

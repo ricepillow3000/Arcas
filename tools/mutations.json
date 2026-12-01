@@ -8290,7 +8290,7 @@
   "id": "web-host-loosen",
   "guard": "Only https on the locked hosts is downloaded",
   "file": "tools/web_engine.py",
-  "old": "    if parts.scheme != \"https\" or parts.hostname not in HOSTS:",
+  "old": "    if parts.scheme != \"https\" or parts.hostname not in hosts:",
   "new": "    if False:",
   "kind": "loosen",
   "tests": [
@@ -8301,8 +8301,8 @@
   "id": "web-scheme-loosen",
   "guard": "Only https on the locked hosts is downloaded",
   "file": "tools/web_engine.py",
-  "old": "    if parts.scheme != \"https\" or parts.hostname not in HOSTS:",
-  "new": "    if parts.hostname not in HOSTS:",
+  "old": "    if parts.scheme != \"https\" or parts.hostname not in hosts:",
+  "new": "    if parts.hostname not in hosts:",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_web_engine.py::test_only_https_on_the_three_hosts_is_fetched"
