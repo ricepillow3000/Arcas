@@ -23,7 +23,7 @@ import { remember, forget, recall, clearAll, pastFix, SAME_SLIP, MAX_KEPT, OFFER
 import { historyOf, cellsSaid } from "./features/history.js";
 import { measures, copiedTabs, copiedSaid, lastRowSaid } from "./features/tabs.js";
 import { tablesFromGrid, sentOf, unreadSaid, errorsSaid, formatRows, asSheet, place, local, biggest, rowAt, areaOf, invalidIn, INVALID } from "./utils/layout.js";
-import { findingsAt, inRange, ignored, liveable, liveOn, soundOn, noteSaid, wrongAt, inList, checkedSaid, LIVE_ROWS, onRow, heldBack, ROW_KINDS, HOLD, reopens, leftAlone, NOT_AGAIN } from "./features/live.js";
+import { findingsAt, inRange, ignored, liveable, liveOn, soundOn, noteSaid, wrongAt, inList, checkedSaid, LIVE_ROWS, onRow, heldBack, ROW_KINDS, HOLD, reopens, leftAlone, NOT_AGAIN, checkOnOpen } from "./features/live.js";
 import { stopWords, taughtSaid, stoppedOf } from "./features/learned.js";
 import { kindsOf, kindLabel, listed, shownCount, MORE, SHOWN_MAX, KIND_MIN } from "./features/scan.js";
 import { spaceParts, spaceNote } from "./components/fix-preview.js";
@@ -1304,6 +1304,16 @@ for (const f of readdirSync(new URL(".", import.meta.url)).filter((f) => f.endsW
   assert.ok(leftAlone(1000, 1000 + NOT_AGAIN - 1), "AH-220: closed just under a minute after Arcas opened it: left alone");
   assert.ok(!leftAlone(1000, 1000 + NOT_AGAIN), "AH-220: closed a minute or more after: Arcas may open it again");
   assert.ok(!leftAlone(0, 5), "AH-220: a pane the person opened and closed is never taken as left alone");
+}
+// AH-261: a workbook opens with its check done only when Check as you work is on AND the workbook holds Arcas's last check
+// (a workbook Arcas never saw is left alone), and not when that check read more rows than check as you type takes
+{
+  const last = { sheet: "Sales", at: 1, level: 5, rows: 300, high: 1, medium: 2, low: 3 };
+  assert.ok(checkOnOpen(true, last), "AH-261: a checked workbook, Check as you work on: checked when it opens");
+  assert.ok(!checkOnOpen(false, last), "AH-261: Check as you work off: never");
+  assert.ok(!checkOnOpen(true, null), "AH-261: a workbook Arcas never checked: never");
+  assert.ok(checkOnOpen(true, { ...last, rows: LIVE_ROWS }), "AH-261: a sheet of exactly LIVE_ROWS rows is checked");
+  assert.ok(!checkOnOpen(true, { ...last, rows: LIVE_ROWS + 1 }), "AH-261: a bigger one waits for Find problems, as Check as you work does");
 }
 // AH-220: Arcas never starts by itself with a workbook (Office.addin.setStartupBehavior): only a workbook whose pane the
 // person opened has a page that listens, so the pane is never opened for a workbook that never ran Arcas

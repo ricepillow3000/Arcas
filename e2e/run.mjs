@@ -63,7 +63,8 @@ await page.addInitScript(() => {
 // AH-181: checking as you work is on unless turned off, and the other modes edit cells on purpose to test what a scan and
 // a fix do (a sort, a retyped cell): there it is off, so no check of its own adds a /scan call. Mode live turns it on, with
 // an AudioContext that counts the tones it is asked to play in place of the speaker
-if (mode !== "live") await page.addInitScript(() => localStorage.setItem("anomalyHunterLive", "0"));
+// AH-261: "keepLive" (sessionStorage, set by a test, then a reload) keeps the switch as the test left it: the open check needs it on
+if (mode !== "live") await page.addInitScript(() => { if (!sessionStorage.getItem("keepLive")) localStorage.setItem("anomalyHunterLive", "0"); });
 else await page.addInitScript(() => {
   window.__tones = 0;
   const node = () => ({ connect: (x) => x, frequency: {}, gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {} }, start() { window.__tones++; }, stop() {} });
@@ -827,19 +828,34 @@ if (mode === "flow") {
   const s6 = scans.length;
   const book = await page.evaluate(() => JSON.stringify(__settings.anomalyHunterDecisions));
   ok(/^\{"Sales":\{("[0-9a-z]{1,11}\.\d+":"(fixed|dismissed)",?){2}\}\}$/.test(book), "only codes, never a cell value - " + book);
+  const paneList = () => page.$$eval("#flagged-list li > button", (bs) => bs.map((b) => +/^Row (\d+)/.exec(b.innerText)[1]).sort((a, b) => a - b).join());
+  const was = await paneList(); // AH-261: the list the open check must make again
   await page.reload(); await paneReady(page);
+  // AH-261: the open check starts in the same moment the main view shows, so a pane at rest here started none
+  const started = await page.evaluate(() => __state.working);
   ok((await cell("C11")).v !== -5, "the reloaded pane sees the same workbook (the fix is in the cell)");
   // AH-157: the reopened pane says its last check at once, with no scan: from the numbers the workbook keeps, never a
   // value or a reason (it opened on "Click Find problems" as if the sheet had never been checked)
   { const last = await page.evaluate(() => ({ said: document.getElementById("last-scan")?.checkVisibility() && document.getElementById("last-scan").textContent,
       keys: Object.keys(__settings.anomalyHunterLastScan || {}).sort().join() }));
     const r = replies.at(-1).rows, sure = r.filter((x) => x.severity === "High" || x.severity === "Medium").length;
-    ok(last.keys === "at,high,level,low,medium,rows,sheet" && new RegExp(`^Last check on Sales, \\d+ [A-Z][a-z]{2}: ${sure} of 300 rows looked wrong`).test(last.said) && scans.length === s6,
+    ok(last.keys === "at,high,level,low,medium,rows,sheet" && new RegExp(`^Last check on Sales, \\d+ [A-Z][a-z]{2}: ${sure} of 300 rows looked wrong`).test(last.said) && scans.length === s6 && !started,
       `AH-157: reopened, the pane says the last check before any scan, from its numbers only - ${JSON.stringify(last)}, ${scans.length - s6} scans`);
     // its picture at rest: once the entrance has played (only when pictures are asked for)
     if (process.env.SHOTS) await page.waitForFunction(() => [...document.querySelectorAll("[data-enter]")].every((e) => !e.style.opacity && !e.style.transform)
       && document.getAnimations().every((a) => a.playState !== "running"), null, { timeout: 5000 }).catch(() => {});
     await shot("last-scan"); }
+  // AH-261 (replaces "never by scanning on its own"): a workbook Arcas checked before is checked once more when the pane
+  // opens, by Check as you work's own switch, and writes no value. Off, the reload above made no scan
+  { await page.evaluate(() => { localStorage.removeItem("anomalyHunterLive"); sessionStorage.setItem("keepLive", "1"); });
+    const s7 = scans.length;
+    await page.reload(); await page.waitForSelector("#main-ui", { state: "visible" });
+    await page.waitForSelector("#results", { state: "visible", timeout: 20000 }).catch(() => {});
+    await idle();
+    const wrote = await page.evaluate(() => __log.filter((l) => l[0] === "write").length);
+    await page.evaluate(() => { localStorage.setItem("anomalyHunterLive", "0"); sessionStorage.removeItem("keepLive"); });
+    ok(scans.length === s7 + 1 && (await paneList()) === was && wrote === 0,
+      `AH-261: reopened with Check as you work on, one scan by itself, the same list (${was}) and no value written - ${scans.length - s7} scans, list ${await paneList()}, ${wrote} writes`); }
   await find();
   ok((await tag(11)) === "Fixed" && (await tag(22)) === "Dismissed", `after a reload: row 11 Fixed, row 22 Dismissed - ${await tag(11)}, ${await tag(22)}`);
   ok((await cell("C22")).fill === null && (await cell("C11")).fill === null && (await cell("A51")).fill === "#FFEB9D",
@@ -2240,6 +2256,7 @@ if (mode === "live") { // AH-180, AH-181
   await page.click("#live-box summary"); // a press in the pane: the browser lets it make sound from now on
   ok(await page.isChecked("#live") && await page.isChecked("#live-sound"), "AH-181: Check the cells I change and Play a sound are on unless turned off");
   await page.waitForFunction(() => [...document.querySelectorAll("[data-enter]")].every((e) => !e.style.opacity && !e.style.transform), null, { timeout: 5000 });
+  ok(scans.length === 0 && !(await page.evaluate(() => __state.working)), `AH-261: with Check the cells I change on, a workbook Arcas never checked is not checked when it opens - ${scans.length} scans`);
   const scanAt = await page.evaluate(() => document.getElementById("scan").getBoundingClientRect().top);
   // a wild value typed into a tab that is not the one shown
   await page.evaluate(() => __edit("Sales", "C30", 77777));
@@ -2744,6 +2761,16 @@ if (mode === "apply") {
   ok(!(await page.isChecked("#auto-proven")) && (await page.evaluate((k) => __settings[k] ?? null, KEY)) === null, "AH-255: Fix proven mistakes by itself is off at first");
   await page.check("#auto-proven");
   ok((await page.evaluate((k) => __settings[k], KEY)) === true, "AH-255: turning it on is kept in the workbook's settings");
+  // AH-261: reopened with both switches on, the open check lists the proven fixes and writes none (it is not a press)
+  { await page.evaluate(() => { localStorage.removeItem("anomalyHunterLive"); sessionStorage.setItem("keepLive", "1"); });
+    const s8 = scans.length;
+    await page.reload(); await page.waitForSelector("#main-ui", { state: "visible" });
+    await page.waitForSelector("#results", { state: "visible", timeout: 20000 }).catch(() => {});
+    await idle();
+    const open = await bar(), wrote = await page.evaluate(() => __log.filter((l) => l[0] === "write").length);
+    await page.evaluate(() => { localStorage.setItem("anomalyHunterLive", "0"); sessionStorage.removeItem("keepLive"); });
+    ok(scans.length === s8 + 1 && wrote === 0 && (await at("C12")).v === -41 && (await at("C22")).v === 420 && open.title === "2 fixes ready" && open.apply,
+      `AH-261: with Fix proven mistakes by itself on, the open check still writes no value - ${scans.length - s8} scans, ${wrote} writes, ${JSON.stringify(open)}`); }
   await find();
   const b3 = await bar();
   ok((await at("C12")).v === 41 && (await at("C22")).v === 42 && (await at("B32")).v === "Wset" && b3.title === "2 fixes made" && b3.undo && !b3.apply && b3.note.startsWith("Fixed 2 proven mistakes by itself"),
