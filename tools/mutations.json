@@ -8608,5 +8608,38 @@
   "tests": [
    "backend/tests/test_web_engine.py::test_every_real_wheel_name_in_the_lock_is_a_plain_file_name"
   ]
+ },
+ {
+  "id": "web-out-loosen",
+  "guard": "The build empties only a folder it built itself",
+  "file": "tools/web_engine.py",
+  "old": "    if out.exists() and any(out.iterdir()) and not (out / MARKER).is_file():",
+  "new": "    if False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_the_build_never_removes_a_folder_it_did_not_build"
+  ]
+ },
+ {
+  "id": "web-out-tighten",
+  "guard": "The build empties only a folder it built itself",
+  "file": "tools/web_engine.py",
+  "old": "    if out.exists() and any(out.iterdir()) and not (out / MARKER).is_file():",
+  "new": "    if out.exists() and any(out.iterdir()):",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_the_build_makes_an_empty_folder_and_rebuilds_its_own"
+  ]
+ },
+ {
+  "id": "web-out-marker-tighten",
+  "guard": "The build empties only a folder it built itself",
+  "file": "tools/web_engine.py",
+  "old": "    (out / MARKER).write_text(\"tools/web_engine.py empties and rebuilds this folder\\n\", encoding=\"utf-8\")\n",
+  "new": "",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_the_build_makes_an_empty_folder_and_rebuilds_its_own"
+  ]
  }
 ]

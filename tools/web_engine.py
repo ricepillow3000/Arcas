@@ -31,6 +31,7 @@ RELOCK_HOSTS = HOSTS | {"pypi.org"}  # where a lock is made from: PyPI's file li
 # what the engine imports. Pyodide builds these (and what they need); the pure ones it lacks are PyPI wheels at constraints.txt's pin
 PYODIDE_TOP = ("numpy", "pandas", "scipy", "jinja2", "markupsafe", "click", "pydantic")
 PURE = ("flask", "werkzeug", "itsdangerous", "blinker", "openpyxl", "et-xmlfile", "defusedxml")
+MARKER = "built-by-web_engine.py"  # the one sign a folder is ours to empty: --out . once meant rmtree on the repo
 RUNTIME = ("pyodide.mjs", "pyodide.asm.mjs", "pyodide.asm.wasm", "python_stdlib.zip", "pyodide-lock.json")
 
 
@@ -165,6 +166,8 @@ def zip_engine(src=ROOT / "backend" / "anomaly_hunter"):
 
 
 def build(out, lock=None, cache=None):
+    if out.exists() and any(out.iterdir()) and not (out / MARKER).is_file():
+        raise Bad(f"{out} is not a folder this tool built (no {MARKER} in it): choose another --out, or empty it yourself")
     lock = lock or load_lock()
     py = lock["pyodide"]
     tar = fetch(py["tarball"]["url"], py["tarball"]["sha256"], cache)
@@ -174,6 +177,7 @@ def build(out, lock=None, cache=None):
     if out.exists():
         shutil.rmtree(out)
     out.mkdir(parents=True)
+    (out / MARKER).write_text("tools/web_engine.py empties and rebuilds this folder\n", encoding="utf-8")
     for name, data in {**runtime, **wheels, "engine.zip": zip_engine()}.items():
         (out / name).write_bytes(data)
     manifest = {"pyodide": [p["name"] for p in lock["packages"] if p["source"] == "pyodide"],
