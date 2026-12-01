@@ -128,6 +128,7 @@ window.watched = async (r, seconds) => { const start = performance.now(); const 
 const drawn = (k) => new Promise((ok) => { const from = frames.length; (function look() { frames.length >= from + k ? ok() : requestAnimationFrame(look); })(); });
 window.frozen = async () => { await drawn(5); const start = performance.now(); while (performance.now() - start < 2000); await drawn(5); return { start, end: performance.now(), frames: frames.slice() }; };
 `;
+const PAGES = new Map([["/", { type: "text/html", body: PAGE_HTML }], ["/page.js", { type: "text/javascript", body: PAGE_JS }]]);
 
 function serve(dist, ref) {
   return new Promise((ok) => {
@@ -137,7 +138,8 @@ function serve(dist, ref) {
       const file = u === "/ref.json" ? ref : u === "/engine/worker.js" ? WORKER : own && own.startsWith(dist + path.sep) ? own : "";
       // the pane's policy (default-src 'self' plus wasm): a worker that needs eval, blob: or another origin fails here, not for a user
       res.setHeader("Content-Security-Policy", "default-src 'self' 'wasm-unsafe-eval'");
-      if (u === "/" || u === "/page.js") { res.writeHead(200, { "Content-Type": u === "/" ? "text/html" : "text/javascript" }); return res.end(u === "/" ? PAGE_HTML : PAGE_JS); }
+      const page = PAGES.get(u);
+      if (page) { res.writeHead(200, { "Content-Type": page.type }); return res.end(page.body); }
       if (!file || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); return res.end("no"); }
       res.writeHead(200, { "Content-Type": TYPES[path.extname(file)] || "application/octet-stream", "Cache-Control": "no-store" });
       fs.createReadStream(file).pipe(res);
