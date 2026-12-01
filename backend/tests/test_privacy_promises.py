@@ -199,6 +199,18 @@ def test_every_privacy_page_says_arcas_is_listed_in_installed_apps_and_removes_i
         assert "the app file too" in said and "except the app file itself" not in said, page
 
 
+def test_every_privacy_page_says_uninstall_clears_excels_add_in_cache_and_leaves_workbooks_alone():
+    """AH-276 review: sentences cut to fit a page-size cap made the pages untrue; app.uninstall deletes the Wef folder
+    (other add-ins forget their settings) and never opens a workbook."""
+    for page in PAGES:
+        said = words(page)
+        assert "may need to be added again and may forget their settings" in said, page
+        assert ("It never touches your workbooks, so settings a scan saved inside a workbook stay there until you use "
+                "Forget what this workbook saved in each one") in said, page
+        assert "the app file too, a few seconds after it closes" in said, page
+        assert "(the Wef folder)" in said, page
+
+
 def test_every_privacy_page_says_what_ask_ai_remembers_how_much_of_it_goes_and_how_to_forget_it():
     # AH-143 (John, 2026-11-06): Ask AI remembers the fixes the user accepted, on this PC, and will send up to 5 of the
     # flagged column's with each request once its memory is switched on. The numbers are the pane's (features/memory.js)

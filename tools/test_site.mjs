@@ -912,7 +912,10 @@ function woff2(file) {
   // bytes, home.js about 480, motion.js 160: the box's focus, its cell in view, the bar beside the sample, the pane's step
   // 3, the landing that skips the entrance, and the comments that say why), the rest each page's own words (the home
   // page's most: the how-to over the sheet, the phone's download, step 1's browser warning, the thank-you in the form)
-  const CAPS = { "index.html": 91550, "privacy.html": 87400, "support.html": 83900, "terms.html": 80850, "thanks.html": 79550, "checks.html": 80900, "cases.html": 80650, "code-signing.html": 80250 };
+  // AH-276 raised support.html's by 50: the same Store version's removal steps, 21 bytes gzipped over
+  // AH-276 raised privacy.html's by 100: the twins' two lines on the Microsoft Store version (the folder and the Excel
+  // setting it leaves, a link to how to remove them), 61 bytes gzipped over, held word for word by test_store_package.py
+  const CAPS = { "index.html": 91550, "privacy.html": 87500, "support.html": 83950, "terms.html": 80850, "thanks.html": 79550, "checks.html": 80900, "cases.html": 80650, "code-signing.html": 80250 };
   for (const p of PAGES) {
     const files = [p, ...new Set([...html[p].matchAll(/\s(?:src|href)="([a-z-]+\.(?:css|js))"/g)].map((m) => m[1]))];
     const sizes = files.map((f) => [f, zlib.gzipSync(fs.readFileSync(path.join(SITE, f)), { level: 9 }).length]);
