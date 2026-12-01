@@ -118,3 +118,64 @@ def test_a_shorter_code_is_a_lost_zero_only_when_the_column_writes_that_many_lea
     # 7-digit one, 2 short, is still flagged
     got = scan(*grants(zero))["rows"]
     assert [i for i, r in enumerate(got) if "leading zero" in r["reason"]] == flagged
+
+
+def codes(header, n, width, short, as_text=False, seed=7):
+    # AH-251 (forum cases 9 and 10): ZIPs and part numbers where Excel stripped every zero, so no cell kept one to compare
+    rng = np.random.default_rng(seed)
+    lo = 10 ** (width - 1)
+    vals = [int(v) for v in rng.integers(lo, 10 ** width, n)]
+    for row, digits in short.items():
+        vals[row] = int(rng.integers(10 ** (digits - 1), 10 ** digits))
+    cell = (lambda v: str(v)) if as_text else (lambda v: v)
+    rows = [[f"Row {i}", cell(v), 100 + i % 17] for i, v in enumerate(vals)]
+    return ["Name", header, "Amount"], rows, vals
+
+
+def lost(out, col):
+    return [i for i, r in enumerate(out["rows"]) if f'{col} "' in r["reason"] and "leading zero" in r["reason"]]
+
+
+@pytest.mark.parametrize("header, width, as_text", [("ZIP", 5, False), ("Part code", 6, True)])
+def test_a_code_column_where_no_cell_kept_its_zero_still_flags_the_short_ones(header, width, as_text):
+    cols, rows, vals = codes(header, 150, width, {22: width - 1, 77: width - 1, 120: width - 2}, as_text)
+    out = scan(cols, rows)
+    assert lost(out, header) == [22, 77, 120]
+    r = out["rows"][22]
+    assert f'{header} "{vals[22]}" is {width - 1} digits where the column writes {width}: did it lose its leading zero?' in r["reason"]
+    assert r["severity"] == "Medium" and header in r["cells"] and header not in r.get("likely", {}) and header not in r.get("maybe", {})
+
+
+def sequence_across_a_digit():
+    return ["Name", "ID", "Amount"], [[f"Row {i}", 9990 + i, 100 + i % 17] for i in range(211)]
+
+
+def honest_widths():
+    rng = np.random.default_rng(5)
+    return ["Name", "Product code", "Amount"], [[f"Row {i}", int(v), 100 + i % 17] for i, v in enumerate(rng.integers(1000, 1000000, 150))]
+
+
+def price_column():
+    rng = np.random.default_rng(6)
+    vals = [int(v) for v in rng.integers(10000, 100000, 150)]
+    vals[10], vals[50], vals[90] = 9500, 8800, 9100
+    return ["Name", "Price", "Amount"], [[f"Row {i}", v, 100 + i % 17] for i, v in enumerate(vals)]
+
+
+@pytest.mark.parametrize("make, col", [(sequence_across_a_digit, "ID"), (honest_widths, "Product code"), (price_column, "Price")])
+def test_honest_columns_with_mixed_widths_are_no_lost_zero(make, col):
+    out = scan(*make())
+    assert not [r for r in out["rows"] if "leading zero" in r["reason"]]
+
+
+@pytest.mark.parametrize("short, flagged", [({22: 4, 77: 3}, [22, 77]), ({22: 4, 77: 2}, []), ({22: 4, 77: 4, 80: 4, 90: 4, 100: 4, 110: 4, 120: 4}, [22, 77, 80, 90, 100, 110, 120]), ({22: 4, 77: 4, 80: 4, 90: 4, 100: 4, 110: 4, 120: 4, 130: 4}, [])])
+def test_a_zipless_code_column_flags_only_codes_one_or_two_digits_short_and_only_when_few(short, flagged):
+    # a code 3 digits short is a different code, and when 8 of 150 are short the column is no fixed width
+    assert lost(scan(*codes("ZIP", 150, 5, short)[:2]), "ZIP") == flagged
+
+
+@pytest.mark.parametrize("width, n, short, flagged", [(4, 150, {22: 3}, [22]), (3, 150, {22: 2, 77: 2, 120: 2}, []),
+                                                       (5, 20, {7: 4}, [7]), (5, 19, {7: 4}, [])])
+def test_a_zipless_code_column_needs_width_4_and_enough_cells_for_one_short_to_be_under_5_percent(width, n, short, flagged):
+    # 19 cells with one short is 94.7% one width: the 95% share already needs 20 cells, so no separate count guard
+    assert lost(scan(*codes("ZIP", n, width, short)[:2]), "ZIP") == flagged
