@@ -18,7 +18,8 @@ import store_stage
 PACKAGE = ROOT / "packaging" / "store"
 NS = {"p": "http://schemas.microsoft.com/appx/manifest/foundation/windows10",
       "uap": "http://schemas.microsoft.com/appx/manifest/uap/windows10",
-      "v": "http://schemas.microsoft.com/appx/manifest/virtualization/windows10"}
+      "v": "http://schemas.microsoft.com/appx/manifest/virtualization/windows10",
+      "d": "http://schemas.microsoft.com/appx/manifest/desktop/windows10/6"}
 CATALOGS = r"HKEY_CURRENT_USER\Software\Microsoft\Office\16.0\WEF\TrustedCatalogs"
 BUILT_BY_THE_BUILD = {"Arcas.exe", "Assets/StoreLogo.png", "Assets/Square44x44Logo.png", "Assets/Square150x150Logo.png"}
 
@@ -47,26 +48,26 @@ def test_the_package_has_one_app_and_no_extension_service_or_startup_task(staged
     assert not [e for e in root.iter() if "Extension" in e.tag or "StartupTask" in e.tag or "Service" in e.tag]
 
 
-def test_registry_virtualization_is_off_for_exactly_the_one_catalog_key_and_files_for_one_folder(staged):
+def test_windows_11_gets_one_key_and_one_folder_and_windows_10_the_whole_package_switches(staged):
     props = manifest(staged).find("p:Properties", NS)
     keys = [k.text for k in props.findall("v:RegistryWriteVirtualization/v:ExcludedKeys/v:ExcludedKey", NS)]
     assert len(keys) == 1 and re.fullmatch(re.escape(CATALOGS) + r"\\\{[0-9a-f-]{36}\}", keys[0]), keys
     dirs = [d.text for d in props.findall("v:FileSystemWriteVirtualization/v:ExcludedDirectories/v:ExcludedDirectory", NS)]
-    assert dirs == [r"$(KnownFolder:LocalAppData)\Arcas"]
-    assert not [e for e in props.iter() if e.tag.endswith("}RegistryWriteVirtualization") and e.text and e.text.strip()]
+    assert dirs == [r"$(KnownFolder:LocalAppData)\Arcas\addin"]
     assert len(list(props.iter(f"{{{NS['v']}}}RegistryWriteVirtualization"))) == 1
     assert len(list(props.iter(f"{{{NS['v']}}}FileSystemWriteVirtualization"))) == 1
+    whole = {e.tag.rsplit("}", 1)[1]: e.text for e in props if e.tag.startswith(f"{{{NS['d']}}}")}
+    assert whole == {"RegistryWriteVirtualization": "disabled", "FileSystemWriteVirtualization": "disabled"}
 
 
-def test_a_package_that_turns_virtualization_off_for_everything_would_be_caught():
-    wide = '<Properties xmlns:d="x"><d:RegistryWriteVirtualization>disabled</d:RegistryWriteVirtualization></Properties>'
-    assert [e for e in ET.fromstring(wide).iter() if e.tag.endswith("}RegistryWriteVirtualization") and e.text and e.text.strip()]
-
-
-def test_the_package_needs_a_windows_that_honours_the_exclusions(staged):
-    dep = manifest(staged).find("p:Dependencies/p:TargetDeviceFamily", NS)
+def test_the_package_installs_from_windows_10_1903_the_floor_microsoft_documents_for_its_switches_up_to_22h2(staged):
+    root = manifest(staged)
+    dep = root.find("p:Dependencies/p:TargetDeviceFamily", NS)
     assert dep.get("Name") == "Windows.Desktop"
-    assert tuple(map(int, dep.get("MinVersion").split("."))) >= (10, 0, 19041, 0)
+    floor = tuple(map(int, dep.get("MinVersion").split(".")))
+    assert (10, 0, 18362, 0) <= floor <= (10, 0, 19045, 0), floor
+    ignorable = (staged / "AppxManifest.xml").read_text(encoding="utf-8").split('IgnorableNamespaces="')[1].split('"')[0].split()
+    assert {"desktop6", "virtualization"} <= set(ignorable), ignorable
 
 
 def test_the_program_writes_the_manifests_key_and_nothing_else():
@@ -81,7 +82,7 @@ def test_the_program_writes_the_manifests_key_and_nothing_else():
 
 
 @pytest.mark.parametrize("word", ["X509", "certutil", "TcpListener", "HttpListener", "Socket", "WebClient", "HttpClient",
-                                  "WebRequest", "CurrentVersion", "Startup", "Schedule", "Registry.LocalMachine"])
+                                  "WebRequest", "CurrentVersion", "Startup", "Schedule", "Registry.LocalMachine", "Process"])
 def test_the_program_installs_no_certificate_run_value_listener_or_download(word):
     assert word not in (PACKAGE / "Arcas.cs").read_text(encoding="utf-8")
 
@@ -101,10 +102,35 @@ def test_the_bundled_add_in_file_is_the_websites_byte_for_byte(staged):
     assert (staged / "addin" / "arcas.xml").read_bytes() == (ROOT / "site" / "arcas.xml").read_bytes()
 
 
-def test_the_bundled_add_in_file_keeps_every_address_on_the_websites_app_folder(staged):
-    text = (staged / "addin" / "arcas.xml").read_text(encoding="utf-8")
-    urls = set(re.findall(r'DefaultValue="(https?://[^"]*)"', text))
-    assert urls and all(u.startswith("https://ricepillow3000.github.io/Arcas/") for u in urls), urls
+SITE = "https://ricepillow3000.github.io/Arcas/"
+PANE_SKIP = {"manifest.xml", "selfcheck.js", "package.json"}
+
+
+def addresses(path):
+    found = []
+    for e in ET.parse(path).getroot().iter():
+        for text in [e.text or "", *e.attrib.values()]:
+            found += re.findall(r"[A-Za-z][A-Za-z0-9+.-]*://[^\s\"'<>]*", text)
+    return found
+
+
+def test_every_address_anywhere_in_the_bundled_add_in_file_is_on_the_websites_folder(staged):
+    urls = addresses(staged / "addin" / "arcas.xml")
+    assert urls and [u for u in urls if not u.startswith(SITE)] == []
+
+
+def test_every_address_that_check_reads_is_found_in_text_and_in_attributes(tmp_path):
+    f = tmp_path / "a.xml"
+    f.write_text('<A x="https://one.example/a"><AppDomains><AppDomain>https://two.example</AppDomain></AppDomains></A>', encoding="utf-8")
+    assert addresses(f) == ["https://one.example/a", "https://two.example"]
+
+
+def test_every_address_in_the_bundled_add_in_file_is_a_file_the_website_publishes(staged):
+    site = {p.relative_to(ROOT / "site").as_posix() for p in (ROOT / "site").rglob("*") if p.is_file()}
+    pane = {"app/" + p.relative_to(ROOT / "frontend").as_posix() for p in (ROOT / "frontend").rglob("*")
+            if p.is_file() and p.relative_to(ROOT / "frontend").as_posix() not in PANE_SKIP}
+    missing = [u for u in addresses(staged / "addin" / "arcas.xml") if u[len(SITE):] not in site | pane]
+    assert not missing, missing
 
 
 def test_the_identity_comes_from_the_build_and_the_committed_manifest_names_none(staged):
@@ -121,14 +147,50 @@ def test_no_signing_key_or_certificate_is_kept_in_the_repository():
 
 
 def test_the_proof_job_signs_with_a_certificate_made_inside_the_job_and_checks_what_landed():
-    flow = yaml.safe_load((ROOT / ".github" / "workflows" / "store-package.yml").read_text(encoding="utf-8"))
+    path = ROOT / ".github" / "workflows" / "store-package.yml"
+    text = path.read_text(encoding="utf-8")
+    flow = yaml.safe_load(text)
     assert set(flow["jobs"]) == {"package", "proof"}
-    assert all(j["runs-on"] == "windows-latest" for j in flow["jobs"].values())
-    text = (ROOT / ".github" / "workflows" / "store-package.yml").read_text(encoding="utf-8")
     assert "secrets." not in text
     prove = (PACKAGE / "prove.ps1").read_text(encoding="utf-8")
     for needed in ("New-SelfSignedCertificate", "Add-AppxPackage", "Remove-AppxPackage", "Get-NetTCPConnection",
                    "Get-FileHash", "TrustedCatalogs", "Cert:\\LocalMachine", "Cert:\\CurrentUser", r"CurrentVersion\Run"):
         assert needed in prove, needed
+
+
+def test_the_runners_the_sdk_and_python_are_pinned_and_the_proof_runs_below_and_on_windows_11_era_builds():
+    text = (ROOT / ".github" / "workflows" / "store-package.yml").read_text(encoding="utf-8")
+    flow = yaml.safe_load(text)
+    assert "latest" not in text
+    assert flow["jobs"]["package"]["runs-on"] == "windows-2025"
+    cells = {(c["os"], c["form"]) for c in flow["jobs"]["proof"]["strategy"]["matrix"]["include"]}
+    assert cells == {("windows-2022", "shipped"), ("windows-2022", "pre11"), ("windows-2025", "shipped")}
+    pythons = [s["with"]["python-version"] for j in flow["jobs"].values() for s in j["steps"] if "setup-python" in s.get("uses", "")]
+    assert len(pythons) == 2 and all(re.fullmatch(r"\d+\.\d+\.\d+", v) for v in pythons), pythons
     build = (PACKAGE / "build.ps1").read_text(encoding="utf-8")
-    assert "makeappx.exe" in build and "Windows Kits" in build
+    assert r"Windows Kits\10\bin\10.0.26100.0\x64" in build and "is missing on this runner" in build
+    assert "Get-ChildItem" not in build.split("$csc")[0]
+
+
+def test_the_program_checks_the_share_before_it_writes_anything_and_writes_the_key_last():
+    src = (PACKAGE / "Arcas.cs").read_text(encoding="utf-8")
+    order = [src.index(x) for x in ("Directory.Exists(share)", "return 1;", "CreateDirectory", "File.Copy", "CreateSubKey")]
+    assert order == sorted(order), order
+
+
+PAGES = ("site/support.html", "frontend/support.html", "site/privacy.html", "frontend/privacy.html", "PRIVACY.md")
+
+
+@pytest.mark.parametrize("page", PAGES)
+def test_every_page_that_says_how_to_remove_arcas_names_the_store_versions_leftovers_and_the_steps_to_remove_them(page):
+    text = " ".join((ROOT / page).read_text(encoding="utf-8").split())
+    key = re.search(r"TrustedCatalogs\\(\{[0-9a-f-]{36}\})", (PACKAGE / "AppxManifest.xml").read_text(encoding="utf-8")).group(1)
+    folder = r"%LOCALAPPDATA%\Arcas"
+    assert "Microsoft Store" in text and folder in text
+    steps = "Trust Center > Trust Center Settings > Trusted Add-in Catalogs" in text.replace("&gt;", ">")
+    if page.endswith("privacy.html"):
+        assert key in text and "HKEY_CURRENT_USER" in text and 'href="support.html#uninstall"' in text
+    else:
+        assert steps
+        if page == "PRIVACY.md":
+            assert key in text and "HKEY_CURRENT_USER" in text

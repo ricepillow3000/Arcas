@@ -21,10 +21,13 @@ permissions:
 
 jobs:
   package:
-    runs-on: windows-latest
+    runs-on: windows-2025
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7
+        with:
+          python-version: "3.12.8"
       - name: Build Arcas.msix, unsigned, for the Store to sign
         shell: powershell
         run: |
@@ -41,17 +44,27 @@ jobs:
           if-no-files-found: error
 
   proof:
-    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-2022, form: shipped }
+          - { os: windows-2022, form: pre11 }
+          - { os: windows-2025, form: shipped }
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7
+        with:
+          python-version: "3.12.8"
       - name: Install it on a fresh PC with a throwaway test signature and look from outside
         shell: powershell
-        run: .\packaging\store\prove.ps1 -Out "$env:RUNNER_TEMP\proof"
+        run: .\packaging\store\prove.ps1 -Out "$env:RUNNER_TEMP\proof" -Form ${{ matrix.form }}
       - name: Keep the evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
         with:
-          name: store-proof-evidence
+          name: store-proof-${{ matrix.os }}-${{ matrix.form }}
           path: ${{ runner.temp }}\proof\evidence.log
           if-no-files-found: warn
