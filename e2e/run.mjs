@@ -846,16 +846,29 @@ if (mode === "flow") {
       && document.getAnimations().every((a) => a.playState !== "running"), null, { timeout: 5000 }).catch(() => {});
     await shot("last-scan"); }
   // AH-261 (replaces "never by scanning on its own"): a workbook Arcas checked before is checked once more when the pane
-  // opens, by Check as you work's own switch, and writes no value. Off, the reload above made no scan
-  { await page.evaluate(() => { localStorage.removeItem("anomalyHunterLive"); sessionStorage.setItem("keepLive", "1"); });
-    const s7 = scans.length;
-    await page.reload(); await page.waitForSelector("#main-ui", { state: "visible" });
-    await page.waitForSelector("#results", { state: "visible", timeout: 20000 }).catch(() => {});
+  // opens, by Check as you work's own switch, and changes nothing in the workbook: no value, no fill, no format, no setting
+  // set or saved, so Excel never asks to save a file only opened. Off, the reload above made no scan
+  const touched = () => page.evaluate(() => [...__log.filter((l) => l[0] === "write"), ...__touches].map((l) => l.slice(0, 2).join(" ")));
+  const reopen = async () => { const k = scans.length;
+    await page.evaluate(() => { localStorage.removeItem("anomalyHunterLive"); sessionStorage.setItem("keepLive", "1"); });
+    await page.reload(); await paneReady(page);
+    const started = await page.evaluate(() => __state.working);
+    if (started) await page.waitForSelector("#results", { state: "visible", timeout: 20000 }).catch(() => {});
     await idle();
-    const wrote = await page.evaluate(() => __log.filter((l) => l[0] === "write").length);
+    const out = { scans: scans.length - k, started, touched: await touched(), said: await text("#notice") };
     await page.evaluate(() => { localStorage.setItem("anomalyHunterLive", "0"); sessionStorage.removeItem("keepLive"); });
-    ok(scans.length === s7 + 1 && (await paneList()) === was && wrote === 0,
-      `AH-261: reopened with Check as you work on, one scan by itself, the same list (${was}) and no value written - ${scans.length - s7} scans, list ${await paneList()}, ${wrote} writes`); }
+    return out; };
+  { const o = await reopen();
+    ok(o.scans === 1 && (await paneList()) === was && !o.touched.length && o.said === "Checked when this file opened. Nothing in your workbook was changed.",
+      `AH-261: reopened with Check as you work on, one scan by itself, the same list (${was}), said ready, and nothing written - ${JSON.stringify(o)}, list ${await paneList()}`);
+    // only the sheet that check read: another tab in front, or that sheet grown past what Check as you work takes, waits for a tap
+    await page.evaluate(() => __load("Notes", [["Note"], ["call back"]])); // the tab in front from now on
+    const other = await reopen();
+    await page.evaluate(() => { __activate("Sales"); __fill("Sales", "A20002", "#FFFFFF"); }); // a formatted cell on row 20,002: 20,002 used rows
+    const grown = await reopen();
+    await page.evaluate(() => __fill("Sales", "A20002", null));
+    ok(!other.scans && !other.started && !other.touched.length && !grown.scans && !grown.started && !grown.touched.length,
+      `AH-261: no open check with another tab in front, nor on the checked sheet grown past ${20000} rows - ${JSON.stringify({ other, grown })}`); }
   await find();
   ok((await tag(11)) === "Fixed" && (await tag(22)) === "Dismissed", `after a reload: row 11 Fixed, row 22 Dismissed - ${await tag(11)}, ${await tag(22)}`);
   ok((await cell("C22")).fill === null && (await cell("C11")).fill === null && (await cell("A51")).fill === "#FFEB9D",
@@ -2070,7 +2083,6 @@ if (mode === "flow3") {
   // card's own Undo does the work
   {
     const his = await browser.newPage({ ignoreHTTPSErrors: true, viewport: { width: 360, height: 900 } });
-    await his.addInitScript(() => localStorage.setItem("anomalyHunterLive", "0")); // AH-261: the list stays as the reload left it, no open check
     const slipped = [];
     his.on("pageerror", (e) => slipped.push(e.message));
     await his.route("https://appsforoffice.microsoft.com/**", (r) => r.fulfill({ contentType: "text/javascript", body: fs.readFileSync(DIR + "fake-office.js", "utf8") }));
@@ -2488,14 +2500,16 @@ if (mode === "live") {
   await page.route("**/rules", (r) => { asked++; return r.abort("connectionrefused"); });
   const log = () => fs.readFileSync(DIR + "ai.log", "utf8").trim().split("\n").length;
   const ai0 = log(), k1 = calls.length, s1 = scans.length;
-  await page.reload(); await paneReady(page); await profiled();
-  await idle(); // AH-261: the checked workbook's open check first: an edit made while a scan runs is not checked as you work
   const typed = [["INV-1041", 4, 12.5, 0.93, 46.5, 61.5], ["INV-1042", 6, 14.5, 0.92, 105.04, 56.03]]; // Paid over Amount; a fee on top
-  await page.evaluate((r) => __paste("Ledger", "A42", [r]), typed[0]);
+  // AH-261: the row is typed while the reopened workbook's own check is out at the engine: it is checked right after, never dropped
+  let during = null;
+  await page.route("**/scan", async (r) => { await page.unroute("**/scan");
+    during = await page.evaluate((row) => { const busy = __state.working; __paste("Ledger", "A42", [row]); return busy; }, typed[0]); await r.continue(); });
+  await page.reload(); await paneReady(page); await profiled();
   await page.waitForFunction(() => document.getElementById("live-note").checkVisibility(), null, { timeout: 8000 }).catch(() => {});
   const said = await note();
-  ok(said.startsWith("You changed E42. F42 on Ledger looks wrong: Paid 61.5 is above Amount 46.5: " + RULE),
-    "AH-217: after a reload with no AI, a new row against the kept rule is said as you work - " + said);
+  ok(during === true && said.startsWith("You changed E42. F42 on Ledger looks wrong: Paid 61.5 is above Amount 46.5: " + RULE),
+    `AH-217, AH-261: after a reload with no AI, a new row typed while the open check runs is said as you work - ${during}, ${said}`);
   if (said) await page.click("#live-close");
   await page.evaluate((r) => __paste("Ledger", "A43", [r]), typed[1]);
   await page.waitForFunction(() => document.getElementById("notice").textContent.startsWith("Checked A43") || document.getElementById("live-note").checkVisibility(), null, { timeout: 8000 }).catch(() => {});
@@ -2554,7 +2568,6 @@ if (mode === "live") {
   // an Excel without SharedRuntime 1.1: the pane's code stops with the pane, as before AH-220, and the fold says so once
   await page.evaluate(() => sessionStorage.setItem("__noShared", "1"));
   await page.reload(); await paneReady(page); await profiled();
-  await idle(); // AH-261: the open check first
   const said = await text("#live-hint");
   ok(said.includes(" This Excel checks your edits only while Arcas is open. ") && !said.includes("close this pane"), "AH-220: without SharedRuntime 1.1 the fold says checks run only while Arcas is open - " + said);
   await page.evaluate(() => __pane(false));
@@ -2767,10 +2780,10 @@ if (mode === "apply") {
   // AH-261: reopened with both switches on, the open check lists the proven fixes and writes none (it is not a press)
   { await page.evaluate(() => { localStorage.removeItem("anomalyHunterLive"); sessionStorage.setItem("keepLive", "1"); });
     const s8 = scans.length;
-    await page.reload(); await page.waitForSelector("#main-ui", { state: "visible" });
+    await page.reload(); await paneReady(page);
     await page.waitForSelector("#results", { state: "visible", timeout: 20000 }).catch(() => {});
     await idle();
-    const open = await bar(), wrote = await page.evaluate(() => __log.filter((l) => l[0] === "write").length);
+    const open = await bar(), wrote = await page.evaluate(() => __log.filter((l) => l[0] === "write").length + __touches.length);
     await page.evaluate(() => { localStorage.setItem("anomalyHunterLive", "0"); sessionStorage.removeItem("keepLive"); });
     ok(scans.length === s8 + 1 && wrote === 0 && (await at("C12")).v === -41 && (await at("C22")).v === 420 && open.title === "2 fixes ready" && open.apply,
       `AH-261: with Fix proven mistakes by itself on, the open check still writes no value - ${scans.length - s8} scans, ${wrote} writes, ${JSON.stringify(open)}`);
