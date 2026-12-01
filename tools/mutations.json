@@ -8707,5 +8707,38 @@
   "tests": [
    "backend/tests/test_web_engine.py::test_the_npm_tarball_must_match_npms_published_integrity"
   ]
+ },
+ {
+  "id": "web-relock-check-loosen",
+  "guard": "--relock --check fails on a lock --relock would change, and never writes it",
+  "file": "tools/web_engine.py",
+  "old": "                if text != LOCK.read_text(encoding=\"utf-8\"):",
+  "new": "                if False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_relock_check_fails_when_the_lock_differs_and_never_writes_it"
+  ]
+ },
+ {
+  "id": "web-relock-check-tighten",
+  "guard": "--relock --check fails on a lock --relock would change, and never writes it",
+  "file": "tools/web_engine.py",
+  "old": "                if text != LOCK.read_text(encoding=\"utf-8\"):",
+  "new": "                if True:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_relock_check_fails_when_the_lock_differs_and_never_writes_it"
+  ]
+ },
+ {
+  "id": "web-relock-check-writes-loosen",
+  "guard": "--relock --check fails on a lock --relock would change, and never writes it",
+  "file": "tools/web_engine.py",
+  "old": "            if \"--check\" in argv:",
+  "new": "            if False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_relock_check_fails_when_the_lock_differs_and_never_writes_it"
+  ]
  }
 ]

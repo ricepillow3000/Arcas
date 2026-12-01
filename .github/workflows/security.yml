@@ -115,6 +115,8 @@ jobs:
         run: |
           npm install --prefix "$RUNNER_TEMP/pw" playwright@1.56.1 --no-save --silent
           "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
+      - name: The web engine lock is what --relock writes, byte for byte
+        run: python tools/web_engine.py --relock --check
       - name: Web engine against the PC's engine (every bench sheet, bad bodies, a 50,000-row scan)
         run: NODE_PATH="$RUNNER_TEMP/pw/node_modules" node tools/web_parity.mjs
 

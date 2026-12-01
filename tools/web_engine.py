@@ -3,6 +3,8 @@
     python tools/web_engine.py --audit                      pip-audit (strict) on name==version of every package in it
     python tools/web_engine.py --relock [--pyodide 314.0.8] write tools/web_engine.lock.json again, from the Pyodide version
                                                             (the lock's own, unless given) and constraints.txt's pins
+    python tools/web_engine.py --relock --check             exit 1 when that would change the lock (needs the network
+                                                            on a cold cache: tools/check.py's network layer and CI)
 Everything downloaded is named in tools/web_engine.lock.json by exact version and sha256, and a file whose bytes are not
 those fails the build, so a changed CDN or registry file can never get into the folder. Files are cached by their sha256
 (dist/web-engine-cache, or $ARCAS_WEB_CACHE): a second build needs no network. The folder holds the Pyodide runtime, the
@@ -227,8 +229,15 @@ def main(argv):
         if "--audit" in argv:
             return audit()
         if "--relock" in argv:
-            LOCK.write_text(relock(argv[argv.index("--pyodide") + 1] if "--pyodide" in argv else None), encoding="utf-8")
-            print(f"wrote {LOCK.relative_to(ROOT)}")
+            text = relock(argv[argv.index("--pyodide") + 1] if "--pyodide" in argv else None)
+            if "--check" in argv:
+                if text != LOCK.read_text(encoding="utf-8"):
+                    print(f"{LOCK.name} is not what {RELOCK} writes: run it and commit the lock", file=sys.stderr)
+                    return 1
+                print(f"{LOCK.name} is what {RELOCK} writes, byte for byte")
+                return 0
+            LOCK.write_text(text, encoding="utf-8")
+            print(f"wrote {LOCK.name}")
             return 0
         out = Path(argv[argv.index("--out") + 1]) if "--out" in argv else ROOT / "dist" / "web-engine"
         size = build(out.resolve())
