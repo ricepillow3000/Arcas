@@ -2,6 +2,7 @@
 //   node tools/web_parity.mjs              builds the web engine, then answers every request through the worker in
 //                                          headless Chromium and through the real Flask app in CPython, and diffs them
 //   node tools/web_parity.mjs --self-test  only the comparisons, on made-up answers (they must catch what they claim to)
+//   node tools/web_parity.mjs --broken     only the worker with no engine beside it: every request must be answered, plainly
 // tools/check.py runs the first with --e2e, under `flock /tmp/ah-browser.lock` like the other browser layers.
 // Requests are the pane's own bodies for every bench sheet (tools/web_parity.py), plus bad ones; the worker is spoken to
 // as the pane will speak to it: {id, method, path, body, headers} -> {id, status, body}.
@@ -17,7 +18,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const WORKER = path.join(ROOT, "frontend", "engine", "worker.js");
 const SECONDS = 300; // the pane gives /scan this long (frontend/features/scan.js), so a request here may take as long
-const STALL_MS = 1000; // a page that draws no frame for this long is frozen to the person using it
+const STALL_MS = 1000;
 
 // the first place two answers differ, in words: status first, then the body at the character where it parts
 export function firstDifference(want, got) {
@@ -48,6 +49,9 @@ export function longestWait(frames, start, end) {
   return Math.max(...t.slice(1).map((x, i) => x - t[i]));
 }
 
+// a page that draws no frame for longer than this is frozen to the person using it
+export const stalled = (wait) => wait > STALL_MS;
+
 function selfTest() {
   const ok = ["a /scan", 200, '{"x":1}'];
   assert.deepEqual(compare([ok], [ok]), [], "identical answers are alike");
@@ -65,8 +69,27 @@ function selfTest() {
   assert.equal(longestWait([], 0, 5000), 5000, "no frame at all is the whole wait");
   assert.equal(longestWait(smooth, 0, 12000), 12000 - 9584, "a page that stops drawing at the end counts too");
   assert.equal(longestWait([100], 0, 100), 100, "a frame at the very end leaves only the wait before it");
-  assert.ok(longestWait([0, STALL_MS], 0, STALL_MS) <= STALL_MS && longestWait([0, STALL_MS + 1], 0, STALL_MS + 1) > STALL_MS, "the limit is exact");
+  assert.ok(!stalled(1000) && stalled(1001), "a wait of 1000 ms is fine, one ms more is a freeze");
   console.log("web parity self-test: ok");
+}
+
+// the worker with no web-engine/ beside it (as in the repo): it must say so to every request, in words, and not wait for ever
+async function broken() {
+  const sent = [];
+  globalThis.self = globalThis;
+  globalThis.postMessage = (m) => sent.push(m);
+  const quiet = console.error;
+  console.error = () => {}; // the load failure it reports is the one planted
+  await import(pathToFileURL(WORKER).href);
+  const asked = { id: 7, method: "POST", path: "/scan", body: "{}" };
+  await globalThis.onmessage({ data: asked });
+  console.error = quiet;
+  assert.deepEqual(sent[0], { ready: false }, "a worker that could not load says so");
+  const answer = sent.find((m) => m.id === 7);
+  assert.ok(answer, "every request is answered");
+  assert.equal(answer.status, 503, "a load failure is a 503");
+  assert.match(JSON.parse(answer.body).error, /^Arcas could not start its checker in this browser\./, "in a plain sentence");
+  console.log("web parity broken-worker check: ok");
 }
 
 function fail(msg) {
@@ -76,19 +99,23 @@ function fail(msg) {
 
 const TYPES = { ".mjs": "text/javascript", ".js": "text/javascript", ".wasm": "application/wasm", ".json": "application/json",
   ".html": "text/html", ".zip": "application/zip", ".whl": "application/zip", ".py": "text/plain" };
-const PAGE = `<!doctype html><meta charset=utf-8><title>web engine parity</title><script type=module>
-let frames = [], run = false; (function tick(t) { frames.push(t); requestAnimationFrame(tick); })(0);
+// the page's own script is a file, not inline: the pane's policy allows no inline script (default-src 'self')
+const PAGE_HTML = `<!doctype html><meta charset=utf-8><title>web engine parity</title><script type=module src=/page.js></script>`;
+const PAGE_JS = `
+let frames = []; (function tick(t) { frames.push(t); requestAnimationFrame(tick); })(0);
 const worker = new Worker("/engine/worker.js", { type: "module" }); let n = 0, wait = new Map();
-worker.onmessage = ({ data }) => { const w = wait.get(data.id); wait.delete(data.id); w && w(data); };
+const t0 = performance.now(); window.ready = new Promise((ok) => { window.readyMessage = ok; });
+worker.onmessage = ({ data }) => { if ("ready" in data) return window.readyMessage({ ready: data.ready, ms: performance.now() - t0 }); const w = wait.get(data.id); wait.delete(data.id); w && w(data); };
 worker.onerror = (e) => { for (const w of wait.values()) w({ status: 0, body: "worker error: " + e.message }); wait.clear(); };
 const ask = (r, seconds) => new Promise((ok) => { const id = ++n; const timer = setTimeout(() => { wait.delete(id); ok({ status: 0, body: "no answer in " + seconds + " s" }); }, seconds * 1000);
   wait.set(id, (a) => { clearTimeout(timer); ok(a); }); worker.postMessage({ id, method: "POST", path: r.path, body: r.body, headers: r.headers }); });
 window.answers = async (reqs, seconds) => { const out = []; for (const r of reqs) { const a = await ask(r, seconds); out.push([r.label, a.status, a.body]); } return out; };
+window.odd = async () => { const a = await ask({ path: 5, body: 5, headers: {} }, 60); return [a.status, a.body]; };
 window.watched = async (r, seconds) => { const start = performance.now(); const a = await ask(r, seconds); return { status: a.status, start, end: performance.now(), frames: frames.slice() }; };
 // the control: the same counter beside work that does hold the page's thread, which it must see as a freeze
 const drawn = (k) => new Promise((ok) => { const from = frames.length; (function look() { frames.length >= from + k ? ok() : requestAnimationFrame(look); })(); });
 window.frozen = async () => { await drawn(5); const start = performance.now(); while (performance.now() - start < 2000); await drawn(5); return { start, end: performance.now(), frames: frames.slice() }; };
-</script>`;
+`;
 
 function serve(dist, ref) {
   return new Promise((ok) => {
@@ -96,7 +123,9 @@ function serve(dist, ref) {
       const u = decodeURIComponent(req.url.split("?")[0]);
       const own = u.startsWith("/engine/web-engine/") ? path.resolve(dist, "." + u.slice("/engine/web-engine".length)) : null;
       const file = u === "/ref.json" ? ref : u === "/engine/worker.js" ? WORKER : own && own.startsWith(dist + path.sep) ? own : "";
-      if (u === "/") { res.writeHead(200, { "Content-Type": "text/html" }); return res.end(PAGE); }
+      // the pane's policy (default-src 'self' plus wasm): a worker that needs eval, blob: or another origin fails here, not for a user
+      res.setHeader("Content-Security-Policy", "default-src 'self' 'wasm-unsafe-eval'");
+      if (u === "/" || u === "/page.js") { res.writeHead(200, { "Content-Type": u === "/" ? "text/html" : "text/javascript" }); return res.end(u === "/" ? PAGE_HTML : PAGE_JS); }
       if (!file || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); return res.end("no"); }
       res.writeHead(200, { "Content-Type": TYPES[path.extname(file)] || "application/octet-stream", "Cache-Control": "no-store" });
       fs.createReadStream(file).pipe(res);
@@ -125,15 +154,22 @@ async function main() {
   try {
     const page = await browser.newPage();
     page.setDefaultTimeout(0);
+    page.on("console", (m) => m.type() === "error" && console.error("page:", m.text()));
+    page.on("pageerror", (e) => console.error("page:", e.message));
     await page.goto(`http://127.0.0.1:${server.address().port}/`);
+    const ready = await page.evaluate(() => window.ready);
+    if (!ready.ready) fail("the worker could not load the web engine (see the browser console above)");
+    console.log(`worker ready in ${Math.round(ready.ms)} ms, cold`);
     const got = await page.evaluate(([r, s]) => window.answers(r, s), [requests, SECONDS]);
     problems = compare(want, got);
+    const [oddStatus, oddBody] = await page.evaluate(() => window.odd()); // a message that is no request: an answer, not a hang
+    if (oddStatus !== 500 || !JSON.parse(oddBody).error) problems.push(`a message with no path and body answered ${oddStatus}: ${oddBody.slice(0, 80)}`);
     const frozen = await page.evaluate(() => window.frozen());
-    if (longestWait(frozen.frames, frozen.start, frozen.end) <= STALL_MS) problems.push("the frame counter did not see a page held for 2 s: it can't see a freeze");
+    if (!stalled(longestWait(frozen.frames, frozen.start, frozen.end))) problems.push("the frame counter did not see a page held for 2 s: it can't see a freeze");
     const scan = await page.evaluate(([r, s]) => window.watched(r, s), [{ path: "/scan", body: big, headers: {} }, SECONDS]);
     const wait = longestWait(scan.frames, scan.start, scan.end);
     if (scan.status !== 200) problems.push(`the 50,000-row scan answered ${scan.status}`);
-    if (wait > STALL_MS) problems.push(`the page drew no frame for ${Math.round(wait)} ms during a 50,000-row scan (limit ${STALL_MS} ms)`);
+    if (stalled(wait)) problems.push(`the page drew no frame for ${Math.round(wait)} ms during a 50,000-row scan (limit ${STALL_MS} ms)`);
     console.log(`${want.length} answers compared; 50,000-row scan took ${Math.round(scan.end - scan.start)} ms, longest wait for a frame ${Math.round(wait)} ms`);
   } finally {
     await browser.close();
@@ -144,5 +180,7 @@ async function main() {
   console.log("web engine parity: ok");
 }
 
-if (process.argv.includes("--self-test")) selfTest();
-else await main();
+const only = ["--self-test", "--broken"].filter((f) => process.argv.includes(f));
+if (only.includes("--self-test")) selfTest();
+if (only.includes("--broken")) await broken();
+if (!only.length) await main();

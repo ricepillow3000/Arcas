@@ -51,6 +51,8 @@ jobs:
         run: node frontend/selfcheck.js
       - name: Website links and scripts (every link lands, nothing loads from outside, no HTML from data)
         run: node tools/test_site.mjs
+      - name: Web engine parity comparisons, and its worker with no engine beside it (AH-267)
+        run: node tools/web_parity.mjs --self-test --broken
       # main's ruleset needs no approval: nothing else in CI stops a change that writes harmful fixes (2026-10-16)
       - name: Accuracy benches (no crash, no harmful fix, no new Medium+ false alarm)
         run: |
@@ -66,6 +68,9 @@ jobs:
       # mistyped or made-up name only printed "Dependency not found on PyPI" and passed (AH-105)
       - name: Every pinned package, installed here or not
         run: pip-audit -r constraints.txt --no-deps --disable-pip --strict
+      # Pyodide's own builds are not constraints.txt's pins (AH-267): audited the same way
+      - name: Every package of the web engine
+        run: python tools/web_engine.py --audit
 
   # AH-155: green tests prove a guard only once a planted bug turns them red. Every guard in tools/mutations.json is
   # broken in a throwaway copy, the browser's mutants too; one a test survives fails the job, naming it

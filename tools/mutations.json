@@ -8240,5 +8240,270 @@
   "tests": [
    "node frontend/selfcheck.js"
   ]
+ },
+ {
+  "id": "web-hash-loosen",
+  "guard": "A locked file's bytes must be the locked sha256",
+  "file": "tools/web_engine.py",
+  "old": "    if got != want:",
+  "new": "    if False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_bytes_other_than_the_locked_ones_are_refused_and_the_right_ones_pass"
+  ]
+ },
+ {
+  "id": "web-hash-tighten",
+  "guard": "A locked file's bytes must be the locked sha256",
+  "file": "tools/web_engine.py",
+  "old": "    if got != want:",
+  "new": "    if got == want:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_bytes_other_than_the_locked_ones_are_refused_and_the_right_ones_pass"
+  ]
+ },
+ {
+  "id": "web-cache-trust-loosen",
+  "guard": "A cached file is checked again before it is used",
+  "file": "tools/web_engine.py",
+  "old": "        return checked(url, kept.read_bytes(), want)",
+  "new": "        return kept.read_bytes()",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_a_cached_file_needs_no_network_but_a_changed_one_is_refused"
+  ]
+ },
+ {
+  "id": "web-cache-tighten",
+  "guard": "A cached file is used without the network",
+  "file": "tools/web_engine.py",
+  "old": "    if kept.exists():",
+  "new": "    if False:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_a_cached_file_needs_no_network_but_a_changed_one_is_refused",
+   "backend/tests/test_web_engine.py::test_a_second_build_needs_no_network_and_the_folder_holds_what_the_lock_names"
+  ]
+ },
+ {
+  "id": "web-host-loosen",
+  "guard": "Only https on the locked hosts is downloaded",
+  "file": "tools/web_engine.py",
+  "old": "    if parts.scheme != \"https\" or parts.hostname not in HOSTS:",
+  "new": "    if False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_only_https_on_the_three_hosts_is_fetched"
+  ]
+ },
+ {
+  "id": "web-scheme-loosen",
+  "guard": "Only https on the locked hosts is downloaded",
+  "file": "tools/web_engine.py",
+  "old": "    if parts.scheme != \"https\" or parts.hostname not in HOSTS:",
+  "new": "    if parts.hostname not in HOSTS:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_only_https_on_the_three_hosts_is_fetched"
+  ]
+ },
+ {
+  "id": "web-host-tighten",
+  "guard": "Only https on the locked hosts is downloaded",
+  "file": "tools/web_engine.py",
+  "old": "HOSTS = {\"registry.npmjs.org\", \"cdn.jsdelivr.net\", \"files.pythonhosted.org\"}",
+  "new": "HOSTS = {\"registry.npmjs.org\", \"cdn.jsdelivr.net\"}",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_every_locked_file_is_named_by_exact_version_and_sha256_on_a_host_we_allow"
+  ]
+ },
+ {
+  "id": "web-audit-strict-loosen",
+  "guard": "Every web engine pin is audited strictly",
+  "file": "tools/web_engine.py",
+  "old": "\"--no-deps\", \"--disable-pip\", \"--strict\"]).returncode",
+  "new": "\"--no-deps\", \"--disable-pip\"]).returncode",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_the_audit_reads_every_locked_pin_strictly"
+  ]
+ },
+ {
+  "id": "web-audit-pins-loosen",
+  "guard": "Every web engine pin is audited strictly",
+  "file": "tools/web_engine.py",
+  "old": "for p in (lock or load_lock())[\"packages\"]]",
+  "new": "for p in (lock or load_lock())[\"packages\"][:1]]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_the_audit_reads_every_locked_pin_strictly"
+  ]
+ },
+ {
+  "id": "web-zip-pycache-loosen",
+  "guard": "engine.zip holds no compiled files",
+  "file": "tools/web_engine.py",
+  "old": "if f.is_file() and \"__pycache__\" not in f.parts:",
+  "new": "if f.is_file():",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_engine_zip_is_the_same_bytes_each_time_and_holds_no_pycache"
+  ]
+ },
+ {
+  "id": "web-zip-pycache-tighten",
+  "guard": "engine.zip holds the engine's own files",
+  "file": "tools/web_engine.py",
+  "old": "if f.is_file() and \"__pycache__\" not in f.parts:",
+  "new": "if False:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_engine_zip_is_the_same_bytes_each_time_and_holds_no_pycache"
+  ]
+ },
+ {
+  "id": "web-cryptography-loosen",
+  "guard": "The engine starts without cryptography (the page has none)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "from flask import Flask, abort, request\n",
+  "new": "from cryptography import x509\nfrom flask import Flask, abort, request\n",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_the_engine_starts_without_cryptography"
+  ]
+ },
+ {
+  "id": "web-cryptography-tighten",
+  "guard": "make_cert still imports what it signs with",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "    from cryptography.hazmat.primitives import hashes, serialization\n",
+  "new": "",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_server.py"
+  ]
+ },
+ {
+  "id": "web-diff-status-loosen",
+  "guard": "The parity check fails on a different status",
+  "file": "tools/web_parity.mjs",
+  "old": "if (want[1] !== got[1])",
+  "new": "if (false)",
+  "kind": "loosen",
+  "tests": [
+   "node tools/web_parity.mjs --self-test"
+  ]
+ },
+ {
+  "id": "web-diff-body-loosen",
+  "guard": "The parity check fails on a different body",
+  "file": "tools/web_parity.mjs",
+  "old": "  if (a === b) return null;",
+  "new": "  if (true) return null;",
+  "kind": "loosen",
+  "tests": [
+   "node tools/web_parity.mjs --self-test"
+  ]
+ },
+ {
+  "id": "web-diff-body-tighten",
+  "guard": "The parity check passes identical answers",
+  "file": "tools/web_parity.mjs",
+  "old": "  if (a === b) return null;",
+  "new": "  if (false) return null;",
+  "kind": "tighten",
+  "tests": [
+   "node tools/web_parity.mjs --self-test"
+  ]
+ },
+ {
+  "id": "web-diff-order-loosen",
+  "guard": "The parity check fails on answers out of order",
+  "file": "tools/web_parity.mjs",
+  "old": "g && g[0] !== w[0]",
+  "new": "false",
+  "kind": "loosen",
+  "tests": [
+   "node tools/web_parity.mjs --self-test"
+  ]
+ },
+ {
+  "id": "web-diff-extra-loosen",
+  "guard": "The parity check fails on an answer nobody asked for",
+  "file": "tools/web_parity.mjs",
+  "old": "if (got.length > want.length)",
+  "new": "if (false)",
+  "kind": "loosen",
+  "tests": [
+   "node tools/web_parity.mjs --self-test"
+  ]
+ },
+ {
+  "id": "web-stall-loosen",
+  "guard": "The parity check fails when the page draws no frame for over 1 s",
+  "file": "tools/web_parity.mjs",
+  "old": "export const stalled = (wait) => wait > STALL_MS;",
+  "new": "export const stalled = (wait) => wait > STALL_MS * 100;",
+  "kind": "loosen",
+  "tests": [
+   "node tools/web_parity.mjs --self-test"
+  ]
+ },
+ {
+  "id": "web-stall-tighten",
+  "guard": "The parity check lets a 1 s wait for a frame pass",
+  "file": "tools/web_parity.mjs",
+  "old": "export const stalled = (wait) => wait > STALL_MS;",
+  "new": "export const stalled = (wait) => wait >= STALL_MS;",
+  "kind": "tighten",
+  "tests": [
+   "node tools/web_parity.mjs --self-test"
+  ]
+ },
+ {
+  "id": "web-wait-end-loosen",
+  "guard": "The frame wait counts a page that stops drawing before the work ends",
+  "file": "tools/web_parity.mjs",
+  "old": "f <= end), end];",
+  "new": "f <= end)];",
+  "kind": "loosen",
+  "tests": [
+   "node tools/web_parity.mjs --self-test"
+  ]
+ },
+ {
+  "id": "web-wait-start-loosen",
+  "guard": "The frame wait counts a page that draws nothing from the start",
+  "file": "tools/web_parity.mjs",
+  "old": "const t = [start, ...frames",
+  "new": "const t = [...frames",
+  "kind": "loosen",
+  "tests": [
+   "node tools/web_parity.mjs --self-test"
+  ]
+ },
+ {
+  "id": "web-worker-503-loosen",
+  "guard": "A worker that could not load answers every request in words",
+  "file": "frontend/engine/worker.js",
+  "old": "  if (!answer) out = say(503,",
+  "new": "  if (false) out = say(503,",
+  "kind": "loosen",
+  "tests": [
+   "node tools/web_parity.mjs --broken"
+  ]
+ },
+ {
+  "id": "web-worker-503-tighten",
+  "guard": "A worker that could load answers the requests",
+  "file": "frontend/engine/worker.js",
+  "old": "  if (!answer) out = say(503,",
+  "new": "  if (answer) out = say(503,",
+  "kind": "tighten",
+  "tests": [
+   "node tools/web_parity.mjs --broken"
+  ]
  }
 ]

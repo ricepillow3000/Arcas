@@ -23,8 +23,9 @@ LAYERS = [
     ("mutants match their code", [PY, "tools/mutate.py", "--stale"]),
     ("pane self-check", ["node", "frontend/selfcheck.js"]),
     ("website links and scripts", ["node", "tools/test_site.mjs"]),
-    # AH-267: the comparisons the web engine's parity check makes, tried on made-up answers (the real run is --e2e)
-    ("web parity comparisons", ["node", "tools/web_parity.mjs", "--self-test"]),
+    # AH-267: the comparisons the web engine's parity check makes, tried on made-up answers, and the worker with no engine
+    # beside it answering every request in words (the real run, in a browser, is --e2e)
+    ("web parity comparisons", ["node", "tools/web_parity.mjs", "--self-test", "--broken"]),
     ("relay abuse tests", ["node", "relay/test.mjs"]),
     # AH-158: the abuse tests fire bursts of 6; this fires 2,200 at once and needs exactly the caps through
     ("relay load test", ["node", "relay/load.mjs"]),
@@ -40,6 +41,9 @@ LAYERS = [
     # installed here, and setuptools 84.0.0 carried GHSA-xmj3-9gf7-h52w while the line above was green (AH-96)
     # --strict: a mistyped or made-up name in constraints.txt only printed "Dependency not found on PyPI" and passed (AH-105)
     ("known-vulnerable pins", [PY, "-m", "pip_audit", "-r", "constraints.txt", "--no-deps", "--disable-pip", "--strict"]),
+    # AH-267: the same for the pins of the web engine (Pyodide's own builds, which are not constraints.txt's): its
+    # cryptography 47.0.0 carried 4 advisories, so the page does not load it at all
+    ("known-vulnerable web engine pins", [PY, "tools/web_engine.py", "--audit"]),
 ]
 if "--e2e" in sys.argv:
     LAYERS.append(("browser e2e", ["bash", "e2e/all.sh"]))
