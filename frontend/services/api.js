@@ -42,22 +42,23 @@ function giveUp() {
 const NOT_STARTED = "Arcas could not load its checker in this browser. Check that you are online, then press Try again.";
 export const stopped = () => Object.assign(ours("Stopped. Nothing was changed."), { stopped: true });
 
-// resolves when the engine in the page is up; a scan waits here and says so (features/scan.js)
-export async function engineReady(stop = null) {
+// resolves when the engine in the page is up; a scan waits here and says so (features/scan.js). A load that failed tells the
+// pane (arcas-stopped), except for the health ask the pane makes in answer to that very event: it would tell itself, for ever
+export async function engineReady(stop = null, tell = true) {
   if (!inPage || up) return;
   if (stop?.aborted) throw stopped();
   if (!worker) start();
   const gone = stop && new Promise((_, no) => stop.addEventListener("abort", () => no(stopped()), { once: true }));
   const ok = await (gone ? Promise.race([loading, gone]) : loading);
   if (!ok) {
-    document.dispatchEvent(new Event("arcas-stopped"));
+    if (tell) document.dispatchEvent(new Event("arcas-stopped"));
     throw ours(NOT_STARTED);
   }
 }
 
 async function viaWorker(method, path, text, seconds, stop) {
   for (;;) {
-    await engineReady(stop);
+    await engineReady(stop, path !== "/health");
     const timeout = AbortSignal.timeout(seconds * 1000), signal = stop ? AbortSignal.any([timeout, stop]) : timeout;
     const id = ++sent, message = { id, method, path, body: text, headers: {} };
     let cut;

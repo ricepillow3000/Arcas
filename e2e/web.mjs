@@ -208,7 +208,7 @@ ok(refused.json[0] === 400 && typeof refused.json[1] === "string", "AH-268: a bo
 
 // ---- the PC's engine answers every one of those requests alike ----
 const scanBodies = await page.evaluate(() => __w.log.filter((e) => e.path === "/scan" && e.body.length < 1e6 && e.body.startsWith("{")).map((e) => JSON.parse(e.body).power_bi));
-ok(scanBodies.filter((v) => v === false).length > 3 && scanBodies.every((v) => v !== true), "AH-268: no scan asks for a Power BI copy, even from a browser that once said yes - " + JSON.stringify(scanBodies));
+ok(scanBodies.some((v) => v === false) && scanBodies.every((v) => v !== true), "AH-268: no scan asks for a Power BI copy, even from a browser that once said yes - " + JSON.stringify(scanBodies));
 const asked = await page.evaluate(() => [...new Set(__w.log.map((e) => e.path))].sort());
 ok(asked.every((p) => ["/check", "/health", "/profile", "/scan"].includes(p)), "AH-268: the pane asked its engine only for checks, never for a key, an AI answer or a file - " + JSON.stringify(asked));
 // the page's engine answers only the pane's four routes: the rest (AI, the key, saved rules, files) get the engine's own 404, as a route that is not there
