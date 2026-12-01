@@ -8505,5 +8505,53 @@
   "tests": [
    "node tools/web_parity.mjs --broken"
   ]
+ },
+ {
+  "id": "web-worker-status-loosen",
+  "guard": "The worker answers with the app's own status",
+  "file": "frontend/engine/worker.js",
+  "old": "      out = { status, body: text };",
+  "new": "      out = { status: 200, body: text };",
+  "kind": "loosen",
+  "tests": [
+   "node tools/web_parity.mjs",
+   "e2e"
+  ]
+ },
+ {
+  "id": "web-worker-body-loosen",
+  "guard": "The worker answers with the app's own body",
+  "file": "frontend/engine/worker.js",
+  "old": "      out = { status, body: text };",
+  "new": "      out = { status, body: text.trim() };",
+  "kind": "loosen",
+  "tests": [
+   "node tools/web_parity.mjs",
+   "e2e"
+  ]
+ },
+ {
+  "id": "web-worker-headers-loosen",
+  "guard": "The worker hands the request's headers to the app",
+  "file": "frontend/engine/worker.js",
+  "old": "JSON.stringify(headers || {})",
+  "new": "\"{}\"",
+  "kind": "loosen",
+  "tests": [
+   "node tools/web_parity.mjs",
+   "e2e"
+  ]
+ },
+ {
+  "id": "web-worker-500-loosen",
+  "guard": "A request the app cannot answer gets a plain 500, never silence",
+  "file": "frontend/engine/worker.js",
+  "old": "    } catch {\n      out = say(500, \"The checker ran into a problem and stopped this check. Try again.\");\n    }",
+  "new": "    } catch (e) {\n      throw e;\n    }",
+  "kind": "loosen",
+  "tests": [
+   "node tools/web_parity.mjs",
+   "e2e"
+  ]
  }
 ]
