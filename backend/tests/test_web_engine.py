@@ -8,6 +8,7 @@ import re
 import subprocess
 import sys
 import tarfile
+import urllib.request
 import zipfile
 from pathlib import Path
 
@@ -220,3 +221,57 @@ def test_the_build_makes_an_empty_folder_and_rebuilds_its_own(tmp_path, monkeypa
     (out / "stale.whl").write_bytes(b"old")
     web_engine.build(out, lock, cache)
     assert (out / "w-1.whl").read_bytes() == wheel and not (out / "stale.whl").exists()
+
+
+class _Redirect(__import__("http.server").server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(302)
+        self.send_header("Location", self.path[len("/to?"):])
+        self.end_headers()
+
+    def log_message(self, *a):
+        pass
+
+
+@pytest.fixture
+def redirector():
+    import http.server
+    import threading
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _Redirect)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{server.server_address[1]}/to?"
+    server.shutdown()
+
+
+@pytest.mark.parametrize("target", ["http://cdn.jsdelivr.net/x", "https://evil.example/x", "https://127.0.0.1/x"])
+def test_a_redirect_to_http_or_another_host_is_refused(target, redirector):
+    """AH-267 review: get() checked only the first address, and urlopen follows a redirect anywhere, http included."""
+    with pytest.raises(web_engine.Bad, match="redirected to"):
+        web_engine.opener({"cdn.jsdelivr.net"}).open(redirector + target, timeout=10)
+
+
+def test_a_redirect_to_https_on_an_allowed_host_is_followed():
+    req = urllib.request.Request("https://cdn.jsdelivr.net/x")
+    hop = web_engine.Hops({"cdn.jsdelivr.net"}).redirect_request(req, None, 302, "Found", {}, "https://cdn.jsdelivr.net/y")
+    assert hop.full_url == "https://cdn.jsdelivr.net/y"
+
+
+def test_every_download_goes_through_the_redirect_checking_opener(monkeypatch):
+    seen = {}
+
+    class Fake:
+        def open(self, url, timeout):
+            seen["url"] = url
+            return io.BytesIO(b"bytes")
+    monkeypatch.setattr(web_engine, "opener", lambda hosts: seen.setdefault("hosts", hosts) and Fake())
+    assert web_engine.get("https://cdn.jsdelivr.net/x", web_engine.HOSTS) == b"bytes"
+    assert seen == {"hosts": web_engine.HOSTS, "url": "https://cdn.jsdelivr.net/x"}
+
+
+def test_the_npm_tarball_must_match_npms_published_integrity():
+    import base64
+    tar = b"a tarball"
+    good = "sha512-" + base64.b64encode(hashlib.sha512(tar).digest()).decode()
+    assert web_engine.npm_checked(tar, good) == tar
+    with pytest.raises(web_engine.Bad, match="npm's integrity"):
+        web_engine.npm_checked(tar + b"!", good)
