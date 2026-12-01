@@ -89,6 +89,7 @@ for (let i = 0; i < 300; i++) { const u = 40 + ((i * 7) % 23), c = 1.99 + (i % 4
 rows[10][2] = -5; rows[21][2] = 7777; rows[50] = [...rows[49]]; rows[80][1] = "east "; rows[120][2] = "";
 const loader = (name, grid) => `;if (!sessionStorage.getItem("__fakeWorkbook")) __load(${JSON.stringify(name)}, ${JSON.stringify(grid)}, [0]);`;
 book = loader("Sales", rows);
+if (process.argv[2] === "web2") book += loader("Empty", [["Notes"]]); // the pane opens on a tab with no table: its first look at the sheet asks nothing
 
 const page = await context.newPage();
 page.on("pageerror", (e) => errors.push(e.stack));
@@ -194,6 +195,25 @@ const spare = await page.evaluate(async () => {
   return { restarted: __w.made - made };
 });
 ok(spare.restarted === 0, "AH-268: Stop pressed after a call was answered gives nothing up - " + JSON.stringify(spare));
+// the engine answers one call at a time, and a call's time runs from when it is sent: one waiting behind a long scan that runs
+// out of time gives up only its own wait, never the engine running the scan
+const waited = await page.evaluate(async () => {
+  const { post } = await import("./services/api.js");
+  const big = { columns: ["A", "B"], rows: Array.from({ length: 20000 }, (_, i) => [i, i * 2]) }, made = __w.made;
+  const scan = post("/scan", big, 120).then(() => "answered", (e) => e.message);
+  const ask = post("/profile", { columns: ["A", "B"], rows: [[1, 2]] }, 0.2).then(() => "answered", (e) => e.message);
+  return { ask: await ask, scan: await scan, restarted: __w.made - made };
+});
+ok(waited.scan === "answered" && waited.restarted === 0 && /took over 0\.2 seconds/.test(waited.ask), "AH-268: a short ask that waits behind a long scan runs out alone and the scan is answered by the same engine - " + JSON.stringify(waited));
+// and the call the engine is running, out of time, does give it up: the next call is answered by a new one
+const head = await page.evaluate(async () => {
+  const { post } = await import("./services/api.js");
+  const big = { columns: ["A", "B"], rows: Array.from({ length: 20000 }, (_, i) => [i, i * 2]) }, made = __w.made;
+  const msg = await post("/scan", big, 0.2).then(() => "answered", (e) => e.message);
+  const next = await post("/profile", { columns: ["A", "B"], rows: [[1, 2]] }, 100).then((r) => (Array.isArray(r.lines) ? "answered" : "no lines"), (e) => e.message);
+  return { msg, next, restarted: __w.made - made };
+});
+ok(/took over 0\.2 seconds/.test(head.msg) && head.next === "answered" && head.restarted === 1, "AH-268: a scan that runs out of time gives its engine up and the next call is answered by a new one - " + JSON.stringify(head));
 
 // ---- F3: the engine's own refusals, word for word, through the pane's seam and straight to the worker ----
 const refused = await page.evaluate(async () => {
@@ -239,6 +259,7 @@ if (mode === "web2") {
 // ---- the pane opens, scans, and a row is dismissed ----
 await page.goto(ORIGIN + "/taskpane.html");
 await page.waitForSelector("#main-ui", { state: "visible" });
+await page.evaluate(() => __activate("Sales"));
 // Stop while the engine is still loading ends the scan and leaves the engine loading
 await page.click("#scan");
 await page.waitForFunction(() => document.getElementById("busy-text").textContent.startsWith("Getting Arcas ready in this browser"), null, LONG);
@@ -250,6 +271,9 @@ ok(early.made === 1 && early.sent === 0, "AH-268: Stop before the engine is up e
 await find();
 const first = await page.evaluate(() => __w.log.filter((e) => e.path === "/scan" && e.status === 200).at(-1).gen);
 ok(first === 1, "AH-268: the next scan is answered by the engine that was loading - gen " + first);
+// the engine answers the health ask while that scan runs: nothing about "Before you scan" is asked of it behind the scan
+const behind = await page.evaluate(() => { const at = __w.log.findIndex((e) => e.path === "/scan"); return __w.log.slice(at).filter((e) => e.path === "/profile").length; });
+ok(behind === 0, "AH-268: no /profile is asked of the engine behind a running scan - " + behind);
 await openRow(81);
 await page.click("#fix-dismiss"); await idle();
 if (await page.isVisible("#fix-view")) await back(); // Dismiss moves on to the next row's card
@@ -311,6 +335,7 @@ await page.close();
   await bad.click("#retry-health");
   await bad.waitForFunction(() => __w.made === 3 && !document.getElementById("main-ui").hidden, null, LONG);
   ok(true, "AH-268: with the file back, Try again starts the engine again and the pane's main view returns");
+  ok(lost.length > 0 && lost.every((e) => /engine\.json|ERR_FAILED/.test(e)), "AH-268: the failed page's only console lines are the file the test refused - " + JSON.stringify(lost.slice(0, 3)));
   await bad.close();
 }
 
@@ -322,8 +347,7 @@ const sentOut = seen.filter(([m, u]) => !(u.startsWith("data:") || u.startsWith(
 ok(sentOut.length === 0, "AH-268: the page and its engine made no POST or PUT in the whole walk - " + JSON.stringify(sentOut.slice(0, 3)));
 const away = seen.filter(([, u]) => !(u.startsWith("data:") || u.startsWith("blob:")) && new URL(u).origin !== own && new URL(u).origin !== office);
 ok(away.length === 0 && seen.length > 20, "AH-268: every request went to the page's own host or to office.js - " + seen.length + " requests " + JSON.stringify(away.slice(0, 3)));
-const bad = errors.filter((e) => !/engine\.json|ERR_FAILED/.test(e));
-ok(bad.length === 0, "AH-268: no console error in the whole walk - " + JSON.stringify(bad.slice(0, 3)));
+ok(errors.length === 0, "AH-268: no console error in the whole walk - " + JSON.stringify(errors.slice(0, 3)));
 ok(unhandled.length === 0, "AH-268: no unhandled error or policy violation - " + JSON.stringify(unhandled.slice(0, 3)));
 
 await browser.close();

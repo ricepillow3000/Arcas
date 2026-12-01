@@ -65,7 +65,10 @@ async function viaWorker(method, path, text, seconds, stop) {
     let cut;
     const answer = await new Promise((done, no) => {
       waiting.set(id, { done });
-      cut = () => { waiting.delete(id); giveUp(); no(signal.reason); };
+      // the engine answers one at a time and a call's clock starts when it is sent: only the call the engine is running (the
+      // oldest waiting) gives it up when its time is out, or a Stop does. One waiting behind a long scan only gives up its own
+      // wait: its health or profile ask used to end the person's scan, and the scan began again on a new engine
+      cut = () => { const head = waiting.keys().next().value === id; waiting.delete(id); if (head || stop?.aborted) giveUp(); no(signal.reason); };
       signal.addEventListener("abort", cut, { once: true });
       worker.postMessage(message);
     }).catch((e) => {

@@ -9150,5 +9150,53 @@
    "node frontend/selfcheck.js",
    "backend/tests/test_api_security.py::test_the_pane_page_under_the_pcs_header_is_never_looser_than_the_header"
   ]
+ },
+ {
+  "id": "web-head-loosen",
+  "guard": "AH-268: only the call the engine is running gives it up when its time is out",
+  "file": "frontend/services/api.js",
+  "old": "if (head || stop?.aborted) giveUp();",
+  "new": "giveUp();",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "web"
+ },
+ {
+  "id": "web-head-tighten",
+  "guard": "AH-268: only the call the engine is running gives it up when its time is out",
+  "file": "frontend/services/api.js",
+  "old": "if (head || stop?.aborted) giveUp();",
+  "new": "if (stop?.aborted) giveUp();",
+  "kind": "tighten",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "web"
+ },
+ {
+  "id": "web-profile-working-loosen",
+  "guard": "AH-268: the pane asks nothing of the engine about the sheet while a scan runs",
+  "file": "frontend/features/profile.js",
+  "old": "state.working ? Promise.resolve() : (reading",
+  "new": "false ? Promise.resolve() : (reading",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "web2"
+ },
+ {
+  "id": "web-profile-working-tighten",
+  "guard": "AH-268: the pane asks nothing of the engine about the sheet while a scan runs",
+  "file": "frontend/features/profile.js",
+  "old": "state.working ? Promise.resolve() : (reading",
+  "new": "true ? Promise.resolve() : (reading",
+  "kind": "tighten",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "flow"
  }
 ]
