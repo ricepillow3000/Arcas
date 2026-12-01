@@ -207,7 +207,14 @@ const scanBodies = await page.evaluate(() => __w.log.filter((e) => e.path === "/
 ok(scanBodies.length > 3 && scanBodies.every((v) => v === false), "AH-268: no scan asks for a Power BI copy, even from a browser that once said yes - " + JSON.stringify(scanBodies));
 const asked = await page.evaluate(() => [...new Set(__w.log.map((e) => e.path))].sort());
 ok(asked.every((p) => ["/check", "/health", "/profile", "/scan"].includes(p)), "AH-268: the pane asked its engine only for checks, never for a key, an AI answer or a file - " + JSON.stringify(asked));
-const log = await page.evaluate(() => __w.log.filter((e) => e.body.length < 20_000_000));
+// the page's engine answers only the pane's four routes: the rest (AI, the key, saved rules, files) get the engine's own 404, as a route that is not there
+const noRoute = await page.evaluate(async () => {
+  const { post } = await import("./services/api.js");
+  const said = (path) => post(path, {}).then(() => null, (e) => [e.status, e.message]);
+  return { none: await said("/no-such-route"), routes: await Promise.all(["/key", "/fix", "/odd-text", "/rules", "/scan/", "/SCAN"].map(said)) };
+});
+ok(noRoute.none?.[0] === 404 && noRoute.routes.every((r) => JSON.stringify(r) === JSON.stringify(noRoute.none)), "AH-268: a route the pane never calls (the key, an AI answer, saved rules) gets the engine's own 404 through the seam - " + JSON.stringify(noRoute));
+const log = await page.evaluate(() => __w.log.filter((e) => e.body.length < 20_000_000 && ["/scan", "/profile", "/check"].includes(e.path)));
 const file = path.join(os.tmpdir(), `web-answers-${process.pid}.json`);
 fs.writeFileSync(file, JSON.stringify(log));
 const replay = spawnSync(PY, ["-I", path.join(DIR, "replay.py"), file], { cwd: ROOT, encoding: "utf8", env: { ...process.env, PYTHONPATH: path.join(ROOT, "backend") }, maxBuffer: 1 << 28 });
