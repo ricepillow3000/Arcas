@@ -301,3 +301,14 @@ def test_a_lock_handed_to_build_is_checked_too_and_nothing_lands_outside(tmp_pat
     with pytest.raises(web_engine.Bad, match="not a plain file name"):
         web_engine.build(tmp_path / "out", lock, cache)
     assert not (tmp_path / "escaped.txt").exists() and not (tmp_path / "out").exists()
+
+
+@pytest.mark.parametrize("name", ["pyodide.mjs", "engine.zip", "foo.", "ENGINE.JSON", "w-1.whl.txt"])
+def test_a_locked_file_that_is_not_a_wheel_is_refused(name, tmp_path):
+    """AH-267 review 2: a "wheel" named pyodide.mjs or engine.json would have written over a runtime file."""
+    with pytest.raises(web_engine.Bad, match="not a plain file name"):
+        web_engine.load_lock(lock_with(tmp_path, file=name, url=f"https://cdn.jsdelivr.net/x/{name}"))
+
+
+def test_a_wheel_name_at_its_shortest_is_allowed(tmp_path):
+    assert web_engine.load_lock(lock_with(tmp_path, file="a.whl", url="https://cdn.jsdelivr.net/x/a.whl"))
