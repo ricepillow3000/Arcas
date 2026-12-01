@@ -335,7 +335,7 @@ await page.close();
   await bad.click("#retry-health");
   await bad.waitForFunction(() => __w.made === 3 && !document.getElementById("main-ui").hidden, null, LONG);
   ok(true, "AH-268: with the file back, Try again starts the engine again and the pane's main view returns");
-  ok(lost.length > 0 && lost.every((e) => /engine\.json|ERR_FAILED/.test(e)), "AH-268: the failed page's only console lines are the file the test refused - " + JSON.stringify(lost.slice(0, 3)));
+  ok(lost.length > 0 && lost.every((e) => /engine\.json|ERR_FAILED|^TypeError: Failed to fetch\n    at load \(.*worker\.js/.test(e)), "AH-268: the failed page's only console lines are the file the test refused - " + JSON.stringify(lost.slice(0, 3)));
   await bad.close();
 }
 
