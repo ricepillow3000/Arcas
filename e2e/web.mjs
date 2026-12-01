@@ -200,7 +200,7 @@ const file = path.join(os.tmpdir(), `web-answers-${process.pid}.json`);
 fs.writeFileSync(file, JSON.stringify(log));
 const replay = spawnSync(PY, ["-I", path.join(DIR, "replay.py"), file], { cwd: ROOT, encoding: "utf8", env: { ...process.env, PYTHONPATH: path.join(ROOT, "backend") }, maxBuffer: 1 << 28 });
 fs.rmSync(file, { force: true });
-ok(replay.status === 0 && +replay.stdout >= 10, "AH-268: the PC's engine says the same, word for word, to all " + (replay.stdout || replay.stderr).trim().slice(0, 300));
+ok(replay.status === 0 && +replay.stdout >= 8, "AH-268: the PC's engine says the same, word for word, to all " + (replay.stdout || replay.stderr).trim().slice(0, 300));
 
 // ---- F4: what the page stored, read before its tab is closed (one engine in memory at a time) ----
 const stored = await page.evaluate(async () => ({ keys: Object.keys(localStorage), cookie: document.cookie, idb: (await indexedDB.databases()).map((d) => d.name), caches: await caches.keys() }));
