@@ -275,3 +275,15 @@ def test_the_npm_tarball_must_match_npms_published_integrity():
     assert web_engine.npm_checked(tar, good) == tar
     with pytest.raises(web_engine.Bad, match="npm's integrity"):
         web_engine.npm_checked(tar + b"!", good)
+
+
+@pytest.mark.parametrize(("made", "code"), [("the lock\n", 0), ("the lock \n", 1)])
+def test_relock_check_fails_when_the_lock_differs_and_never_writes_it(made, code, tmp_path, monkeypatch):
+    """AH-267 review: the byte-for-byte relock downloads ~30 MB on a cold cache, so it is a command in the network layer
+    (`--relock --check`), not an engine test; here it is judged on a made-up lock, offline."""
+    lock = tmp_path / "lock.json"
+    lock.write_text("the lock\n", encoding="utf-8")
+    monkeypatch.setattr(web_engine, "LOCK", lock)
+    monkeypatch.setattr(web_engine, "relock", lambda version=None: made)
+    assert web_engine.main(["--relock", "--check"]) == code
+    assert lock.read_text(encoding="utf-8") == "the lock\n"
