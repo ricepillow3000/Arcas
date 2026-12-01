@@ -277,3 +277,17 @@ def test_relock_check_fails_when_the_lock_differs_and_never_writes_it(made, code
     monkeypatch.setattr(web_engine, "relock", lambda version=None: made)
     assert web_engine.main(["--relock", "--check"]) == code
     assert lock.read_text(encoding="utf-8") == "the lock\n"
+
+
+def test_the_map_lists_the_engine_in_the_page_right_after_the_pane():
+    rows = [line.split("|")[1].strip() for line in (ROOT / "docs" / "MAP.md").read_text(encoding="utf-8").splitlines()
+            if re.match(r"\| \d+b? \|", line)]
+    assert rows[rows.index("11") + 1] == "11b" and rows[rows.index("11b") + 1] == "12", rows
+
+
+def test_the_parity_checks_header_says_only_what_check_py_does():
+    """AH-267 review: its header said check.py ran it under flock; check.py takes no lock."""
+    header = (ROOT / "tools" / "web_parity.mjs").read_text(encoding="utf-8").split("import ", 1)[0]
+    assert "web_parity.mjs" in (ROOT / "tools" / "check.py").read_text(encoding="utf-8")
+    if "flock" in header:
+        assert "flock" in (ROOT / "tools" / "check.py").read_text(encoding="utf-8"), "the header says check.py takes a lock it does not"
