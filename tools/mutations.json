@@ -8740,5 +8740,38 @@
   "tests": [
    "backend/tests/test_web_engine.py::test_relock_check_fails_when_the_lock_differs_and_never_writes_it"
   ]
+ },
+ {
+  "id": "web-enough-sheets-loosen",
+  "guard": "The parity check compares every bench sheet and answer",
+  "file": "tools/web_parity.mjs",
+  "old": "export const enough = (sheets, answers) => sheets >= SHEETS && answers >= ANSWERS;",
+  "new": "export const enough = (sheets, answers) => answers >= ANSWERS;",
+  "kind": "loosen",
+  "tests": [
+   "node tools/web_parity.mjs --self-test"
+  ]
+ },
+ {
+  "id": "web-enough-answers-loosen",
+  "guard": "The parity check compares every bench sheet and answer",
+  "file": "tools/web_parity.mjs",
+  "old": "export const enough = (sheets, answers) => sheets >= SHEETS && answers >= ANSWERS;",
+  "new": "export const enough = (sheets, answers) => sheets >= SHEETS;",
+  "kind": "loosen",
+  "tests": [
+   "node tools/web_parity.mjs --self-test"
+  ]
+ },
+ {
+  "id": "web-enough-tighten",
+  "guard": "The parity check compares every bench sheet and answer",
+  "file": "tools/web_parity.mjs",
+  "old": "export const enough = (sheets, answers) => sheets >= SHEETS && answers >= ANSWERS;",
+  "new": "export const enough = (sheets, answers) => sheets > SHEETS && answers > ANSWERS;",
+  "kind": "tighten",
+  "tests": [
+   "node tools/web_parity.mjs --self-test"
+  ]
  }
 ]

@@ -35,7 +35,7 @@ def pane_tables():
     tables = json.loads(subprocess.run(["node", str(BENCH / "bridge.js"), str(ROOT / "frontend")], input=json.dumps(jobs),  # noqa: S603, S607 - fixed command
                                        capture_output=True, text=True, check=True).stdout)
     names = [(g, d["name"]) for g, ds in sets.items() for d in ds]
-    return [(g, n, t) for (g, n), t in zip(names, tables)]
+    return [(g, n, t) for (g, n), t in zip(names, tables, strict=True)]
 
 
 def scan_body(t, limits=None):
@@ -77,7 +77,7 @@ def main(out):
     big = scan_body(t0)  # the page-freeze check: the biggest sheet the pane sends is 50,000 rows here
     big["rows"] = [t0["rows"][k % len(t0["rows"])] for k in range(50_000)]
     big["formulas"] = None
-    Path(out).write_text(json.dumps({"requests": requests, "answers": answers, "big": json.dumps(big)}), encoding="utf-8")
+    Path(out).write_text(json.dumps({"requests": requests, "answers": answers, "big": json.dumps(big), "sheets": len(tables)}), encoding="utf-8")
     print(f"{len(answers)} answers from CPython ({len(tables)} sheets)")
 
 

@@ -19,6 +19,7 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const WORKER = path.join(ROOT, "frontend", "engine", "worker.js");
 const SECONDS = 300; // the pane gives /scan this long (frontend/features/scan.js), so a request here may take as long
 const STALL_MS = 1000;
+const SHEETS = 69, ANSWERS = 283; // the 27 + 42 bench sheets, 4 requests each, plus the bad bodies
 
 // the first place two answers differ, in words: status first, then the body at the character where it parts
 export function firstDifference(want, got) {
@@ -51,6 +52,9 @@ export function longestWait(frames, start, end) {
 
 // a page that draws no frame for longer than this is frozen to the person using it
 export const stalled = (wait) => wait > STALL_MS;
+
+// every bench sheet and every answer compared, or the check proves less than it says
+export const enough = (sheets, answers) => sheets >= SHEETS && answers >= ANSWERS;
 
 function selfTest() {
   const ok = ["a /scan", 200, '{"x":1}'];
@@ -149,7 +153,8 @@ async function main() {
   const ref = path.join(tmp, "ref.json");
   const pc = spawnSync(py, ["tools/web_parity.py", ref], { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 28 });
   if (pc.status !== 0) fail(`the PC's engine could not answer: ${pc.stderr.trim().split("\n").slice(-3).join(" | ")}`);
-  const { requests, answers: want, big } = JSON.parse(fs.readFileSync(ref, "utf8"));
+  const { requests, answers: want, big, sheets } = JSON.parse(fs.readFileSync(ref, "utf8"));
+  if (!enough(sheets, want.length)) fail(`the PC's half made ${sheets} sheets and ${want.length} answers, under ${SHEETS} and ${ANSWERS}`);
   const server = await serve(dist, ref);
   const req = createRequire(import.meta.url);
   const pw = await import(process.env.PLAYWRIGHT || "playwright").catch(() => import(pathToFileURL(req.resolve("playwright", { paths: [process.env.NODE_PATH || ""] })).href));
