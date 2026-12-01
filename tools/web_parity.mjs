@@ -122,7 +122,7 @@ const ask = (r, seconds) => new Promise((ok) => { const id = ++n; const timer = 
   wait.set(id, (a) => { clearTimeout(timer); ok(a); }); worker.postMessage({ id, method: r.method || "POST", path: r.path, body: r.body, headers: r.headers }); });
 window.answers = async (reqs, seconds) => { const out = []; for (const r of reqs) { const a = await ask(r, seconds); out.push([r.label, a.status, a.body]); } return out; };
 window.one = async (r) => { const a = await ask(r, 60); return [a.status, a.body]; };
-window.odd = async () => { const a = await ask({ path: 5, body: 5, headers: {} }, 60); return [a.status, a.body]; };
+window.odd = async () => { const a = await ask({ path: "/scan", body: 5, headers: {} }, 60); return [a.status, a.body]; };
 window.watched = async (r, seconds) => { const start = performance.now(); const a = await ask(r, seconds); return { status: a.status, start, end: performance.now(), frames: frames.slice() }; };
 // the control: the same counter beside work that does hold the page's thread, which it must see as a freeze
 const drawn = (k) => new Promise((ok) => { const from = frames.length; (function look() { frames.length >= from + k ? ok() : requestAnimationFrame(look); })(); });
@@ -175,8 +175,8 @@ async function main() {
     console.log(`worker ready in ${Math.round(ready.ms)} ms, cold`);
     const got = await page.evaluate(([r, s]) => window.answers(r, s), [requests, SECONDS]);
     problems = compare(want, got);
-    const [oddStatus, oddBody] = await page.evaluate(() => window.odd()); // a message that is no request: an answer, not a hang
-    if (oddStatus !== 500 || !JSON.parse(oddBody).error) problems.push(`a message with no path and body answered ${oddStatus}: ${oddBody.slice(0, 80)}`);
+    const [oddStatus, oddBody] = await page.evaluate(() => window.odd()); // a body that is no text breaks inside the app: an answer, not a hang
+    if (oddStatus !== 500 || !JSON.parse(oddBody).error) problems.push(`a message whose body is no text answered ${oddStatus}: ${oddBody.slice(0, 80)}`);
     for (const p of REFUSED) {
       const [s, b] = await page.evaluate((r) => window.one(r), { path: p, body: "{}", headers: {} });
       if (s !== 404 || b !== notFound) problems.push(`${p} answered ${s} in the page, not the engine's 404: ${b.slice(0, 80)}`);

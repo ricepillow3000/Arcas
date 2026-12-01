@@ -5,13 +5,22 @@
 // root, so it works under any sub-path; nothing comes from another origin, and nothing is evaluated from a string.
 const FILES = new URL("./web-engine/", import.meta.url).href;
 
-// the app, built once. The cert code is never run here (no TLS in a page), so nothing of cryptography is needed
+// the app, built once. The cert code is never run here (no TLS in a page), so nothing of cryptography is needed. Only the
+// routes the pane's checker calls are answered: AI, the key, saved rules and files are the PC's alone, so anything else
+// gets the engine's own 404 (AH-267 review)
 const START = `
 import json
+from werkzeug.exceptions import NotFound
 from anomaly_hunter.server import create_app
-client = create_app().test_client()
+app = create_app()
+client = app.test_client()
+ROUTES = {"/health", "/scan", "/profile", "/check"}
 
 def answer(method, path, body, headers):
+    if path not in ROUTES:
+        with app.test_request_context():
+            r = app.make_response(app.handle_http_exception(NotFound()))
+        return [r.status_code, r.get_data(as_text=True)]
     h = json.loads(headers)
     kind = h.pop("Content-Type", None) or h.pop("content-type", None) or "application/json"
     r = client.open(path, method=method, data=body, content_type=kind, headers=h)

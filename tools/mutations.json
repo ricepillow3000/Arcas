@@ -8773,5 +8773,29 @@
   "tests": [
    "node tools/web_parity.mjs --self-test"
   ]
+ },
+ {
+  "id": "web-worker-routes-loosen",
+  "guard": "The page answers only the routes the pane's checker calls; the rest get the engine's 404",
+  "file": "frontend/engine/worker.js",
+  "old": "    if path not in ROUTES:",
+  "new": "    if False:",
+  "kind": "loosen",
+  "tests": [
+   "node tools/web_parity.mjs",
+   "e2e"
+  ]
+ },
+ {
+  "id": "web-worker-routes-tighten",
+  "guard": "The page answers only the routes the pane's checker calls; the rest get the engine's 404",
+  "file": "frontend/engine/worker.js",
+  "old": "ROUTES = {\"/health\", \"/scan\", \"/profile\", \"/check\"}",
+  "new": "ROUTES = {\"/health\", \"/profile\", \"/check\"}",
+  "kind": "tighten",
+  "tests": [
+   "node tools/web_parity.mjs",
+   "e2e"
+  ]
  }
 ]
