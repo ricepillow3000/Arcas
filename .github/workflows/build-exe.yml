@@ -304,6 +304,7 @@ jobs:
           SHA: ${{ github.sha }}
           TAG: v0.1.${{ github.run_number }}
         run: |
+          [ "$GITHUB_REF" = refs/heads/main ] || { echo "only main publishes, not $GITHUB_REF"; exit 1; }  # the if above ignores case
           sum=$(sha256sum dist/Arcas.exe | cut -d' ' -f1)
           # the same bytes under the old name too: every link made before the rename (AH-101: old READMEs, bookmarks,
           # shared messages) ends in .../releases/latest/download/AnomalyHunter.exe, and keeps getting the newest app

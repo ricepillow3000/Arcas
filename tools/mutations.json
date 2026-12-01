@@ -1,5 +1,16 @@
 [
  {
+  "id": "release-ref-guard-loosen",
+  "guard": "The publish step runs only on refs/heads/main spelled exactly (the if is case-blind)",
+  "file": ".github/workflows/build-exe.yml",
+  "old": "[ \"$GITHUB_REF\" = refs/heads/main ] || { echo \"only main publishes, not $GITHUB_REF\"; exit 1; }  # the if above ignores case",
+  "new": "true  # the if above ignores case",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_api_security.py::test_a_merge_reaches_the_release_job_and_nothing_else_does"
+  ]
+ },
+ {
   "id": "release-any-branch-loosen",
   "guard": "Only main publishes the download",
   "file": ".github/workflows/build-exe.yml",

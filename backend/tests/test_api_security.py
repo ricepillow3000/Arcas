@@ -257,8 +257,10 @@ def test_a_merge_reaches_the_release_job_and_nothing_else_does():
     # 26 Nov build. The chain is checked as behaviour: the robot's event, the event the build accepts, and the
     # release job's own condition read term by term, so a loosened branch or a wrong event cannot pass.
     import ast
+    import os
     import pathlib
     import re
+    import subprocess
     import yaml
     flows = pathlib.Path(__file__).resolve().parents[2] / ".github" / "workflows"
     robot = (flows / "agent-automerge.yml").read_text(encoding="utf-8")
@@ -269,33 +271,50 @@ def test_a_merge_reaches_the_release_job_and_nothing_else_does():
     assert "workflow_dispatch" in build[True]  # PyYAML reads the key `on` as True
 
     cond = build["jobs"]["release"]["if"]
-    assert re.fullmatch(r"(?:github\.event_name|github\.ref|'[^']*'|==|&&|\|\||\(|\)|\s)+", cond), cond
-    py = cond.replace("&&", " and ").replace("||", " or ")
-    py = py.replace("github.event_name", "event").replace("github.ref", "ref")
-
-    def runs(event, ref):
-        names = {"event": event, "ref": ref}
+    def read(expr, **names):
+        # GitHub's `==` ignores case, and `&&` / `||` give back a value, not a bool: read them that way
+        py = expr.replace("&&", " and ").replace("||", " or ").replace("github.", "")
 
         def walk(n):
             if isinstance(n, ast.BoolOp) and isinstance(n.op, (ast.And, ast.Or)):
-                vals = [walk(v) for v in n.values]
-                return all(vals) if isinstance(n.op, ast.And) else any(vals)
+                value = None
+                for v in n.values:
+                    value = walk(v)
+                    if bool(value) != isinstance(n.op, ast.And):
+                        break
+                return value
             if isinstance(n, ast.Compare) and len(n.ops) == 1 and isinstance(n.ops[0], ast.Eq):
-                return walk(n.left) == walk(n.comparators[0])
+                return str(walk(n.left)).lower() == str(walk(n.comparators[0])).lower()
             if isinstance(n, ast.Name) and n.id in names:
                 return names[n.id]
             if isinstance(n, ast.Constant) and isinstance(n.value, str):
                 return n.value
-            raise AssertionError(f"the release rule uses something this test does not read: {ast.dump(n)}")
+            raise AssertionError(f"the rule uses something this test does not read: {ast.dump(n)}")
         return walk(ast.parse(py.strip(), mode="eval").body)
+
+    # the publish step refuses to run off any ref but main, spelled exactly (the `if` above is case-blind)
+    script = next(st["run"] for st in build["jobs"]["release"]["steps"] if st.get("name", "").startswith("Publish"))
+    lines = script.splitlines()
+    guard = [k for k, line in enumerate(lines) if "GITHUB_REF" in line]
+    assert len(guard) == 1 and guard[0] < next(k for k, line in enumerate(lines) if "gh release create" in line)
+
+    def publishes(event, ref):
+        if not read(cond, event_name=event, ref=ref):
+            return False
+        kept = subprocess.run(["bash", "-c", lines[guard[0]]], env={"GITHUB_REF": ref, "PATH": os.environ["PATH"]},
+                              capture_output=True)
+        return kept.returncode == 0
+    assert re.fullmatch(r"(?:github\.event_name|github\.ref|'[^']*'|==|&&|\|\||\(|\)|\s)+", cond), cond
     main = "refs/heads/main"
-    assert runs("push", main)
-    assert runs("workflow_dispatch", main)
+    assert publishes("push", main)
+    assert publishes("workflow_dispatch", main)
     for event in ("push", "workflow_dispatch", "pull_request", "schedule"):
-        for ref in ("refs/heads/claude/ah-1", "refs/heads/main2", "refs/tags/v1", "refs/pull/5/merge"):
-            assert not runs(event, ref), (event, ref)
-    assert not runs("pull_request", main)
-    assert not runs("schedule", main)
+        for ref in ("refs/heads/claude/ah-1", "refs/heads/main2", "refs/heads/MAIN", "refs/tags/v1", "refs/pull/5/merge"):
+            assert not publishes(event, ref), (event, ref)
+            if ref != "refs/heads/MAIN":  # the if alone holds every other branch out too, the guard is its second lock
+                assert not read(cond, event_name=event, ref=ref), (event, ref)
+    assert not publishes("pull_request", main)
+    assert not publishes("schedule", main)
 
     release = build["jobs"]["release"]
     assert set(release["needs"]) == {"exe", "new-user"}
