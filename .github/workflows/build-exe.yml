@@ -1,7 +1,8 @@
 # Builds the one-file Windows app, dist/Arcas.exe, then tests it on a Windows PC with Python taken away, then
-# (main only, once a fresh PC installed and used it) publishes it as the latest Release: the README's one download
-# link, .../releases/latest/download/Arcas.exe - no GitHub account, no zip, no 90-day expiry. PyInstaller
-# builds for the OS it runs on, so the Windows file is built here, on Windows.
+# (main only, from a push or a dispatch: the merge robot starts it that way, AH-266; once a fresh PC installed and
+# used it) publishes it as the latest Release: the README's one download link, .../releases/latest/download/Arcas.exe
+# - no GitHub account, no zip, no 90-day expiry. PyInstaller builds for the OS it runs on, so the Windows file is
+# built here, on Windows.
 # The app was AnomalyHunter.exe before AH-101: the artifact's name, the install folder, the Run value and the
 # certificate's name stay as they were, so an update installed over an old install finds them (the upgrade check below).
 name: Build Arcas.exe
@@ -12,6 +13,13 @@ on:
 
 permissions:
   contents: read
+
+# AH-266: every merge publishes now, and a main run takes 8 to 14 minutes, so two merges minutes apart could finish
+# out of order and the older build become the public "latest". Main's runs take turns: one runs and the newest waits
+# (GitHub drops an older waiting run for a newer one; a running one is never cancelled). Any other ref has its own.
+concurrency:
+  group: ${{ github.ref == 'refs/heads/main' && 'build-exe-main' || github.run_id }}
+  cancel-in-progress: false
 
 jobs:
   exe:
@@ -285,10 +293,11 @@ jobs:
           name: new-user-proof
           path: ${{ runner.temp }}/proof
 
-  # The download link users get: only a build a fresh PC installed and used, only from main
+  # The download link users get: only a build a fresh PC installed and used, only from main. A merge made by the robot
+  # fires no push, so it starts this workflow by dispatch (agent-automerge.yml): that counts too, on main alone (AH-266)
   release:
     needs: [exe, new-user]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     permissions:
       contents: write   # this job only: create the Release
@@ -304,11 +313,12 @@ jobs:
           SHA: ${{ github.sha }}
           TAG: v0.1.${{ github.run_number }}
         run: |
+          [ "$GITHUB_REF" = refs/heads/main ] || { echo "only main publishes, not $GITHUB_REF"; exit 1; }  # the if above ignores case
           sum=$(sha256sum dist/Arcas.exe | cut -d' ' -f1)
           # the same bytes under the old name too: every link made before the rename (AH-101: old READMEs, bookmarks,
           # shared messages) ends in .../releases/latest/download/AnomalyHunter.exe, and keeps getting the newest app
           cp dist/Arcas.exe dist/AnomalyHunter.exe
           gh release create "$TAG" dist/Arcas.exe dist/AnomalyHunter.exe --repo "$REPO" --target "$SHA" --latest \
             --title "Arcas ${TAG#v}" \
-            --notes "Download Arcas.exe below and double-click it. A blue \"Windows protected your PC\" box appears: click More info, then Run anyway (some PCs ask \"Open File - Security Warning\" instead: click Run). Then click Yes on the certificate question. Tested on a fresh Windows PC before publishing. SHA-256: $sum. Code signing policy: https://ricepillow3000.github.io/Arcas-Excel-Tool/code-signing.html. AnomalyHunter.exe is the same file under the app's old name, for links made before it was renamed Arcas."
+            --notes "Download Arcas.exe below and double-click it. A blue \"Windows protected your PC\" box appears: click More info, then Run anyway (some PCs ask \"Open File - Security Warning\" instead: click Run). Then click Yes on the certificate question. Tested on a fresh Windows PC before publishing. SHA-256: $sum. Code signing policy: https://ricepillow3000.github.io/Arcas/code-signing.html. AnomalyHunter.exe is the same file under the app's old name, for links made before it was renamed Arcas."
           echo "published $TAG: https://github.com/$REPO/releases/latest/download/Arcas.exe ($sum)"

@@ -46,11 +46,11 @@ jobs:
         run: |
           set -euo pipefail
           for url in \
-            https://ricepillow3000.github.io/Arcas-Excel-Tool/ \
-            https://ricepillow3000.github.io/Arcas-Excel-Tool/privacy.html \
-            https://ricepillow3000.github.io/Arcas-Excel-Tool/support.html \
-            https://ricepillow3000.github.io/Arcas-Excel-Tool/terms.html \
-            https://github.com/ricepillow3000/Arcas-Excel-Tool/releases/latest/download/Arcas.exe
+            https://ricepillow3000.github.io/Arcas/ \
+            https://ricepillow3000.github.io/Arcas/privacy.html \
+            https://ricepillow3000.github.io/Arcas/support.html \
+            https://ricepillow3000.github.io/Arcas/terms.html \
+            https://github.com/ricepillow3000/Arcas/releases/latest/download/Arcas.exe
           do
             curl -fsSIL --max-time 20 --retry 1 --retry-delay 5 --retry-all-errors -o /dev/null -w "%{http_code} $url\n" "$url" \
               || { echo "::error::$url did not answer with a 2xx"; exit 1; }

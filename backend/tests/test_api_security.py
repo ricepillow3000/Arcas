@@ -251,6 +251,91 @@ def test_every_workflow_action_is_pinned_to_a_commit():
     assert not loose, loose
 
 
+def test_a_merge_reaches_the_release_job_and_nothing_else_does():
+    # AH-266: since the merge robot (GITHUB_TOKEN merges fire no push workflows) dispatches build-exe.yml itself, the
+    # release job's `github.event_name == 'push'` was false on every merge, and the public download sat at the
+    # 26 Nov build. The chain is checked as behaviour: the robot's event, the event the build accepts, and the
+    # release job's own condition read term by term, so a loosened branch or a wrong event cannot pass.
+    import ast
+    import os
+    import pathlib
+    import re
+    import subprocess
+    import yaml
+    flows = pathlib.Path(__file__).resolve().parents[2] / ".github" / "workflows"
+    robot = (flows / "agent-automerge.yml").read_text(encoding="utf-8")
+    build = yaml.safe_load((flows / "build-exe.yml").read_text(encoding="utf-8"))
+    after = re.search(r'AFTER_MERGE:\s*"([^"]*)"', robot).group(1).split()
+    assert "build-exe.yml" in after
+    assert re.search(r'gh workflow run "\$w" --ref "\$BASE"', robot)  # on the base branch, a workflow_dispatch event
+    assert "workflow_dispatch" in build[True]  # PyYAML reads the key `on` as True
+
+    cond = build["jobs"]["release"]["if"]
+    def read(expr, **names):
+        # GitHub's `==` ignores case, and `&&` / `||` give back a value, not a bool: read them that way
+        py = expr.replace("&&", " and ").replace("||", " or ").replace("github.", "")
+
+        def walk(n):
+            if isinstance(n, ast.BoolOp) and isinstance(n.op, (ast.And, ast.Or)):
+                value = None
+                for v in n.values:
+                    value = walk(v)
+                    if bool(value) != isinstance(n.op, ast.And):
+                        break
+                return value
+            if isinstance(n, ast.Compare) and len(n.ops) == 1 and isinstance(n.ops[0], ast.Eq):
+                return str(walk(n.left)).lower() == str(walk(n.comparators[0])).lower()
+            if isinstance(n, ast.Name) and n.id in names:
+                return names[n.id]
+            if isinstance(n, ast.Constant) and isinstance(n.value, str):
+                return n.value
+            raise AssertionError(f"the rule uses something this test does not read: {ast.dump(n)}")
+        return walk(ast.parse(py.strip(), mode="eval").body)
+
+    # the publish step refuses to run off any ref but main, spelled exactly (the `if` above is case-blind)
+    script = next(st["run"] for st in build["jobs"]["release"]["steps"] if st.get("name", "").startswith("Publish"))
+    lines = script.splitlines()
+    guard = [k for k, line in enumerate(lines) if "GITHUB_REF" in line]
+    assert len(guard) == 1 and guard[0] < next(k for k, line in enumerate(lines) if "gh release create" in line)
+
+    def publishes(event, ref):
+        if not read(cond, event_name=event, ref=ref):
+            return False
+        kept = subprocess.run(["bash", "-c", lines[guard[0]]], env={"GITHUB_REF": ref, "PATH": os.environ["PATH"]},
+                              capture_output=True)
+        return kept.returncode == 0
+    assert re.fullmatch(r"(?:github\.event_name|github\.ref|'[^']*'|==|&&|\|\||\(|\)|\s)+", cond), cond
+    main = "refs/heads/main"
+    assert publishes("push", main)
+    assert publishes("workflow_dispatch", main)
+    for event in ("push", "workflow_dispatch", "pull_request", "schedule"):
+        for ref in ("refs/heads/claude/ah-1", "refs/heads/main2", "refs/heads/MAIN", "refs/tags/v1", "refs/pull/5/merge"):
+            assert not publishes(event, ref), (event, ref)
+            if ref != "refs/heads/MAIN":  # the if alone holds every other branch out too, the guard is its second lock
+                assert not read(cond, event_name=event, ref=ref), (event, ref)
+    assert not publishes("pull_request", main)
+    assert not publishes("schedule", main)
+
+    # AH-266: each merge now publishes, and main's runs take 8 to 14 minutes: two merges minutes apart could finish
+    # out of order and the OLDER build become `--latest`. Main's runs share one group: a running one is never
+    # cancelled, a waiting one gives way to a newer one. Any other ref keeps a group of its own, so pull-request
+    # branches behave as before.
+    lock = build["concurrency"]
+    assert lock["cancel-in-progress"] is False
+    expr = re.fullmatch(r"\$\{\{\s*(.*?)\s*\}\}", lock["group"]).group(1)
+    assert re.fullmatch(r"(?:github\.ref|github\.run_id|'[^']*'|==|&&|\|\||\(|\)|\s)+", expr), expr
+    groups = [read(expr, ref=main, run_id=n) for n in (1, 2)]
+    assert groups[0] == groups[1]
+    others = [read(expr, ref=ref, run_id=n) for ref, n in (("refs/heads/claude/ah-1", 3), ("refs/heads/claude/ah-1", 4),
+                                                           ("refs/heads/main2", 5), ("refs/pull/5/merge", 6))]
+    assert len(set(others)) == 4 and groups[0] not in others
+
+    release = build["jobs"]["release"]
+    assert set(release["needs"]) == {"exe", "new-user"}
+    writers = [name for name, job in build["jobs"].items() if job.get("permissions", {}).get("contents") == "write"]
+    assert writers == ["release"]
+
+
 def test_the_daily_probe_checks_the_public_website_and_the_download_link():
     # AH-124 (John's 20 before going public, "uptime"): the relay was probed every day, the website and Arcas.exe
     # never, so a broken Pages deploy or a release without its exe would have waited for a user to say so. Every
@@ -262,9 +347,9 @@ def test_the_daily_probe_checks_the_public_website_and_the_download_link():
     root = pathlib.Path(__file__).resolve().parents[2]
     flow = yaml.safe_load((root / ".github" / "workflows" / "relay-live.yml").read_text(encoding="utf-8"))
     assert "schedule" in flow[True]  # PyYAML reads the key `on` as True
-    site = "https://ricepillow3000.github.io/Arcas-Excel-Tool/"
+    site = "https://ricepillow3000.github.io/Arcas/"
     urls = [site, site + "privacy.html", site + "support.html", site + "terms.html",
-            "https://github.com/ricepillow3000/Arcas-Excel-Tool/releases/latest/download/Arcas.exe"]
+            "https://github.com/ricepillow3000/Arcas/releases/latest/download/Arcas.exe"]
     runs = [" ".join(str(step.get("run", "")).split()) for job in flow["jobs"].values() for step in job["steps"]]
     for url in urls:
         probe = [r for r in runs if "curl -fsSIL" in r and url in r.split()]

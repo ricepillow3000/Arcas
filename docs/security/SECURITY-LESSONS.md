@@ -66,14 +66,16 @@ caller gets the same routes. The only admin powers sit outside the code, in acco
 
 | Power | Where | Who can use it |
 |---|---|---|
-| Publish the installer every new user downloads | GitHub push to `main` (`build-exe.yml` release job) | Anyone with write access to the repo: keep it to John, with 2FA and branch protection on `main` |
+| Publish the installer every new user downloads | A push to `main`, the merge robot's dispatch of `build-exe.yml` on `main`, or anyone with write access pressing "Run workflow" on `main` (release job; AH-266) | The robot publishes a `claude/` pull request once its checks pass, with no review from John. A dispatch re-publishes main's own code. Keep write access to John, with 2FA |
 | Change the relay, its Gemini key, the invite list, the daily caps | Cloudflare account (`wrangler deploy`, `wrangler secret put GEMINI_KEY / TOKENS`, `[vars]` in `relay/wrangler.toml`) | John's Cloudflare login |
 | Mint or revoke invite codes | `relay/tokens.json` on John's PC, then `wrangler secret put TOKENS` | John's PC |
 | The Google key itself | John's Google Cloud project | John |
 
 So "only my laptop and desktop are admin" is enforced by **account security**, not by the app: GitHub, Cloudflare
 and Google each with 2FA (a passkey or authenticator, not SMS), signed in only on those two devices, and branch
-protection on `main` so nothing reaches the release job without John's review.
+protection on `main`. That protection does not put John's review in front of the download: the merge robot merges a
+`claude/` pull request once its checks pass, and the release job then publishes it to every new user (AH-266). Only
+git history and John's reading afterwards catch a bad one, so write access stays with John alone.
 
 ## Residual risks we accept (and why)
 
