@@ -92,7 +92,8 @@ def test_only_https_on_the_three_hosts_is_fetched(url, tmp_path, monkeypatch):
         web_engine.fetch(url, "0" * 64, tmp_path)
 
 
-def test_a_second_build_needs_no_network_and_the_folder_holds_what_the_lock_names(tmp_path, monkeypatch):
+def tiny(tmp_path):
+    """A lock of one wheel and a made-up runtime, its files already in a cache: (lock, cache, wheel bytes)."""
     sha = lambda b: hashlib.sha256(b).hexdigest()  # noqa: E731
     runtime = {n: n.encode() for n in web_engine.RUNTIME}
     tar = io.BytesIO()
@@ -110,6 +111,12 @@ def test_a_second_build_needs_no_network_and_the_folder_holds_what_the_lock_name
     cache.mkdir()
     (cache / sha(tar.getvalue())).write_bytes(tar.getvalue())
     (cache / sha(wheel)).write_bytes(wheel)
+    return lock, cache, wheel
+
+
+def test_a_second_build_needs_no_network_and_the_folder_holds_what_the_lock_names(tmp_path, monkeypatch):
+    sha = lambda b: hashlib.sha256(b).hexdigest()  # noqa: E731
+    lock, cache, wheel = tiny(tmp_path)
     no_network(monkeypatch)
     out = tmp_path / "out"
     web_engine.build(out, lock, cache)
@@ -190,3 +197,26 @@ def test_a_locked_file_name_must_be_the_last_part_of_its_address(tmp_path):
 def test_every_real_wheel_name_in_the_lock_is_a_plain_file_name():
     names = [p["file"] for p in web_engine.load_lock()["packages"]]
     assert "python_dateutil-2.9.0.post0-py2.py3-none-any.whl" in names  # dots, a plus-free tag, the longest kind
+
+
+def test_the_build_never_removes_a_folder_it_did_not_build(tmp_path, monkeypatch):
+    """AH-267 review: build() removed whatever --out named first, so `--out .` would have deleted the repo."""
+    lock, cache, _ = tiny(tmp_path)
+    no_network(monkeypatch)
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / "keep.txt").write_text("mine")
+    with pytest.raises(web_engine.Bad, match="not a folder this tool built"):
+        web_engine.build(out, lock, cache)
+    assert (out / "keep.txt").read_text() == "mine"
+
+
+def test_the_build_makes_an_empty_folder_and_rebuilds_its_own(tmp_path, monkeypatch):
+    lock, cache, wheel = tiny(tmp_path)
+    no_network(monkeypatch)
+    out = tmp_path / "out"
+    out.mkdir()
+    web_engine.build(out, lock, cache)
+    (out / "stale.whl").write_bytes(b"old")
+    web_engine.build(out, lock, cache)
+    assert (out / "w-1.whl").read_bytes() == wheel and not (out / "stale.whl").exists()
