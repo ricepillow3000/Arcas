@@ -141,7 +141,8 @@ await page.click("#fix-undo"); await waitFix("fix-apply");
 ok((await cell("Sales", "C11")).v === -5, "AH-268: Undo puts the old value back");
 await back();
 await openRow(81);
-await page.click("#fix-dismiss"); await page.waitForSelector("#results", { state: "visible" }); await idle();
+await page.click("#fix-dismiss"); await idle();
+if (await page.isVisible("#fix-view")) await back(); // Dismiss moves on to the next row's card
 await page.evaluate(() => __edit("Sales", "C30", 77777));
 await page.waitForFunction(() => document.getElementById("live-note").checkVisibility() && document.getElementById("live-note").textContent.includes("You changed C30 on Sales."), null, LONG);
 ok(true, "AH-268: Check as you work answers a wild value typed in the sheet");

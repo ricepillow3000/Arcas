@@ -168,7 +168,7 @@ def plain(lock):
     """The lock, or Bad when a file name could reach outside the folder or is not the file its address names: build()
     writes each one to out/<name>, and "../escaped.txt" with a right hash once wrote outside it (AH-267 review)."""
     for p in lock["packages"]:
-        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._+-]*", p["file"]) or ".." in p["file"]:
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._+-]*\.whl", p["file"]) or ".." in p["file"]:
             raise Bad(f"{p['name']}: {p['file']!r} is not a plain file name")
         if p["file"] != urllib.parse.urlsplit(p["url"]).path.rsplit("/", 1)[-1]:
             raise Bad(f"{p['name']}: {p['file']!r} is not the file its address names")
@@ -194,9 +194,9 @@ def zip_engine(src=ROOT / "backend" / "anomaly_hunter"):
 
 
 def build(out, lock=None, cache=None):
-    if out.exists() and any(out.iterdir()) and not (out / MARKER).is_file():
+    if out.exists() and (not out.is_dir() or any(out.iterdir())) and not (out / MARKER).is_file():
         raise Bad(f"{out} is not a folder this tool built (no {MARKER} in it): choose another --out, or empty it yourself")
-    lock = lock or load_lock()
+    lock = plain(lock or load_lock())
     py = lock["pyodide"]
     tar = fetch(py["tarball"]["url"], py["tarball"]["sha256"], cache)
     with tarfile.open(fileobj=io.BytesIO(tar)) as t:

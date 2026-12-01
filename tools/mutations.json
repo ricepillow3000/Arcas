@@ -8558,7 +8558,7 @@
   "id": "web-name-loosen",
   "guard": "A locked file name stays inside the folder and is the file its address names",
   "file": "tools/web_engine.py",
-  "old": "        if not re.fullmatch(r\"[A-Za-z0-9][A-Za-z0-9._+-]*\", p[\"file\"]) or \"..\" in p[\"file\"]:",
+  "old": "        if not re.fullmatch(r\"[A-Za-z0-9][A-Za-z0-9._+-]*\\.whl\", p[\"file\"]) or \"..\" in p[\"file\"]:",
   "new": "        if False:",
   "kind": "loosen",
   "tests": [
@@ -8569,8 +8569,8 @@
   "id": "web-name-dots-loosen",
   "guard": "A locked file name stays inside the folder and is the file its address names",
   "file": "tools/web_engine.py",
-  "old": "        if not re.fullmatch(r\"[A-Za-z0-9][A-Za-z0-9._+-]*\", p[\"file\"]) or \"..\" in p[\"file\"]:",
-  "new": "        if not re.fullmatch(r\"[A-Za-z0-9][A-Za-z0-9._+-]*\", p[\"file\"]):",
+  "old": "        if not re.fullmatch(r\"[A-Za-z0-9][A-Za-z0-9._+-]*\\.whl\", p[\"file\"]) or \"..\" in p[\"file\"]:",
+  "new": "        if not re.fullmatch(r\"[A-Za-z0-9][A-Za-z0-9._+-]*\\.whl\", p[\"file\"]):",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_web_engine.py::test_a_locked_file_name_that_could_leave_the_folder_is_refused"
@@ -8580,8 +8580,8 @@
   "id": "web-name-tighten",
   "guard": "A locked file name stays inside the folder and is the file its address names",
   "file": "tools/web_engine.py",
-  "old": "        if not re.fullmatch(r\"[A-Za-z0-9][A-Za-z0-9._+-]*\", p[\"file\"]) or \"..\" in p[\"file\"]:",
-  "new": "        if not re.fullmatch(r\"[A-Za-z0-9][A-Za-z0-9_+-]*\", p[\"file\"]) or \"..\" in p[\"file\"]:",
+  "old": "        if not re.fullmatch(r\"[A-Za-z0-9][A-Za-z0-9._+-]*\\.whl\", p[\"file\"]) or \"..\" in p[\"file\"]:",
+  "new": "        if not re.fullmatch(r\"[A-Za-z0-9][A-Za-z0-9_+-]*\\.whl\", p[\"file\"]) or \"..\" in p[\"file\"]:",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_web_engine.py::test_every_real_wheel_name_in_the_lock_is_a_plain_file_name"
@@ -8613,7 +8613,7 @@
   "id": "web-out-loosen",
   "guard": "The build empties only a folder it built itself",
   "file": "tools/web_engine.py",
-  "old": "    if out.exists() and any(out.iterdir()) and not (out / MARKER).is_file():",
+  "old": "    if out.exists() and (not out.is_dir() or any(out.iterdir())) and not (out / MARKER).is_file():",
   "new": "    if False:",
   "kind": "loosen",
   "tests": [
@@ -8624,8 +8624,8 @@
   "id": "web-out-tighten",
   "guard": "The build empties only a folder it built itself",
   "file": "tools/web_engine.py",
-  "old": "    if out.exists() and any(out.iterdir()) and not (out / MARKER).is_file():",
-  "new": "    if out.exists() and any(out.iterdir()):",
+  "old": "    if out.exists() and (not out.is_dir() or any(out.iterdir())) and not (out / MARKER).is_file():",
+  "new": "    if out.exists() and (not out.is_dir() or any(out.iterdir())):",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_web_engine.py::test_the_build_makes_an_empty_folder_and_rebuilds_its_own"
@@ -8772,6 +8772,74 @@
   "kind": "tighten",
   "tests": [
    "node tools/web_parity.mjs --self-test"
+  ]
+ },
+ {
+  "id": "web-worker-routes-loosen",
+  "guard": "The page answers only the routes the pane's checker calls; the rest get the engine's 404",
+  "file": "frontend/engine/worker.js",
+  "old": "    if path not in ROUTES:",
+  "new": "    if False:",
+  "kind": "loosen",
+  "tests": [
+   "node tools/web_parity.mjs",
+   "e2e"
+  ]
+ },
+ {
+  "id": "web-worker-routes-tighten",
+  "guard": "The page answers only the routes the pane's checker calls; the rest get the engine's 404",
+  "file": "frontend/engine/worker.js",
+  "old": "ROUTES = {\"/health\", \"/scan\", \"/profile\", \"/check\"}",
+  "new": "ROUTES = {\"/health\", \"/profile\", \"/check\"}",
+  "kind": "tighten",
+  "tests": [
+   "node tools/web_parity.mjs",
+   "e2e"
+  ]
+ },
+ {
+  "id": "web-build-plain-loosen",
+  "guard": "build() checks the file names of any lock it is given",
+  "file": "tools/web_engine.py",
+  "old": "    lock = plain(lock or load_lock())",
+  "new": "    lock = lock or load_lock()",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_a_lock_handed_to_build_is_checked_too_and_nothing_lands_outside"
+  ]
+ },
+ {
+  "id": "web-wheel-loosen",
+  "guard": "Every locked file is a wheel, never a runtime file's name",
+  "file": "tools/web_engine.py",
+  "old": "        if not re.fullmatch(r\"[A-Za-z0-9][A-Za-z0-9._+-]*\\.whl\", p[\"file\"]) or \"..\" in p[\"file\"]:",
+  "new": "        if not re.fullmatch(r\"[A-Za-z0-9][A-Za-z0-9._+-]*\", p[\"file\"]) or \"..\" in p[\"file\"]:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_a_locked_file_that_is_not_a_wheel_is_refused"
+  ]
+ },
+ {
+  "id": "web-wheel-tighten",
+  "guard": "Every locked file is a wheel, never a runtime file's name",
+  "file": "tools/web_engine.py",
+  "old": "        if not re.fullmatch(r\"[A-Za-z0-9][A-Za-z0-9._+-]*\\.whl\", p[\"file\"]) or \"..\" in p[\"file\"]:",
+  "new": "        if not re.fullmatch(r\"[A-Za-z0-9][A-Za-z0-9._+-]*\\.whl\\.whl\", p[\"file\"]) or \"..\" in p[\"file\"]:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_a_wheel_name_at_its_shortest_is_allowed"
+  ]
+ },
+ {
+  "id": "web-out-file-loosen",
+  "guard": "The build empties only a folder it built itself",
+  "file": "tools/web_engine.py",
+  "old": "    if out.exists() and (not out.is_dir() or any(out.iterdir())) and not (out / MARKER).is_file():",
+  "new": "    if out.exists() and any(out.iterdir()) and not (out / MARKER).is_file():",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_an_out_that_is_a_file_gets_the_same_plain_refusal"
   ]
  },
  {

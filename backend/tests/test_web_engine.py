@@ -106,7 +106,7 @@ def tiny(tmp_path):
     wheel = b"a wheel"
     lock = {"pyodide": {"version": "1", "tarball": {"url": "https://registry.npmjs.org/p.tgz", "sha256": sha(tar.getvalue())},
                         "files": {n: sha(b) for n, b in runtime.items()}},
-            "packages": [{"name": "w", "version": "1", "file": "w-1.whl", "url": "https://cdn.jsdelivr.net/w", "sha256": sha(wheel),
+            "packages": [{"name": "w", "version": "1", "file": "w-1.whl", "url": "https://cdn.jsdelivr.net/w-1.whl", "sha256": sha(wheel),
                           "source": "pyodide", "pin": None}]}
     cache = tmp_path / "cache"
     cache.mkdir()
@@ -277,3 +277,49 @@ def test_relock_check_fails_when_the_lock_differs_and_never_writes_it(made, code
     monkeypatch.setattr(web_engine, "relock", lambda version=None: made)
     assert web_engine.main(["--relock", "--check"]) == code
     assert lock.read_text(encoding="utf-8") == "the lock\n"
+
+
+def test_the_map_lists_the_engine_in_the_page_right_after_the_pane():
+    rows = [line.split("|")[1].strip() for line in (ROOT / "docs" / "MAP.md").read_text(encoding="utf-8").splitlines()
+            if re.match(r"\| \d+b? \|", line)]
+    assert rows[rows.index("11") + 1] == "11b" and rows[rows.index("11b") + 1] == "12", rows
+
+
+def test_the_parity_checks_header_says_only_what_check_py_does():
+    """AH-267 review: its header said check.py ran it under flock; check.py takes no lock."""
+    header = (ROOT / "tools" / "web_parity.mjs").read_text(encoding="utf-8").split("import ", 1)[0]
+    assert "web_parity.mjs" in (ROOT / "tools" / "check.py").read_text(encoding="utf-8")
+    if "flock" in header:
+        assert "flock" in (ROOT / "tools" / "check.py").read_text(encoding="utf-8"), "the header says check.py takes a lock it does not"
+
+
+def test_a_lock_handed_to_build_is_checked_too_and_nothing_lands_outside(tmp_path, monkeypatch):
+    """AH-267 review 2: build() skipped plain() on a lock passed in, so "../escaped.txt" still wrote outside out/."""
+    lock, cache, _ = tiny(tmp_path)
+    lock["packages"][0].update(file="../escaped.txt", url="https://cdn.jsdelivr.net/escaped.txt")
+    no_network(monkeypatch)
+    with pytest.raises(web_engine.Bad, match="not a plain file name"):
+        web_engine.build(tmp_path / "out", lock, cache)
+    assert not (tmp_path / "escaped.txt").exists() and not (tmp_path / "out").exists()
+
+
+@pytest.mark.parametrize("name", ["pyodide.mjs", "engine.zip", "foo.", "ENGINE.JSON", "w-1.whl.txt"])
+def test_a_locked_file_that_is_not_a_wheel_is_refused(name, tmp_path):
+    """AH-267 review 2: a "wheel" named pyodide.mjs or engine.json would have written over a runtime file."""
+    with pytest.raises(web_engine.Bad, match="not a plain file name"):
+        web_engine.load_lock(lock_with(tmp_path, file=name, url=f"https://cdn.jsdelivr.net/x/{name}"))
+
+
+def test_a_wheel_name_at_its_shortest_is_allowed(tmp_path):
+    assert web_engine.load_lock(lock_with(tmp_path, file="a.whl", url="https://cdn.jsdelivr.net/x/a.whl"))
+
+
+def test_an_out_that_is_a_file_gets_the_same_plain_refusal(tmp_path, monkeypatch):
+    """AH-267 review 2: --out naming a file crashed with NotADirectoryError instead of saying so."""
+    lock, cache, _ = tiny(tmp_path)
+    no_network(monkeypatch)
+    out = tmp_path / "notes.txt"
+    out.write_text("mine")
+    with pytest.raises(web_engine.Bad, match="not a folder this tool built"):
+        web_engine.build(out, lock, cache)
+    assert out.read_text() == "mine"
