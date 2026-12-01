@@ -4,7 +4,7 @@
 import { state } from "./hooks/use-state.js";
 import { $, show, only } from "./utils/dom.js";
 import { act, oneClickEach } from "./hooks/use-action.js";
-import { getHealth } from "./services/api.js";
+import { getHealth, inPage, restartEngine } from "./services/api.js";
 import { activeSheet, saveLimits } from "./services/excel.js";
 import { otherTabSaid, powerBiOn, runScan, sayLastScan, setPowerBi, stopScan } from "./features/scan.js";
 import { toggleHighlights } from "./features/highlight.js";
@@ -46,11 +46,12 @@ else {
     if (info.host !== Office.HostType.Excel) return away();
     initMotion();
     oneClickEach();
+    if (inPage) webPane();
     // held: the skeleton stays long enough to be seen. AH-228 P-06: the button was turned off while it ran, and focus fell to
     // the page: it lands on the list's title, or back on Find problems when nothing is listed
     $("scan").onclick = thenFocus(act(() => runScan(true, true)), () => (document.activeElement === document.body || !document.activeElement)
       && ($("list-title").checkVisibility() ? $("list-title") : $("scan")));
-    $("retry-health").onclick = () => checkHealth();
+    $("retry-health").onclick = () => { if (inPage) restartEngine(); checkHealth(); };
     $("clear-highlights").onclick = act(toggleHighlights); // AH-228 P-38: Remove highlights, then Show highlights again
     $("stop-scan").onclick = stopScan; // AH-228 P-28
     $("edit-limits").onclick = act(openLimitsEditor); // AH-170: like every action, it clears the last one's notice
@@ -126,9 +127,16 @@ async function checkHealth(auto = false) {
     show("server-down", false);
   }
   try {
+    // AH-268: in a page the engine takes seconds to load (M12: the pane is ready in under 2 s), so the main view is up
+    // first, what the sheet looks like asked at once, and the engine's answer only fills in the version
+    if (inPage) {
+      show("main-ui");
+      show("server-down", false);
+      if (state.view === "empty-state" && !state.lastScan) sayProfile();
+    }
     const h = await getHealth();
     if (me !== asked) return;
-    setAi(h.ai_available, h.ai_provider);
+    if (!inPage) setAi(h.ai_available, h.ai_provider);
     // which engine answers: an old one gave 2 of 279 on a credit sheet and looked just like a new one (2026-10-15)
     $("engine-version").textContent = versionSaid(h.version); // AH-228 P-31: in plain words
     // AH-169: what a scan will check, before it. The main view waits for its lines, a second at most, the start-up
@@ -144,10 +152,20 @@ async function checkHealth(auto = false) {
     if (me !== asked) return;
     show("main-ui", false);
     show("server-down");
-    show("retrying", Date.now() < until); // only while it does (AH-228 P-24)
+    show("retrying", !inPage && Date.now() < until); // only while it does (AH-228 P-24)
     moveTo("retry-health");
-    if (Date.now() < until) again = setTimeout(() => checkHealth(true), AGAIN);
+    if (!inPage && Date.now() < until) again = setTimeout(() => checkHealth(true), AGAIN);
   }
+}
+
+// AH-268: the pane opened from a web host has no PC beside it: no AI help, no Power BI, no exe to point at
+function webPane() {
+  setAi(false);
+  $("ai-off").textContent = "AI help is not in this version of Arcas.";
+  for (const id of ["settings", "power-bi-box"]) show(id, false);
+  show("web-note");
+  $("down-title").textContent = "Arcas could not start.";
+  $("down-help").textContent = "Arcas could not load its checker in this browser. Check that you are online, then press Try again.";
 }
 
 // AH-228 P-24: a call that found Arcas stopped asks /health at once. Still down, the pane says so the one way, #server-down,

@@ -3,7 +3,7 @@ import { state } from "../hooks/use-state.js";
 import { $, only, show } from "../utils/dom.js";
 import { n } from "../utils/text.js";
 import { busy, counting, notice } from "../components/progress.js";
-import { post, stopped } from "../services/api.js";
+import { engineReady, engineUp, inPage, post, stopped } from "../services/api.js";
 import { getLimits, readSheet, watchSelection } from "../services/excel.js";
 import { shownAs } from "../utils/sheet.js";
 import { invalidIn, local, sentOf } from "../utils/layout.js";
@@ -21,7 +21,7 @@ import { hideProfile } from "./profile.js";
 import { bookNotes } from "./tabs.js";
 
 // Keep each scan for Power BI (a plain-text copy of the sheet on this PC): off unless turned on, like auto-fix
-export const powerBiOn = () => { try { return localStorage.getItem(POWER_BI_KEY) === "1"; } catch { return false; } };
+export const powerBiOn = () => { try { return !inPage && localStorage.getItem(POWER_BI_KEY) === "1"; } catch { return false; } };
 export const setPowerBi = (on) => { try { localStorage.setItem(POWER_BI_KEY, on ? "1" : "0"); } catch { /* private mode: stays off */ } };
 
 // Agent 2 in the workflow: read the sheet, have the engine check it, deliver the results to the pane.
@@ -68,6 +68,11 @@ async function scan(auto, held, t0, stop) {
   if (!s) {
     only("empty-state");
     return notice("Not enough data here. Put a row of column names on top, with at least one row of data below it.");
+  }
+  if (!engineUp()) { // AH-268: in a page the engine may still be loading; the seconds are counted, never promised
+    busy("Getting Arcas ready in this browser…");
+    counting();
+    await engineReady(stop);
   }
   busy(`Step 2 of 3: checking ${n(s.rows.length)} rows…`);
   counting(); // the seconds it has taken: the only true measure while the engine checks (AH-149)

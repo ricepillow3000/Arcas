@@ -11,7 +11,11 @@ import { biggest } from "../utils/layout.js";
 const ROWS = 500, TOP = 10; // tableFromGrid looks for the header in the first 10 rows
 let asked = 0; // only the newest ask lands; a scan begun since wins over it
 
-export async function sayProfile() {
+// AH-268: in a page it is asked for at once, while the engine loads, and again when the engine answers: one ask at a time
+let reading = null;
+export const sayProfile = () => (reading ??= read().finally(() => { reading = null; }));
+
+async function read() {
   const me = ++asked, box = $("before-scan"), lines = $("before-scan-lines");
   box.toggleAttribute("data-reading", true);
   lines.textContent = "Reading your sheet…"; // nothing waits in silence (AH-157)
