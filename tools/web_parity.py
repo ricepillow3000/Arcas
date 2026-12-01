@@ -71,13 +71,13 @@ def main(out):
     ask("bad: not even text of a body", "/scan", "")
     ask("bad: too many cells", "/scan", scan_body({**t0, "columns": ["A"], "rows": [[0]] * 2_000_001, "calc": None}))
     ask("bad: wrong field types", "/scan", {"columns": "abc", "rows": 5, "strength": "high"})
-    ask("bad: unknown route", "/nope", scan_body(t0))
     ask("bad: Origin evil", "/scan", scan_body(t0), {"Origin": "https://evil.example"})
     ask("bad: Origin evil on /check", "/check", {"columns": t0["columns"], "rows": t0["rows"]}, {"Origin": "https://evil.example"})
     big = scan_body(t0)  # the page-freeze check: the biggest sheet the pane sends is 50,000 rows here
     big["rows"] = [t0["rows"][k % len(t0["rows"])] for k in range(50_000)]
     big["formulas"] = None
-    Path(out).write_text(json.dumps({"requests": requests, "answers": answers, "big": json.dumps(big), "sheets": len(tables)}), encoding="utf-8")
+    Path(out).write_text(json.dumps({"requests": requests, "answers": answers, "big": json.dumps(big), "sheets": len(tables),
+                                    "not_found": client.get("/no-such-route").get_data(as_text=True)}), encoding="utf-8")
     print(f"{len(answers)} answers from CPython ({len(tables)} sheets)")
 
 

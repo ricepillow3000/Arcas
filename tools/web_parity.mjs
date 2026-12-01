@@ -19,7 +19,10 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const WORKER = path.join(ROOT, "frontend", "engine", "worker.js");
 const SECONDS = 300; // the pane gives /scan this long (frontend/features/scan.js), so a request here may take as long
 const STALL_MS = 1000;
-const SHEETS = 69, ANSWERS = 283; // the 27 + 42 bench sheets, 4 requests each, plus the bad bodies
+// AH-267 review: the page's engine answers only what the pane's checker asks (/health, /scan, /profile, /check). AI, the
+// key, saved rules and files are the PC's alone, so each of these gets the engine's own 404, and so does a near miss
+const REFUSED = ["/key", "/fix", "/odd-text", "/rules", "/nope", "/taskpane.html", "/scan/", "/SCAN"];
+const SHEETS = 69, ANSWERS = 282; // the 27 + 42 bench sheets, 4 requests each, plus the bad bodies
 
 // the first place two answers differ, in words: status first, then the body at the character where it parts
 export function firstDifference(want, got) {
@@ -75,9 +78,9 @@ function selfTest() {
   assert.equal(longestWait([100], 0, 100), 100, "a frame at the very end leaves only the wait before it");
   assert.ok(!stalled(1000) && stalled(1001), "a wait of 1000 ms is fine, one ms more is a freeze");
   // AH-267 review: a check that compared fewer sheets or answers than the benches hold would pass on less proof
-  assert.ok(enough(69, 283), "all 69 bench sheets and 283 answers are enough");
-  assert.ok(!enough(68, 283), "one sheet fewer is not");
-  assert.ok(!enough(69, 282), "one answer fewer is not");
+  assert.ok(enough(69, 282), "all 69 bench sheets and 282 answers are enough");
+  assert.ok(!enough(68, 282), "one sheet fewer is not");
+  assert.ok(!enough(69, 281), "one answer fewer is not");
   console.log("web parity self-test: ok");
 }
 
@@ -116,8 +119,9 @@ const t0 = performance.now(); window.ready = new Promise((ok) => { window.readyM
 worker.onmessage = ({ data }) => { if ("ready" in data) return window.readyMessage({ ready: data.ready, ms: performance.now() - t0 }); const w = wait.get(data.id); wait.delete(data.id); w && w(data); };
 worker.onerror = (e) => { for (const w of wait.values()) w({ status: 0, body: "worker error: " + e.message }); wait.clear(); };
 const ask = (r, seconds) => new Promise((ok) => { const id = ++n; const timer = setTimeout(() => { wait.delete(id); ok({ status: 0, body: "no answer in " + seconds + " s" }); }, seconds * 1000);
-  wait.set(id, (a) => { clearTimeout(timer); ok(a); }); worker.postMessage({ id, method: "POST", path: r.path, body: r.body, headers: r.headers }); });
+  wait.set(id, (a) => { clearTimeout(timer); ok(a); }); worker.postMessage({ id, method: r.method || "POST", path: r.path, body: r.body, headers: r.headers }); });
 window.answers = async (reqs, seconds) => { const out = []; for (const r of reqs) { const a = await ask(r, seconds); out.push([r.label, a.status, a.body]); } return out; };
+window.one = async (r) => { const a = await ask(r, 60); return [a.status, a.body]; };
 window.odd = async () => { const a = await ask({ path: 5, body: 5, headers: {} }, 60); return [a.status, a.body]; };
 window.watched = async (r, seconds) => { const start = performance.now(); const a = await ask(r, seconds); return { status: a.status, start, end: performance.now(), frames: frames.slice() }; };
 // the control: the same counter beside work that does hold the page's thread, which it must see as a freeze
@@ -153,7 +157,7 @@ async function main() {
   const ref = path.join(tmp, "ref.json");
   const pc = spawnSync(py, ["tools/web_parity.py", ref], { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 28 });
   if (pc.status !== 0) fail(`the PC's engine could not answer: ${pc.stderr.trim().split("\n").slice(-3).join(" | ")}`);
-  const { requests, answers: want, big, sheets } = JSON.parse(fs.readFileSync(ref, "utf8"));
+  const { requests, answers: want, big, sheets, not_found: notFound } = JSON.parse(fs.readFileSync(ref, "utf8"));
   if (!enough(sheets, want.length)) fail(`the PC's half made ${sheets} sheets and ${want.length} answers, under ${SHEETS} and ${ANSWERS}`);
   const server = await serve(dist, ref);
   const req = createRequire(import.meta.url);
@@ -173,6 +177,12 @@ async function main() {
     problems = compare(want, got);
     const [oddStatus, oddBody] = await page.evaluate(() => window.odd()); // a message that is no request: an answer, not a hang
     if (oddStatus !== 500 || !JSON.parse(oddBody).error) problems.push(`a message with no path and body answered ${oddStatus}: ${oddBody.slice(0, 80)}`);
+    for (const p of REFUSED) {
+      const [s, b] = await page.evaluate((r) => window.one(r), { path: p, body: "{}", headers: {} });
+      if (s !== 404 || b !== notFound) problems.push(`${p} answered ${s} in the page, not the engine's 404: ${b.slice(0, 80)}`);
+    }
+    const [health] = await page.evaluate(() => window.one({ method: "GET", path: "/health", body: "", headers: {} }));
+    if (health !== 200) problems.push(`/health answered ${health} in the page`);
     const frozen = await page.evaluate(() => window.frozen());
     if (!stalled(longestWait(frozen.frames, frozen.start, frozen.end))) problems.push("the frame counter did not see a page held for 2 s: it can't see a freeze");
     const scan = await page.evaluate(([r, s]) => window.watched(r, s), [{ path: "/scan", body: big, headers: {} }, SECONDS]);
