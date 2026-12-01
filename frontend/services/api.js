@@ -45,8 +45,9 @@ export const stopped = () => Object.assign(ours("Stopped. Nothing was changed.")
 // resolves when the engine in the page is up; a scan waits here and says so (features/scan.js). A load that failed tells the
 // pane (arcas-stopped), except for the health ask the pane makes in answer to that very event: it would tell itself, for ever
 export async function engineReady(stop = null, tell = true) {
-  if (!inPage || up) return;
-  if (stop?.aborted) throw stopped();
+  if (!inPage) return;
+  if (stop?.aborted) throw stopped(); // before the engine-is-up exit: an aborted signal fires no event, so a call let through here would run to its end
+  if (up) return;
   if (!worker) start();
   const gone = stop && new Promise((_, no) => stop.addEventListener("abort", () => no(stopped()), { once: true }));
   const ok = await (gone ? Promise.race([loading, gone]) : loading);

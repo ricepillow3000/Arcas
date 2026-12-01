@@ -715,8 +715,8 @@ def test_a_mutant_that_plants_nothing_is_an_error_never_a_survivor():
 
 def test_the_pane_page_under_the_pcs_header_is_never_looser_than_the_header():
     """AH-268: taskpane.html carries its own policy for a static host that sends none. The PC's engine still sends its
-    header, and a page under two policies obeys both: so the meta may add a wasm keyword (which the header still lacks, so
-    the PC pane still cannot run wasm) but must not name a place, scheme or keyword the header does not allow."""
+    header, and a page under two policies obeys both: so the meta must not name a place, scheme or keyword the header does
+    not allow (a wasm keyword in it once did nothing but loosen the page: a worker takes its policy from its own response)."""
     import re
     from pathlib import Path
     meta = re.search(r'<meta http-equiv="Content-Security-Policy" content="([^"]*)">',
@@ -726,9 +726,9 @@ def test_the_pane_page_under_the_pcs_header_is_never_looser_than_the_header():
     def parts(policy):
         return {d.split()[0]: set(d.split()[1:]) for d in policy.split("; ")}
     h, m = parts(header), parts(meta)
-    assert "'wasm-unsafe-eval'" not in header, "the PC's header must keep forbidding wasm in its own pane"
+    assert "unsafe" not in header and "unsafe" not in meta, "neither policy lets in inline script, eval or wasm"
     for name, sources in m.items():
         allowed = h.get(name) or h.get("default-src", set())
-        assert sources - {"'wasm-unsafe-eval'"} <= allowed or name in ("worker-src", "connect-src"), (name, sources, allowed)
+        assert sources <= allowed or name in ("worker-src", "connect-src"), (name, sources, allowed)
     assert m["worker-src"] == m["connect-src"] == {"'self'"} == h["default-src"]
     assert not any(w in meta for w in ("'unsafe-inline'", "'unsafe-eval'", "*", "data:", "blob:", "http:"))

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Arcas</title>
   <!-- the PC's engine sends its own, stricter header and both apply; a static web host sends none, so this is its whole policy -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://appsforoffice.microsoft.com 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://appsforoffice.microsoft.com; worker-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <!-- nosemgrep: missing-integrity - Microsoft updates office.js in place, a hash would break the pane -->
   <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
   <link href="assets/crest4-16.png" rel="icon" sizes="16x16" />

@@ -886,13 +886,13 @@ assert.ok(/<section id="empty-state"[^>]*>\s*<p>Arcas looks for mistakes in the 
 assert.ok(/toggleAttribute\("data-opening"/.test(file("pages/fix.js")), "a row's card shows its skeleton by data-opening while it opens");
 assert.ok(!/\bstyle=|<style/.test(html), "the pane CSP refuses inline styles");
 // AH-268: a static host sends no headers of ours, so the page carries its own policy: nothing but its own files, office.js
-// and the engine's wasm, and a worker of its own. No 'unsafe-inline', no 'unsafe-eval', no wildcard. A meta cannot say
+// and a worker of its own (the worker takes its own policy from its own response, so the page asks for no wasm). No 'unsafe-inline', no 'unsafe-eval', no wildcard. A meta cannot say
 // frame-ancestors (docs/security/SECURITY-LESSONS.md). The PC's engine still sends its stricter header: both apply
 {
   const meta = /<meta http-equiv="Content-Security-Policy" content="([^"]*)">/.exec(html)?.[1];
-  assert.equal(meta, "default-src 'self'; script-src 'self' https://appsforoffice.microsoft.com 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'",
+  assert.equal(meta, "default-src 'self'; script-src 'self' https://appsforoffice.microsoft.com; worker-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'",
     "the pane's own Content-Security-Policy, as a meta in the head");
-  assert.ok(!/'unsafe-inline'|'unsafe-eval'|\*|data:|blob:|frame-ancestors/.test(meta), "the pane's policy has no unsafe keyword, wildcard, data, blob or frame-ancestors");
+  assert.ok(!/unsafe|\*|data:|blob:|frame-ancestors/.test(meta), "the pane's policy has no unsafe keyword, wildcard, data, blob or frame-ancestors");
   assert.ok(html.indexOf("Content-Security-Policy") < html.indexOf("<script"), "the policy comes before any script");
 }
 // AH-268: the engine in the page is a dedicated worker of the pane's own file, asked by message and nothing else

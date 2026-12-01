@@ -132,7 +132,7 @@ ok([11, 22, 51, 81, 121].every((r) => want.has(r)) && first.length === want.size
 
 // ---- E: AI help and Power BI are not offered here, said in plain words, nothing dead to click ----
 const gone = (ids) => page.evaluate((ids) => ids.filter((id) => document.getElementById(id).checkVisibility()), ids);
-const offered = await gone(["ai-checks", "odd-box", "odd-check", "rules-box", "rules-check", "settings", "ai-key", "save-key", "remove-key", "power-bi-box", "power-bi", "ai-fold", "fix-ask"]);
+const offered = await gone(["ai-checks", "odd-box", "odd-check", "rules-box", "rules-check", "own-key", "ai-state", "ai-key", "save-key", "remove-key", "power-bi-box", "power-bi", "ai-fold", "fix-ask"]);
 ok(offered.length === 0 && (await text("#web-note")) === "AI help and Power BI are only in the Windows app.", "AH-268: no AI or Power BI control is on offer, and the options say so - " + JSON.stringify(offered));
 // ---- F2: the page's own policy is there and holds: an inline script is refused and told ----
 await page.evaluate(() => { const s = document.createElement("script"); s.textContent = "window.__inline = 1"; document.head.append(s); });
@@ -159,14 +159,41 @@ await page.evaluate(() => __edit("Sales", "C30", 40));
 const sent = await page.evaluate(() => __w.log.length);
 await page.click("#scan");
 await page.waitForFunction((n) => __w.log.length > n && __w.log.at(-1).path === "/scan" && __w.log.at(-1).status === undefined, sent, LONG);
+// a second ask waits behind the scan in the same engine; when the scan is stopped it is asked again on the new one
+await page.evaluate(async () => {
+  const { post } = await import("./services/api.js");
+  window.__later = post("/profile", { columns: ["A", "B"], rows: [[1, 2], [3, 4]] }, 100).then((r) => (Array.isArray(r.lines) ? "answered" : "no lines"), (e) => e.message);
+});
 await page.click("#stop-scan");
 await page.waitForFunction(() => document.getElementById("notice").textContent === "Stopped. Nothing was changed.", null, LONG);
 await idle();
+const later = await page.evaluate(() => Promise.race([window.__later, new Promise((go) => setTimeout(() => go("no answer in 100 s"), 100000))]));
+const profiles = await page.evaluate(() => __w.log.filter((e) => e.path === "/profile" && e.status === 200).at(-1)?.gen);
+ok(later === "answered" && profiles === 2, "AH-268: a request waiting behind the stopped scan is asked again on the new engine and answered - " + JSON.stringify([later, profiles]));
 const stopped = await page.evaluate(() => ({ made: __w.made, left: __w.log.filter((e) => e.path === "/scan" && e.status === undefined).length }));
 ok(stopped.made === 2 && stopped.left === 1, "AH-268: Stop gives the engine up (a scan inside it cannot be interrupted), so nothing queues behind it - " + JSON.stringify(stopped));
 await find();
 const after = await page.evaluate(() => __w.log.filter((e) => e.path === "/scan" && e.status === 200).at(-1).gen);
 ok(after === 2, "AH-268: the next scan is answered by the new engine - gen " + after);
+// a Stop that landed before the call is made never reaches the engine, even with the engine up
+const never = await page.evaluate(async () => {
+  const { post } = await import("./services/api.js");
+  const ctl = new AbortController(), before = __w.log.length, made = __w.made;
+  ctl.abort();
+  const e = await post("/scan", { columns: ["A"], rows: [[1]] }, 30, ctl.signal).then(() => null, (err) => err);
+  return { stopped: e?.stopped === true, sent: __w.log.length - before, restarted: __w.made - made };
+});
+ok(never.stopped && never.sent === 0 && never.restarted === 0, "AH-268: a call made after Stop was pressed is never sent to the engine, and the engine it never used is kept - " + JSON.stringify(never));
+// a call that was answered leaves nothing behind that a later Stop could act on
+const spare = await page.evaluate(async () => {
+  const { post } = await import("./services/api.js");
+  const ctl = new AbortController();
+  await post("/profile", { columns: ["A", "B"], rows: [[1, 2], [3, 4]] }, 30, ctl.signal);
+  const made = __w.made;
+  ctl.abort();
+  return { restarted: __w.made - made };
+});
+ok(spare.restarted === 0, "AH-268: Stop pressed after a call was answered gives nothing up - " + JSON.stringify(spare));
 
 // ---- F3: the engine's own refusals, word for word, through the pane's seam and straight to the worker ----
 const refused = await page.evaluate(async () => {
@@ -212,7 +239,17 @@ if (mode === "web2") {
 // ---- the pane opens, scans, and a row is dismissed ----
 await page.goto(ORIGIN + "/taskpane.html");
 await page.waitForSelector("#main-ui", { state: "visible" });
+// Stop while the engine is still loading ends the scan and leaves the engine loading
+await page.click("#scan");
+await page.waitForFunction(() => document.getElementById("busy-text").textContent.startsWith("Getting Arcas ready in this browser"), null, LONG);
+await page.click("#stop-scan");
+await page.waitForFunction(() => document.getElementById("notice").textContent === "Stopped. Nothing was changed.", null, LONG);
+await idle();
+const early = await page.evaluate(() => ({ made: __w.made, sent: __w.log.length }));
+ok(early.made === 1 && early.sent === 0, "AH-268: Stop before the engine is up ends the scan and does not restart the engine - " + JSON.stringify(early));
 await find();
+const first = await page.evaluate(() => __w.log.filter((e) => e.path === "/scan" && e.status === 200).at(-1).gen);
+ok(first === 1, "AH-268: the next scan is answered by the engine that was loading - gen " + first);
 await openRow(81);
 await page.click("#fix-dismiss"); await idle();
 if (await page.isVisible("#fix-view")) await back(); // Dismiss moves on to the next row's card
@@ -221,6 +258,18 @@ await page.reload();
 await page.waitForSelector("#main-ui", { state: "visible" });
 await find();
 ok((await shownRows()).some(([r, s]) => r === 81 && s === "Dismissed"), "AH-268: after a reload, row 81 is still dismissed");
+
+// ---- what Arcas keeps can be seen and removed here: an accepted fix is remembered, and Forget takes it out ----
+await openRow(11);
+await page.click("#fix-apply"); await waitFix("fix-undo");
+const kept = () => page.evaluate(() => JSON.parse(localStorage.getItem("anomalyHunterAiMemory") || "[]").length);
+ok((await kept()) === 1, "AH-268: an accepted fix is remembered in this browser - " + (await kept()));
+await back();
+await page.click("#settings > summary");
+ok((await text("#settings > summary")) === "What Arcas remembers" && (await page.isVisible("#forget-ai")) && !(await page.isVisible("#ai-key")) && !(await page.isVisible("#ai-state")), "AH-268: the section that lists it has no AI key, only what is remembered");
+ok((await page.locator('#settings a[href="privacy.html"]').isVisible()), "AH-268: the privacy link is reachable in the web pane");
+await page.click("#forget-ai");
+ok((await kept()) === 0 && (await text("#forget-ai-state")) === "Done. Arcas no longer knows any fix you accepted before.", "AH-268: Forget removes what was remembered");
 
 // ---- D: Apply all, and a question answered with one tap ----
 const grid = Array.from({ length: 60 }, (_, i) => [46028 + i, ["East", "West", "Central"][i % 3], 40 + ((i * 7) % 23), 10 + ((i * 3) % 9)]);
@@ -255,7 +304,7 @@ await page.close();
   await bad.goto(ORIGIN + "/taskpane.html");
   await bad.waitForSelector("#server-down", { state: "visible", timeout: 110000 });
   const down = await bad.evaluate(() => ({ text: document.getElementById("server-down").innerText.replace(/\s+/g, " ").trim(), main: !document.getElementById("main-ui").hidden, retrying: !document.getElementById("retrying").hidden }));
-  ok(!EXE.test(down.text) && /Try again/.test(down.text) && /browser/.test(down.text) && !down.main && !down.retrying, "AH-268: an engine that cannot load is said in the web's words, with Try again - " + JSON.stringify(down));
+  ok(!EXE.test(down.text) && /Arcas could not start\./.test(down.text) && /Try again/.test(down.text) && /in this browser/.test(down.text) && !down.main && !down.retrying, "AH-268: an engine that cannot load is said in the web's words, with Try again - " + JSON.stringify(down));
   await bad.click("#retry-health");
   await bad.waitForFunction(() => __w.made === 2 && !document.getElementById("server-down").hidden, null, LONG);
   await bad.unroute("**/engine/web-engine/engine.json");

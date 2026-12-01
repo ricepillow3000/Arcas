@@ -226,3 +226,11 @@ The pane now also runs from a plain web page with its own copy of the engine in 
 Lesson: **a rule that lives in a header needs a second home where there is no header.** The pane's policy was only ever
 the engine's header; on a host that sends none the page's own meta is the whole policy, so it is tested as a string
 (`frontend/selfcheck.js`) and in a browser that tries to break it (an inline script is refused).
+- **What the pane remembers is visible and removable there.** Accepting a fix remembers its column and old and new values
+  (up to 200, in localStorage) for the card that says "you fixed this before". In the web pane the AI help section is
+  kept for that: it is called "What Arcas remembers", holds Forget and the privacy link, and shows no key box.
+- **The page's policy asks for no wasm.** A worker takes its policy from its own response, so a `'wasm-unsafe-eval'` in
+  the page's meta only loosened the page. It is out, and a mutant puts it back.
+- **Stop always wins.** An aborted signal fires no event, so a call made after Stop used to be sent and run to its end
+  with the engine up; the check is made before the engine-is-up exit.
+

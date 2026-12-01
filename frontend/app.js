@@ -161,8 +161,17 @@ async function checkHealth(auto = false) {
 // AH-268: the pane opened from a web host has no PC beside it: no AI help, no Power BI, no exe to point at
 function webPane() {
   $("ai-off").textContent = "AI help is not in this version of Arcas.";
-  for (const id of ["settings", "power-bi-box"]) show(id, false);
+  show("power-bi-box", false);
   show("web-note");
+  // the AI help section stays for what Arcas keeps (accepted fixes it recalls) and the privacy link: its key, its steps and
+  // its free-tier note go, and the section says what is left
+  const section = $("settings");
+  section.querySelector("summary").textContent = "What Arcas remembers";
+  for (const e of [...section.children]) {
+    if (e.id === "ai-state" || e.id === "own-key" || /^(Optional\.|Google's free tier)/.test(e.textContent)) e.hidden = true;
+    if (e.textContent.startsWith("Ask AI remembers")) e.textContent = "Arcas remembers up to 200 fixes you accepted, in this browser and for every workbook: each one's column name, the kind of fix, and the old and new values. Undo takes a fix back out.";
+  }
+  $("forget-ai").textContent = "Forget what Arcas learned";
   $("down-title").textContent = "Arcas could not start.";
   $("down-help").textContent = "Arcas could not load its checker in this browser. Check that you are online, then press Try again.";
 }
