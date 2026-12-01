@@ -3,7 +3,7 @@
 //                                          headless Chromium and through the real Flask app in CPython, and diffs them
 //   node tools/web_parity.mjs --self-test  only the comparisons, on made-up answers (they must catch what they claim to)
 //   node tools/web_parity.mjs --broken     only the worker with no engine beside it: every request must be answered, plainly
-// tools/check.py runs the first with --e2e, under `flock /tmp/ah-browser.lock` like the other browser layers.
+// tools/check.py runs the first with --e2e, and CI's web-parity job runs it on every push.
 // Requests are the pane's own bodies for every bench sheet (tools/web_parity.py), plus bad ones; the worker is spoken to
 // as the pane will speak to it: {id, method, path, body, headers} -> {id, status, body}.
 import assert from "node:assert";
