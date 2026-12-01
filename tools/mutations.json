@@ -8613,7 +8613,7 @@
   "id": "web-out-loosen",
   "guard": "The build empties only a folder it built itself",
   "file": "tools/web_engine.py",
-  "old": "    if out.exists() and any(out.iterdir()) and not (out / MARKER).is_file():",
+  "old": "    if out.exists() and (not out.is_dir() or any(out.iterdir())) and not (out / MARKER).is_file():",
   "new": "    if False:",
   "kind": "loosen",
   "tests": [
@@ -8624,8 +8624,8 @@
   "id": "web-out-tighten",
   "guard": "The build empties only a folder it built itself",
   "file": "tools/web_engine.py",
-  "old": "    if out.exists() and any(out.iterdir()) and not (out / MARKER).is_file():",
-  "new": "    if out.exists() and any(out.iterdir()):",
+  "old": "    if out.exists() and (not out.is_dir() or any(out.iterdir())) and not (out / MARKER).is_file():",
+  "new": "    if out.exists() and (not out.is_dir() or any(out.iterdir())):",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_web_engine.py::test_the_build_makes_an_empty_folder_and_rebuilds_its_own"
@@ -8829,6 +8829,17 @@
   "kind": "tighten",
   "tests": [
    "backend/tests/test_web_engine.py::test_a_wheel_name_at_its_shortest_is_allowed"
+  ]
+ },
+ {
+  "id": "web-out-file-loosen",
+  "guard": "The build empties only a folder it built itself",
+  "file": "tools/web_engine.py",
+  "old": "    if out.exists() and (not out.is_dir() or any(out.iterdir())) and not (out / MARKER).is_file():",
+  "new": "    if out.exists() and any(out.iterdir()) and not (out / MARKER).is_file():",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_an_out_that_is_a_file_gets_the_same_plain_refusal"
   ]
  }
 ]

@@ -194,7 +194,7 @@ def zip_engine(src=ROOT / "backend" / "anomaly_hunter"):
 
 
 def build(out, lock=None, cache=None):
-    if out.exists() and any(out.iterdir()) and not (out / MARKER).is_file():
+    if out.exists() and (not out.is_dir() or any(out.iterdir())) and not (out / MARKER).is_file():
         raise Bad(f"{out} is not a folder this tool built (no {MARKER} in it): choose another --out, or empty it yourself")
     lock = plain(lock or load_lock())
     py = lock["pyodide"]
