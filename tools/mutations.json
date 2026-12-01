@@ -8306,5 +8306,38 @@
   "tests": [
    "node frontend/selfcheck.js"
   ]
+ },
+ {
+  "id": "keep-alive-off-tighten",
+  "guard": "Only a request with no body keeps its connection; a POST, a client that asks to close and an HTTP/1.0 client close (AH-278)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "WSGIRequestHandler.protocol_version = \"HTTP/1.1\"",
+  "new": "WSGIRequestHandler.protocol_version = \"HTTP/1.0\"",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_keep_alive.py::test_files_are_fetched_one_after_another_on_one_connection"
+  ]
+ },
+ {
+  "id": "keep-alive-body-loosen",
+  "guard": "Only a request with no body keeps its connection; a POST, a client that asks to close and an HTTP/1.0 client close (AH-278)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": " and \"Content-Length\" not in self.headers",
+  "new": "",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_keep_alive.py::test_a_get_that_carries_a_body_closes_so_the_body_is_never_read_as_the_next_request"
+  ]
+ },
+ {
+  "id": "keep-alive-asked-close-loosen",
+  "guard": "Only a request with no body keeps its connection; a POST, a client that asks to close and an HTTP/1.0 client close (AH-278)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": " and not self.close_connection\n",
+  "new": "\n",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_keep_alive.py::test_a_client_that_asks_to_close_is_answered_with_close"
+  ]
  }
 ]

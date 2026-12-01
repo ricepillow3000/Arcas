@@ -60,9 +60,25 @@ WSGIRequestHandler.version_string = lambda self: "Arcas"
 # Werkzeug logged every request line in full, refused or not: a 60 KB URL wrote 60 KB, about 600 MB a minute at flood
 # rate until a restart (stress test 2026-10-16). Its warnings and errors stay; the engine's own errors go to app.logger
 logging.getLogger("werkzeug").setLevel(logging.WARNING)
-# a connection that goes quiet mid-handshake or mid-upload is dropped, not kept a thread forever. Every answer closes
-# its connection (no keep-alive), so this never cuts off a scan, however long it runs.
+# a connection that goes quiet mid-handshake, mid-upload or between two requests is dropped, not kept a thread forever.
+# The limit only ever waits on the client, so it never cuts off a scan, however long it runs.
 WSGIRequestHandler.timeout = 60
+# AH-278: Werkzeug closed every connection, so loading the pane's ~40 files opened ~40 TCP+TLS connections, and on the
+# Windows runner Chromium got net::ERR_NO_BUFFER_SPACE on one of them about 1 run in 10 and the pane never started.
+# Only a request with no body keeps its connection (nothing is left to drain, so a body can never be read as the next
+# request): a POST, a client that asks to close and an HTTP/1.0 client still close
+WSGIRequestHandler.protocol_version = "HTTP/1.1"
+_send_header = WSGIRequestHandler.send_header
+
+
+def _send_header_but_keep_a_bodiless_request_open(self, keyword, value):
+    if (keyword.lower() == "connection" and not self.close_connection
+            and "Content-Length" not in self.headers and "Transfer-Encoding" not in self.headers):
+        return
+    _send_header(self, keyword, value)
+
+
+WSGIRequestHandler.send_header = _send_header_but_keep_a_bodiless_request_open
 MAX_CELLS = 2_000_000  # same as the pane's maxCells (frontend/utils/sheet.js): it never sends more in one scan
 EXCEL_ROWS = 1_048_576  # a sheet's rows: the header can't sit lower
 EXCEL_FORMULA = 8_192  # Excel's longest formula: a cell's formula sent with /scan is at most this long (AH-152)
