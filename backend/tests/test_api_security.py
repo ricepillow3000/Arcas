@@ -316,6 +316,19 @@ def test_a_merge_reaches_the_release_job_and_nothing_else_does():
     assert not publishes("pull_request", main)
     assert not publishes("schedule", main)
 
+    # AH-266: each merge now publishes, and main's runs take 8 to 14 minutes: two merges minutes apart could finish
+    # out of order and the OLDER build become `--latest`. Main's runs queue in one group, none cancelled; any other
+    # ref keeps a group of its own so pull-request branches behave as before.
+    lock = build["concurrency"]
+    assert lock["cancel-in-progress"] is False
+    expr = re.fullmatch(r"\$\{\{\s*(.*?)\s*\}\}", lock["group"]).group(1)
+    assert re.fullmatch(r"(?:github\.ref|github\.run_id|'[^']*'|==|&&|\|\||\(|\)|\s)+", expr), expr
+    groups = [read(expr, ref=main, run_id=n) for n in (1, 2)]
+    assert groups[0] == groups[1]
+    others = [read(expr, ref=ref, run_id=n) for ref, n in (("refs/heads/claude/ah-1", 3), ("refs/heads/claude/ah-1", 4),
+                                                           ("refs/heads/main2", 5), ("refs/pull/5/merge", 6))]
+    assert len(set(others)) == 4 and groups[0] not in others
+
     release = build["jobs"]["release"]
     assert set(release["needs"]) == {"exe", "new-user"}
     writers = [name for name, job in build["jobs"].items() if job.get("permissions", {}).get("contents") == "write"]

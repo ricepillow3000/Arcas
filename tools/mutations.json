@@ -1,5 +1,38 @@
 [
  {
+  "id": "release-queue-loosen",
+  "guard": "Main runs of the build wait in one line, none cancelled",
+  "file": ".github/workflows/build-exe.yml",
+  "old": "cancel-in-progress: false",
+  "new": "cancel-in-progress: true",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_api_security.py::test_a_merge_reaches_the_release_job_and_nothing_else_does"
+  ]
+ },
+ {
+  "id": "release-queue-tighten",
+  "guard": "Other refs keep a group of their own",
+  "file": ".github/workflows/build-exe.yml",
+  "old": "group: ${{ github.ref == 'refs/heads/main' && 'build-exe-main' || github.run_id }}",
+  "new": "group: ${{ 'build-exe-main' }}",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_api_security.py::test_a_merge_reaches_the_release_job_and_nothing_else_does"
+  ]
+ },
+ {
+  "id": "release-queue-split-loosen",
+  "guard": "Every main run shares one group",
+  "file": ".github/workflows/build-exe.yml",
+  "old": "group: ${{ github.ref == 'refs/heads/main' && 'build-exe-main' || github.run_id }}",
+  "new": "group: ${{ github.run_id }}",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_api_security.py::test_a_merge_reaches_the_release_job_and_nothing_else_does"
+  ]
+ },
+ {
   "id": "release-ref-guard-loosen",
   "guard": "The publish step runs only on refs/heads/main spelled exactly (the if is case-blind)",
   "file": ".github/workflows/build-exe.yml",
