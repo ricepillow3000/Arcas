@@ -164,3 +164,29 @@ def test_relock_writes_the_committed_lock_again_byte_for_byte(monkeypatch):
     text = web_engine.relock()
     assert text == web_engine.LOCK.read_text(encoding="utf-8"), f"{web_engine.RELOCK} does not write the committed lock"
     assert json.loads(text)["relock"] == web_engine.RELOCK, "the lock names the command that makes it"
+
+
+def lock_with(tmp_path, **change):
+    lock = json.loads(web_engine.LOCK.read_text(encoding="utf-8"))
+    lock["packages"][0].update(change)
+    path = tmp_path / "lock.json"
+    path.write_text(json.dumps(lock), encoding="utf-8")
+    return path
+
+
+@pytest.mark.parametrize("name", ["../escaped.txt", "a/b.whl", ".hidden.whl", "x..whl", "", "a\\b.whl"])
+def test_a_locked_file_name_that_could_leave_the_folder_is_refused(name, tmp_path):
+    """AH-267 review: build() writes each file to out/<its name>; "../escaped.txt" with a right hash wrote outside it."""
+    with pytest.raises(web_engine.Bad, match="not a plain file name"):
+        web_engine.load_lock(lock_with(tmp_path, file=name, url=f"https://cdn.jsdelivr.net/x/{name}"))
+
+
+def test_a_locked_file_name_must_be_the_last_part_of_its_address(tmp_path):
+    lock = web_engine.load_lock()
+    with pytest.raises(web_engine.Bad, match="not the file its address names"):
+        web_engine.load_lock(lock_with(tmp_path, file=lock["packages"][1]["file"]))
+
+
+def test_every_real_wheel_name_in_the_lock_is_a_plain_file_name():
+    names = [p["file"] for p in web_engine.load_lock()["packages"]]
+    assert "python_dateutil-2.9.0.post0-py2.py3-none-any.whl" in names  # dots, a plus-free tag, the longest kind
