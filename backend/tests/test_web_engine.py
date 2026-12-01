@@ -106,7 +106,7 @@ def tiny(tmp_path):
     wheel = b"a wheel"
     lock = {"pyodide": {"version": "1", "tarball": {"url": "https://registry.npmjs.org/p.tgz", "sha256": sha(tar.getvalue())},
                         "files": {n: sha(b) for n, b in runtime.items()}},
-            "packages": [{"name": "w", "version": "1", "file": "w-1.whl", "url": "https://cdn.jsdelivr.net/w", "sha256": sha(wheel),
+            "packages": [{"name": "w", "version": "1", "file": "w-1.whl", "url": "https://cdn.jsdelivr.net/w-1.whl", "sha256": sha(wheel),
                           "source": "pyodide", "pin": None}]}
     cache = tmp_path / "cache"
     cache.mkdir()
@@ -291,3 +291,13 @@ def test_the_parity_checks_header_says_only_what_check_py_does():
     assert "web_parity.mjs" in (ROOT / "tools" / "check.py").read_text(encoding="utf-8")
     if "flock" in header:
         assert "flock" in (ROOT / "tools" / "check.py").read_text(encoding="utf-8"), "the header says check.py takes a lock it does not"
+
+
+def test_a_lock_handed_to_build_is_checked_too_and_nothing_lands_outside(tmp_path, monkeypatch):
+    """AH-267 review 2: build() skipped plain() on a lock passed in, so "../escaped.txt" still wrote outside out/."""
+    lock, cache, _ = tiny(tmp_path)
+    lock["packages"][0].update(file="../escaped.txt", url="https://cdn.jsdelivr.net/escaped.txt")
+    no_network(monkeypatch)
+    with pytest.raises(web_engine.Bad, match="not a plain file name"):
+        web_engine.build(tmp_path / "out", lock, cache)
+    assert not (tmp_path / "escaped.txt").exists() and not (tmp_path / "out").exists()
