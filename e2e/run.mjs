@@ -11,7 +11,7 @@ const pw = await import(process.env.PLAYWRIGHT || "playwright") // local install
 const { chromium } = pw.chromium ? pw : pw.default;
 const DIR = fileURLToPath(new URL(".", import.meta.url));
 const mode = process.argv[2] || "flow";
-const ok = (c, m) => { if (!c) { console.error("FAIL:", m); process.exitCode = 1; } else console.log("ok -", m); };
+const ok = (c, m) => { if (!c) { console.error("FAIL:", m); process.exitCode = 1; if (typeof dump === "function") dump("FAIL"); } else console.log("ok -", m); };
 
 // 300 sales orders + planted problems: Units -5 (row 11), Units 7777 (row 22: a plain outlier - an all-9s 9999 would be a "missing" code, a basic), a double entry (row 51),
 // "east " (row 81), a blank Units (row 121). Row 11 also wears the user's own green fill.
@@ -24,6 +24,16 @@ const args = trustArgs(DIR);
 const browser = await chromium.launch({ args }).catch(() => chromium.launch({ channel: "msedge", args }));
 const page = await browser.newPage({ ignoreHTTPSErrors: true, viewport: { width: 360, height: 900 } });
 const errors = [];
+const T0 = Date.now(), trace = [], open = new Map();
+const tr = (...a) => trace.push([Date.now() - T0, ...a]);
+page.on("request", (r) => { open.set(r, Date.now() - T0); tr("req", r.method(), r.url().slice(22)); });
+page.on("requestfinished", (r) => { open.delete(r); tr("done", r.url().slice(22)); });
+page.on("requestfailed", (r) => { open.delete(r); tr("FAILED", r.url().slice(22), r.failure()?.errorText); });
+page.on("console", (m) => tr("console", m.type(), m.text().slice(0, 150)));
+page.on("framenavigated", (f) => f === page.mainFrame() && tr("navigated", f.url().slice(22)));
+const dump = async (why) => { console.log("AH278 TRACE at", why, "t=", Date.now() - T0); console.log("pending:", JSON.stringify([...open].map(([r, t]) => [r.url().slice(22), t]))); console.log(trace.slice(-70).map((x) => JSON.stringify(x)).join("\n"));
+  console.log("page:", JSON.stringify(await Promise.race([page.evaluate(() => ({ rs: document.readyState, main: document.getElementById("main-ui")?.hidden, down: document.getElementById("server-down")?.hidden, office: typeof Office, t: performance.now() })), new Promise((g) => setTimeout(() => g("evaluate stuck"), 5000))]).catch((e) => String(e)))); };
+process.on("uncaughtException", async (e) => { await dump("exception " + String(e).slice(0, 80)); console.error(e); process.exit(1); });
 page.on("pageerror", (e) => errors.push(e.stack));
 // a console error names the file that failed: "Failed to load resource: net::ERR_TOO_MANY_RETRIES" came 4 times on
 // 23 Oct with no name, under other test runs' load, and never on a quiet rerun (AH-43)
