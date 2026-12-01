@@ -21,7 +21,7 @@ import { initSettings } from "./pages/settings.js";
 import { initMotion } from "./components/motion.js";
 import { plainError } from "./utils/errors.js";
 import { sayProfile } from "./features/profile.js";
-import { checkOnOpen, initLive, liveOn } from "./features/live.js";
+import { canListen, checkOnOpen, initLive, liveOn } from "./features/live.js";
 import { LAST_SCAN_KEY } from "./constants/index.js";
 import { applyAll, provenOn, setProven, undoAll } from "./features/ready.js";
 import { initHistory } from "./features/history.js";
@@ -182,7 +182,7 @@ function webPane() {
 async function openCheck() {
   const last = asLastScan(Office.context.document.settings.get(LAST_SCAN_KEY));
   const at = await sheetSize().catch(() => null); // Excel refuses while a cell is being typed in: then no open check
-  if (at && checkOnOpen(liveOn(), last, at.sheet, at.rows)) await act(() => runScan(false, false, at.sheet))();
+  if (at && checkOnOpen(liveOn() && canListen(), last, at.sheet, at.rows)) await act(() => runScan(false, false, at.sheet))();
 }
 
 // AH-228 P-24: a call that found Arcas stopped asks /health at once. Still down, the pane says so the one way, #server-down,

@@ -6640,8 +6640,8 @@
   "id": "open-check-never-saw-loosen",
   "guard": "A workbook is checked by itself when it opens only with Check as you work on, when it holds Arcas's last check, on that check's sheet, no bigger than LIVE_ROWS rows, and the open check writes nothing to the workbook (AH-261)",
   "file": "frontend/app.js",
-  "old": "checkOnOpen(liveOn(), last, at.sheet, at.rows)",
-  "new": "checkOnOpen(liveOn(), last || { sheet: at.sheet }, at.sheet, at.rows)",
+  "old": "checkOnOpen(liveOn() && canListen(), last, at.sheet, at.rows)",
+  "new": "checkOnOpen(liveOn() && canListen(), last || { sheet: at.sheet }, at.sheet, at.rows)",
   "kind": "loosen",
   "tests": [
    "e2e"
@@ -6652,7 +6652,7 @@
   "id": "open-check-live-loosen",
   "guard": "A workbook is checked by itself when it opens only with Check as you work on, when it holds Arcas's last check, on that check's sheet, no bigger than LIVE_ROWS rows, and the open check writes nothing to the workbook (AH-261)",
   "file": "frontend/app.js",
-  "old": "checkOnOpen(liveOn(), last, at.sheet, at.rows)",
+  "old": "checkOnOpen(liveOn() && canListen(), last, at.sheet, at.rows)",
   "new": "checkOnOpen(true, last, at.sheet, at.rows)",
   "kind": "loosen",
   "tests": [
@@ -6664,8 +6664,8 @@
   "id": "open-check-tab-loosen",
   "guard": "A workbook is checked by itself when it opens only with Check as you work on, when it holds Arcas's last check, on that check's sheet, no bigger than LIVE_ROWS rows, and the open check writes nothing to the workbook (AH-261)",
   "file": "frontend/app.js",
-  "old": "checkOnOpen(liveOn(), last, at.sheet, at.rows)",
-  "new": "checkOnOpen(liveOn(), last, last?.sheet, at.rows)",
+  "old": "checkOnOpen(liveOn() && canListen(), last, at.sheet, at.rows)",
+  "new": "checkOnOpen(liveOn() && canListen(), last, last?.sheet, at.rows)",
   "kind": "loosen",
   "tests": [
    "e2e"
@@ -6676,8 +6676,8 @@
   "id": "open-check-size-loosen",
   "guard": "A workbook is checked by itself when it opens only with Check as you work on, when it holds Arcas's last check, on that check's sheet, no bigger than LIVE_ROWS rows, and the open check writes nothing to the workbook (AH-261)",
   "file": "frontend/app.js",
-  "old": "checkOnOpen(liveOn(), last, at.sheet, at.rows)",
-  "new": "checkOnOpen(liveOn(), last, at.sheet, 0)",
+  "old": "checkOnOpen(liveOn() && canListen(), last, at.sheet, at.rows)",
+  "new": "checkOnOpen(liveOn() && canListen(), last, at.sheet, 0)",
   "kind": "loosen",
   "tests": [
    "e2e"
@@ -6719,6 +6719,102 @@
    "e2e"
   ],
   "modes": "flow"
+ },
+ {
+  "id": "open-check-powerbi-loosen",
+  "guard": "The open check keeps no Power BI copy (AH-261)",
+  "file": "frontend/features/scan.js",
+  "old": "scanRequest(s, !open && powerBiOn())",
+  "new": "scanRequest(s, powerBiOn())",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "flow"
+ },
+ {
+  "id": "open-check-adopt-loosen",
+  "guard": "After the open check the highlight button and the fills agree: the fills the last check left are the list's, so Remove highlights takes them off in one tap and Accept clears its row (AH-261)",
+  "file": "frontend/features/scan.js",
+  "old": "highlightWord(!!adopt(body.rows, s))",
+  "new": "highlightWord(false)",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "flow"
+ },
+ {
+  "id": "open-check-adopt-rows-loosen",
+  "guard": "After the open check the highlight button and the fills agree: the fills the last check left are the list's, so Remove highlights takes them off in one tap and Accept clears its row (AH-261)",
+  "file": "frontend/features/highlight.js",
+  "old": "    if (at.length) p.rows[i] = at;\n",
+  "new": "",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "flow"
+ },
+ {
+  "id": "open-check-adopt-sheet-tighten",
+  "guard": "After the open check the highlight button and the fills agree: the fills the last check left are the list's, so Remove highlights takes them off in one tap and Accept clears its row (AH-261)",
+  "file": "frontend/features/highlight.js",
+  "old": "if (!r || r.sheet !== s.sheet)",
+  "new": "if (!r || r.sheet === s.sheet)",
+  "kind": "tighten",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "flow"
+ },
+ {
+  "id": "open-check-old-excel-loosen",
+  "guard": "No open check in an Excel older than ExcelApi 1.9, which hides Check as you work's switch (AH-261)",
+  "file": "frontend/app.js",
+  "old": "checkOnOpen(liveOn() && canListen(),",
+  "new": "checkOnOpen(liveOn(),",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "flow"
+ },
+ {
+  "id": "open-check-old-excel-tighten",
+  "guard": "No open check in an Excel older than ExcelApi 1.9, which hides Check as you work's switch (AH-261)",
+  "file": "frontend/features/live.js",
+  "old": "isSetSupported?.(\"ExcelApi\", \"1.9\") !== false;",
+  "new": "isSetSupported?.(\"ExcelApi\", \"1.9\") === false;",
+  "kind": "tighten",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "flow"
+ },
+ {
+  "id": "history-wait-loosen",
+  "guard": "An Undo tapped in Changes Arcas made while a check or action runs waits its turn, says so, and is done right after (AH-261)",
+  "file": "frontend/features/history.js",
+  "old": "    await turn();\n",
+  "new": "    return;\n",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "flow3"
+ },
+ {
+  "id": "history-wait-said-loosen",
+  "guard": "An Undo tapped in Changes Arcas made while a check or action runs waits its turn, says so, and is done right after (AH-261)",
+  "file": "frontend/features/history.js",
+  "old": "    say(\"Arcas is still working on this sheet. Your Undo comes right after.\");\n",
+  "new": "",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "flow3"
  },
  {
   "id": "live-busy-loosen",

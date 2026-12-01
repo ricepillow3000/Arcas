@@ -879,7 +879,7 @@ if (mode === "flow") {
     await page.evaluate(() => { __fill("Sales", "A20002", null); sessionStorage.setItem("__oldExcel", "1"); });
     const old = await reopen(); // an Excel without ExcelApi 1.9 hides the switch that would turn it off: no open check there
     await page.evaluate(() => sessionStorage.removeItem("__oldExcel"));
-    await page.reload(); await page.waitForSelector("#main-ui", { state: "visible" });
+    await page.reload(); await paneReady(page);
     ok([other, grown, old].every((o) => !o.scans && !o.started && !o.touched.length && !o.said),
       `AH-261: no open check with another tab in front, on the checked sheet grown past ${20000} rows, or in an Excel older than ExcelApi 1.9 - ${JSON.stringify({ other, grown, old })}`); }
   await find();
@@ -2140,6 +2140,10 @@ if (mode === "flow3") {
     ok(after.c11 === -5 && after.c22 === fixed[1] && after.kept === "C22" && after.fixed === "fixed" && after.notice === "Undone. C11 on Sales is back to what it was."
       && after.done === "Undo:false,Undone:true" && after.list === m?.list && after.next === m?.next && ["", "Checked when this file opened. Nothing in your workbook was changed."].includes(after.foot) && !!m?.h.every((h) => h >= 44),
       "AH-218: Undo of the older fix from the list puts its cell back, takes its Fixed and its record out, leaves the newer, and nothing moves - " + JSON.stringify({ after, m }));
+    // the record's own Undo, before any scan (Check as you work off, so the reload checks nothing): its refusal is its own
+    await his.evaluate(() => localStorage.setItem("anomalyHunterLive", "0"));
+    await his.reload(); await his.waitForSelector("#main-ui", { state: "visible" });
+    await his.click("#history-box summary"); await his.waitForFunction(() => document.querySelectorAll("#history-list li").length === 1, null, { timeout: 3000 }).catch(() => {});
     await his.evaluate(() => __edit("Sales", "C22", 12)); // changed by hand since the fix: the user's now
     await his.locator("#history-list li").nth(0).locator("button").click(); await ready();
     const refused = await his.evaluate(() => [__cell("Sales", "C22").v, document.getElementById("history-state").textContent, (__settings.anomalyHunterAcceptUndo || []).length]);

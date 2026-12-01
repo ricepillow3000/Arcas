@@ -7,7 +7,7 @@ import { engineReady, engineUp, inPage, post, stopped } from "../services/api.js
 import { getLimits, readSheet, watchSelection } from "../services/excel.js";
 import { shownAs } from "../utils/sheet.js";
 import { invalidIn, local, sentOf } from "../utils/layout.js";
-import { highlightWord, paint } from "./highlight.js";
+import { adopt, highlightWord, paint } from "./highlight.js";
 import { renderResults } from "../pages/results.js";
 import { onSelect } from "../pages/fix.js";
 import { strength } from "../pages/strength.js";
@@ -116,8 +116,8 @@ async function scan(auto, held, t0, stop, open) {
     $("level-change").textContent = said;
     show("level-change", !!said);
   }
-  if (open) { // AH-261: no record, no fill, no save: the highlights wait for a tap, as Show highlights again
-    $("clear-highlights").textContent = highlightWord(false);
+  if (open) { // AH-261: no record, no fill, no save; the fills already in the cells are this list's
+    $("clear-highlights").textContent = highlightWord(!!adopt(body.rows, s));
     await watchSelection(s.sheet, onSelect);
     return notice("Checked when this file opened. Nothing in your workbook was changed.");
   }

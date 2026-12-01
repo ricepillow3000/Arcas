@@ -22,6 +22,8 @@ import { copiedSaid, dropTab, newPairs } from "./tabs.js";
 // LIVE_ROWS: a bigger sheet would make every edit wait for a full scan; Find problems still checks it
 export const QUIET = 1500, LIVE_ROWS = 20000;
 
+// AH-261: Excel tells the pane each edit since ExcelApi 1.9; an older one hides Check as you work's switches (listen)
+export const canListen = () => Office.context.requirements?.isSetSupported?.("ExcelApi", "1.9") !== false;
 export const liveOn = () => { try { return localStorage.getItem(LIVE_KEY) !== "0"; } catch { return true; } };
 export const soundOn = () => { try { return localStorage.getItem(SOUND_KEY) !== "0"; } catch { return true; } };
 // AH-220: a pane closed this soon after Arcas brought it back means "leave me be": Arcas does not bring it back again
@@ -251,7 +253,7 @@ function chime() {
 // Excel tells the pane every edit on every tab, new tabs included (ExcelApi 1.9). Refused while a cell is being typed in
 // (AH-58): asked again a few times
 async function listen() {
-  if (Office.context.requirements?.isSetSupported?.("ExcelApi", "1.9") === false) {
+  if (!canListen()) {
     for (const id of ["live", "live-sound"]) $(id).closest("label").hidden = true;
     $("live-hint").textContent = "This version of Excel is too old to check as you work. Find problems still checks any sheet.";
     return;
