@@ -51,7 +51,7 @@ Add a piece only when its "add it when" signal shows up in a measurement, and sa
 ## Delivery
 | Piece | Here | Where | Add more when |
 |---|---|---|---|
-| CI/CD | every push: tests, fuzzing, accuracy benches, Semgrep, Bandit, ZAP, pip-audit. Main: build the exe, install it on a fresh Windows PC, release | `.github/workflows/` | |
+| CI/CD | every push: tests, fuzzing, accuracy benches, Semgrep, Bandit, ZAP, pip-audit. Main (a push, or the merge robot's dispatch): build the exe, install it on a fresh Windows PC, release | `.github/workflows/` | |
 | Dependency hell | every package, indirect ones too, is pinned in `constraints.txt` and checked by `tools/pinned.py` (an unpinned scikit-learn 1.9.1 broke every Windows install, 2026-10-11) | `constraints.txt`, `tools/pinned.py` | regenerate when pyproject changes (see `tools/pinned.py`) |
 | Build caching | pip cache keyed on `pyproject.toml` + `constraints.txt` | workflows | builds get slow |
 | Versioning | release tags `v0.1.<run>`; the pane shows the engine's version. No API versioning: the engine serves its own pane, so they can't disagree | `server.version`, `build-exe.yml` | someone else's code calls the engine |
