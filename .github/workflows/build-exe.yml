@@ -15,7 +15,8 @@ permissions:
   contents: read
 
 # AH-266: every merge publishes now, and a main run takes 8 to 14 minutes, so two merges minutes apart could finish
-# out of order and the older build become the public "latest". Main's runs wait in one line; any other ref has its own.
+# out of order and the older build become the public "latest". Main's runs take turns: one runs and the newest waits
+# (GitHub drops an older waiting run for a newer one; a running one is never cancelled). Any other ref has its own.
 concurrency:
   group: ${{ github.ref == 'refs/heads/main' && 'build-exe-main' || github.run_id }}
   cancel-in-progress: false

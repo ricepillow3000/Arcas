@@ -317,8 +317,9 @@ def test_a_merge_reaches_the_release_job_and_nothing_else_does():
     assert not publishes("schedule", main)
 
     # AH-266: each merge now publishes, and main's runs take 8 to 14 minutes: two merges minutes apart could finish
-    # out of order and the OLDER build become `--latest`. Main's runs queue in one group, none cancelled; any other
-    # ref keeps a group of its own so pull-request branches behave as before.
+    # out of order and the OLDER build become `--latest`. Main's runs share one group: a running one is never
+    # cancelled, a waiting one gives way to a newer one. Any other ref keeps a group of its own, so pull-request
+    # branches behave as before.
     lock = build["concurrency"]
     assert lock["cancel-in-progress"] is False
     expr = re.fullmatch(r"\$\{\{\s*(.*?)\s*\}\}", lock["group"]).group(1)
