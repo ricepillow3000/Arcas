@@ -79,8 +79,10 @@ $after = Snapshot
 $end = Footprint
 $catalogKey = "HKEY_CURRENT_USER\Software\Microsoft\Office\16.0\WEF\TrustedCatalogs\$guid"
 $newKeys = @($end.keys | Where-Object { $mid.keys -notcontains $_ })
-$strayKeys = @($newKeys | Where-Object { $_ -ne $catalogKey -and -not $catalogKey.StartsWith("$_\") })
-Check ($strayKeys.Count -eq 0 -and ($newKeys -contains $catalogKey) -and @($mid.keys | Where-Object { $end.keys -notcontains $_ }).Count -eq 0) 'Arcas added only the catalog key under HKCU\Software and removed nothing' "keys under HKCU\Software: $($mid.keys.Count) -> $($end.keys.Count); new: $($newKeys -join '; ')"
+$windowsOwn = @($newKeys | Where-Object { $_ -like "*$fam*" -or $_ -eq 'HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\AAD' })
+Say "Windows' own bookkeeping when any packaged app starts (named after the package, plus its AAD key), not written by Arcas: $($windowsOwn.Count) keys"
+$strayKeys = @($newKeys | Where-Object { $windowsOwn -notcontains $_ -and $_ -ne $catalogKey -and -not $catalogKey.StartsWith("$_\") })
+Check ($strayKeys.Count -eq 0 -and ($newKeys -contains $catalogKey) -and @($mid.keys | Where-Object { $end.keys -notcontains $_ }).Count -eq 0) 'Apart from Windows own bookkeeping for the package, Arcas added only the catalog key under HKCU\Software and removed nothing' "keys under HKCU\Software: $($mid.keys.Count) -> $($end.keys.Count); stray: $($strayKeys -join '; ')"
 $newLocal = @($end.local | Where-Object { $mid.local -notcontains $_ })
 Check ($newLocal.Count -eq 1 -and $newLocal[0] -eq 'Arcas' -and @($mid.local | Where-Object { $end.local -notcontains $_ }).Count -eq 0) 'Arcas added only the Arcas folder to %LOCALAPPDATA% and removed nothing' "entries: $($mid.local.Count) -> $($end.local.Count); new: $($newLocal -join '; ')"
 $newCatalogs = @($after.catalogs | Where-Object { $before.catalogs -notcontains $_ })
