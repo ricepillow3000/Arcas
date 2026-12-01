@@ -192,12 +192,26 @@ jobs:
           npm install --prefix "$env:RUNNER_TEMP\pw" playwright@1.56.1 --no-save --silent
           $env:NODE_PATH = "$env:RUNNER_TEMP\pw\node_modules"; $env:SHOTS = "$env:RUNNER_TEMP\proof"; $env:AH_DATA = "$env:LOCALAPPDATA\AnomalyHunter"
           Set-Location tests\e2e
+          $samp = "$env:RUNNER_TEMP\tcp.csv"
+          Start-Process powershell -ArgumentList '-NoProfile','-Command',"while(`$true){ `$c = Get-NetTCPConnection -ErrorAction SilentlyContinue; `$e = `$c | ? { `$_.LocalPort -eq 5055 -or `$_.RemotePort -eq 5055 } | Group-Object State | % { `$_.Name + '=' + `$_.Count }; `$a = `$c | Group-Object State | % { `$_.Name + '=' + `$_.Count }; (Get-Date -Format HH:mm:ss) + ',engine,' + (`$e -join ' ') + ',all,' + (`$a -join ' ') | Add-Content '$samp'; Start-Sleep 1 }"
+          netsh int ipv4 show dynamicport tcp
           node run.mjs flow
           if ($LASTEXITCODE) { throw "pane flow failed" }
           node run.mjs flow2  # AH-209: flow's second half, a mode of its own
           if ($LASTEXITCODE) { throw "pane flow2 failed" }
           node run.mjs flow3  # AH-260: flow2 split again, the half that opens its own pages
           if ($LASTEXITCODE) { throw "pane flow3 failed" }
+      - name: AH-278 diagnostic
+        if: always()
+        shell: pwsh
+        run: |
+          $f = "$env:RUNNER_TEMP\tcp.csv"; $rows = Get-Content $f
+          "samples: $($rows.Count)"
+          foreach ($col in 2, 4) {
+            $max = @{}; foreach ($r in $rows) { foreach ($kv in ($r -split ',')[$col] -split ' ') { if ($kv) { $k,$v = $kv -split '='; if ([int]$v -gt [int]$max[$k]) { $max[$k] = [int]$v } } } }
+            "peak by state (col $col): " + (($max.GetEnumerator() | % { "$($_.Key)=$($_.Value)" }) -join ' ') }
+          $rows | Select-Object -Last 3
+          Get-Content "$env:LOCALAPPDATA\AnomalyHunter\server.log" -Tail 40 -ErrorAction SilentlyContinue
 
       # An update over the old name (AH-101): a user's PC runs the last release made before the rename, its engine
       # AnomalyHunter.exe. The new file, run over it, must stop that engine, remove the old exe, point the Run value at
