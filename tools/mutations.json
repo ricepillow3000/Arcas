@@ -8641,5 +8641,71 @@
   "tests": [
    "backend/tests/test_web_engine.py::test_the_build_makes_an_empty_folder_and_rebuilds_its_own"
   ]
+ },
+ {
+  "id": "web-hop-loosen",
+  "guard": "A download follows a redirect only to https on the allowed hosts",
+  "file": "tools/web_engine.py",
+  "old": "        if parts.scheme != \"https\" or parts.hostname not in self.hosts:",
+  "new": "        if False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_a_redirect_to_http_or_another_host_is_refused"
+  ]
+ },
+ {
+  "id": "web-hop-scheme-loosen",
+  "guard": "A download follows a redirect only to https on the allowed hosts",
+  "file": "tools/web_engine.py",
+  "old": "        if parts.scheme != \"https\" or parts.hostname not in self.hosts:",
+  "new": "        if parts.hostname not in self.hosts:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_a_redirect_to_http_or_another_host_is_refused"
+  ]
+ },
+ {
+  "id": "web-hop-tighten",
+  "guard": "A download follows a redirect only to https on the allowed hosts",
+  "file": "tools/web_engine.py",
+  "old": "        if parts.scheme != \"https\" or parts.hostname not in self.hosts:",
+  "new": "        if True:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_a_redirect_to_https_on_an_allowed_host_is_followed"
+  ]
+ },
+ {
+  "id": "web-hop-opener-loosen",
+  "guard": "A download follows a redirect only to https on the allowed hosts",
+  "file": "tools/web_engine.py",
+  "old": "    with opener(hosts).open(url, timeout=120) as r:",
+  "new": "    with urllib.request.urlopen(url, timeout=120) as r:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_every_download_goes_through_the_redirect_checking_opener"
+  ]
+ },
+ {
+  "id": "web-npm-loosen",
+  "guard": "The pyodide tarball is the one npm published",
+  "file": "tools/web_engine.py",
+  "old": "    if integrity != \"sha512-\" + base64.b64encode(hashlib.sha512(tar).digest()).decode():",
+  "new": "    if False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_the_npm_tarball_must_match_npms_published_integrity"
+  ]
+ },
+ {
+  "id": "web-npm-tighten",
+  "guard": "The pyodide tarball is the one npm published",
+  "file": "tools/web_engine.py",
+  "old": "    if integrity != \"sha512-\" + base64.b64encode(hashlib.sha512(tar).digest()).decode():",
+  "new": "    if integrity != \"sha512-\" + base64.b64encode(hashlib.sha256(tar).digest()).decode():",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_the_npm_tarball_must_match_npms_published_integrity"
+  ]
  }
 ]

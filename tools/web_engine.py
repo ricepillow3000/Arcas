@@ -8,6 +8,7 @@ those fails the build, so a changed CDN or registry file can never get into the 
 (dist/web-engine-cache, or $ARCAS_WEB_CACHE): a second build needs no network. The folder holds the Pyodide runtime, the
 packages the engine imports (Pyodide's own builds, and pure-Python wheels at the repo's pins where Pyodide has none),
 engine.zip (backend/anomaly_hunter) and engine.json (what the worker loads). Standard library only."""
+import base64
 import hashlib
 import io
 import json
@@ -55,14 +56,38 @@ def checked(name, data, want):
     return data
 
 
+class Hops(urllib.request.HTTPRedirectHandler):
+    """Follows a redirect only to https on the allowed hosts: urlopen followed one anywhere, plain http too (AH-267 review)."""
+
+    def __init__(self, hosts):
+        self.hosts = hosts
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        parts = urllib.parse.urlsplit(newurl)
+        if parts.scheme != "https" or parts.hostname not in self.hosts:
+            raise Bad(f"{req.full_url} redirected to {newurl}, which is not https on {', '.join(sorted(self.hosts))}")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def opener(hosts):
+    return urllib.request.build_opener(Hops(hosts))
+
+
 def get(url, hosts):
-    """The bytes at an https address on one of `hosts`; nothing else is ever opened."""
+    """The bytes at an https address on one of `hosts`, every redirect checked the same way; nothing else is ever opened."""
     parts = urllib.parse.urlsplit(url)
     if parts.scheme != "https" or parts.hostname not in hosts:
         raise Bad(f"{url}: the lock may only name https addresses on {', '.join(sorted(hosts))}")
-    # nosemgrep: dynamic-urllib-use-detected - https only, on the hosts above, and the bytes are checked by the caller
-    with urllib.request.urlopen(url, timeout=120) as r:  # noqa: S310
+    # nosemgrep: dynamic-urllib-use-detected - https only, on the hosts above (each redirect too), bytes checked by the caller
+    with opener(hosts).open(url, timeout=120) as r:
         return r.read()
+
+
+def npm_checked(tar, integrity):
+    """The tarball, or Bad when it is not the one npm published (its dist.integrity, sha512)."""
+    if integrity != "sha512-" + base64.b64encode(hashlib.sha512(tar).digest()).decode():
+        raise Bad(f"the pyodide tarball is not the one npm's integrity {integrity} names")
+    return tar
 
 
 def keep(cache, data):
@@ -108,7 +133,8 @@ def relock(version=None, cache=None, constraints=ROOT / "constraints.txt"):
     version = version or load_lock()["pyodide"]["version"]
     pins = {norm(a): b.split()[0] for a, b in (line.strip().split("==", 1) for line in constraints.read_text(encoding="utf-8").splitlines() if "==" in line)}
     base = f"https://cdn.jsdelivr.net/pyodide/v{version}/full/"
-    tar = learned(f"https://registry.npmjs.org/pyodide/-/pyodide-{version}.tgz", cache)
+    published = json.loads(learned(f"https://registry.npmjs.org/pyodide/{version}", cache))["dist"]["integrity"]
+    tar = npm_checked(learned(f"https://registry.npmjs.org/pyodide/-/pyodide-{version}.tgz", cache), published)
     with tarfile.open(fileobj=io.BytesIO(tar)) as t:
         files = {n: sha(t.extractfile(f"package/{n}").read()) for n in RUNTIME}
         index = {norm(k): v for k, v in json.loads(t.extractfile("package/pyodide-lock.json").read())["packages"].items()}
