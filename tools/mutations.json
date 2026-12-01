@@ -8797,5 +8797,16 @@
    "node tools/web_parity.mjs",
    "e2e"
   ]
+ },
+ {
+  "id": "web-build-plain-loosen",
+  "guard": "build() checks the file names of any lock it is given",
+  "file": "tools/web_engine.py",
+  "old": "    lock = plain(lock or load_lock())",
+  "new": "    lock = lock or load_lock()",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_a_lock_handed_to_build_is_checked_too_and_nothing_lands_outside"
+  ]
  }
 ]
