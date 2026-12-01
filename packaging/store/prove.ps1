@@ -24,7 +24,7 @@ $name = 'ArcasStoreProof'
 function Snapshot {
   [pscustomobject]@{
     certs = @(Get-ChildItem Cert:\CurrentUser, Cert:\LocalMachine -Recurse | Where-Object { $_.Thumbprint } | ForEach-Object { "$($_.PSParentPath -replace '^.*::', '')\$($_.Thumbprint)" } | Sort-Object)
-    run = @(foreach ($k in $runKeys) { $p = Get-ItemProperty $k -ErrorAction SilentlyContinue; if ($p) { $p.PSObject.Properties | Where-Object { $_.Name -notmatch '^PS' } | ForEach-Object { "$k $($_.Name)=$($_.Value)" } } } | Sort-Object)
+    run = @(& { foreach ($k in $runKeys) { $p = Get-ItemProperty $k -ErrorAction SilentlyContinue; if ($p) { $p.PSObject.Properties | Where-Object { $_.Name -notmatch '^PS' } | ForEach-Object { "$k $($_.Name)=$($_.Value)" } } } } | Sort-Object)
     catalogs = @(Get-ChildItem $catRoot -ErrorAction SilentlyContinue | ForEach-Object { $_.PSChildName })
     listeners = @(Get-NetTCPConnection -State Listen | ForEach-Object { "$($_.LocalAddress):$($_.LocalPort)" } | Sort-Object -Unique)
   }
