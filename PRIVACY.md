@@ -57,8 +57,8 @@ opens a question form on GitHub, email john4000.nguyen@gmail.com, or call (770) 
   headers it names, never a cell or the AI's words, so every later scan of that sheet checks them on your PC with no AI),
   the fill colour each highlighted cell had before (so Remove highlights puts it back after the pane is closed
   and opened again), the numbers of the last check (the sheet's name, when it ran, the slider's level, and how many
-  rows it read and flagged, never a value or a reason, so the pane can say them when the file opens again), and a
-  setting that opens the pane with that file. Highlights are fill colours in your cells.
+  rows it read and flagged, never a value or a reason, so the pane can say them, and check the sheet again, when the
+  file opens again), and a setting that opens the pane with that file. Highlights are fill colours in your cells.
   A fix changes your cells only when you click **Accept**, or when auto-fix runs, if you turned it on. Apply all and Fix proven mistakes by itself change a cell only for a slip of extra zeros, a flipped sign or a short form the column spells out, and each adds a sheet named What Arcas changed to your workbook the first time, then a row for every cell it changes: when, the sheet, the cell, the old value, the new value and why, as plain values and never a formula. Undo all marks those rows Undone and deletes none. The sheet stays in the file until you delete it, and Forget what this workbook saved leaves it.
 - The pane saves the auto-fix switch (`anomalyHunterAutoFix`) and the Power BI switch (`anomalyHunterPowerBi`) in
   Excel's storage for the pane (its localStorage) on this PC. Ask AI's memory (`anomalyHunterAiMemory`) is saved there

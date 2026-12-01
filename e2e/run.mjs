@@ -2070,6 +2070,7 @@ if (mode === "flow3") {
   // card's own Undo does the work
   {
     const his = await browser.newPage({ ignoreHTTPSErrors: true, viewport: { width: 360, height: 900 } });
+    await his.addInitScript(() => localStorage.setItem("anomalyHunterLive", "0")); // AH-261: the list stays as the reload left it, no open check
     const slipped = [];
     his.on("pageerror", (e) => slipped.push(e.message));
     await his.route("https://appsforoffice.microsoft.com/**", (r) => r.fulfill({ contentType: "text/javascript", body: fs.readFileSync(DIR + "fake-office.js", "utf8") }));
@@ -2488,6 +2489,7 @@ if (mode === "live") {
   const log = () => fs.readFileSync(DIR + "ai.log", "utf8").trim().split("\n").length;
   const ai0 = log(), k1 = calls.length, s1 = scans.length;
   await page.reload(); await paneReady(page); await profiled();
+  await idle(); // AH-261: the checked workbook's open check first: an edit made while a scan runs is not checked as you work
   const typed = [["INV-1041", 4, 12.5, 0.93, 46.5, 61.5], ["INV-1042", 6, 14.5, 0.92, 105.04, 56.03]]; // Paid over Amount; a fee on top
   await page.evaluate((r) => __paste("Ledger", "A42", [r]), typed[0]);
   await page.waitForFunction(() => document.getElementById("live-note").checkVisibility(), null, { timeout: 8000 }).catch(() => {});
@@ -2552,6 +2554,7 @@ if (mode === "live") {
   // an Excel without SharedRuntime 1.1: the pane's code stops with the pane, as before AH-220, and the fold says so once
   await page.evaluate(() => sessionStorage.setItem("__noShared", "1"));
   await page.reload(); await paneReady(page); await profiled();
+  await idle(); // AH-261: the open check first
   const said = await text("#live-hint");
   ok(said.includes(" This Excel checks your edits only while Arcas is open. ") && !said.includes("close this pane"), "AH-220: without SharedRuntime 1.1 the fold says checks run only while Arcas is open - " + said);
   await page.evaluate(() => __pane(false));
@@ -2770,7 +2773,8 @@ if (mode === "apply") {
     const open = await bar(), wrote = await page.evaluate(() => __log.filter((l) => l[0] === "write").length);
     await page.evaluate(() => { localStorage.setItem("anomalyHunterLive", "0"); sessionStorage.removeItem("keepLive"); });
     ok(scans.length === s8 + 1 && wrote === 0 && (await at("C12")).v === -41 && (await at("C22")).v === 420 && open.title === "2 fixes ready" && open.apply,
-      `AH-261: with Fix proven mistakes by itself on, the open check still writes no value - ${scans.length - s8} scans, ${wrote} writes, ${JSON.stringify(open)}`); }
+      `AH-261: with Fix proven mistakes by itself on, the open check still writes no value - ${scans.length - s8} scans, ${wrote} writes, ${JSON.stringify(open)}`);
+    await page.$eval("#auto-proven", (c) => (c.closest("details").open = true)); } // the reload closed its fold
   await find();
   const b3 = await bar();
   ok((await at("C12")).v === 41 && (await at("C22")).v === 42 && (await at("B32")).v === "Wset" && b3.title === "2 fixes made" && b3.undo && !b3.apply && b3.note.startsWith("Fixed 2 proven mistakes by itself"),

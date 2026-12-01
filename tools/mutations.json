@@ -6604,6 +6604,65 @@
   ]
  },
  {
+  "id": "open-check-saw-loosen",
+  "guard": "A workbook opens with its check done only when it holds Arcas's last check and Check as you work is on, and the open check writes no value (AH-261)",
+  "file": "frontend/features/live.js",
+  "old": "export const checkOnOpen = (on, last) => on && !!last && liveable(last.rows);\n",
+  "new": "export const checkOnOpen = (on, last) => on && liveable(last?.rows ?? 0);\n",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "open-check-never-saw-loosen",
+  "guard": "A workbook opens with its check done only when it holds Arcas's last check and Check as you work is on, and the open check writes no value (AH-261)",
+  "file": "frontend/app.js",
+  "old": "      if (checkOnOpen(liveOn(), asLastScan(Office.context.document.settings.get(LAST_SCAN_KEY)))) act(() => runScan(false))();\n",
+  "new": "      if (checkOnOpen(liveOn(), { rows: 1 })) act(() => runScan(false))();\n",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "live"
+ },
+ {
+  "id": "open-check-live-loosen",
+  "guard": "A workbook opens with its check done only when it holds Arcas's last check and Check as you work is on, and the open check writes no value (AH-261)",
+  "file": "frontend/app.js",
+  "old": "      if (checkOnOpen(liveOn(), asLastScan(Office.context.document.settings.get(LAST_SCAN_KEY)))) act(() => runScan(false))();\n",
+  "new": "      if (checkOnOpen(true, asLastScan(Office.context.document.settings.get(LAST_SCAN_KEY)))) act(() => runScan(false))();\n",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "flow"
+ },
+ {
+  "id": "open-check-writes-loosen",
+  "guard": "A workbook opens with its check done only when it holds Arcas's last check and Check as you work is on, and the open check writes no value (AH-261)",
+  "file": "frontend/app.js",
+  "old": "      if (checkOnOpen(liveOn(), asLastScan(Office.context.document.settings.get(LAST_SCAN_KEY)))) act(() => runScan(false))();\n",
+  "new": "      if (checkOnOpen(liveOn(), asLastScan(Office.context.document.settings.get(LAST_SCAN_KEY)))) act(() => runScan())();\n",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "apply"
+ },
+ {
+  "id": "open-check-tighten",
+  "guard": "A workbook opens with its check done only when it holds Arcas's last check and Check as you work is on, and the open check writes no value (AH-261)",
+  "file": "frontend/app.js",
+  "old": "      if (checkOnOpen(liveOn(), asLastScan(Office.context.document.settings.get(LAST_SCAN_KEY)))) act(() => runScan(false))();\n",
+  "new": "      if (false && checkOnOpen(liveOn(), asLastScan(Office.context.document.settings.get(LAST_SCAN_KEY)))) act(() => runScan(false))();\n",
+  "kind": "tighten",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "flow"
+ },
+ {
   "id": "manifest-runtime-loosen",
   "guard": "the pane's page is one shared runtime kept for the life of the workbook (AH-220)",
   "file": "frontend/manifest.xml",

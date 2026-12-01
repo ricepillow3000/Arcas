@@ -6,7 +6,7 @@ import { $, show, only } from "./utils/dom.js";
 import { act, oneClickEach } from "./hooks/use-action.js";
 import { getHealth, inPage, restartEngine } from "./services/api.js";
 import { activeSheet, saveLimits } from "./services/excel.js";
-import { otherTabSaid, powerBiOn, runScan, sayLastScan, setPowerBi, stopScan } from "./features/scan.js";
+import { asLastScan, otherTabSaid, powerBiOn, runScan, sayLastScan, setPowerBi, stopScan } from "./features/scan.js";
 import { toggleHighlights } from "./features/highlight.js";
 import { applyFix, undoFix } from "./features/fix.js";
 import { setAi, askFix, checkWords, checkRules } from "./features/ai.js";
@@ -21,7 +21,8 @@ import { initSettings } from "./pages/settings.js";
 import { initMotion } from "./components/motion.js";
 import { plainError } from "./utils/errors.js";
 import { sayProfile } from "./features/profile.js";
-import { initLive } from "./features/live.js";
+import { checkOnOpen, initLive, liveOn } from "./features/live.js";
+import { LAST_SCAN_KEY } from "./constants/index.js";
 import { applyAll, provenOn, setProven, undoAll } from "./features/ready.js";
 import { initHistory } from "./features/history.js";
 import { initStopped } from "./features/learned.js";
@@ -120,7 +121,7 @@ else {
 // when the engine answers (it waited for a press). Try again asks at once, the start-up skeleton standing in while it
 // waits (global.css #skeleton): it showed nothing new for up to 10 s. Only the newest ask's answer counts
 const AGAIN = 5000, FOR = 120000;
-let asked = 0, again = 0, until = 0;
+let asked = 0, again = 0, until = 0, opened = false;
 async function checkHealth(auto = false) {
   const me = ++asked, pressed = document.activeElement === $("retry-health"); // AH-170: hidden below, its focus is moved
   const moveTo = (id) => pressed && $(id).focus({ preventScroll: true });
@@ -149,6 +150,12 @@ async function checkHealth(auto = false) {
     show("main-ui");
     show("server-down", false);
     moveTo("scan");
+    // AH-261 (John, 2026-12-01): a workbook Arcas checked opens with its list ready, once, as soon as the engine answers. A
+    // quiet Find problems: never Apply all or auto-fix (runScan(false)), so no value is written without a press
+    if (!opened) {
+      opened = true;
+      if (checkOnOpen(liveOn(), asLastScan(Office.context.document.settings.get(LAST_SCAN_KEY)))) act(() => runScan(false))();
+    }
   } catch {
     if (me !== asked) return;
     show("main-ui", false);

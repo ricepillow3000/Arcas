@@ -35,6 +35,10 @@ export const ignored = (e, busy) => busy || e.source === "Remote" || e.triggerSo
 // Pure: a sheet of this many used rows is checked as you type
 export const liveable = (rows) => rows <= LIVE_ROWS;
 
+// Pure (AH-261): check the sheet when the pane opens? Only a workbook that holds Arcas's last check (one Arcas never saw is
+// left alone), with Check as you work on, and no bigger than a sheet checked as you type
+export const checkOnOpen = (on, last) => on && !!last && liveable(last.rows);
+
 // Pure: is an A1 cell inside an address Excel gave ("B12", "B2:B41", "Sheet!$B$2", "C:C", "5:7", "A1:B2, D4")?
 export function inRange(address, cell) {
   const at = cellAt(cell);

@@ -212,7 +212,7 @@ export function lastScanSaid(r, now = Date.now()) {
   return `Last check on ${r.sheet}, ${day}: ${found}.`;
 }
 
-// The empty state says the workbook's last check, at once when the pane opens: no scan runs by itself (a scan paints)
+// The empty state says the workbook's last check, at once when the pane opens, until a scan's list takes its place (AH-261)
 export function sayLastScan() {
   const said = lastScanSaid(asLastScan(Office.context.document.settings.get(LAST_SCAN_KEY)));
   $("last-scan").textContent = said;
