@@ -70,6 +70,10 @@ function selfTest() {
   assert.equal(longestWait(smooth, 0, 12000), 12000 - 9584, "a page that stops drawing at the end counts too");
   assert.equal(longestWait([100], 0, 100), 100, "a frame at the very end leaves only the wait before it");
   assert.ok(!stalled(1000) && stalled(1001), "a wait of 1000 ms is fine, one ms more is a freeze");
+  // AH-267 review: a check that compared fewer sheets or answers than the benches hold would pass on less proof
+  assert.ok(enough(69, 283), "all 69 bench sheets and 283 answers are enough");
+  assert.ok(!enough(68, 283), "one sheet fewer is not");
+  assert.ok(!enough(69, 282), "one answer fewer is not");
   console.log("web parity self-test: ok");
 }
 
