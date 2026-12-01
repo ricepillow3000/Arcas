@@ -52,6 +52,7 @@ await context.addInitScript(() => {
   addEventListener("securitypolicyviolation", (e) => __unhandled("csp", `${e.violatedDirective} ${e.blockedURI}`));
   // each engine the page starts, the requests it is sent and what it answers (the PC's Flask answers the same ones later)
   window.__w = { made: 0, ready: 0, log: [], last: null };
+  try { localStorage.setItem("anomalyHunterPowerBi", "1"); } catch { /* none */ } // a copy for Power BI was asked for once, on some PC
   const Real = window.Worker;
   window.Worker = class extends Real {
     constructor(url, options) {
@@ -121,8 +122,19 @@ const first = await shownRows(), reply = await lastScan(), want = new Map(reply.
 ok([11, 22, 51, 81, 121].every((r) => want.has(r)) && first.length === want.size && first.every(([r, s]) => want.get(r) === s),
   "AH-268: the list is exactly what its engine flagged, the five planted slips among it - " + JSON.stringify(first));
 
+// ---- E: AI help and Power BI are not offered here, said in plain words, nothing dead to click ----
+const gone = (ids) => page.evaluate((ids) => ids.filter((id) => document.getElementById(id).checkVisibility()), ids);
+const offered = await gone(["ai-checks", "odd-box", "odd-check", "rules-box", "rules-check", "settings", "ai-key", "save-key", "remove-key", "power-bi-box", "power-bi", "ai-fold", "fix-ask"]);
+ok(offered.length === 0 && (await text("#web-note")) === "AI help and Power BI are only in the Windows app.", "AH-268: no AI or Power BI control is on offer, and the options say so - " + JSON.stringify(offered));
+// ---- F2: the page's own policy is there and holds: an inline script is refused and told ----
+await page.evaluate(() => { const s = document.createElement("script"); s.textContent = "window.__inline = 1"; document.head.append(s); });
+ok(!(await page.evaluate(() => window.__inline)) && unhandled.some((u) => /^csp: script-src/.test(u)), "AH-268: the page's policy refuses an inline script - " + JSON.stringify(unhandled));
+unhandled.length = 0;
+
 // ---- D: accept and undo, dismiss, check as you work ----
 await openRow(11);
+const cardOffered = await gone(["ai-fold", "fix-ask", "fix-intent"]);
+ok(cardOffered.length === 0 && (await text("#ai-off")) === "AI help is not in this version of Arcas." && (await page.isVisible("#ai-off")), "AH-268: on a card the Ask AI box is gone and one line says why - " + JSON.stringify(cardOffered));
 await page.click("#fix-apply"); await waitFix("fix-undo");
 ok((await cell("Sales", "C11")).v !== -5, "AH-268: Accept writes the fix");
 await page.click("#fix-undo"); await waitFix("fix-apply");
@@ -190,6 +202,10 @@ ok(refused.fields?.[0] === 400 && /must be a non-empty list|must be a list/.test
 ok(refused.json[0] === 400 && typeof refused.json[1] === "string", "AH-268: a body that is not JSON is refused by the engine - " + JSON.stringify(refused.json));
 
 // ---- the PC's engine answers every one of those requests alike ----
+const scanBodies = await page.evaluate(() => __w.log.filter((e) => e.path === "/scan" && e.body.length < 1e6).map((e) => JSON.parse(e.body).power_bi));
+ok(scanBodies.length > 3 && scanBodies.every((v) => v === false), "AH-268: no scan asks for a Power BI copy, even from a browser that once said yes - " + JSON.stringify(scanBodies));
+const asked = await page.evaluate(() => [...new Set(__w.log.map((e) => e.path))].sort());
+ok(asked.every((p) => ["/check", "/health", "/profile", "/scan"].includes(p)), "AH-268: the pane asked its engine only for checks, never for a key, an AI answer or a file - " + JSON.stringify(asked));
 const log = await page.evaluate(() => __w.log.filter((e) => e.body.length < 20_000_000));
 const file = path.join(os.tmpdir(), `web-answers-${process.pid}.json`);
 fs.writeFileSync(file, JSON.stringify(log));
