@@ -8306,5 +8306,137 @@
   "tests": [
    "node frontend/selfcheck.js"
   ]
+ },
+ {
+  "id": "store-capability-loosen",
+  "guard": "The package asks for full trust and unvirtualizedResources only",
+  "file": "packaging/store/AppxManifest.xml",
+  "old": "    <rescap:Capability Name=\"unvirtualizedResources\" />",
+  "new": "    <rescap:Capability Name=\"unvirtualizedResources\" />\n    <rescap:Capability Name=\"internetClient\" />",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_store_package.py::test_the_package_asks_for_full_trust_and_unvirtualized_resources_and_nothing_else"
+  ]
+ },
+ {
+  "id": "store-capability-tighten",
+  "guard": "The package keeps unvirtualizedResources, the one that lets the key land",
+  "file": "packaging/store/AppxManifest.xml",
+  "old": "    <rescap:Capability Name=\"unvirtualizedResources\" />\n",
+  "new": "",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_store_package.py::test_the_package_asks_for_full_trust_and_unvirtualized_resources_and_nothing_else"
+  ]
+ },
+ {
+  "id": "store-startup-task-loosen",
+  "guard": "The package has no extension or startup task",
+  "file": "packaging/store/AppxManifest.xml",
+  "old": "    </Application>",
+  "new": "      <Extensions><Extension Category=\"windows.startupTask\" Executable=\"Arcas.exe\" EntryPoint=\"Windows.FullTrustApplication\"><StartupTask TaskId=\"Arcas\" Enabled=\"true\" DisplayName=\"Arcas\" /></Extension></Extensions>\n    </Application>",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_store_package.py::test_the_package_has_one_app_and_no_extension_service_or_startup_task"
+  ]
+ },
+ {
+  "id": "store-whole-hive-loosen",
+  "guard": "Registry virtualization is off for the one catalog key only",
+  "file": "packaging/store/AppxManifest.xml",
+  "old": "HKEY_CURRENT_USER\\Software\\Microsoft\\Office\\16.0\\WEF\\TrustedCatalogs\\{7c2e5b90-41a8-4d6f-9b3e-0a8d6f1c2e47}</virtualization:ExcludedKey>",
+  "new": "HKEY_CURRENT_USER\\Software</virtualization:ExcludedKey>",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_store_package.py::test_registry_virtualization_is_off_for_exactly_the_one_catalog_key_and_files_for_one_folder"
+  ]
+ },
+ {
+  "id": "store-whole-profile-loosen",
+  "guard": "File virtualization is off for the one Arcas folder only",
+  "file": "packaging/store/AppxManifest.xml",
+  "old": "$(KnownFolder:LocalAppData)\\Arcas</virtualization:ExcludedDirectory>",
+  "new": "$(KnownFolder:LocalAppData)</virtualization:ExcludedDirectory>",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_store_package.py::test_registry_virtualization_is_off_for_exactly_the_one_catalog_key_and_files_for_one_folder"
+  ]
+ },
+ {
+  "id": "store-old-windows-loosen",
+  "guard": "The package installs only where the exclusions are honoured",
+  "file": "packaging/store/AppxManifest.xml",
+  "old": "MinVersion=\"10.0.19041.0\"",
+  "new": "MinVersion=\"10.0.17763.0\"",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_store_package.py::test_the_package_needs_a_windows_that_honours_the_exclusions"
+  ]
+ },
+ {
+  "id": "store-key-drift-tighten",
+  "guard": "The program writes the key the manifest excludes",
+  "file": "packaging/store/Arcas.cs",
+  "old": "Catalog = \"{7c2e5b90-41a8-4d6f-9b3e-0a8d6f1c2e47}\"",
+  "new": "Catalog = \"{7c2e5b90-41a8-4d6f-9b3e-0a8d6f1c2e48}\"",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_store_package.py::test_the_program_writes_the_manifests_key_and_nothing_else"
+  ]
+ },
+ {
+  "id": "store-extra-value-loosen",
+  "guard": "The program writes Id, Url and Flags and no other value",
+  "file": "packaging/store/Arcas.cs",
+  "old": "            k.SetValue(\"Flags\", 1, RegistryValueKind.DWord);",
+  "new": "            k.SetValue(\"Flags\", 1, RegistryValueKind.DWord);\n            k.SetValue(\"Extra\", 1);",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_store_package.py::test_the_program_writes_the_manifests_key_and_nothing_else"
+  ]
+ },
+ {
+  "id": "store-run-value-loosen",
+  "guard": "The program installs no Run value",
+  "file": "packaging/store/Arcas.cs",
+  "old": "        if (quiet) return 0;\n        string excel",
+  "new": "        Registry.CurrentUser.CreateSubKey(@\"Software\\Microsoft\\Windows\\CurrentVersion\\Run\").SetValue(\"Arcas\", \"Arcas.exe\");\n        if (quiet) return 0;\n        string excel",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_store_package.py::test_the_program_installs_no_certificate_run_value_listener_or_download"
+  ]
+ },
+ {
+  "id": "store-listener-loosen",
+  "guard": "The program opens no port",
+  "file": "packaging/store/Arcas.cs",
+  "old": "using System.IO;",
+  "new": "using System.IO;\nusing System.Net.Sockets;\n// TcpListener",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_store_package.py::test_the_program_installs_no_certificate_run_value_listener_or_download"
+  ]
+ },
+ {
+  "id": "store-web-manifest-loosen",
+  "guard": "The bundled add-in file is the website's byte for byte",
+  "file": "tools/store_stage.py",
+  "old": "shutil.copyfile(ROOT / \"site\" / \"arcas.xml\", dest / \"addin\" / \"arcas.xml\")",
+  "new": "(dest / \"addin\" / \"arcas.xml\").write_bytes((ROOT / \"site\" / \"arcas.xml\").read_bytes() + b\"\\n\")",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_store_package.py::test_the_bundled_add_in_file_is_the_websites_byte_for_byte"
+  ]
+ },
+ {
+  "id": "store-identity-loosen",
+  "guard": "The identity comes from the build, never the committed manifest",
+  "file": "tools/store_stage.py",
+  "old": ".replace(\"{{PUBLISHER}}\", publisher)",
+  "new": "",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_store_package.py::test_the_identity_comes_from_the_build_and_the_committed_manifest_names_none"
+  ]
  }
 ]

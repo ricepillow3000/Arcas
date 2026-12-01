@@ -1,0 +1,57 @@
+name: store-package
+
+on:
+  push:
+    paths:
+      - "packaging/store/**"
+      - "tools/store_stage.py"
+      - "site/arcas.xml"
+      - ".github/workflows/store-package.yml"
+  workflow_dispatch:
+    inputs:
+      identity_name:
+        description: "Package/Identity/Name from Partner Center"
+        required: true
+      publisher:
+        description: "Package/Identity/Publisher from Partner Center, like CN=..."
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+      - name: Build Arcas.msix, unsigned, for the Store to sign
+        shell: powershell
+        run: |
+          $name = if ($env:IDENTITY_NAME) { $env:IDENTITY_NAME } else { 'ArcasStorePlaceholder' }
+          $pub = if ($env:PUBLISHER) { $env:PUBLISHER } else { 'CN=ArcasStorePlaceholder' }
+          .\packaging\store\build.ps1 -Name $name -Publisher $pub -Out "$env:RUNNER_TEMP\pkg"
+        env:
+          IDENTITY_NAME: ${{ inputs.identity_name }}
+          PUBLISHER: ${{ inputs.publisher }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
+        with:
+          name: Arcas.msix
+          path: ${{ runner.temp }}\pkg\Arcas.msix
+          if-no-files-found: error
+
+  proof:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+      - name: Install it on a fresh PC with a throwaway test signature and look from outside
+        shell: powershell
+        run: .\packaging\store\prove.ps1 -Out "$env:RUNNER_TEMP\proof"
+      - name: Keep the evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
+        with:
+          name: store-proof-evidence
+          path: ${{ runner.temp }}\proof\evidence.log
+          if-no-files-found: warn
