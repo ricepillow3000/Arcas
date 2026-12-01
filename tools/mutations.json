@@ -8981,7 +8981,7 @@
   "tests": [
    "e2e"
   ],
-  "modes": "web"
+  "modes": "web2"
  },
  {
   "id": "web-scan-wait-loosen",
