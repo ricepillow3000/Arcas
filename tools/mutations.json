@@ -8558,7 +8558,7 @@
   "id": "web-name-loosen",
   "guard": "A locked file name stays inside the folder and is the file its address names",
   "file": "tools/web_engine.py",
-  "old": "        if not re.fullmatch(r\"[A-Za-z0-9][A-Za-z0-9._+-]*\", p[\"file\"]) or \"..\" in p[\"file\"]:",
+  "old": "        if not re.fullmatch(r\"[A-Za-z0-9][A-Za-z0-9._+-]*\\.whl\", p[\"file\"]) or \"..\" in p[\"file\"]:",
   "new": "        if False:",
   "kind": "loosen",
   "tests": [
@@ -8569,8 +8569,8 @@
   "id": "web-name-dots-loosen",
   "guard": "A locked file name stays inside the folder and is the file its address names",
   "file": "tools/web_engine.py",
-  "old": "        if not re.fullmatch(r\"[A-Za-z0-9][A-Za-z0-9._+-]*\", p[\"file\"]) or \"..\" in p[\"file\"]:",
-  "new": "        if not re.fullmatch(r\"[A-Za-z0-9][A-Za-z0-9._+-]*\", p[\"file\"]):",
+  "old": "        if not re.fullmatch(r\"[A-Za-z0-9][A-Za-z0-9._+-]*\\.whl\", p[\"file\"]) or \"..\" in p[\"file\"]:",
+  "new": "        if not re.fullmatch(r\"[A-Za-z0-9][A-Za-z0-9._+-]*\\.whl\", p[\"file\"]):",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_web_engine.py::test_a_locked_file_name_that_could_leave_the_folder_is_refused"
@@ -8580,8 +8580,8 @@
   "id": "web-name-tighten",
   "guard": "A locked file name stays inside the folder and is the file its address names",
   "file": "tools/web_engine.py",
-  "old": "        if not re.fullmatch(r\"[A-Za-z0-9][A-Za-z0-9._+-]*\", p[\"file\"]) or \"..\" in p[\"file\"]:",
-  "new": "        if not re.fullmatch(r\"[A-Za-z0-9][A-Za-z0-9_+-]*\", p[\"file\"]) or \"..\" in p[\"file\"]:",
+  "old": "        if not re.fullmatch(r\"[A-Za-z0-9][A-Za-z0-9._+-]*\\.whl\", p[\"file\"]) or \"..\" in p[\"file\"]:",
+  "new": "        if not re.fullmatch(r\"[A-Za-z0-9][A-Za-z0-9_+-]*\\.whl\", p[\"file\"]) or \"..\" in p[\"file\"]:",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_web_engine.py::test_every_real_wheel_name_in_the_lock_is_a_plain_file_name"
@@ -8807,6 +8807,28 @@
   "kind": "loosen",
   "tests": [
    "backend/tests/test_web_engine.py::test_a_lock_handed_to_build_is_checked_too_and_nothing_lands_outside"
+  ]
+ },
+ {
+  "id": "web-wheel-loosen",
+  "guard": "Every locked file is a wheel, never a runtime file's name",
+  "file": "tools/web_engine.py",
+  "old": "        if not re.fullmatch(r\"[A-Za-z0-9][A-Za-z0-9._+-]*\\.whl\", p[\"file\"]) or \"..\" in p[\"file\"]:",
+  "new": "        if not re.fullmatch(r\"[A-Za-z0-9][A-Za-z0-9._+-]*\", p[\"file\"]) or \"..\" in p[\"file\"]:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_a_locked_file_that_is_not_a_wheel_is_refused"
+  ]
+ },
+ {
+  "id": "web-wheel-tighten",
+  "guard": "Every locked file is a wheel, never a runtime file's name",
+  "file": "tools/web_engine.py",
+  "old": "        if not re.fullmatch(r\"[A-Za-z0-9][A-Za-z0-9._+-]*\\.whl\", p[\"file\"]) or \"..\" in p[\"file\"]:",
+  "new": "        if not re.fullmatch(r\"[A-Za-z0-9][A-Za-z0-9._+-]*\\.whl\\.whl\", p[\"file\"]) or \"..\" in p[\"file\"]:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_a_wheel_name_at_its_shortest_is_allowed"
   ]
  }
 ]
