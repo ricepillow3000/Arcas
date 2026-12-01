@@ -117,9 +117,9 @@
   const saveAsync = (cb) => { touches.push(["save"]); saved = JSON.parse(JSON.stringify(settings)); if (cb) cb({ status: "succeeded" }); };
   window.Office = {
     HostType: { Excel: "Excel" }, onReady: (cb) => setTimeout(() => cb({ host: "Excel" }), 0),
-    // window.__oldExcel = true (before the pane loads): an Excel without ExcelApi 1.9; window.__noApi = "1.6": without that one
+    // window.__oldExcel = true (before the pane loads), or sessionStorage "__oldExcel" then a reload: an Excel without ExcelApi 1.9; window.__noApi = "1.6": without that one
     // AH-220: sessionStorage "__noShared" (set, then a reload): an Excel without SharedRuntime 1.1
-    context: { requirements: { isSetSupported: (set, v) => !(set === "ExcelApi" && ((window.__oldExcel && v === "1.9") || v === window.__noApi))
+    context: { requirements: { isSetSupported: (set, v) => !(set === "ExcelApi" && (((window.__oldExcel || sessionStorage.getItem("__oldExcel")) && v === "1.9") || v === window.__noApi))
       && !(set === "SharedRuntime" && sessionStorage.getItem("__noShared")) }, document: { settings: { get: (k) => settings[k] ?? null, set: (k, v) => (touches.push(["set", k]), settings[k] = v), remove: (k) => (touches.push(["remove", k]), delete settings[k]), saveAsync, refreshAsync: (cb) => cb() } } },
   };
   // AH-220: the shared runtime's pane. __pane(false) closes it as the person does, __pane(true) opens it; Arcas's own

@@ -855,20 +855,33 @@ if (mode === "flow") {
     const started = await page.evaluate(() => __state.working);
     if (started) await page.waitForSelector("#results", { state: "visible", timeout: 20000 }).catch(() => {});
     await idle();
-    const out = { scans: scans.length - k, started, touched: await touched(), said: await text("#notice") };
+    const out = { scans: scans.length - k, started, touched: await touched(), said: await text("#notice"), bi: scans.length > k ? scans.at(-1).power_bi : null };
     await page.evaluate(() => { localStorage.setItem("anomalyHunterLive", "0"); sessionStorage.removeItem("keepLive"); });
     return out; };
-  { const o = await reopen();
-    ok(o.scans === 1 && (await paneList()) === was && !o.touched.length && o.said === "Checked when this file opened. Nothing in your workbook was changed.",
-      `AH-261: reopened with Check as you work on, one scan by itself, the same list (${was}), said ready, and nothing written - ${JSON.stringify(o)}, list ${await paneList()}`);
+  { const o = await reopen(); // Power BI is on here (6d): a check nobody pressed keeps no copy either
+    ok(o.scans === 1 && (await paneList()) === was && !o.touched.length && o.said === "Checked when this file opened. Nothing in your workbook was changed." && o.bi === false,
+      `AH-261: reopened with Check as you work on, one scan by itself, the same list (${was}), said ready, no Power BI copy, and nothing written - ${JSON.stringify(o)}, list ${await paneList()}`);
+    // the fills the last check left in the cells are this list's: Accept takes its row's off (Undo puts them back), and one
+    // tap on Remove highlights takes them all off
+    const lit = { btn: await text("#clear-highlights"), b81: (await cell("B81")).fill, a51: (await cell("A51")).fill };
+    await openRow(81); await page.click("#fix-apply"); await idle();
+    const accepted = { v: (await cell("B81")).v, fill: (await cell("B81")).fill };
+    await page.click("#fix-undo"); await idle(); await page.click("#fix-back"); await idle();
+    await page.click("#clear-highlights"); await idle();
+    const off = { btn: await text("#clear-highlights"), b81: (await cell("B81")).fill, a51: (await cell("A51")).fill, v: (await cell("B81")).v };
+    ok(lit.btn === "Remove highlights" && lit.b81 && lit.a51 === "#FFEB9D" && accepted.v === "East" && accepted.fill === null && off.v === "east " && !off.b81 && !off.a51 && off.btn === "Show highlights again",
+      "AH-261: after the open check the highlight button and the fills agree: Accept clears its row, one tap clears them all - " + JSON.stringify({ lit, accepted, off }));
     // only the sheet that check read: another tab in front, or that sheet grown past what Check as you work takes, waits for a tap
     await page.evaluate(() => __load("Notes", [["Note", "Day"], ["call back", 1], ["send the form", 2], ["pay", 3]])); // in front from now on, a table any scan would send
     const other = await reopen();
     await page.evaluate(() => { __activate("Sales"); __fill("Sales", "A20002", "#FFFFFF"); }); // a formatted cell on row 20,002: 20,002 used rows
     const grown = await reopen();
-    await page.evaluate(() => __fill("Sales", "A20002", null));
-    ok([other, grown].every((o) => !o.scans && !o.started && !o.touched.length && !o.said),
-      `AH-261: no open check with another tab in front, nor on the checked sheet grown past ${20000} rows - ${JSON.stringify({ other, grown })}`); }
+    await page.evaluate(() => { __fill("Sales", "A20002", null); sessionStorage.setItem("__oldExcel", "1"); });
+    const old = await reopen(); // an Excel without ExcelApi 1.9 hides the switch that would turn it off: no open check there
+    await page.evaluate(() => sessionStorage.removeItem("__oldExcel"));
+    await page.reload(); await page.waitForSelector("#main-ui", { state: "visible" });
+    ok([other, grown, old].every((o) => !o.scans && !o.started && !o.touched.length && !o.said),
+      `AH-261: no open check with another tab in front, on the checked sheet grown past ${20000} rows, or in an Excel older than ExcelApi 1.9 - ${JSON.stringify({ other, grown, old })}`); }
   await find();
   ok((await tag(11)) === "Fixed" && (await tag(22)) === "Dismissed", `after a reload: row 11 Fixed, row 22 Dismissed - ${await tag(11)}, ${await tag(22)}`);
   ok((await cell("C22")).fill === null && (await cell("C11")).fill === null && (await cell("A51")).fill === "#FFEB9D",
@@ -2083,8 +2096,6 @@ if (mode === "flow3") {
   // card's own Undo does the work
   {
     const his = await browser.newPage({ ignoreHTTPSErrors: true, viewport: { width: 360, height: 900 } });
-    // its reload is "before any scan": the record's own Undo, not a listed row's, so no open check (AH-261) lists the rows first
-    await his.addInitScript(() => localStorage.setItem("anomalyHunterLive", "0"));
     const slipped = [];
     his.on("pageerror", (e) => slipped.push(e.message));
     await his.route("https://appsforoffice.microsoft.com/**", (r) => r.fulfill({ contentType: "text/javascript", body: fs.readFileSync(DIR + "fake-office.js", "utf8") }));
@@ -2102,23 +2113,32 @@ if (mode === "flow3") {
     await his.click("#scan"); await ready();
     await accept(11); await accept(22);
     const fixed = await his.evaluate(() => [__cell("Sales", "C11").v, __cell("Sales", "C22").v]);
-    await his.reload(); await paneReady(his);
-    await his.click("#history-box summary");
-    await his.waitForFunction(() => document.querySelectorAll("#history-list li").length === 2, null, { timeout: 3000 }).catch(() => {});
     const items = () => his.$$eval("#history-list li", (ls) => ls.map((l) => l.innerText.replace(/\s+/g, " ").trim()));
-    const listed = await items();
+    // the list's place: the fold under it, measured from the list's own top (AH-261: the open check's list lands above it)
+    const place = () => his.evaluate(() => ({ h: [...document.querySelectorAll("#history-list button")].map((b) => b.getBoundingClientRect().height), list: document.getElementById("history-list").offsetHeight,
+      next: Math.round(document.querySelector("#history-box + details").getBoundingClientRect().top - document.getElementById("history-list").getBoundingClientRect().top) }));
+    // AH-261: Check as you work is on, so the reload checks the sheet by itself; the older fix's Undo is tapped while that
+    // check is out at the engine: it waits its turn, says so, and is done right after, never dropped
+    let listed = [], m = null, waiting = "";
+    await his.route("**/scan", async (r) => { await his.unroute("**/scan");
+      await his.click("#history-box summary");
+      await his.waitForFunction(() => document.querySelectorAll("#history-list li").length === 2, null, { timeout: 3000 }).catch(() => {});
+      listed = await items(); m = await place();
+      await his.locator("#history-list li").nth(1).locator("button").click();
+      waiting = await his.textContent("#history-state"); await r.continue(); });
+    await his.reload(); await paneReady(his);
+    await his.waitForFunction(() => document.getElementById("history-state").textContent.startsWith("Undone") || document.getElementById("history-state").textContent.includes("left"), null, { timeout: 10000 }).catch(() => {});
+    await ready();
     ok(listed.length === 2 && listed[0].startsWith(`Sales C22: 7777 → ${fixed[1]}`) && listed[1].startsWith(`Sales C11: -5 → ${fixed[0]}`) && fixed[0] !== -5,
       "AH-218: after a reload, Changes Arcas made lists both fixes, newest first, as the card shows a change - " + JSON.stringify({ listed, fixed }));
-    const m = await his.evaluate(() => ({ h: [...document.querySelectorAll("#history-list button")].map((b) => b.getBoundingClientRect().height), list: document.getElementById("history-list").offsetHeight,
-      next: Math.round(document.querySelector("#history-box + details").getBoundingClientRect().top + scrollY) }));
-    await his.locator("#history-list li").nth(1).locator("button").click(); await ready();
+    ok(waiting === "Arcas is still working on this sheet. Your Undo comes right after.", "AH-261: an Undo tapped while the open check runs says it waits its turn - " + waiting);
     const after = await his.evaluate(() => ({ c11: __cell("Sales", "C11").v, c22: __cell("Sales", "C22").v, notice: document.getElementById("history-state").textContent,
       kept: (__settings.anomalyHunterAcceptUndo || []).map((u) => u.cells.map((c) => c[0]).join()).join("|"), list: document.getElementById("history-list").offsetHeight,
       done: [...document.querySelectorAll("#history-list button")].map((b) => `${b.textContent}:${b.disabled}`).join(), foot: document.getElementById("notice").textContent,
-      next: Math.round(document.querySelector("#history-box + details").getBoundingClientRect().top + scrollY),
+      next: Math.round(document.querySelector("#history-box + details").getBoundingClientRect().top - document.getElementById("history-list").getBoundingClientRect().top),
       fixed: Object.values(__settings.anomalyHunterDecisions?.Sales || {}).join() }));
     ok(after.c11 === -5 && after.c22 === fixed[1] && after.kept === "C22" && after.fixed === "fixed" && after.notice === "Undone. C11 on Sales is back to what it was."
-      && after.done === "Undo:false,Undone:true" && after.list === m.list && after.next === m.next && !after.foot && m.h.every((h) => h >= 44),
+      && after.done === "Undo:false,Undone:true" && after.list === m?.list && after.next === m?.next && ["", "Checked when this file opened. Nothing in your workbook was changed."].includes(after.foot) && !!m?.h.every((h) => h >= 44),
       "AH-218: Undo of the older fix from the list puts its cell back, takes its Fixed and its record out, leaves the newer, and nothing moves - " + JSON.stringify({ after, m }));
     await his.evaluate(() => __edit("Sales", "C22", 12)); // changed by hand since the fix: the user's now
     await his.locator("#history-list li").nth(0).locator("button").click(); await ready();
