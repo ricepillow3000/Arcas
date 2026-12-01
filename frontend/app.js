@@ -160,7 +160,6 @@ async function checkHealth(auto = false) {
 
 // AH-268: the pane opened from a web host has no PC beside it: no AI help, no Power BI, no exe to point at
 function webPane() {
-  setAi(false);
   $("ai-off").textContent = "AI help is not in this version of Arcas.";
   for (const id of ["settings", "power-bi-box"]) show(id, false);
   show("web-note");

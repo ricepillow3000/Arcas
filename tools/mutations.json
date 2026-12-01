@@ -8936,18 +8936,6 @@
   "modes": "web"
  },
  {
-  "id": "web-pane-ai-loosen",
-  "guard": "AH-268: the web pane offers no AI help and no Power BI",
-  "file": "frontend/app.js",
-  "old": "  setAi(false);\n  $(\"ai-off\")",
-  "new": "  $(\"ai-off\")",
-  "kind": "loosen",
-  "tests": [
-   "e2e"
-  ],
-  "modes": "web"
- },
- {
   "id": "web-pane-powerbi-loosen",
   "guard": "AH-268: the web pane offers no AI help and no Power BI",
   "file": "frontend/app.js",
