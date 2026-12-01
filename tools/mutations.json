@@ -7732,6 +7732,116 @@
   ]
  },
  {
+  "id": "zeroless-header-loosen",
+  "guard": "A code column that lost every leading zero (AH-251)",
+  "file": "backend/anomaly_hunter/engine/load.py",
+  "old": "if (ID_NAME.search(str(s.name)) and width >= 4",
+  "new": "if (True and width >= 4",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_leading_zeros.py::test_honest_columns_with_mixed_widths_are_no_lost_zero"
+  ]
+ },
+ {
+  "id": "zeroless-share-loosen",
+  "guard": "A code column that lost every leading zero (AH-251)",
+  "file": "backend/anomaly_hunter/engine/load.py",
+  "old": "and (w == width).mean() >= 0.95\n",
+  "new": "and (w == width).mean() >= 0.9\n",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_leading_zeros.py::test_a_zipless_code_column_flags_only_codes_one_or_two_digits_short_and_only_when_few"
+  ]
+ },
+ {
+  "id": "zeroless-share-tighten",
+  "guard": "A code column that lost every leading zero (AH-251)",
+  "file": "backend/anomaly_hunter/engine/load.py",
+  "old": "and (w == width).mean() >= 0.95\n",
+  "new": "and (w == width).mean() >= 0.99\n",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_leading_zeros.py::test_a_zipless_code_column_flags_only_codes_one_or_two_digits_short_and_only_when_few"
+  ]
+ },
+ {
+  "id": "zeroless-short-loosen",
+  "guard": "A code column that lost every leading zero (AH-251)",
+  "file": "backend/anomaly_hunter/engine/load.py",
+  "old": "short.max() <= 2 and",
+  "new": "short.max() <= 3 and",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_leading_zeros.py::test_a_zipless_code_column_flags_only_codes_one_or_two_digits_short_and_only_when_few"
+  ]
+ },
+ {
+  "id": "zeroless-short-tighten",
+  "guard": "A code column that lost every leading zero (AH-251)",
+  "file": "backend/anomaly_hunter/engine/load.py",
+  "old": "short.max() <= 2 and",
+  "new": "short.max() <= 1 and",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_leading_zeros.py::test_a_code_column_where_no_cell_kept_its_zero_still_flags_the_short_ones"
+  ]
+ },
+ {
+  "id": "zeroless-sequence-loosen",
+  "guard": "A code column that lost every leading zero (AH-251)",
+  "file": "backend/anomaly_hunter/engine/load.py",
+  "old": "\n                     and not _in_sequence(pd.to_numeric(digits))) else 0",
+  "new": "\n                     ) else 0",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_leading_zeros.py::test_honest_columns_with_mixed_widths_are_no_lost_zero"
+  ]
+ },
+ {
+  "id": "zeroless-flag-tighten",
+  "guard": "A code column that lost every leading zero (AH-251)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": ".max() or 2  # none kept",
+  "new": ".max() or 1  # none kept",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_leading_zeros.py::test_a_code_column_where_no_cell_kept_its_zero_still_flags_the_short_ones"
+  ]
+ },
+ {
+  "id": "zeroless-width-loosen",
+  "guard": "A code column that lost every leading zero (AH-251)",
+  "file": "backend/anomaly_hunter/engine/load.py",
+  "old": "and width >= 4 and (w",
+  "new": "and width >= 3 and (w",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_leading_zeros.py::test_a_zipless_code_column_needs_width_4_and_enough_cells_for_one_short_to_be_under_5_percent"
+  ]
+ },
+ {
+  "id": "zeroless-width-tighten",
+  "guard": "A code column that lost every leading zero (AH-251)",
+  "file": "backend/anomaly_hunter/engine/load.py",
+  "old": "and width >= 4 and (w",
+  "new": "and width >= 5 and (w",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_leading_zeros.py::test_a_zipless_code_column_needs_width_4_and_enough_cells_for_one_short_to_be_under_5_percent"
+  ]
+ },
+ {
+  "id": "zeroless-share-edge-tighten",
+  "guard": "A code column that lost every leading zero (AH-251)",
+  "file": "backend/anomaly_hunter/engine/load.py",
+  "old": "and (w == width).mean() >= 0.95\n",
+  "new": "and (w == width).mean() > 0.95\n",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_leading_zeros.py::test_a_zipless_code_column_needs_width_4_and_enough_cells_for_one_short_to_be_under_5_percent"
+  ]
+ },
+ {
   "id": "trailing-minus-groups-loosen",
   "guard": "A minus after the number (\"830-\", \"1,234.50-\") is one exact shape, read as the negative number a card may type, in a number column only (AH-252)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
@@ -7897,113 +8007,304 @@
   ]
  },
  {
-  "id": "zeroless-header-loosen",
-  "guard": "A code column that lost every leading zero (AH-251)",
-  "file": "backend/anomaly_hunter/engine/load.py",
-  "old": "if (ID_NAME.search(str(s.name)) and width >= 4",
-  "new": "if (True and width >= 4",
+  "id": "ask-proven-loosen",
+  "guard": "A row is asked about only when its one guessed cell or its being merely unusual is all there is to it; proven fixes, formulas, two cells and every other row stay as they were (AH-256)",
+  "file": "frontend/features/ask.js",
+  "old": "if (rec.choices || rec.proven.length ||",
+  "new": "if (rec.choices ||",
   "kind": "loosen",
   "tests": [
-   "backend/tests/test_leading_zeros.py::test_honest_columns_with_mixed_widths_are_no_lost_zero"
+   "node frontend/selfcheck.js"
   ]
  },
  {
-  "id": "zeroless-share-loosen",
-  "guard": "A code column that lost every leading zero (AH-251)",
-  "file": "backend/anomaly_hunter/engine/load.py",
-  "old": "and (w == width).mean() >= 0.95\n",
-  "new": "and (w == width).mean() >= 0.9\n",
+  "id": "ask-proven-tighten",
+  "guard": "A row is asked about only when its one guessed cell or its being merely unusual is all there is to it; proven fixes, formulas, two cells and every other row stay as they were (AH-256)",
+  "file": "frontend/features/ask.js",
+  "old": "if (rec.choices || rec.proven.length ||",
+  "new": "if (rec.choices || rec.proven.length || rec.guess ||",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ask-one-cell-loosen",
+  "guard": "A row is asked about only when its one guessed cell or its being merely unusual is all there is to it; proven fixes, formulas, two cells and every other row stay as they were (AH-256)",
+  "file": "frontend/features/ask.js",
+  "old": "if (!rec.guess || rec.changes.length !== 1) return null;",
+  "new": "if (!rec.guess) return null;",
   "kind": "loosen",
   "tests": [
-   "backend/tests/test_leading_zeros.py::test_a_zipless_code_column_flags_only_codes_one_or_two_digits_short_and_only_when_few"
+   "node frontend/selfcheck.js"
   ]
  },
  {
-  "id": "zeroless-share-tighten",
-  "guard": "A code column that lost every leading zero (AH-251)",
-  "file": "backend/anomaly_hunter/engine/load.py",
-  "old": "and (w == width).mean() >= 0.95\n",
-  "new": "and (w == width).mean() >= 0.99\n",
+  "id": "ask-one-cell-tighten",
+  "guard": "A row is asked about only when its one guessed cell or its being merely unusual is all there is to it; proven fixes, formulas, two cells and every other row stay as they were (AH-256)",
+  "file": "frontend/features/ask.js",
+  "old": "if (!rec.guess || rec.changes.length !== 1) return null;",
+  "new": "if (!rec.guess || rec.changes.length !== 1 || t.rows[i].length > 1) return null;",
   "kind": "tighten",
   "tests": [
-   "backend/tests/test_leading_zeros.py::test_a_zipless_code_column_flags_only_codes_one_or_two_digits_short_and_only_when_few"
+   "node frontend/selfcheck.js"
   ]
  },
  {
-  "id": "zeroless-short-loosen",
-  "guard": "A code column that lost every leading zero (AH-251)",
-  "file": "backend/anomaly_hunter/engine/load.py",
-  "old": "short.max() <= 2 and",
-  "new": "short.max() <= 3 and",
+  "id": "ask-unusual-loosen",
+  "guard": "A row is asked about only when its one guessed cell or its being merely unusual is all there is to it; proven fixes, formulas, two cells and every other row stay as they were (AH-256)",
+  "file": "frontend/features/ask.js",
+  "old": "rec.explanation === UNCLEAR && !GUESSED.test(r.reason) ?",
+  "new": "true ?",
   "kind": "loosen",
   "tests": [
-   "backend/tests/test_leading_zeros.py::test_a_zipless_code_column_flags_only_codes_one_or_two_digits_short_and_only_when_few"
+   "node frontend/selfcheck.js"
   ]
  },
  {
-  "id": "zeroless-short-tighten",
-  "guard": "A code column that lost every leading zero (AH-251)",
-  "file": "backend/anomaly_hunter/engine/load.py",
-  "old": "short.max() <= 2 and",
-  "new": "short.max() <= 1 and",
+  "id": "ask-unusual-tighten",
+  "guard": "A row is asked about only when its one guessed cell or its being merely unusual is all there is to it; proven fixes, formulas, two cells and every other row stay as they were (AH-256)",
+  "file": "frontend/features/ask.js",
+  "old": "rec.explanation === UNCLEAR && !GUESSED.test(r.reason) ?",
+  "new": "rec.explanation === UNCLEAR && !GUESSED.test(r.reason) && r.severity === \"Medium\" ?",
   "kind": "tighten",
   "tests": [
-   "backend/tests/test_leading_zeros.py::test_a_code_column_where_no_cell_kept_its_zero_still_flags_the_short_ones"
+   "node frontend/selfcheck.js"
   ]
  },
  {
-  "id": "zeroless-sequence-loosen",
-  "guard": "A code column that lost every leading zero (AH-251)",
-  "file": "backend/anomaly_hunter/engine/load.py",
-  "old": "\n                     and not _in_sequence(pd.to_numeric(digits))) else 0",
-  "new": "\n                     ) else 0",
+  "id": "ask-decided-loosen",
+  "guard": "A row is asked about only when its one guessed cell or its being merely unusual is all there is to it; proven fixes, formulas, two cells and every other row stay as they were (AH-256)",
+  "file": "frontend/features/ask.js",
+  "old": "|| decided[i] || undos[i]) return null;",
+  "new": "|| undos[i]) return null;",
   "kind": "loosen",
   "tests": [
-   "backend/tests/test_leading_zeros.py::test_honest_columns_with_mixed_widths_are_no_lost_zero"
+   "node frontend/selfcheck.js"
   ]
  },
  {
-  "id": "zeroless-flag-tighten",
-  "guard": "A code column that lost every leading zero (AH-251)",
-  "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": ".max() or 2  # none kept",
-  "new": ".max() or 1  # none kept",
+  "id": "ask-decided-tighten",
+  "guard": "A row is asked about only when its one guessed cell or its being merely unusual is all there is to it; proven fixes, formulas, two cells and every other row stay as they were (AH-256)",
+  "file": "frontend/features/ask.js",
+  "old": "|| decided[i] || undos[i]) return null;",
+  "new": "|| decided[i] || undos[i] || i === 0) return null;",
   "kind": "tighten",
   "tests": [
-   "backend/tests/test_leading_zeros.py::test_a_code_column_where_no_cell_kept_its_zero_still_flags_the_short_ones"
+   "node frontend/selfcheck.js"
   ]
  },
  {
-  "id": "zeroless-width-loosen",
-  "guard": "A code column that lost every leading zero (AH-251)",
-  "file": "backend/anomaly_hunter/engine/load.py",
-  "old": "and width >= 4 and (w",
-  "new": "and width >= 3 and (w",
+  "id": "ask-yes-receipt-loosen",
+  "guard": "Yes on a question writes through Accept's own path, then paints the cell gold and adds a receipt row; the answered line keeps focus (AH-256)",
+  "file": "frontend/features/ask.js",
+  "old": "await record(sheet, [{ i: q.i, lines: q.lines }]);",
+  "new": "await record(sheet, []);",
   "kind": "loosen",
   "tests": [
-   "backend/tests/test_leading_zeros.py::test_a_zipless_code_column_needs_width_4_and_enough_cells_for_one_short_to_be_under_5_percent"
+   "e2e"
+  ],
+  "modes": "ask"
+ },
+ {
+  "id": "ask-focus-loosen",
+  "guard": "Yes on a question writes through Accept's own path, then paints the cell gold and adds a receipt row; the answered line keeps focus (AH-256)",
+  "file": "frontend/features/ask.js",
+  "old": "await run(); stay(q.i);",
+  "new": "await run();",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "ask"
+ },
+ {
+  "id": "ask-no-dismiss-loosen",
+  "guard": "No and Yes on Looks right? dismiss through the card's own Dismiss, kept after a reload (AH-256)",
+  "file": "frontend/features/ask.js",
+  "old": "const gone = () => dismissFix(null, { i: q.i, sheet: state.lastScan.sheet }, async () => listRows());",
+  "new": "const gone = () => listRows();",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "ask"
+ },
+ {
+  "id": "ask-past-loosen",
+  "guard": "A row is asked about only when its one guessed cell or its being merely unusual is all there is to it; proven fixes, formulas, two cells, a fix you made before and every other row stay as they were (AH-256)",
+  "file": "frontend/features/ask.js",
+  "old": " || withPast(rec, t.columns, t.rows[i], r.kinds, t.calc?.[i], t.startRow + 2 + i, t.startCol).past) return null;",
+  "new": ") return null;",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
   ]
  },
  {
-  "id": "zeroless-width-tighten",
-  "guard": "A code column that lost every leading zero (AH-251)",
-  "file": "backend/anomaly_hunter/engine/load.py",
-  "old": "and width >= 4 and (w",
-  "new": "and width >= 5 and (w",
+  "id": "ask-past-tighten",
+  "guard": "A row is asked about only when its one guessed cell or its being merely unusual is all there is to it; proven fixes, formulas, two cells, a fix you made before and every other row stay as they were (AH-256)",
+  "file": "frontend/features/ask.js",
+  "old": " || withPast(rec, t.columns, t.rows[i], r.kinds, t.calc?.[i], t.startRow + 2 + i, t.startCol).past) return null;",
+  "new": " || withPast(rec, t.columns, t.rows[i], r.kinds, t.calc?.[i], t.startRow + 2 + i, t.startCol).past || rec.guess) return null;",
   "kind": "tighten",
   "tests": [
-   "backend/tests/test_leading_zeros.py::test_a_zipless_code_column_needs_width_4_and_enough_cells_for_one_short_to_be_under_5_percent"
+   "node frontend/selfcheck.js"
   ]
  },
  {
-  "id": "zeroless-share-edge-tighten",
-  "guard": "A code column that lost every leading zero (AH-251)",
-  "file": "backend/anomaly_hunter/engine/load.py",
-  "old": "and (w == width).mean() >= 0.95\n",
-  "new": "and (w == width).mean() > 0.95\n",
+  "id": "ask-receipt-loosen",
+  "guard": "A row is asked about only when its one guessed cell or its being merely unusual is all there is to it; proven fixes, formulas, two cells, a fix you made before and every other row stay as they were (AH-256)",
+  "file": "frontend/features/ask.js",
+  "old": "if (s.sheet === RECEIPT || ",
+  "new": "if (",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ask-receipt-tighten",
+  "guard": "A row is asked about only when its one guessed cell or its being merely unusual is all there is to it; proven fixes, formulas, two cells, a fix you made before and every other row stay as they were (AH-256)",
+  "file": "frontend/features/ask.js",
+  "old": "if (s.sheet === RECEIPT || ",
+  "new": "if (true || ",
   "kind": "tighten",
   "tests": [
-   "backend/tests/test_leading_zeros.py::test_a_zipless_code_column_needs_width_4_and_enough_cells_for_one_short_to_be_under_5_percent"
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ask-severity-loosen",
+  "guard": "A row is asked about only when its one guessed cell or its being merely unusual is all there is to it; proven fixes, formulas, two cells, a fix you made before and every other row stay as they were (AH-256)",
+  "file": "frontend/features/ask.js",
+  "old": "!SEV[r?.severity] || decided[i]",
+  "new": "decided[i]",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ask-severity-tighten",
+  "guard": "A row is asked about only when its one guessed cell or its being merely unusual is all there is to it; proven fixes, formulas, two cells, a fix you made before and every other row stay as they were (AH-256)",
+  "file": "frontend/features/ask.js",
+  "old": "!SEV[r?.severity] || decided[i]",
+  "new": "!SEV[r?.severity] || r.severity === \"Low\" || decided[i]",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ask-guessed-loosen",
+  "guard": "A row is asked about only when its one guessed cell or its being merely unusual is all there is to it; proven fixes, formulas, two cells, a fix you made before and every other row stay as they were (AH-256)",
+  "file": "frontend/features/ask.js",
+  "old": " && !GUESSED.test(r.reason) ?",
+  "new": " ?",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ask-guessed-tighten",
+  "guard": "A row is asked about only when its one guessed cell or its being merely unusual is all there is to it; proven fixes, formulas, two cells, a fix you made before and every other row stay as they were (AH-256)",
+  "file": "frontend/features/ask.js",
+  "old": " && !GUESSED.test(r.reason) ?",
+  "new": " && !/./.test(r.reason) ?",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ask-undo-guess-loosen",
+  "guard": "An Undo kept in the workbook puts back the guess the engine's sentence names, so the row asks its Change question again (AH-256)",
+  "file": "frontend/features/fix.js",
+  "old": "reason: v.reason, maybe: guessesOf(v.reason, u.changes, columns, startCol) }",
+  "new": "reason: v.reason }",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "ask"
+ },
+ {
+  "id": "ask-guesses-maybe-tighten",
+  "guard": "An Undo kept in the workbook puts back the guess the engine's sentence names, so the row asks its Change question again (AH-256)",
+  "file": "frontend/features/fix.js",
+  "old": "return [[col, Number(c.new)]]",
+  "new": "return [[col, c.new]]",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ask-guesses-other-loosen",
+  "guard": "An Undo kept in the workbook puts back the guess the engine's sentence names, read only from its own column's sentence, so the row asks its Change question again (AH-256)",
+  "file": "frontend/features/fix.js",
+  "old": "(t.endsWith(` of \"${c.new}\"`) ||",
+  "new": "(true ||",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ask-guesses-lower-loosen",
+  "guard": "An Undo kept in the workbook puts back the guess the engine's sentence names, read only from its own column's sentence, so the row asks its Change question again (AH-256)",
+  "file": "frontend/features/fix.js",
+  "old": "=== String(c.new).toLowerCase()",
+  "new": "!== undefined",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ask-guesses-lower-tighten",
+  "guard": "An Undo kept in the workbook puts back the guess the engine's sentence names, read only from its own column's sentence, so the row asks its Change question again (AH-256)",
+  "file": "frontend/features/fix.js",
+  "old": "t.includes('\" is lowercase where') &&",
+  "new": "false &&",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ask-guesses-col-loosen",
+  "guard": "An Undo kept in the workbook puts back the guess the engine's sentence names, read only from its own column's sentence, so the row asks its Change question again (AH-256)",
+  "file": "frontend/features/fix.js",
+  "old": "const own = (t) => t.startsWith(`${col} \"`) &&",
+  "new": "const own = (t) => t.includes(` \"`) &&",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ask-guesses-col-tighten",
+  "guard": "An Undo kept in the workbook puts back the guess the engine's sentence names, read only from its own column's sentence, so the row asks its Change question again (AH-256)",
+  "file": "frontend/features/fix.js",
+  "old": "const own = (t) => t.startsWith(`${col} \"`) &&",
+  "new": "const own = (t) => t.startsWith(`${col} \".`) &&",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ask-guesses-maybe-col-loosen",
+  "guard": "An Undo kept in the workbook puts back the guess the engine's sentence names, read only from its own column's sentence, so the row asks its Change question again (AH-256)",
+  "file": "frontend/features/fix.js",
+  "old": "t.startsWith(`${col} weird limit is`) && ",
+  "new": "",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
   ]
  }
 ]

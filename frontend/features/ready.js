@@ -88,17 +88,9 @@ export function drawReady() {
   show("ready-undo", made.length > 0);
 }
 
-// Apply all (by: it ran by itself right after a scan) -> how many fixes were written. A fix Excel refuses is said as that; a
-// receipt or fill that fails after the cells were written still leaves them Undo all, and says so
-export async function applyAll(by = false) {
-  const todo = readyFixes(state.lastScan, state.lastRows, state.decided, state.undos, state.lastLimits, by ? state.ready.undone : undefined, state.codes);
-  const sheet = state.lastScan.sheet, made = [], refused = [];
-  for (const [k, x] of todo.entries()) {
-    busy(`Applying fix ${n(k + 1)} of ${n(todo.length)}…`, k / todo.length);
-    const said = await applyFix({ i: x.i, sheet }, x.changes, sheet); // words when Excel refused; nothing when the row moved since the scan
-    if (state.undos[x.i]) made.push(x);
-    else refused.push(said);
-  }
+// What was just written (made: {i, lines}, each with its Undo kept): remembered for Undo all, the cells gold, the receipt rows
+// appended. -> what could not be done, in words (the values are written already, so Undo all still puts them back)
+export async function record(sheet, made) {
   const lines = made.flatMap((x) => x.lines), cells = lines.map((l) => l.cell), trouble = [];
   state.ready.made.push(...made.map((x) => ({ i: x.i, code: state.undos[x.i].code, sheet, lines: x.lines })));
   if (lines.length) {
@@ -114,6 +106,21 @@ export async function applyAll(by = false) {
       trouble.push(`the sheet ${RECEIPT} could not be written: ${plainError(e)}`);
     }
   }
+  return trouble;
+}
+
+// Apply all (by: it ran by itself right after a scan) -> how many fixes were written. A fix Excel refuses is said as that; a
+// receipt or fill that fails after the cells were written still leaves them Undo all, and says so
+export async function applyAll(by = false) {
+  const todo = readyFixes(state.lastScan, state.lastRows, state.decided, state.undos, state.lastLimits, by ? state.ready.undone : undefined, state.codes);
+  const sheet = state.lastScan.sheet, made = [], refused = [];
+  for (const [k, x] of todo.entries()) {
+    busy(`Applying fix ${n(k + 1)} of ${n(todo.length)}…`, k / todo.length);
+    const said = await applyFix({ i: x.i, sheet }, x.changes, sheet); // words when Excel refused; nothing when the row moved since the scan
+    if (state.undos[x.i]) made.push(x);
+    else refused.push(said);
+  }
+  const trouble = await record(sheet, made), lines = made.flatMap((x) => x.lines);
   const left = refused.length, why = refused.find(Boolean) || "changed since the scan. Click Find problems, then try again.";
   state.ready.note = (lines.length ? (trouble.length ? `Fixed, but ${trouble.join(" and ")} Undo all puts the old values back.` : `${by ? `Fixed ${n(lines.length)} proven mistake${lines.length === 1 ? "" : "s"} by itself.` : "Done."} Each change is written on the sheet ${RECEIPT}. Undo all puts them back.`) : "")
     + (left ? ` ${n(left)} ${left === 1 ? "row was" : "rows were"} left alone: ${why}` : "");

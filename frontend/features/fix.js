@@ -45,6 +45,9 @@ const addUps = (reason) => String(reason || "").replace(/^Flagged by \d+ of \d+:
   .map((s) => /^(.+) (\S+) does not add up: ((.+?) [×+] (.+)) = \S+$/.exec(s)).filter(Boolean)
   .map((m) => ({ text: m[0], total: `${m[1]} ${m[2]}`, rule: m[3], cols: [m[1], m[4], m[5]] }));
 
+// What a card says of a row with no fix and nothing to look for: the list asks "Looks right?" for it (features/ask.js)
+export const UNCLEAR = "Nothing here is clearly broken, but the values are unusual together. Check them against the source; if they're right, leave them.";
+
 // Pure: instant fix for a flagged row, no AI. A cell is written only when its value is known: an obvious typo the engine
 // spotted, the row's own arithmetic, the column's usual spelling. Never a median: on 40 real sheets (2026-10-16) the
 // median card filled 17,000 cells that were blank on purpose and overwrote real values (169 delegates -> 39); 3 of
@@ -182,8 +185,7 @@ export function recommendFix(columns, rows, i, limits, reason, startRow, startCo
       const many = / are (?:above|below) their usual limit of /.test(text); // AH-242: two cells named, the advice said once
       if (m) notes.push(`${text.replace(/\.$/, "")}: ${typeof hint === "function" ? hint(m, many) : hint}. Check ${many ? "them" : "it"} against the source.`);
     }
-  if (!notes.length)
-    notes.push("Nothing here is clearly broken, but the values are unusual together. Check them against the source; if they're right, leave them.");
+  if (!notes.length) notes.push(UNCLEAR);
   // AH-255: the fixes the "Apply all" bar may write (AH-254: 0 wrong on 161 planted sheets, 0 changes on 86 real tables): extra
   // zeros (x10, x100 and larger), a sign flip, a short form the column spells out. A missing zero, a misspelling, a "maybe",
   // the row's own arithmetic and a column's formula stay cards the person reads
@@ -300,6 +302,16 @@ export function withPast(rec, columns, row, kinds, calc, rowNum, startCol) {
   return { ...rec, past: true, changes: [...past.map((p) => ({ cell: p.cell, new: p.new })), ...others],
     explanation: others.length ? `${said} ${rec.explanation}` : said };
 }
+
+// Pure: the guesses an Undo kept in the workbook put back, read from the engine's sentence about the old values (the file keeps no
+// verdict): a misspelling or short form of the fix's own value, a "(maybe 2)". {column: guess}, as a scan row's `maybe`
+export const guessesOf = (reason, changes, columns, startCol) => Object.fromEntries(changes.flatMap((c) => {
+  const col = columns[cellAt(c.cell).col - startCol];
+  const said = col ? issuesOf(reason).map((p) => p.text) : [];
+  if (said.some((t) => t.startsWith(`${col} weird limit is`) && t.includes(`(maybe ${c.new})`))) return [[col, Number(c.new)]];
+  const own = (t) => t.startsWith(`${col} "`) && (t.endsWith(` of "${c.new}"`) || (t.includes('" is lowercase where') && t.slice(col.length + 2, t.indexOf('" is lowercase')) === String(c.new).toLowerCase()));
+  return said.some(own) ? [[col, c.new]] : [];
+}));
 
 export const typed = (v) => (typeof v === "string" && v.trim() !== "" && Number.isFinite(+v) ? +v : v); // "90" lands in Excel as 90
 
@@ -452,7 +464,7 @@ export async function undoFix(f, foot = true) {
     // the file): the row as it is again is checked once more, the way an Accept is
     const v = u.verdict ? null : await checkFix(f, u.writes.map((w) => ({ cell: w.cell, new: w.value }))).catch(() => null);
     state.lastScan.rows[f.i] = u.row;
-    state.lastRows[f.i] = u.verdict || (v ? { ...state.lastRows[f.i], severity: v.severity, reason: v.reason }
+    state.lastRows[f.i] = u.verdict || (v ? { ...state.lastRows[f.i], severity: v.severity, reason: v.reason, maybe: guessesOf(v.reason, u.changes, columns, startCol) }
       : { ...state.lastRows[f.i], severity: "Low", reason: "Undo put the old values back. Click Find problems to check this row again" });
     if (u.was) state.decided[f.i] = u.was;
     else delete state.decided[f.i];
