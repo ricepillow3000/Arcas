@@ -8870,8 +8870,8 @@
   "id": "web-stop-loosen",
   "guard": "AH-268: a scan or timeout given up takes its engine with it, so the next scan is not queued behind it",
   "file": "frontend/services/api.js",
-  "old": "  const others = [...waiting.values()];\n  restartEngine();",
-  "new": "  const others = [...waiting.values()];",
+  "old": "  waiting.clear();\n  restartEngine();\n  others.forEach",
+  "new": "  waiting.clear();\n  others.forEach",
   "kind": "loosen",
   "tests": [
    "e2e"

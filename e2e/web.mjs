@@ -93,7 +93,10 @@ const page = await context.newPage();
 page.on("pageerror", (e) => errors.push(e.stack));
 page.on("console", (m) => m.type() === "error" && errors.push(m.location().url ? `${m.text()} (${m.location().url})` : m.text()));
 const cell = (s, a) => page.evaluate(([s, a]) => __cell(s, a), [s, a]);
-const idle = () => page.waitForFunction(() => !document.getElementById("scan").disabled && !__state.working, null, LONG);
+// a wait that runs out says where the pane and its engines stood, so a red run names its cause
+const idle = () => page.waitForFunction(() => !document.getElementById("scan").disabled && !__state.working, null, LONG).catch(async (e) => {
+  throw new Error(e.message + " - " + JSON.stringify(await page.evaluate(() => ({ busy: document.getElementById("busy-text").textContent, notice: document.getElementById("notice").textContent, w: { made: __w.made, ready: __w.ready }, log: __w.log.slice(-4).map((l) => [l.gen, l.path, l.status]) }))));
+});
 const find = async () => { await page.click("#scan"); await idle(); await page.waitForSelector("#results", { state: "visible" }); };
 const shownRows = () => page.$$eval("#flagged-list li > button", (bs) => bs.map((b) => [+(/^Row (\d+)/.exec(b.innerText) || [])[1], b.querySelector(".sev")?.textContent]));
 const openRow = async (r) => { await page.click(`#flagged-list button:has-text("Row ${r} ")`); await idle(); await page.waitForFunction(() => document.getElementById("fix-changes").children.length || document.getElementById("fix-explanation").textContent); };

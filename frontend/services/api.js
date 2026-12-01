@@ -25,17 +25,18 @@ function start() {
 // "Try again" after the engine could not load: a new worker, the old one let go
 export function restartEngine() {
   worker?.terminate();
-  waiting.clear();
   start();
 }
 
 // A scan inside the worker cannot be interrupted from outside (a page host cannot send the headers that would allow it), so
-// what is stopped, or has taken too long, is given up with its worker; a new one starts and whatever else was waiting is asked again
-function giveUp(id) {
-  waiting.delete(id);
+// what is stopped, or has taken too long, is given up with its worker and a new one starts. Whatever else was waiting on the
+// old one is asked again once the new one is up, with its time counted from then: counted from the first ask, a short
+// limit (the profile's 30 s) ran out while the new engine loaded and gave that one up too, over and over (AH-268)
+function giveUp() {
   const others = [...waiting.values()];
+  waiting.clear();
   restartEngine();
-  others.forEach((p) => { waiting.set(p.message.id, p); worker.postMessage(p.message); });
+  others.forEach((p) => p.done(null));
 }
 
 const NOT_STARTED = "Arcas could not load its checker in this browser. Check that you are online, then press Try again.";
@@ -55,21 +56,25 @@ export async function engineReady(stop = null) {
 }
 
 async function viaWorker(method, path, text, seconds, stop) {
-  await engineReady(stop);
-  const timeout = AbortSignal.timeout(seconds * 1000), signal = stop ? AbortSignal.any([timeout, stop]) : timeout;
-  const id = ++sent, message = { id, method, path, body: text, headers: {} };
-  const answer = await new Promise((done, no) => {
-    waiting.set(id, { message, done });
-    signal.addEventListener("abort", () => { giveUp(id); no(signal.reason); }, { once: true });
-    worker.postMessage(message);
-  }).catch((e) => {
-    if (stop?.aborted) throw stopped();
-    if (e.name === "TimeoutError") throw ours(`the checker took over ${seconds} seconds. Try again.`);
-    throw e;
-  });
-  waiting.delete(id);
-  if (!answer.status) throw ours("Arcas could not finish this check in the browser. Reload the page and try again.");
-  return { status: answer.status, j: (() => { try { return JSON.parse(answer.body); } catch { return {}; } })() };
+  for (;;) {
+    await engineReady(stop);
+    const timeout = AbortSignal.timeout(seconds * 1000), signal = stop ? AbortSignal.any([timeout, stop]) : timeout;
+    const id = ++sent, message = { id, method, path, body: text, headers: {} };
+    let cut;
+    const answer = await new Promise((done, no) => {
+      waiting.set(id, { done });
+      cut = () => { waiting.delete(id); giveUp(); no(signal.reason); };
+      signal.addEventListener("abort", cut, { once: true });
+      worker.postMessage(message);
+    }).catch((e) => {
+      if (stop?.aborted) throw stopped();
+      if (e.name === "TimeoutError") throw ours(`the checker took over ${seconds} seconds. Try again.`);
+      throw e;
+    }).finally(() => { signal.removeEventListener("abort", cut); waiting.delete(id); });
+    if (!answer) continue; // its engine was given up for another request: asked again on the new one
+    if (!answer.status) throw ours("Arcas could not finish this check in the browser. Reload the page and try again.");
+    return { status: answer.status, j: (() => { try { return JSON.parse(answer.body); } catch { return {}; } })() };
+  }
 }
 
 // Talking to the local back end (engine + AI client). Every error thrown here is a sentence of ours (utils/errors.js):
