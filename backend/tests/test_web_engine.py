@@ -147,3 +147,10 @@ def test_the_audit_reads_every_locked_pin_strictly(monkeypatch):
     assert web_engine.audit() == 7, "pip-audit's own exit code is the layer's"
     assert seen["lines"] == [f"{p['name']}=={p['version']}" for p in web_engine.load_lock()["packages"]]
     assert {"--strict", "--no-deps", "--disable-pip"} <= set(seen["cmd"]), "a made-up pin must not pass as 'not found'"
+
+
+def test_ci_runs_the_full_browser_parity_check_not_only_its_self_test():
+    """AH-267 fix round 1: tools/check.py --e2e runs `node tools/web_parity.mjs` whole; a CI that ran only --self-test
+    would stay green while the web engine's answers drifted from the PC's."""
+    ci = " ".join(" ".join(f.read_text().split()) for f in (ROOT / ".github" / "workflows").glob("*.yml"))
+    assert re.search(r"node tools/web_parity\.mjs(?! --)", ci), "no CI step runs the whole parity check"
