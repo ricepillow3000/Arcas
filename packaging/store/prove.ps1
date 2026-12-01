@@ -1,4 +1,7 @@
-param([Parameter(Mandatory)][string]$Out)
+param(
+  [Parameter(Mandatory)][string]$Out,
+  [ValidateSet('shipped', 'pre11')][string]$Form = 'shipped'
+)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $root = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
@@ -42,7 +45,11 @@ Set-Content (Join-Path $Out 'mk-cert.ps1') $mk
 & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Out 'mk-cert.ps1')
 if (-not (Test-Path "$Out\test.pfx")) { throw 'test certificate was not made' }
 
-& (Join-Path $PSScriptRoot 'build.ps1') -Name $name -Publisher 'CN=ArcasStoreProof' -Out "$Out\build" -Pfx "$Out\test.pfx" -PfxPassword 'test-only'
+$extra = @{}
+if ($Form -eq 'pre11') { $extra.Pre11Only = $true }
+& (Join-Path $PSScriptRoot 'build.ps1') -Name $name -Publisher 'CN=ArcasStoreProof' -Out "$Out\build" -Pfx "$Out\test.pfx" -PfxPassword 'test-only' @extra
+Say "manifest form: $Form (pre11 = only the whole-package switches Windows 10 reads; shipped = those plus the one-key, one-folder lists Windows 11 reads)"
+Say "properties: $(([xml](Get-Content "$Out\build\stage\AppxManifest.xml" -Raw)).Package.Properties.ChildNodes.LocalName -join ', ')"
 $msix = "$Out\build\Arcas.msix"
 Say "package: $((Get-Item $msix).Length) bytes"
 
@@ -87,6 +94,6 @@ Say "after uninstall: package listed=$([bool](Get-AppxPackage -Name $name)); pac
 Say "left behind: catalog key exists=$([bool]$left) Url=$($left.Url); folder $env:LOCALAPPDATA\Arcas files: $((Get-ChildItem "$env:LOCALAPPDATA\Arcas" -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName.Substring($env:LOCALAPPDATA.Length + 1) }) -join ', ')"
 Say "after uninstall, new certificates: $(@($gone.certs | Where-Object { $before.certs -notcontains $_ }).Count); new Run values: $(@($gone.run | Where-Object { $before.run -notcontains $_ }).Count)"
 
-Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value (@('## AH-276: the Store package on a fresh PC', '```') + (Get-Content $log) + '```') -Encoding utf8
+Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value (@("## AH-276: the Store package on a fresh PC ($Form)", '```') + (Get-Content $log) + '```') -Encoding utf8
 Remove-Item "$Out\test.pfx", "$Out\test.cer", "$Out\mk-cert.ps1" -Force -ErrorAction SilentlyContinue
 if ($script:failed) { throw "failed: $($script:failed -join '; ')" }

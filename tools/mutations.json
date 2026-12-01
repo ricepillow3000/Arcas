@@ -8342,40 +8342,95 @@
  },
  {
   "id": "store-whole-hive-loosen",
-  "guard": "Registry virtualization is off for the one catalog key only",
+  "guard": "Windows 11's registry list names the one catalog key only",
   "file": "packaging/store/AppxManifest.xml",
   "old": "HKEY_CURRENT_USER\\Software\\Microsoft\\Office\\16.0\\WEF\\TrustedCatalogs\\{7c2e5b90-41a8-4d6f-9b3e-0a8d6f1c2e47}</virtualization:ExcludedKey>",
   "new": "HKEY_CURRENT_USER\\Software</virtualization:ExcludedKey>",
   "kind": "loosen",
   "tests": [
-   "backend/tests/test_store_package.py::test_registry_virtualization_is_off_for_exactly_the_one_catalog_key_and_files_for_one_folder"
+   "backend/tests/test_store_package.py::test_windows_11_gets_one_key_and_one_folder_and_windows_10_the_whole_package_switches"
+  ]
+ },
+ {
+  "id": "store-whole-key-tighten",
+  "guard": "Windows 11's registry list keeps the catalog key",
+  "file": "packaging/store/AppxManifest.xml",
+  "old": "HKEY_CURRENT_USER\\Software\\Microsoft\\Office\\16.0\\WEF\\TrustedCatalogs\\{7c2e5b90-41a8-4d6f-9b3e-0a8d6f1c2e47}</virtualization:ExcludedKey>",
+  "new": "HKEY_CURRENT_USER\\Software\\Microsoft\\Office\\16.0\\WEF\\TrustedCatalogs\\{7c2e5b90-41a8-4d6f-9b3e-0a8d6f1c2e47}\\x</virtualization:ExcludedKey>",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_store_package.py::test_windows_11_gets_one_key_and_one_folder_and_windows_10_the_whole_package_switches"
   ]
  },
  {
   "id": "store-whole-profile-loosen",
-  "guard": "File virtualization is off for the one Arcas folder only",
+  "guard": "Windows 11's folder list names Arcas\\addin only",
   "file": "packaging/store/AppxManifest.xml",
-  "old": "$(KnownFolder:LocalAppData)\\Arcas</virtualization:ExcludedDirectory>",
+  "old": "$(KnownFolder:LocalAppData)\\Arcas\\addin</virtualization:ExcludedDirectory>",
   "new": "$(KnownFolder:LocalAppData)</virtualization:ExcludedDirectory>",
   "kind": "loosen",
   "tests": [
-   "backend/tests/test_store_package.py::test_registry_virtualization_is_off_for_exactly_the_one_catalog_key_and_files_for_one_folder"
+   "backend/tests/test_store_package.py::test_windows_11_gets_one_key_and_one_folder_and_windows_10_the_whole_package_switches"
   ]
  },
  {
-  "id": "store-old-windows-loosen",
-  "guard": "The package installs only where the exclusions are honoured",
+  "id": "store-win10-registry-switch-tighten",
+  "guard": "Windows 10 gets the registry switch, so the key lands outside the package",
   "file": "packaging/store/AppxManifest.xml",
-  "old": "MinVersion=\"10.0.19041.0\"",
+  "old": "    <desktop6:RegistryWriteVirtualization>disabled</desktop6:RegistryWriteVirtualization>\n",
+  "new": "",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_store_package.py::test_windows_11_gets_one_key_and_one_folder_and_windows_10_the_whole_package_switches"
+  ]
+ },
+ {
+  "id": "store-win10-switch-loosen",
+  "guard": "Windows 10's switches stay disabled, not anything else",
+  "file": "packaging/store/AppxManifest.xml",
+  "old": "<desktop6:FileSystemWriteVirtualization>disabled<",
+  "new": "<desktop6:FileSystemWriteVirtualization>enabled<",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_store_package.py::test_windows_11_gets_one_key_and_one_folder_and_windows_10_the_whole_package_switches"
+  ]
+ },
+ {
+  "id": "store-floor-loosen",
+  "guard": "The package installs only where Microsoft documents its switches (build 18362)",
+  "file": "packaging/store/AppxManifest.xml",
+  "old": "MinVersion=\"10.0.18362.0\"",
   "new": "MinVersion=\"10.0.17763.0\"",
   "kind": "loosen",
   "tests": [
-   "backend/tests/test_store_package.py::test_the_package_needs_a_windows_that_honours_the_exclusions"
+   "backend/tests/test_store_package.py::test_the_package_installs_from_windows_10_1903_the_floor_microsoft_documents_for_its_switches_up_to_22h2"
+  ]
+ },
+ {
+  "id": "store-floor-tighten",
+  "guard": "The package still installs on Windows 10 22H2",
+  "file": "packaging/store/AppxManifest.xml",
+  "old": "MinVersion=\"10.0.18362.0\"",
+  "new": "MinVersion=\"10.0.20348.0\"",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_store_package.py::test_the_package_installs_from_windows_10_1903_the_floor_microsoft_documents_for_its_switches_up_to_22h2"
+  ]
+ },
+ {
+  "id": "store-ignorable-loosen",
+  "guard": "The namespaces Windows 10 does not know are ignorable",
+  "file": "packaging/store/AppxManifest.xml",
+  "old": "IgnorableNamespaces=\"uap rescap desktop6 virtualization\"",
+  "new": "IgnorableNamespaces=\"uap rescap desktop6\"",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_store_package.py::test_the_package_installs_from_windows_10_1903_the_floor_microsoft_documents_for_its_switches_up_to_22h2"
   ]
  },
  {
   "id": "store-key-drift-tighten",
-  "guard": "The program writes the key the manifest excludes",
+  "guard": "The program writes the key the manifest names",
   "file": "packaging/store/Arcas.cs",
   "old": "Catalog = \"{7c2e5b90-41a8-4d6f-9b3e-0a8d6f1c2e47}\"",
   "new": "Catalog = \"{7c2e5b90-41a8-4d6f-9b3e-0a8d6f1c2e48}\"",
@@ -8399,8 +8454,8 @@
   "id": "store-run-value-loosen",
   "guard": "The program installs no Run value",
   "file": "packaging/store/Arcas.cs",
-  "old": "        if (quiet) return 0;\n        string excel",
-  "new": "        Registry.CurrentUser.CreateSubKey(@\"Software\\Microsoft\\Windows\\CurrentVersion\\Run\").SetValue(\"Arcas\", \"Arcas.exe\");\n        if (quiet) return 0;\n        string excel",
+  "old": "        if (!quiet) MessageBox.Show(\"Arcas is ready.",
+  "new": "        Registry.CurrentUser.CreateSubKey(@\"Software\\Microsoft\\Windows\\CurrentVersion\\Run\").SetValue(\"Arcas\", \"Arcas.exe\");\n        if (!quiet) MessageBox.Show(\"Arcas is ready.",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_store_package.py::test_the_program_installs_no_certificate_run_value_listener_or_download"
@@ -8411,10 +8466,43 @@
   "guard": "The program opens no port",
   "file": "packaging/store/Arcas.cs",
   "old": "using System.IO;",
-  "new": "using System.IO;\nusing System.Net.Sockets;\n// TcpListener",
+  "new": "using System.IO;\nusing System.Net.Sockets;",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_store_package.py::test_the_program_installs_no_certificate_run_value_listener_or_download"
+  ]
+ },
+ {
+  "id": "store-process-loosen",
+  "guard": "The program starts no process inside the package",
+  "file": "packaging/store/Arcas.cs",
+  "old": "        if (!quiet) MessageBox.Show(\"Arcas is ready.",
+  "new": "        System.Diagnostics.Process.Start(\"excel.exe\");\n        if (!quiet) MessageBox.Show(\"Arcas is ready.",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_store_package.py::test_the_program_installs_no_certificate_run_value_listener_or_download"
+  ]
+ },
+ {
+  "id": "store-share-check-loosen",
+  "guard": "The program checks the admin share before it writes anything",
+  "file": "packaging/store/Arcas.cs",
+  "old": "if (!Directory.Exists(share))",
+  "new": "if (false)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_store_package.py::test_the_program_checks_the_share_before_it_writes_anything_and_writes_the_key_last"
+  ]
+ },
+ {
+  "id": "store-write-before-check-loosen",
+  "guard": "Nothing is created before the share check",
+  "file": "packaging/store/Arcas.cs",
+  "old": "        if (!Directory.Exists(share))",
+  "new": "        Directory.CreateDirectory(Path.Combine(local, \"Arcas\"));\n        if (!Directory.Exists(share))",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_store_package.py::test_the_program_checks_the_share_before_it_writes_anything_and_writes_the_key_last"
   ]
  },
  {
@@ -8437,6 +8525,83 @@
   "kind": "loosen",
   "tests": [
    "backend/tests/test_store_package.py::test_the_identity_comes_from_the_build_and_the_committed_manifest_names_none"
+  ]
+ },
+ {
+  "id": "store-other-origin-loosen",
+  "guard": "Every address in the add-in file is on the website's folder",
+  "file": "site/arcas.xml",
+  "old": "  <Permissions>ReadWriteDocument</Permissions>",
+  "new": "  <AppDomains><AppDomain>https://other.example</AppDomain></AppDomains>\n  <Permissions>ReadWriteDocument</Permissions>",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_store_package.py::test_every_address_anywhere_in_the_bundled_add_in_file_is_on_the_websites_folder"
+  ]
+ },
+ {
+  "id": "store-unpublished-page-loosen",
+  "guard": "Every address in the add-in file is a file the website publishes",
+  "file": "site/arcas.xml",
+  "old": "app/assets/crest4-80.png",
+  "new": "app/assets/crest4-81.png",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_store_package.py::test_every_address_in_the_bundled_add_in_file_is_a_file_the_website_publishes"
+  ]
+ },
+ {
+  "id": "store-runner-latest-loosen",
+  "guard": "The runners are pinned, never -latest",
+  "file": ".github/workflows/store-package.yml",
+  "old": "    runs-on: windows-2025\n    timeout-minutes: 15",
+  "new": "    runs-on: windows-latest\n    timeout-minutes: 15",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_store_package.py::test_the_runners_the_sdk_and_python_are_pinned_and_the_proof_runs_below_and_on_windows_11_era_builds"
+  ]
+ },
+ {
+  "id": "store-python-unpinned-loosen",
+  "guard": "Python is pinned to an exact version",
+  "file": ".github/workflows/store-package.yml",
+  "old": "python-version: \"3.12.8\"\n      - name: Build",
+  "new": "python-version: \"3.12\"\n      - name: Build",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_store_package.py::test_the_runners_the_sdk_and_python_are_pinned_and_the_proof_runs_below_and_on_windows_11_era_builds"
+  ]
+ },
+ {
+  "id": "store-sdk-newest-loosen",
+  "guard": "The SDK is the pinned kit and a missing one fails",
+  "file": "packaging/store/build.ps1",
+  "old": "if (-not (Test-Path $makeappx)) { throw \"the pinned Windows SDK 10.0.26100.0 is missing on this runner: $makeappx\" }\n",
+  "new": "",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_store_package.py::test_the_runners_the_sdk_and_python_are_pinned_and_the_proof_runs_below_and_on_windows_11_era_builds"
+  ]
+ },
+ {
+  "id": "store-removal-steps-loosen",
+  "guard": "The support page says how to remove the Store version",
+  "file": "site/support.html",
+  "old": "Trust Center Settings &gt; Trusted Add-in Catalogs, Remove Arcas",
+  "new": "Trust Center Settings, Remove Arcas",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_store_package.py::test_every_page_that_says_how_to_remove_arcas_names_the_store_versions_leftovers_and_the_steps_to_remove_them"
+  ]
+ },
+ {
+  "id": "store-privacy-link-loosen",
+  "guard": "The privacy page points to the removal steps",
+  "file": "site/privacy.html",
+  "old": "<a href=\"support.html#uninstall\">To remove.</a>",
+  "new": "To remove.",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_store_package.py::test_every_page_that_says_how_to_remove_arcas_names_the_store_versions_leftovers_and_the_steps_to_remove_them"
   ]
  }
 ]
