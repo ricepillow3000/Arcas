@@ -157,19 +157,6 @@ paths:
                         required: [col, value]
                         properties: {col: {type: integer, minimum: 0}, value: {$ref: "#/components/schemas/Cell"}}
       responses: {"200": {$ref: "#/components/responses/Json"}, "400": {$ref: "#/components/responses/Error"}}
-  /suggest:
-    post:
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              allOf:
-                - $ref: "#/components/schemas/Sheet"
-                - type: object
-                  required: [row_index, column]
-                  properties: {row_index: {type: integer, minimum: 0}, column: {type: string}}
-      responses: {"200": {$ref: "#/components/responses/Json"}, "400": {$ref: "#/components/responses/Error"}}
   /odd-text:
     post:
       requestBody: {required: true, content: {application/json: {schema: {$ref: "#/components/schemas/Sheet"}}}}

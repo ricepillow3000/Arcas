@@ -85,7 +85,7 @@ def sheets(draw):
 @pytest.mark.filterwarnings("error::RuntimeWarning")
 @settings(max_examples=int(os.environ.get("FUZZ_EXAMPLES", 40)), deadline=None, suppress_health_check=list(HealthCheck))
 @given(sheets(), st.integers(0, 10), st.data())
-def test_any_well_formed_sheet_scans_checks_and_suggests(sheet, strength, data):
+def test_any_well_formed_sheet_scans_and_checks(sheet, strength, data):
     columns, rows = sheet
     c, base = APP.test_client(), {"columns": columns, "rows": rows, "strength": strength}
     r = c.post("/scan", json=base)
@@ -93,8 +93,6 @@ def test_any_well_formed_sheet_scans_checks_and_suggests(sheet, strength, data):
     if rows:
         i, col = data.draw(st.integers(0, len(rows) - 1)), data.draw(st.integers(0, len(columns) - 1))
         r = c.post("/check", json={**base, "row_index": i, "changes": [{"col": col, "value": data.draw(CELL)}]})
-        assert r.status_code == 200, r.get_json()
-        r = c.post("/suggest", json={**base, "row_index": i, "column": str(columns[col])})
         assert r.status_code == 200, r.get_json()
 
 

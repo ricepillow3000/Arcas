@@ -95,8 +95,7 @@ def test_a_key_the_provider_echoes_never_reaches_server_log_or_the_answer(monkey
     assert CANARY not in logged, logged
 
 
-@pytest.mark.parametrize("route,module,name", [("/scan", "scan_agent", "scan"), ("/check", "checker", "check"),
-                                                ("/suggest", "checker", "suggest")])
+@pytest.mark.parametrize("route,module,name", [("/scan", "scan_agent", "scan"), ("/check", "checker", "check")])
 def test_an_engine_bug_answers_our_words_and_logs_its_traceback_without_the_key(monkeypatch, caplog, route, module, name):
     # AH-160: these routes caught every error themselves, a copy of the engine-wide 500 handler: the answer and the log
     # must be the same through that handler alone
@@ -263,9 +262,9 @@ def test_the_daily_probe_checks_the_public_website_and_the_download_link():
     root = pathlib.Path(__file__).resolve().parents[2]
     flow = yaml.safe_load((root / ".github" / "workflows" / "relay-live.yml").read_text(encoding="utf-8"))
     assert "schedule" in flow[True]  # PyYAML reads the key `on` as True
-    site = "https://ricepillow3000.github.io/Arcas-Excel-Tool/"
+    site = "https://ricepillow3000.github.io/Arcas/"
     urls = [site, site + "privacy.html", site + "support.html", site + "terms.html",
-            "https://github.com/ricepillow3000/Arcas-Excel-Tool/releases/latest/download/Arcas.exe"]
+            "https://github.com/ricepillow3000/Arcas/releases/latest/download/Arcas.exe"]
     runs = [" ".join(str(step.get("run", "")).split()) for job in flow["jobs"].values() for step in job["steps"]]
     for url in urls:
         probe = [r for r in runs if "curl -fsSIL" in r and url in r.split()]

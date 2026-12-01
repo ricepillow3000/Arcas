@@ -7829,5 +7829,115 @@
   "tests": [
    "backend/tests/test_lookalike_letters.py::test_a_code_with_a_lookalike_letter_is_flagged_and_its_card_offers_the_code_the_column_holds"
   ]
+ },
+ {
+  "id": "zeroless-header-loosen",
+  "guard": "A code column that lost every leading zero (AH-251)",
+  "file": "backend/anomaly_hunter/engine/load.py",
+  "old": "if (ID_NAME.search(str(s.name)) and width >= 4",
+  "new": "if (True and width >= 4",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_leading_zeros.py::test_honest_columns_with_mixed_widths_are_no_lost_zero"
+  ]
+ },
+ {
+  "id": "zeroless-share-loosen",
+  "guard": "A code column that lost every leading zero (AH-251)",
+  "file": "backend/anomaly_hunter/engine/load.py",
+  "old": "and (w == width).mean() >= 0.95\n",
+  "new": "and (w == width).mean() >= 0.9\n",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_leading_zeros.py::test_a_zipless_code_column_flags_only_codes_one_or_two_digits_short_and_only_when_few"
+  ]
+ },
+ {
+  "id": "zeroless-share-tighten",
+  "guard": "A code column that lost every leading zero (AH-251)",
+  "file": "backend/anomaly_hunter/engine/load.py",
+  "old": "and (w == width).mean() >= 0.95\n",
+  "new": "and (w == width).mean() >= 0.99\n",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_leading_zeros.py::test_a_zipless_code_column_flags_only_codes_one_or_two_digits_short_and_only_when_few"
+  ]
+ },
+ {
+  "id": "zeroless-short-loosen",
+  "guard": "A code column that lost every leading zero (AH-251)",
+  "file": "backend/anomaly_hunter/engine/load.py",
+  "old": "short.max() <= 2 and",
+  "new": "short.max() <= 3 and",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_leading_zeros.py::test_a_zipless_code_column_flags_only_codes_one_or_two_digits_short_and_only_when_few"
+  ]
+ },
+ {
+  "id": "zeroless-short-tighten",
+  "guard": "A code column that lost every leading zero (AH-251)",
+  "file": "backend/anomaly_hunter/engine/load.py",
+  "old": "short.max() <= 2 and",
+  "new": "short.max() <= 1 and",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_leading_zeros.py::test_a_code_column_where_no_cell_kept_its_zero_still_flags_the_short_ones"
+  ]
+ },
+ {
+  "id": "zeroless-sequence-loosen",
+  "guard": "A code column that lost every leading zero (AH-251)",
+  "file": "backend/anomaly_hunter/engine/load.py",
+  "old": "\n                     and not _in_sequence(pd.to_numeric(digits))) else 0",
+  "new": "\n                     ) else 0",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_leading_zeros.py::test_honest_columns_with_mixed_widths_are_no_lost_zero"
+  ]
+ },
+ {
+  "id": "zeroless-flag-tighten",
+  "guard": "A code column that lost every leading zero (AH-251)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": ".max() or 2  # none kept",
+  "new": ".max() or 1  # none kept",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_leading_zeros.py::test_a_code_column_where_no_cell_kept_its_zero_still_flags_the_short_ones"
+  ]
+ },
+ {
+  "id": "zeroless-width-loosen",
+  "guard": "A code column that lost every leading zero (AH-251)",
+  "file": "backend/anomaly_hunter/engine/load.py",
+  "old": "and width >= 4 and (w",
+  "new": "and width >= 3 and (w",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_leading_zeros.py::test_a_zipless_code_column_needs_width_4_and_enough_cells_for_one_short_to_be_under_5_percent"
+  ]
+ },
+ {
+  "id": "zeroless-width-tighten",
+  "guard": "A code column that lost every leading zero (AH-251)",
+  "file": "backend/anomaly_hunter/engine/load.py",
+  "old": "and width >= 4 and (w",
+  "new": "and width >= 5 and (w",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_leading_zeros.py::test_a_zipless_code_column_needs_width_4_and_enough_cells_for_one_short_to_be_under_5_percent"
+  ]
+ },
+ {
+  "id": "zeroless-share-edge-tighten",
+  "guard": "A code column that lost every leading zero (AH-251)",
+  "file": "backend/anomaly_hunter/engine/load.py",
+  "old": "and (w == width).mean() >= 0.95\n",
+  "new": "and (w == width).mean() > 0.95\n",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_leading_zeros.py::test_a_zipless_code_column_needs_width_4_and_enough_cells_for_one_short_to_be_under_5_percent"
+  ]
  }
 ]

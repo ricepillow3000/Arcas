@@ -2,7 +2,8 @@
 import assert from "node:assert";
 import { esc, asNumber, versionSaid } from "./utils/text.js";
 import { cutNote, r1c1ToA1, tableFromGrid, isDateFormat, excelDate, rowFromAddress, colLetter, cellAt, sameRow, readAs, spots } from "./utils/sheet.js";
-import { formatOf, issuesOf, numberOf, recommendFix, typoKind, afterFix, unusualColumn, withPast } from "./features/fix.js";
+import * as fixFeature from "./features/fix.js";
+import { formatOf, issuesOf, numberOf, recommendFix, typoKind, afterFix, withPast } from "./features/fix.js";
 import { plainReason, summaryOf, legendOf, flaggedRows, fairnessNote, fairnessTests, listOrder, levelChange, asLastScan, lastScanSaid, doneOf, allClear, shareOf, checkedIn, otherTabSaid } from "./features/scan.js";
 import { MEASURED, COLOR, OLD_COLOR } from "./constants/index.js";
 import { oddLines, rulesLines } from "./features/ai.js";
@@ -328,13 +329,6 @@ assert.ok(!sameRow([46028, "East", 41, 0.3], ["2026-01-06", "East", 40, 0.3]), "
 assert.ok(!sameRow([46029, "East", 40, 0.3], ["2026-01-06", "East", 40, 0.3]), "a different row slid in (sorted / inserted)");
 // the row an auto-fix leaves: the scanned row with the fixed cell typed in (sheet row 5, table from column B)
 assert.deepEqual(afterFix(["x", "east ", 5], [{ cell: "C5", new: "East" }, { cell: "C6", new: "No" }], 1, 5), ["x", "East", 5]);
-// the column an "only unusual" reason points at
-const uc = ["Units", "Unit Cost", "Total"];
-assert.equal(unusualColumn("Flagged by 1 of 3: Unusual combination of values, mainly Unit Cost", uc), "Unit Cost");
-assert.equal(unusualColumn("Flagged by 2 of 3: Units is unusual relative to its local trend near 2026-06-25", uc), "Units");
-assert.equal(unusualColumn("Flagged by 1 of 3: Total jumped sharply near 2026-06-25", uc), "Total");
-assert.equal(unusualColumn("Duplicate of row 2", uc), null);
-
 // the slider: every level has words; a missing or broken saved value is 5
 assert.ok([...Array(11).keys()].every((s) => strengthHint(s).length > 10));
 assert.ok(strengthHint(0).startsWith("Basics") && strengthHint(5).startsWith("Recommended") && strengthHint(10).startsWith("Strictest"));
@@ -1619,5 +1613,8 @@ assert.equal(otherTabSaid("Sales", "Sales"), "");
 assert.deepEqual([highlightWord(true), highlightWord(false)], ["Remove highlights", "Show highlights again"]);
 // P-27: arrow keys check once, a moment after the last one
 assert.ok(KEY_WAIT >= 400 && KEY_WAIT <= 1000);
+
+// AH-259: a card for an unusual value gets no value guessed by the engine (it was wrong 73 of 73 on real tables)
+assert.equal(fixFeature.suggestTypo, undefined, "AH-259: the pane never asks the engine to guess a typo for an unusual row");
 
 console.log("panel self-check passed");

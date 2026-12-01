@@ -2,12 +2,16 @@
 be the name the website, the download and the signed exe show. Every name a person reads says Arcas. The old name
 stays only where an installed copy or an old link depends on it: the install folder, the certificate Windows trusts,
 the Power BI shortcuts and clash columns, the pane's saved settings keys, the Run value, the old exe an update removes,
-and URLs (the GitHub repo keeps its name)."""
+and URLs (the relay keeps its name)."""
 import ast
 import re
+import shutil
+import subprocess
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
+
+import pytest
 
 from anomaly_hunter import app
 from test_plain_words import md_prose, page_text, sources
@@ -16,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[2]
 OLD = re.compile(r"anomaly[\s_-]?hunter", re.IGNORECASE)
 # where the old name stays, and why: each one is a name something already installed or linked depends on
 KEPT = [
-    (r"https?://\S+", "a URL: the repo, its website and the relay keep their names"),
+    (r"https?://\S+", "a URL: the relay keeps its name"),
     (r"[\w.]*github\.(?:com|io)/[\w./?=&%-]*", "a link's text that spells its URL"),
     (r"%LOCALAPPDATA%[\\/]AnomalyHunter", "the install folder, as it is on disk"),
     (r"your AnomalyHunter folder", "the install folder, named as it is on disk"),
@@ -80,10 +84,28 @@ def test_the_old_product_name_appears_only_where_an_install_or_a_link_depends_on
     assert found == [], f"{len(found)} places still say the old name:\n" + "\n".join(found)
 
 
+def test_no_tracked_file_still_links_to_the_old_repo_name():
+    """AH-262: the repo moved from Arcas-Excel-Tool to Arcas and every link, path and API call had to follow."""
+    if not shutil.which("git") or not (ROOT / ".git").exists():
+        pytest.skip("no git checkout here (an exe build or a source archive): nothing is tracked")
+    out = subprocess.run(["git", "ls-files", "-co", "--exclude-standard", "-z"], cwd=ROOT, capture_output=True, check=True).stdout  # noqa: S603, S607
+    hits = []
+    for rel in filter(None, out.decode("utf-8").split("\0")):
+        path = ROOT / rel
+        if path == Path(__file__).resolve() or not path.is_file():
+            continue
+        try:
+            lines = path.read_text(encoding="utf-8").splitlines()
+        except UnicodeDecodeError:
+            continue
+        hits += [f"{rel}:{n}: {line.strip()[:100]}" for n, line in enumerate(lines, 1) if "Arcas-Excel-Tool" in line]
+    assert hits == [], f"{len(hits)} lines still say the old repo name:\n" + "\n".join(hits)
+
+
 def test_the_guard_catches_the_old_name_and_lets_the_kept_ones_through():
     assert left("Open the Anomaly Hunter panel.") and left("Double-click AnomalyHunter.exe again")
     assert not left(r'paste "%LOCALAPPDATA%\AnomalyHunter\Arcas.exe" uninstall')
-    assert not left("https://github.com/ricepillow3000/Arcas-Excel-Tool/releases/latest/download/Arcas.exe")
+    assert not left("https://github.com/ricepillow3000/Arcas/releases/latest/download/Arcas.exe")
     assert not left("anomaly-hunter.pbids, Anomaly Hunter Severity, Anomaly Hunter local CA, anomalyHunterAutoFix")
     assert not left('find((a) => a.name === "AnomalyHunter.exe")', "site/home.js")
 
@@ -243,7 +265,7 @@ def test_install_lists_arcas_in_installed_apps_and_uninstall_takes_it_out(tmp_pa
     assert entry["UninstallString"] == f'"{exe}" uninstall' and entry["DisplayIcon"] == f"{exe},0"
     assert entry["InstallLocation"] == str(home) and entry["DisplayVersion"] == "v0.1.300 (2026-11-05)"
     assert entry["NoModify"] == 1 and entry["NoRepair"] == 1 and entry["EstimatedSize"] >= 4
-    assert entry["URLInfoAbout"] == "https://ricepillow3000.github.io/Arcas-Excel-Tool/"
+    assert entry["URLInfoAbout"] == "https://ricepillow3000.github.io/Arcas/"
     # install() lists it, and uninstall() takes the whole key out again
     import inspect
     assert "list_in_installed_apps(home, exe)" in inspect.getsource(app.install)

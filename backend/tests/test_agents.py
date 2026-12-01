@@ -1,6 +1,6 @@
 import pytest
 
-from anomaly_hunter.agents.checker import check, slips, suggest
+from anomaly_hunter.agents.checker import check
 from anomaly_hunter.agents.scan_agent import scan
 from test_server import client, make_clean_payload
 
@@ -28,30 +28,10 @@ def test_checker_passes_a_real_fix_and_catches_a_bad_one():
     assert rows[7][1] == 999999  # the checker never touches the caller's table
 
 
-def test_slips_are_one_typing_mistake_away():
-    got = slips(89.5)
-    assert got[98.5] == "two digits swapped"
-    assert got[8.95] == "the decimal point in the wrong place" and got[-89.5] == "the sign flipped"
-    assert got[9.5] == "an extra digit"
-
-
-def test_suggest_offers_only_the_one_slip_that_makes_the_row_normal():
-    columns, rows = make_clean_payload(n=40)
-    rows[7][1] = 1300.0  # typed for 100: of every one-slip value only 100 lands in Amount's usual range
-    used = scan(columns, rows)[3]
-    assert suggest(columns, rows, used, 7, "Amount") == {"value": 100.0, "kind": "an extra digit"}
-    assert suggest(columns, rows, used, 7, "order") == {}  # an id column has no usual range: nothing to offer
-    assert suggest(columns, rows, used, 7, "nope") == {}
-
-
-def test_suggest_route():
-    columns, rows = make_clean_payload(n=40)
-    rows[7][1] = 10.03  # typed for 100.3: decimal point slipped
-    used = scan(columns, rows)[3]
-    resp = client().post("/suggest", json={"columns": columns, "rows": rows, "limits": used, "row_index": 7, "column": "Amount"})
-    assert resp.status_code == 200 and resp.get_json() == {"value": 100.3, "kind": "the decimal point in the wrong place"}
-    bad = client().post("/suggest", json={"columns": columns, "rows": rows, "row_index": 7, "column": 5})
-    assert bad.status_code == 400
+def test_the_engine_offers_no_guessed_value_for_an_unusual_row():
+    # AH-259: /suggest's typo guess was wrong on 73 of 73 real public-table rows (cmltv_cong 20 -> 2.0); the row stays flagged, no value is guessed
+    from anomaly_hunter.server import create_app
+    assert "/suggest" not in {r.rule for r in create_app().url_map.iter_rules()}
 
 
 def test_check_route():
@@ -72,25 +52,6 @@ def test_check_route_rejects_bad_input(bad):
     columns, rows = planted()
     body = {"columns": columns, "rows": rows, "row_index": 7, "changes": [{"col": 1, "value": 100}], **bad}
     assert client().post("/check", json=body).status_code == 400
-
-
-def test_a_typo_hunt_that_runs_out_of_time_offers_nothing_even_if_one_slip_fitted(monkeypatch):
-    # stress test 2026-10-16: 8-12 full re-scans of ~4.7 s each kept the pane locked 37-60 s under the 300k-cell cap, and
-    # a workbook's saved limits can let all 25 candidates through. 10 s, then nothing: stopping early can't claim "the only one"
-    from anomaly_hunter.agents import checker
-    columns, rows = make_clean_payload(n=40)
-    rows[7][1] = 1300.0
-    used = scan(columns, rows)[3]
-    now, calls = [0.0], []
-    monkeypatch.setattr(checker, "_clock", lambda: now[0])
-
-    def slow_check(*a, **k):
-        calls.append(1)
-        now[0] += 6  # each re-scan takes 6 s
-        return {"clean": len(calls) == 1}  # only the first candidate fits; the hunt stops before trying them all
-    monkeypatch.setattr(checker, "check", slow_check)
-    assert checker.suggest(columns, rows, {**used, "Amount": [-1e9, 1e9, None, None]}, 7, "Amount") == {}
-    assert len(calls) <= 2
 
 
 def test_the_accept_recheck_never_runs_the_fairness_report(monkeypatch):
