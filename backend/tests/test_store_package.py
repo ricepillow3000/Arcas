@@ -81,6 +81,15 @@ def test_the_program_writes_the_manifests_key_and_nothing_else():
     assert len(re.findall(r"CreateSubKey|OpenSubKey|DeleteSubKey|SetValue", src)) == 4
 
 
+def test_the_program_touches_files_only_to_copy_the_one_add_in_file_into_the_one_folder():
+    src = (PACKAGE / "Arcas.cs").read_text(encoding="utf-8")
+    assert re.findall(r"\b(File|Directory)\.(\w+)\(", src) == [("Directory", "Exists"), ("Directory", "CreateDirectory"), ("File", "Copy")]
+    assert 'string folder = Path.Combine(local, "Arcas", "addin");' in src
+    assert "Directory.CreateDirectory(folder);" in src
+    assert 'Path.Combine(folder, "arcas.xml"), true);' in src
+    assert not re.search(r"FileStream|StreamWriter|FileInfo|DirectoryInfo|Path\.GetTemp|WriteAll|SetEnvironmentVariable", src)
+
+
 @pytest.mark.parametrize("word", ["X509", "certutil", "TcpListener", "HttpListener", "Socket", "WebClient", "HttpClient",
                                   "WebRequest", "CurrentVersion", "Startup", "Schedule", "Registry.LocalMachine", "Process"])
 def test_the_program_installs_no_certificate_run_value_listener_or_download(word):
@@ -154,7 +163,7 @@ def test_the_proof_job_signs_with_a_certificate_made_inside_the_job_and_checks_w
     assert "secrets." not in text
     prove = (PACKAGE / "prove.ps1").read_text(encoding="utf-8")
     for needed in ("New-SelfSignedCertificate", "Add-AppxPackage", "Remove-AppxPackage", "Get-NetTCPConnection",
-                   "Get-FileHash", "TrustedCatalogs", "Cert:\\LocalMachine", "Cert:\\CurrentUser", r"CurrentVersion\Run"):
+                   "Get-FileHash", "Footprint", "HKCU:\\Software", "env:LOCALAPPDATA", "TrustedCatalogs", "Cert:\\LocalMachine", "Cert:\\CurrentUser", r"CurrentVersion\Run"):
         assert needed in prove, needed
 
 

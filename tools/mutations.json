@@ -3794,7 +3794,7 @@
   "tests": [
    "e2e"
   ],
-  "modes": "flow2"
+  "modes": "flow3"
  },
  {
   "id": "list-cap-tighten",
@@ -3806,7 +3806,7 @@
   "tests": [
    "e2e"
   ],
-  "modes": "flow2"
+  "modes": "flow3"
  },
  {
   "id": "live-strength-loosen",
@@ -5148,7 +5148,7 @@
   "tests": [
    "e2e"
   ],
-  "modes": "flow2"
+  "modes": "flow3"
  },
  {
   "id": "layout-sent-tighten",
@@ -5160,7 +5160,7 @@
   "tests": [
    "e2e"
   ],
-  "modes": "flow2"
+  "modes": "flow3"
  },
  {
   "id": "subtotal-full-loosen",
@@ -5359,7 +5359,7 @@
   "tests": [
    "e2e"
   ],
-  "modes": "flow2"
+  "modes": "flow3"
  },
  {
   "id": "subtotal-sent-loosen",
@@ -5994,7 +5994,7 @@
   "tests": [
    "e2e"
   ],
-  "modes": "flow2"
+  "modes": "flow3"
  },
  {
   "id": "history-edited-tighten",
@@ -6006,7 +6006,7 @@
   "tests": [
    "e2e"
   ],
-  "modes": "flow2"
+  "modes": "flow3"
  },
  {
   "id": "write-hold-loosen",
@@ -6018,7 +6018,7 @@
   "tests": [
    "e2e"
   ],
-  "modes": "flow2"
+  "modes": "flow3"
  },
  {
   "id": "write-hold-tighten",
@@ -6030,7 +6030,7 @@
   "tests": [
    "e2e"
   ],
-  "modes": "flow2"
+  "modes": "flow3"
  },
  {
   "id": "live-hold-rule-loosen",
@@ -6240,7 +6240,7 @@
   "tests": [
    "e2e"
   ],
-  "modes": "flow2"
+  "modes": "flow3"
  },
  {
   "id": "past-kind-kept-tighten",
@@ -6252,7 +6252,7 @@
   "tests": [
    "e2e"
   ],
-  "modes": "flow2"
+  "modes": "flow3"
  },
  {
   "id": "past-undo-loosen",
@@ -6264,7 +6264,7 @@
   "tests": [
    "e2e"
   ],
-  "modes": "flow2"
+  "modes": "flow3"
  },
  {
   "id": "past-fits-loosen",
@@ -6298,7 +6298,7 @@
   "tests": [
    "e2e"
   ],
-  "modes": "flow2"
+  "modes": "flow3"
  },
  {
   "id": "live-reopen-shared-loosen",
@@ -7065,7 +7065,7 @@
   "tests": [
    "e2e"
   ],
-  "modes": "flow2"
+  "modes": "flow3"
  },
  {
   "id": "choices-pane-count-loosen",
@@ -7077,7 +7077,7 @@
   "tests": [
    "e2e"
   ],
-  "modes": "flow2"
+  "modes": "flow3"
  },
  {
   "id": "choices-pane-stack-loosen",
@@ -7089,7 +7089,7 @@
   "tests": [
    "e2e"
   ],
-  "modes": "flow2"
+  "modes": "flow3"
  },
  {
   "id": "choices-pane-dismiss-tighten",
@@ -7101,7 +7101,7 @@
   "tests": [
    "e2e"
   ],
-  "modes": "flow2"
+  "modes": "flow3"
  },
  {
   "id": "fix-body-foot-loosen",
@@ -7113,7 +7113,7 @@
   "tests": [
    "e2e"
   ],
-  "modes": "flow2"
+  "modes": "flow3"
  },
  {
   "id": "mute-quiet-loosen",
@@ -7137,7 +7137,7 @@
   "tests": [
    "e2e"
   ],
-  "modes": "flow2"
+  "modes": "flow3"
  },
  {
   "id": "status-hold-tighten",
@@ -7149,7 +7149,7 @@
   "tests": [
    "e2e"
   ],
-  "modes": "flow2"
+  "modes": "flow3"
  },
  {
   "id": "choices-pane-label-tighten",
@@ -7161,7 +7161,7 @@
   "tests": [
    "e2e"
   ],
-  "modes": "flow2"
+  "modes": "flow3"
  },
  {
   "id": "choices-pane-fold-tighten",
@@ -7173,7 +7173,7 @@
   "tests": [
    "e2e"
   ],
-  "modes": "flow2"
+  "modes": "flow3"
  },
  {
   "id": "summary-dismissed-loosen",
@@ -8586,7 +8586,7 @@
   "id": "store-removal-steps-loosen",
   "guard": "The support page says how to remove the Store version",
   "file": "site/support.html",
-  "old": "Trust Center Settings &gt; Trusted Add-in Catalogs, Remove Arcas",
+  "old": "Trust Center Settings &gt; Trusted Add-in Catalogs, Remove the entry",
   "new": "Trust Center Settings, Remove Arcas",
   "kind": "loosen",
   "tests": [
@@ -8602,6 +8602,39 @@
   "kind": "loosen",
   "tests": [
    "backend/tests/test_store_package.py::test_every_page_that_says_how_to_remove_arcas_names_the_store_versions_leftovers_and_the_steps_to_remove_them"
+  ]
+ },
+ {
+  "id": "store-extra-file-loosen",
+  "guard": "The program writes one file in one folder and nothing else",
+  "file": "packaging/store/Arcas.cs",
+  "old": "        string folder = Path.Combine(local, \"Arcas\", \"addin\");\n",
+  "new": "        string folder = Path.Combine(local, \"Arcas\", \"addin\");\n        File.WriteAllText(Path.Combine(local, \"Microsoft\", \"Office\", \"evil.txt\"), \"x\");\n",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_store_package.py::test_the_program_touches_files_only_to_copy_the_one_add_in_file_into_the_one_folder"
+  ]
+ },
+ {
+  "id": "store-extra-folder-loosen",
+  "guard": "The program creates one folder and nothing else",
+  "file": "packaging/store/Arcas.cs",
+  "old": "        Directory.CreateDirectory(folder);\n",
+  "new": "        Directory.CreateDirectory(folder);\n        Directory.CreateDirectory(Path.Combine(local, \"Arcas\", \"other\"));\n",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_store_package.py::test_the_program_touches_files_only_to_copy_the_one_add_in_file_into_the_one_folder"
+  ]
+ },
+ {
+  "id": "store-folder-moved-tighten",
+  "guard": "The folder is Arcas\\addin, the one the manifest unvirtualizes and the key points at",
+  "file": "packaging/store/Arcas.cs",
+  "old": "Path.Combine(local, \"Arcas\", \"addin\");",
+  "new": "Path.Combine(local, \"Arcas\");",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_store_package.py::test_the_program_touches_files_only_to_copy_the_one_add_in_file_into_the_one_folder"
   ]
  }
 ]

@@ -33,6 +33,13 @@ function Snapshot {
   }
 }
 
+function Footprint {
+  [pscustomobject]@{
+    keys = @(Get-ChildItem 'HKCU:\Software' -Recurse -ErrorAction SilentlyContinue | ForEach-Object { $_.Name } | Sort-Object)
+    local = @(Get-ChildItem $env:LOCALAPPDATA -Force -ErrorAction SilentlyContinue | ForEach-Object { $_.Name } | Sort-Object)
+  }
+}
+
 Say "runner: $((Get-CimInstance Win32_OperatingSystem).Caption) $((Get-CimInstance Win32_OperatingSystem).Version)"
 $mk = @'
 $c = New-SelfSignedCertificate -Type Custom -Subject 'CN=ArcasStoreProof' -KeyUsage DigitalSignature -FriendlyName 'ArcasStoreProof' -CertStoreLocation 'Cert:\CurrentUser\My' -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}')
@@ -63,11 +70,19 @@ Say "installed $($pkg.PackageFullName) at $($pkg.InstallLocation)"
 $held = @(Get-ChildItem $pkg.InstallLocation -Recurse -File | ForEach-Object { $_.FullName.Substring($pkg.InstallLocation.Length + 1) } | Sort-Object)
 Say "package files: $($held -join ', ')"
 
+$mid = Footprint
 Invoke-CommandInDesktopPackage -PackageFamilyName $fam -AppId Arcas -Command "$($pkg.InstallLocation)\Arcas.exe" -Args quiet -PreventBreakaway -ErrorAction Stop
 $done = WaitFor 90 { (Test-Path "$catRoot\$guid") -and -not (Get-Process Arcas -ErrorAction SilentlyContinue) }
 Check $done 'Arcas ran once and ended' "key present=$(Test-Path "$catRoot\$guid"), Arcas processes=$(@(Get-Process Arcas -ErrorAction SilentlyContinue).Count)"
 
 $after = Snapshot
+$end = Footprint
+$catalogKey = "HKEY_CURRENT_USER\Software\Microsoft\Office\16.0\WEF\TrustedCatalogs\$guid"
+$newKeys = @($end.keys | Where-Object { $mid.keys -notcontains $_ })
+$strayKeys = @($newKeys | Where-Object { $_ -ne $catalogKey -and -not $catalogKey.StartsWith("$_\") })
+Check ($strayKeys.Count -eq 0 -and ($newKeys -contains $catalogKey) -and @($mid.keys | Where-Object { $end.keys -notcontains $_ }).Count -eq 0) 'Arcas added only the catalog key under HKCU\Software and removed nothing' "keys under HKCU\Software: $($mid.keys.Count) -> $($end.keys.Count); new: $($newKeys -join '; ')"
+$newLocal = @($end.local | Where-Object { $mid.local -notcontains $_ })
+Check ($newLocal.Count -eq 1 -and $newLocal[0] -eq 'Arcas' -and @($mid.local | Where-Object { $end.local -notcontains $_ }).Count -eq 0) 'Arcas added only the Arcas folder to %LOCALAPPDATA% and removed nothing' "entries: $($mid.local.Count) -> $($end.local.Count); new: $($newLocal -join '; ')"
 $newCatalogs = @($after.catalogs | Where-Object { $before.catalogs -notcontains $_ })
 Check ($newCatalogs.Count -eq 1 -and $newCatalogs[0] -eq $guid) 'exactly one new trusted catalog, the one the manifest names' "new: $($newCatalogs -join ', ')"
 $k = Get-ItemProperty "$catRoot\$guid" -ErrorAction SilentlyContinue
