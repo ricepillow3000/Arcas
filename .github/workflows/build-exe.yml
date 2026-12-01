@@ -195,6 +195,19 @@ jobs:
           $samp = "$env:RUNNER_TEMP\tcp.csv"
           Start-Process powershell -ArgumentList '-NoProfile','-Command',"while(`$true){ `$c = Get-NetTCPConnection -ErrorAction SilentlyContinue; `$e = `$c | ? { `$_.LocalPort -eq 5055 -or `$_.RemotePort -eq 5055 } | Group-Object State | % { `$_.Name + '=' + `$_.Count }; `$a = `$c | Group-Object State | % { `$_.Name + '=' + `$_.Count }; (Get-Date -Format HH:mm:ss) + ',engine,' + (`$e -join ' ') + ',all,' + (`$a -join ' ') | Add-Content '$samp'; Start-Sleep 1 }"
           netsh int ipv4 show dynamicport tcp
+          $js = "$env:RUNNER_TEMP\burst.mjs"
+          @'
+          import https from "node:https";
+          async function run(conc, total) {
+            let ok = 0, next = 0; const err = {}, t = Date.now();
+            await Promise.all(Array.from({ length: conc }, async () => { while (next++ < total) await new Promise((res) => {
+              https.get({ host: "127.0.0.1", port: 5055, path: "/health", agent: false }, (r) => { r.resume(); r.on("end", () => { ok++; res(); }); })
+                .on("error", (e) => { err[e.code] = (err[e.code] || 0) + 1; res(); }); }); }));
+            console.log("burst", conc, "x", total, "ok", ok, "errors", JSON.stringify(err), Date.now() - t, "ms");
+          }
+          for (const round of [1, 2]) for (const c of [1, 6, 30, 100, 300]) await run(c, 2000);
+          '@ | Set-Content $js
+          node $js
           node run.mjs flow
           if ($LASTEXITCODE) { throw "pane flow failed" }
           node run.mjs flow2  # AH-209: flow's second half, a mode of its own
