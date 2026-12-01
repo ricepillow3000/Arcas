@@ -312,3 +312,14 @@ def test_a_locked_file_that_is_not_a_wheel_is_refused(name, tmp_path):
 
 def test_a_wheel_name_at_its_shortest_is_allowed(tmp_path):
     assert web_engine.load_lock(lock_with(tmp_path, file="a.whl", url="https://cdn.jsdelivr.net/x/a.whl"))
+
+
+def test_an_out_that_is_a_file_gets_the_same_plain_refusal(tmp_path, monkeypatch):
+    """AH-267 review 2: --out naming a file crashed with NotADirectoryError instead of saying so."""
+    lock, cache, _ = tiny(tmp_path)
+    no_network(monkeypatch)
+    out = tmp_path / "notes.txt"
+    out.write_text("mine")
+    with pytest.raises(web_engine.Bad, match="not a folder this tool built"):
+        web_engine.build(out, lock, cache)
+    assert out.read_text() == "mine"
