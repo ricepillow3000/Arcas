@@ -339,6 +339,16 @@ await page.close();
   await bad.close();
 }
 
+// ---- the pane's Privacy and Support pages (AH-269): each carries its own policy and draws its crest, style and font under it ----
+for (const name of ["privacy", "support"]) {
+  const legal = await context.newPage();
+  const lost = [];
+  legal.on("console", (m) => m.type() === "error" && lost.push(m.text()));
+  await legal.goto(`${ORIGIN}/${name}.html`, { waitUntil: "load" });
+  const r = await legal.evaluate(async () => { await document.fonts.ready; const img = document.querySelector("img.mark, .mark img, img"); return { csp: document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.content || "", crest: !!img && img.complete && img.naturalWidth > 0, font: document.fonts.check("16px 'Plus Jakarta Sans'"), styled: getComputedStyle(document.body).fontFamily.includes("Plus Jakarta Sans") }; });
+  ok(r.csp.startsWith("default-src 'none'") && r.crest && r.font && r.styled && lost.length === 0, `AH-269: ${name}.html has its own policy and still shows its crest, style and font - ` + JSON.stringify({ ...r, lost }));
+  await legal.close();
+}
 }
 
 // ---- F: what the page did, from the first request to the last ----

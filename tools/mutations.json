@@ -8909,6 +8909,182 @@
   ]
  },
  {
+  "id": "site-unlisted-loosen",
+  "guard": "The published folder holds only the files the build names",
+  "file": "tools/build_site.py",
+  "old": "for n in sorted(names - want)]",
+  "new": "for n in sorted(set())]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_build_site.py::test_a_key_a_certificate_an_env_file_or_any_file_nobody_listed_is_reported"
+  ]
+ },
+ {
+  "id": "site-missing-loosen",
+  "guard": "The published folder holds only the files the build names",
+  "file": "tools/build_site.py",
+  "old": "for n in sorted(want - names)]",
+  "new": "for n in sorted(set())]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_build_site.py::test_a_file_that_is_listed_but_missing_is_reported"
+  ]
+ },
+ {
+  "id": "site-hidden-loosen",
+  "guard": "A hidden file never goes out",
+  "file": "tools/build_site.py",
+  "old": "if d.startswith(\".\") or d == \"__pycache__\" or os.path.islink(Path(here) / d):",
+  "new": "if d == \"__pycache__\" or os.path.islink(Path(here) / d):",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_build_site.py::test_what_is_not_for_the_public_stays_out"
+  ]
+ },
+ {
+  "id": "site-pc-manifest-loosen",
+  "guard": "The PC's manifest (127.0.0.1) is not published",
+  "file": "tools/build_site.py",
+  "old": "PANE_SKIP = {\"manifest.xml\", \"selfcheck.js\", \"package.json\"}",
+  "new": "PANE_SKIP = {\"selfcheck.js\", \"package.json\"}",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_build_site.py::test_what_is_not_for_the_public_stays_out"
+  ]
+ },
+ {
+  "id": "site-local-path-loosen",
+  "guard": "No local path in a published file",
+  "file": "tools/build_site.py",
+  "old": "LOCAL = re.compile(r\"/home/|",
+  "new": "LOCAL = re.compile(r\"",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_build_site.py::test_a_local_path_or_a_private_key_inside_a_published_file_is_reported"
+  ]
+ },
+ {
+  "id": "site-key-loosen",
+  "guard": "No private key in a published file",
+  "file": "tools/build_site.py",
+  "old": "|BEGIN [A-Z ]*PRIVATE KEY\")",
+  "new": "\")",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_build_site.py::test_a_local_path_or_a_private_key_inside_a_published_file_is_reported"
+  ]
+ },
+ {
+  "id": "site-text-loosen",
+  "guard": "Pages are scanned for local paths",
+  "file": "tools/build_site.py",
+  "old": "TEXT = {\".html\", \".css\"",
+  "new": "TEXT = {\".css\"",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_build_site.py::test_a_local_path_or_a_private_key_inside_a_published_file_is_reported"
+  ]
+ },
+ {
+  "id": "site-foreign-folder-loosen",
+  "guard": "The build never empties a folder it did not build",
+  "file": "tools/build_site.py",
+  "old": "if out.exists() and any(out.iterdir()) and not (out / MARKER).is_file():",
+  "new": "if False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_build_site.py::test_the_build_never_removes_a_folder_it_did_not_build"
+  ]
+ },
+ {
+  "id": "site-own-folder-tighten",
+  "guard": "The build empties its own folder again",
+  "file": "tools/build_site.py",
+  "old": "and not (out / MARKER).is_file():",
+  "new": "and True:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_build_site.py::test_the_build_rebuilds_its_own_folder_and_a_stale_file_is_gone"
+  ]
+ },
+ {
+  "id": "site-fail-closed-loosen",
+  "guard": "A build with a problem fails",
+  "file": "tools/build_site.py",
+  "old": "    if found:\n        raise Bad(",
+  "new": "    if False:\n        raise Bad(",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_build_site.py::test_a_build_with_anything_to_report_fails_and_says_what"
+  ]
+ },
+ {
+  "id": "web-manifest-https-loosen",
+  "guard": "The add-in file names the pane over https only",
+  "file": "site/arcas.xml",
+  "old": "<SourceLocation DefaultValue=\"https://ricepillow3000.github.io/Arcas/app/taskpane.html\"/>",
+  "new": "<SourceLocation DefaultValue=\"http://ricepillow3000.github.io/Arcas/app/taskpane.html\"/>",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_manifest.py::test_every_address_is_https_on_the_site_and_a_file_the_build_publishes"
+  ]
+ },
+ {
+  "id": "web-manifest-id-loosen",
+  "guard": "The add-in file has an Id of its own",
+  "file": "site/arcas.xml",
+  "old": "<Id>baaeb646-da1b-4c02-a63d-1af904414b02</Id>",
+  "new": "<Id>a64b585c-34c7-4447-b3ae-9aa8b3294bcf</Id>",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_manifest.py::test_it_has_its_own_id_and_the_pc_manifests_name_and_provider"
+  ]
+ },
+ {
+  "id": "web-manifest-domains-loosen",
+  "guard": "The add-in file trusts no other domain",
+  "file": "site/arcas.xml",
+  "old": "<DisplayName DefaultValue=\"Arcas\"/>",
+  "new": "<DisplayName DefaultValue=\"Arcas\"/><AppDomains><AppDomain>https://example.com</AppDomain></AppDomains>",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_manifest.py::test_it_has_its_own_id_and_the_pc_manifests_name_and_provider"
+  ]
+ },
+ {
+  "id": "web-manifest-permission-tighten",
+  "guard": "The add-in file asks to read and write the workbook",
+  "file": "site/arcas.xml",
+  "old": "<Permissions>ReadWriteDocument</Permissions>",
+  "new": "<Permissions>ReadDocument</Permissions>",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_web_manifest.py::test_it_has_its_own_id_and_the_pc_manifests_name_and_provider"
+  ]
+ },
+ {
+  "id": "web-manifest-icon-tighten",
+  "guard": "The ribbon icon is a file the build publishes",
+  "file": "site/arcas.xml",
+  "old": "<bt:Image id=\"Icon80\" DefaultValue=\"https://ricepillow3000.github.io/Arcas/app/assets/crest4-80.png\"/>",
+  "new": "<bt:Image id=\"Icon80\" DefaultValue=\"https://ricepillow3000.github.io/Arcas/app/assets/crest5-80.png\"/>",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_web_manifest.py::test_every_address_is_https_on_the_site_and_a_file_the_build_publishes"
+  ]
+ },
+ {
+  "id": "site-engine-scan-tighten",
+  "guard": "The engine runtime's own folder names do not fail the build",
+  "file": "tools/build_site.py",
+  "old": "TEXT = {\".html\", \".css\", \".js\", \".svg\", \".txt\", \".xml\"}",
+  "new": "TEXT = {\".html\", \".css\", \".js\", \".svg\", \".txt\", \".xml\", \".mjs\"}",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_build_site.py::test_the_engines_own_runtime_may_name_its_own_folders_since_the_lock_holds_its_bytes"
+  ]
+ },
+ {
   "id": "web-seam-loosen",
   "guard": "AH-268: the pane asks its own engine only when it is not served by the PC's engine",
   "file": "frontend/services/api.js",
@@ -9218,6 +9394,17 @@
   ]
  },
  {
+  "id": "site-pane-wasm-loosen",
+  "guard": "AH-269: the published pane's policy may not ask for WebAssembly on the page (its worker keeps its own policy)",
+  "file": "tools/test_site.mjs",
+  "old": "    if ((rule[\"script-src\"] || []).includes(\"'wasm-unsafe-eval'\")) bad.push(",
+  "new": "    if (false) bad.push(",
+  "kind": "loosen",
+  "tests": [
+   "node tools/test_site.mjs"
+  ]
+ },
+ {
   "id": "web-head-loosen",
   "guard": "AH-268: only the call the engine is running gives it up when its time is out",
   "file": "frontend/services/api.js",
@@ -9264,5 +9451,236 @@
    "e2e"
   ],
   "modes": "flow"
+ },
+ {
+  "id": "site-source-suffix-loosen",
+  "guard": "Only allow-listed suffixes are published",
+  "file": "tools/build_site.py",
+  "old": "elif Path(f).suffix not in ALLOWED:",
+  "new": "elif False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_build_site.py::test_a_tracked_file_whose_suffix_nobody_allowed_stops_the_build"
+  ]
+ },
+ {
+  "id": "site-source-tracked-loosen",
+  "guard": "Only files git tracks are published",
+  "file": "tools/build_site.py",
+  "old": "elif name not in known:",
+  "new": "elif False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_build_site.py::test_a_file_git_does_not_track_stops_the_build_even_with_an_allowed_suffix"
+  ]
+ },
+ {
+  "id": "site-source-symlink-loosen",
+  "guard": "A symlinked file is never published",
+  "file": "tools/build_site.py",
+  "old": "if os.path.islink(base / name):",
+  "new": "if False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_build_site.py::test_a_symlink_stops_the_build_tracked_or_not"
+  ]
+ },
+ {
+  "id": "site-source-symlink-dir-loosen",
+  "guard": "A symlinked folder is never published",
+  "file": "tools/build_site.py",
+  "old": "found.append(f\"{top}/{(rel / d).as_posix()}: a symlink\")",
+  "new": "pass",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_build_site.py::test_a_symlinked_folder_stops_the_build"
+  ]
+ },
+ {
+  "id": "site-source-skip-case-loosen",
+  "guard": "The pane's own files stay out in any case",
+  "file": "tools/build_site.py",
+  "old": "f.lower() in skip",
+  "new": "f in skip",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_build_site.py::test_the_panes_own_files_stay_out_whatever_their_case"
+  ]
+ },
+ {
+  "id": "site-source-policy-loosen",
+  "guard": "Every page under app/ carries its own policy",
+  "file": "tools/build_site.py",
+  "old": "if n.startswith(\"app/\") and Path(n).suffix == \".html\" and not POLICY.search(COMMENT.sub(\"\", t))]",
+  "new": "if False]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_build_site.py::test_a_page_under_app_without_its_own_policy_stops_the_build"
+  ]
+ },
+ {
+  "id": "site-source-webp-tighten",
+  "guard": "The site's pictures are published",
+  "file": "tools/build_site.py",
+  "old": "\".svg\", \".webp\", \".woff2\"",
+  "new": "\".svg\", \".woff2\"",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_build_site.py::test_an_untouched_copy_of_the_source_builds"
+  ]
+ },
+ {
+  "id": "site-deploy-main-loosen",
+  "guard": "Only main deploys",
+  "file": ".github/workflows/pages.yml",
+  "old": "    if: github.ref == 'refs/heads/main'   # the Run workflow button can start any branch: only main may publish\n",
+  "new": "",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_build_site.py::test_only_a_run_on_main_deploys_whatever_branch_a_person_starts_it_on"
+  ]
+ },
+ {
+  "id": "site-python-exact-loosen",
+  "guard": "The site is built with one exact Python",
+  "file": ".github/workflows/pages.yml",
+  "old": "python-version: \"3.14.6\"",
+  "new": "python-version: \"3.14\"",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_build_site.py::test_the_python_that_builds_the_site_is_one_exact_version"
+  ]
+ },
+ {
+  "id": "site-suffix-case-loosen",
+  "guard": "A suffix not in lower case is refused",
+  "file": "tools/build_site.py",
+  "old": "elif Path(f).suffix not in ALLOWED:",
+  "new": "elif Path(f).suffix.lower() not in ALLOWED:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_build_site.py::test_a_tracked_file_whose_suffix_nobody_allowed_stops_the_build"
+  ]
+ },
+ {
+  "id": "site-engine-untracked-loosen",
+  "guard": "Only tracked files reach engine.zip",
+  "file": "tools/build_site.py",
+  "old": "if rel not in known:",
+  "new": "if False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_build_site.py::test_an_untracked_file_in_the_engine_folder_never_reaches_the_zip"
+  ]
+ },
+ {
+  "id": "site-engine-suffix-loosen",
+  "guard": "Only .py and .json reach engine.zip",
+  "file": "tools/build_site.py",
+  "old": "elif Path(rel).suffix not in ENGINE_SUFFIXES or any(part.startswith(\".\") for part in Path(rel).parts):",
+  "new": "elif False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_build_site.py::test_a_tracked_file_that_is_not_python_or_json_never_reaches_the_engine_zip"
+  ]
+ },
+ {
+  "id": "site-engine-hidden-loosen",
+  "guard": "A hidden name never reaches engine.zip",
+  "file": "tools/build_site.py",
+  "old": " or any(part.startswith(\".\") for part in Path(rel).parts):",
+  "new": ":",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_build_site.py::test_a_tracked_file_that_is_not_python_or_json_never_reaches_the_engine_zip"
+  ]
+ },
+ {
+  "id": "site-engine-key-loosen",
+  "guard": "A private key in an engine file stops the build",
+  "file": "tools/build_site.py",
+  "old": "elif KEY.search(z.read(info).decode(\"utf-8\", \"replace\")):",
+  "new": "elif False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_build_site.py::test_a_private_key_inside_an_engine_file_stops_the_build"
+  ]
+ },
+ {
+  "id": "site-engine-symlink-loosen",
+  "guard": "A symlink in the engine folder stops the build",
+  "file": "tools/build_site.py",
+  "old": "for n in dirs + files if os.path.islink(Path(here) / n)]",
+  "new": "for n in dirs + files if False]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_build_site.py::test_a_symlink_in_the_engine_folder_stops_the_build"
+  ]
+ },
+ {
+  "id": "site-engine-pycache-tighten",
+  "guard": "A Python cache folder the engine zip never takes does not stop the build, linked or not",
+  "file": "tools/build_site.py",
+  "old": "        dirs[:] = [d for d in dirs if d != \"__pycache__\"]\n",
+  "new": "",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_build_site.py::test_a_python_cache_folder_linked_from_elsewhere_is_fine_since_the_zip_never_takes_it"
+  ]
+ },
+ {
+  "id": "site-engine-json-tighten",
+  "guard": "The engine's json data is published",
+  "file": "tools/build_site.py",
+  "old": "ENGINE_SUFFIXES = {\".py\", \".json\"}",
+  "new": "ENGINE_SUFFIXES = {\".py\"}",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_build_site.py::test_an_untouched_copy_of_the_source_builds"
+  ]
+ },
+ {
+  "id": "site-policy-comment-loosen",
+  "guard": "A policy inside a comment is no policy",
+  "file": "tools/build_site.py",
+  "old": "not POLICY.search(COMMENT.sub(\"\", t))",
+  "new": "not POLICY.search(t)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_build_site.py::test_a_policy_inside_a_comment_is_no_policy"
+  ]
+ },
+ {
+  "id": "site-policy-default-loosen",
+  "guard": "A policy must start closed",
+  "file": "tools/build_site.py",
+  "old": "default-src \\'(?:none|self)\\'[^\"]*\"",
+  "new": "[^\"]+\"",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_build_site.py::test_a_page_deeper_in_frontend_needs_a_working_policy_too"
+  ]
+ },
+ {
+  "id": "site-js-comment-loosen",
+  "guard": "The page check ignores a policy in a comment",
+  "file": "tools/test_site.mjs",
+  "old": "src.replace(/<!--[\\s\\S]*?-->/g, \"\")",
+  "new": "src",
+  "kind": "loosen",
+  "tests": [
+   "node tools/test_site.mjs"
+  ]
+ },
+ {
+  "id": "site-js-recursive-loosen",
+  "guard": "The page check reads frontend/ at any depth",
+  "file": "tools/test_site.mjs",
+  "old": "withFileTypes: true, recursive: true",
+  "new": "withFileTypes: true, recursive: false",
+  "kind": "loosen",
+  "tests": [
+   "node tools/test_site.mjs"
+  ]
  }
 ]
