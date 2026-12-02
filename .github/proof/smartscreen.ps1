@@ -24,6 +24,15 @@ function Words($el) {
   @($el.FindAll($tree::Descendants, [System.Windows.Automation.Condition]::TrueCondition) | ForEach-Object { "$($_.Current.ControlType.ProgrammaticName -replace '^ControlType\.', '')=$($_.Current.Name)" } | Where-Object { $_ -notmatch '=$' })
 }
 $exe = "$env:USERPROFILE\Downloads\Arcas.exe"
+"excel installed: $(Test-Path 'C:\Program Files\Microsoft Office')"
+Start-Process explorer.exe -ArgumentList "`"$env:USERPROFILE\Downloads`""
+$fold = $null
+for ($i = 0; $i -lt 60 -and -not $fold; $i++) {
+  Start-Sleep -Seconds 1
+  foreach ($top in $ua::RootElement.FindAll($tree::Children, [System.Windows.Automation.Condition]::TrueCondition)) { if ($top.Current.ClassName -eq 'CabinetWClass') { $fold = $top } }
+}
+if ($fold) { Start-Sleep -Seconds 3; $fr = $fold.Current.BoundingRectangle; "downloads folder: $($fr.X),$($fr.Y) $($fr.Width)x$($fr.Height)"; Words $fold; Shot '0-folder' $fr
+  $cl = $null; if ($fold.TryGetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern, [ref]$cl)) { $cl.Close() } }
 $t = [Diagnostics.Stopwatch]::StartNew(); $tries = 1
 Start-Process explorer.exe -ArgumentList "`"$exe`""
 $box = $null
