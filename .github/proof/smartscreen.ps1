@@ -55,10 +55,8 @@ Start-Sleep -Seconds 4
 $bmp = Grab; $box = BlueBox $bmp
 "after More info: $($box.X),$($box.Y) $($box.W)x$($box.H)"
 Save $bmp '2-runanyway' $box; Save $bmp 'full-2' $null
-$btn = WhiteButtons $bmp $box
-"white buttons (x offset, width) in the bottom strip: $(($btn | ForEach-Object { $_ -join ',' }) -join ' | ')"
 $bmp.Dispose()
-if ($btn.Count -ge 1) { Click ($box.X + $btn[0][0] + [int]($btn[0][1] / 2)) ($box.Y + $box.H - 40) }
+Click ($box.X + 340) ($box.Y + 456)
 $cert = $null
 for ($i = 0; $i -lt 90 -and -not $cert; $i++) { Start-Sleep -Seconds 1; foreach ($top in $ua::RootElement.FindAll($tree::Children, $any)) { if ($top.Current.Name -eq 'Security Warning') { $cert = $top } } }
 if ($cert) {
