@@ -35,7 +35,7 @@ jobs:
           Copy-Item "$env:RUNNER_TEMP\shots\*" shots
           git add -f shots
           git commit -q -m "shots of run $env:GITHUB_RUN_ID attempt ${{ matrix.attempt }}"
-          git push -q -f origin shots:refs/heads/claude/ah-279-proof-shots-${{ matrix.attempt }}
+          git push -q -f origin shots:refs/heads/claude/ah-279-proof-shots-r$env:GITHUB_RUN_ID-${{ matrix.attempt }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
         if: always()
         with:

@@ -15,11 +15,12 @@ function Save($bmp, $name, $r) {
   if ($r) { $bmp.Clone((New-Object System.Drawing.Rectangle $r.X, $r.Y, $r.W, $r.H), $bmp.PixelFormat).Save((Join-Path $Out "box-$name.png")) } else { $bmp.Save((Join-Path $Out "full-$name.png")) }
 }
 function BlueBox($bmp) {
-  $x0 = 99999; $y0 = 99999; $x1 = -1; $y1 = -1
+  $rows = @{}; $cols = @{}
   for ($y = 0; $y -lt $bmp.Height; $y += 2) { for ($x = 0; $x -lt $bmp.Width; $x += 2) {
     $c = $bmp.GetPixel($x, $y)
-    if ($c.R -lt 12 -and $c.G -gt 85 -and $c.G -lt 115 -and $c.B -gt 165 -and $c.B -lt 190) { if ($x -lt $x0) { $x0 = $x }; if ($x -gt $x1) { $x1 = $x }; if ($y -lt $y0) { $y0 = $y }; if ($y -gt $y1) { $y1 = $y } } } }
-  if ($x1 - $x0 -gt 300 -and $y1 - $y0 -gt 300) { @{ X = $x0; Y = $y0; W = $x1 - $x0 + 2; H = $y1 - $y0 + 2 } }
+    if ($c.R -le 2 -and $c.G -ge 97 -and $c.G -le 101 -and $c.B -ge 175 -and $c.B -le 179) { $rows[$y] = 1 + $rows[$y]; $cols[$x] = 1 + $cols[$x] } } }
+  $ys = @($rows.Keys | Where-Object { $rows[$_] -ge 120 } | Sort-Object); $xs = @($cols.Keys | Where-Object { $cols[$_] -ge 120 } | Sort-Object)
+  if ($ys.Count -gt 100 -and $xs.Count -gt 100) { @{ X = [int]$xs[0]; Y = [int]$ys[0]; W = [int]($xs[-1] - $xs[0] + 2); H = [int]($ys[-1] - $ys[0] + 2) } }
 }
 function WhiteButtons($bmp, $r) {
   $cols = @()
