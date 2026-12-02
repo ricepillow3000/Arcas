@@ -18,14 +18,13 @@ function Shot($name, $r) {
 }
 function Top($match) {
   foreach ($top in $ua::RootElement.FindAll($tree::Children, $any)) { if ($top.Current.Name -match $match) { return $top } }
-  foreach ($p in Get-Process CHXSmartScreen -ErrorAction SilentlyContinue) { if ($match -eq 'SmartScreen' -and $p.MainWindowHandle -ne 0) { return $ua::FromHandle($p.MainWindowHandle) } }
 }
 function Words($el) {
   @($el.FindAll($tree::Descendants, $any) | ForEach-Object { "$($_.Current.ControlType.ProgrammaticName -replace '^ControlType\.', '')=$($_.Current.Name)" } | Where-Object { $_ -notmatch '=$' })
 }
 function Where-Is($el, $name) {
   $e = $el.FindFirst($tree::Descendants, (New-Object System.Windows.Automation.PropertyCondition($ua::NameProperty, $name)))
-  if ($e) { $r = $e.Current.BoundingRectangle; $b = $el.Current.BoundingRectangle; "mark '$name': x=$([int]($r.X - $b.X)) y=$([int]($r.Y - $b.Y)) w=$([int]$r.Width) h=$([int]$r.Height) of box $([int]$b.Width)x$([int]$b.Height)" }
+  if ($e) { $r = $e.Current.BoundingRectangle; $b = $el.Current.BoundingRectangle; Write-Host "mark '$name': x=$([int]($r.X - $b.X)) y=$([int]($r.Y - $b.Y)) w=$([int]$r.Width) h=$([int]$r.Height) of box $([int]$b.Width)x$([int]$b.Height)" }
   return $e
 }
 function Press($e) { $pat = $null; if (-not $e.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$pat)) { throw 'cannot press it' }; $pat.Invoke() }
@@ -34,14 +33,15 @@ $exe = "$env:USERPROFILE\Downloads\Arcas.exe"
 $t = [Diagnostics.Stopwatch]::StartNew(); $tries = 1; $seen = 0
 Start-Process explorer.exe -ArgumentList "`"$exe`""
 $box = $null
-while (-not $box -and $t.Elapsed.TotalSeconds -lt 270) {
+while (-not $box -and $t.Elapsed.TotalSeconds -lt 150) {
   Start-Sleep -Seconds 1
   $box = Top 'SmartScreen'
   if ($t.Elapsed.TotalSeconds -gt 15 * ($seen + 1)) { $seen++; "$([int]$t.Elapsed.TotalSeconds) s: windows = $((Get-Process | Where-Object MainWindowTitle | ForEach-Object { $_.MainWindowTitle }) -join ' | '); chx = $(@(Get-Process CHXSmartScreen -ErrorAction SilentlyContinue).Count)" }
-  if (-not $box -and $tries -lt 3 -and $t.Elapsed.TotalSeconds -gt 60 * $tries) { $tries++; "no box after $([int]$t.Elapsed.TotalSeconds) s, double-clicking again"; Start-Process explorer.exe -ArgumentList "`"$exe`"" }
+  if (-not $box -and $tries -lt 4 -and $t.Elapsed.TotalSeconds -gt 45 * $tries) { $tries++; "no box after $([int]$t.Elapsed.TotalSeconds) s, double-clicking again"; Start-Process explorer.exe -ArgumentList "`"$exe`"" }
 }
 if (-not $box) { Shot 'nobox' $null; throw 'the Windows box never showed' }
 Start-Sleep -Seconds 3
+$ErrorActionPreference = 'Continue'
 $r = $box.Current.BoundingRectangle
 "before More info: $($r.X),$($r.Y) $($r.Width)x$($r.Height)"
 Words $box
