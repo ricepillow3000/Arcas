@@ -3,6 +3,7 @@
 // GitHub's API is answered by stand-ins, and the support form must build its link without sending anything.
 import assert from "node:assert";
 import fs from "node:fs";
+import os from "node:os";
 import http from "node:http";
 import path from "node:path";
 import vm from "node:vm";
@@ -920,6 +921,53 @@ function woff2(file) {
     want(total <= CAPS[p], `${p}: ${total} bytes gzipped, over its cap of ${CAPS[p]} (${sizes.map(([f, b]) => `${f} ${b}`).join(", ")})`);
   }
   assert.deepEqual(miss, [], `AH-193:\n${miss.join("\n")}`);
+}
+// ---- AH-269: the pane and its engine are published under /app/, and the site's pages stay as strict as before ----
+// The site's pages run no WebAssembly and no worker: the engine does, in the pane only, under the pane's own policy
+// (its <meta>, since Pages sends no headers). Nothing on a site page may gain 'wasm-unsafe-eval' or a worker.
+{
+  for (const p of ALL) assert.ok(!/wasm-unsafe-eval|unsafe-eval|unsafe-inline|worker-src|blob:/.test(allHtml[p].match(/<meta http-equiv="Content-Security-Policy" content="([^"]*)"/)[1]), `${p}: the site's policy gained eval, WebAssembly, a worker or inline code`);
+  const paneProblems = (csp, engine = true) => {
+    const rule = Object.fromEntries(csp.split(";").map((d) => d.trim().split(/\s+/)).filter((d) => d[0]).map(([k, ...v]) => [k, v]));
+    const bad = [];
+    if ((rule["script-src"] || []).includes("'wasm-unsafe-eval'")) bad.push("script-src has 'wasm-unsafe-eval', which the page never needs: its worker keeps its own policy");
+    if (engine && JSON.stringify(rule["worker-src"]) !== '["\'self\'"]') bad.push("worker-src is not exactly 'self'");
+    if (!engine && (rule["script-src"] || rule["worker-src"])) bad.push("a page with no script names script-src or worker-src");
+    for (const [k, v] of Object.entries(rule)) for (const w of v) {
+      if (/unsafe-inline|^'unsafe-eval'$|^\*$|^data:$|^blob:$|^http:/.test(w) && !(k === "img-src" && w === "data:")) bad.push(`${k} allows ${w}`);
+      if (/^https:\/\//.test(w) && !(k === "script-src" && w === "https://appsforoffice.microsoft.com")) bad.push(`${k} names ${w}`);
+    }
+    if (!rule["default-src"] || !(engine ? ["'none'", "'self'"] : ["'none'"]).includes(rule["default-src"].join())) bad.push(`default-src is ${rule["default-src"]}`);
+    return bad;
+  };
+  const GOOD = "default-src 'none'; script-src 'self' https://appsforoffice.microsoft.com; worker-src 'self'; style-src 'self'; connect-src 'self'; font-src 'self'; img-src 'self'";
+  assert.deepEqual(paneProblems(GOOD), [], "the pane's policy check refuses a good policy");
+  for (const [csp, why] of [[GOOD.replace("script-src 'self'", "script-src 'self' 'wasm-unsafe-eval'"), "wasm on the page"], [GOOD.replace("worker-src 'self'", "worker-src 'self' blob:"), "blob worker"], [GOOD.replace("worker-src 'self';", ""), "no worker-src"], [GOOD.replace("script-src 'self'", "script-src 'self' 'unsafe-eval'"), "eval"], [GOOD.replace("style-src 'self'", "style-src 'self' 'unsafe-inline'"), "inline style"], [GOOD.replace("connect-src 'self'", "connect-src 'self' https://evil.example"), "another host"], [GOOD.replace("default-src 'none'", "default-src *"), "default open"]]) assert.ok(paneProblems(csp).length, `the pane's policy check lets this through: ${why}`);
+  const LEGAL = "default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'";
+  assert.deepEqual(paneProblems(LEGAL, false), [], "the policy check refuses a good policy for a page with no script");
+  for (const [csp, why] of [[LEGAL + "; script-src 'self'", "a script on a page with none"], [LEGAL.replace("'none'", "'self'"), "default open"], [LEGAL.replace("style-src 'self'", "style-src 'self' 'unsafe-inline'"), "inline style"]]) assert.ok(paneProblems(csp, false).length, `the policy check lets this through for a page with no script: ${why}`);
+  // every page of frontend/ goes out under /app/ and Pages sends no headers: each carries its own policy, and a page with none fails here
+  // a policy inside a comment is no policy, and a page at any depth goes out under /app/ (a suffix in any case is a page to the browser)
+  const policyOf = (src) => (/<meta http-equiv="Content-Security-Policy" content="([^"]*)"/.exec(src.replace(/<!--[\s\S]*?-->/g, "")) || [])[1];
+  const htmlUnder = (dir) => fs.readdirSync(dir, { withFileTypes: true, recursive: true }).filter((e) => e.isFile() && /\.html$/i.test(e.name)).map((e) => path.relative(dir, path.join(e.parentPath, e.name)).split(path.sep).join("/"));
+  assert.equal(policyOf(`<head><!-- <meta http-equiv="Content-Security-Policy" content="default-src 'none'"> --></head>`), undefined, "a policy inside a comment counted");
+  assert.equal(policyOf(`<!-- x --><meta http-equiv="Content-Security-Policy" content="default-src 'none'">`), "default-src 'none'", "a live policy after a comment was not read");
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "arcas-pages-"));
+  try {
+    fs.mkdirSync(path.join(tmp, "pages", "deeper"), { recursive: true });
+    for (const f of ["a.html", "pages/b.html", "pages/deeper/C.HTML", "pages/d.js"]) fs.writeFileSync(path.join(tmp, f), "x");
+    assert.deepEqual(htmlUnder(tmp).sort(), ["a.html", "pages/b.html", "pages/deeper/C.HTML"], "the page walk misses a deeper page or one in capitals");
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+  const FRONT = path.join(SITE, "..", "frontend"), pages = htmlUnder(FRONT);
+  assert.ok(pages.includes("taskpane.html") && pages.length >= 3, `frontend/ pages: ${pages}`);
+  for (const f of pages) {
+    const csp = policyOf(fs.readFileSync(path.join(FRONT, f), "utf8"));
+    assert.ok(csp, `frontend/${f} has no <meta> policy and goes out under /app/ with none`);
+    assert.deepEqual(paneProblems(csp, f === "taskpane.html"), [], `frontend/${f}: its own policy`);
+  }
+  // the add-in file (AH-269) sits at the site's top for the Microsoft Store package and a manual upload; the home page does not offer it (owner, 2026-12-01)
+  assert.ok(fs.existsSync(path.join(SITE, "arcas.xml")) && !PAGES.includes("arcas.xml"), "site/arcas.xml is missing");
+  assert.ok(!attr(html["index.html"], "href").includes("arcas.xml"), "the home page links the add-in file, which it does not offer");
 }
 console.log(`website static check passed (${PAGES.length} pages, ${SCRIPTS.length} scripts)`);
 if (!process.argv.includes("--browser")) process.exit(0);

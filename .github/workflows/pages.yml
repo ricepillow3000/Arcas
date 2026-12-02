@@ -1,11 +1,12 @@
-# The website (site/) on GitHub Pages: https://ricepillow3000.github.io/Arcas/
-# Published only from main, only after the website check passes. Needs Settings > Pages > Source: "GitHub Actions" once.
+# The website (site/) on GitHub Pages: https://ricepillow3000.github.io/Arcas/, with the Excel pane and its engine under /app/
+# (tools/build_site.py names every file that goes out). Published only from main, only after the website check passes.
+# Needs Settings > Pages > Source: "GitHub Actions" once.
 name: Website
 
 on:
   push:
     branches: [main]
-    paths: ["site/**", "tools/test_site.mjs", ".github/workflows/pages.yml"]
+    paths: ["site/**", "frontend/**", "backend/anomaly_hunter/**", "tools/web_engine.py", "tools/web_engine.lock.json", "tools/build_site.py", "tools/test_site.mjs", ".github/workflows/pages.yml"]
   workflow_dispatch:      # "Run workflow" button on the Actions tab
 
 permissions:
@@ -22,13 +23,19 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
       - name: Website check (every link and anchor lands, nothing loads from outside)
         run: node tools/test_site.mjs
-      # hidden files (site/.impeccable) stay out: the action skips them by default
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7
+        with:
+          python-version: "3.14.6"
+      - name: Build the folder (the site, the pane and its engine, each download checked against tools/web_engine.lock.json)
+        run: python tools/build_site.py --out dist/site
+      # hidden files (site/.impeccable, the build's marker) stay out: the action skips them by default
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9  # v5.0.0
         with:
-          path: site
+          path: dist/site
 
   deploy:
     needs: build
+    if: github.ref == 'refs/heads/main'   # the Run workflow button can start any branch: only main may publish
     runs-on: ubuntu-latest
     permissions:          # only this job may publish, and only to Pages
       pages: write

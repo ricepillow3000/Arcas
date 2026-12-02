@@ -70,6 +70,7 @@ caller gets the same routes. The only admin powers sit outside the code, in acco
 | Change the relay, its Gemini key, the invite list, the daily caps | Cloudflare account (`wrangler deploy`, `wrangler secret put GEMINI_KEY / TOKENS`, `[vars]` in `relay/wrangler.toml`) | John's Cloudflare login |
 | Mint or revoke invite codes | `relay/tokens.json` on John's PC, then `wrangler secret put TOKENS` | John's PC |
 | The Google key itself | John's Google Cloud project | John |
+| Change the code that runs inside everyone's Excel on the web (the pane, the engine, `arcas.xml`) | GitHub push to `main` (`pages.yml` publishes `frontend/` and the engine to `/app/`, as it does the site) | Anyone who can merge to `main`: the same people as the release job (the deploy job runs only from `refs/heads/main`, and the github-pages environment must allow deployments from `main` only: Settings > Environments > github-pages > Deployment branches, since a branch's own `pages.yml` could drop that `if`). The engine's downloads are locked by sha256 (`tools/web_engine.lock.json`), so a changed file on a CDN stops the build, and only files git tracks, on a short suffix list, never a symlink, ever reach the folder (`tools/build_site.py`) |
 
 So "only my laptop and desktop are admin" is enforced by **account security**, not by the app: GitHub, Cloudflare
 and Google each with 2FA (a passkey or authenticator, not SMS), signed in only on those two devices, and branch
@@ -207,6 +208,34 @@ website's contact links held against `javascript:`, header and parameter injecti
 Lesson: **one rule, one definition.** Three places knew what "typed as a formula" means and one did not; two parsers
 read quotes in a different order than Excel. Import the shared definition (`powerbi.FORMULA_START`, `typedAsFormula`)
 and read text the way its real reader does, in one pass.
+
+### 2026-12-01: the site now serves code that runs inside Excel (AH-269)
+Until now the website only described Arcas; the code ran on the person's PC. With the add-in file (`site/arcas.xml`) Excel
+loads the pane and its engine from `https://ricepillow3000.github.io/Arcas/app/`, so whoever can change what
+Pages serves can change what runs next to a person's sheet.
+
+Who can change it: whoever can merge to `main` (the same accounts as the release job), and also whoever can run
+the Website workflow by hand on another branch **unless the repository stops it**. `workflow_dispatch` runs the chosen
+branch's own `pages.yml`, so a branch can delete the `if: github.ref == 'refs/heads/main'` on the deploy job. The guard that
+holds is a repository setting this session cannot read: **Settings > Environments > github-pages > Deployment branches
+must be "Selected branches" with `main` only** (and branch protection on `main`). The owner must hold both.
+
+What else is shared: the pane runs on `https://ricepillow3000.github.io`, an origin it shares with every other GitHub Pages
+site of this account. `'self'` in its policy, and its localStorage, are those of the whole origin, so another Pages site of the
+account could read what the pane keeps, and the pane's policy would let it load that site's scripts. That is acceptable while
+every Pages site there is the owner's; a custom domain for Arcas (its own origin) would end it.
+
+What holds the rest: every file the engine downloads is named by sha256 in the lock, and a changed byte fails the build; the
+source of the folder is only files git tracks in `site/` and `frontend/` on a suffix allow-list, each suffix exactly in lower
+case (a key, a certificate, an `.env`, a file with no suffix, `NOTES.TXT`, a symlink or an untracked file stops the build), the
+PC's manifest in any case stays out, no text file holds a local path, and `engine.zip` is opened and must hold only tracked,
+non-hidden, non-symlink `.py` and `.json` files of `backend/anomaly_hunter` with no private key in them; every page under
+`app/`, at any depth, carries a live `<meta>` policy (not one in a comment) that starts `default-src 'none'` or `'self'`. The site's
+pages keep their strict policy (no `'wasm-unsafe-eval'`, no worker), and the pane's own policy is held to the rules in
+`test_site.mjs`: our files, office.js and WebAssembly, nothing evaluated from a string.
+
+Lesson: **a site that serves code is a release channel.** Treat a merge to `main` as shipping software, and keep the list
+of what goes out short, named and checked, not "everything in the folder".
 
 ### 2026-12-01: the pane with no exe (AH-268)
 John asked that people can use Arcas without the Windows warning that Arcas.exe brings, and that nothing be put at risk.
