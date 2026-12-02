@@ -893,7 +893,8 @@ assert.ok(!/\bstyle=|<style/.test(html), "the pane CSP refuses inline styles");
   assert.equal(meta, "default-src 'self'; script-src 'self' https://appsforoffice.microsoft.com; worker-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'",
     "the pane's own Content-Security-Policy, as a meta in the head");
   assert.ok(!/unsafe|\*|data:|blob:|frame-ancestors/.test(meta), "the pane's policy has no unsafe keyword, wildcard, data, blob or frame-ancestors");
-  assert.ok(html.indexOf("Content-Security-Policy") < html.indexOf("<script"), "the policy comes before any script");
+  const policyAt = html.indexOf("Content-Security-Policy"), scriptAt = html.search(/<script/);
+  assert.ok(policyAt < scriptAt, "the policy comes before any script");
 }
 // AH-268: the engine in the page is a dedicated worker of the pane's own file, asked by message and nothing else
 {
