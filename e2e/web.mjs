@@ -139,7 +139,7 @@ ok(offered.length === 0 && (await text("#web-note")) === "AI help and Power BI a
 await page.evaluate(() => { const s = document.createElement("script"); s.textContent = "window.__inline = 1"; document.head.append(s); });
 ok(!(await page.evaluate(() => window.__inline)) && unhandled.some((u) => /^csp: script-src/.test(u)), "AH-268: the page's policy refuses an inline script - " + JSON.stringify(unhandled));
 unhandled.length = 0;
-errors.splice(0, Infinity, ...errors.filter((e) => !/^Executing inline script violates/.test(e))); // the page's own report of the one planted above
+errors.splice(0, Infinity, ...errors.filter((e) => !/inline script.*Content Security Policy/.test(e)));
 
 // ---- D: accept and undo, dismiss, check as you work ----
 await openRow(11);
