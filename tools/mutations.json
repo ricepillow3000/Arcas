@@ -8306,5 +8306,606 @@
   "tests": [
    "node frontend/selfcheck.js"
   ]
+ },
+ {
+  "id": "web-hash-loosen",
+  "guard": "A locked file's bytes must be the locked sha256",
+  "file": "tools/web_engine.py",
+  "old": "    if got != want:",
+  "new": "    if False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_bytes_other_than_the_locked_ones_are_refused_and_the_right_ones_pass"
+  ]
+ },
+ {
+  "id": "web-hash-tighten",
+  "guard": "A locked file's bytes must be the locked sha256",
+  "file": "tools/web_engine.py",
+  "old": "    if got != want:",
+  "new": "    if got == want:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_bytes_other_than_the_locked_ones_are_refused_and_the_right_ones_pass"
+  ]
+ },
+ {
+  "id": "web-cache-trust-loosen",
+  "guard": "A cached file is checked again before it is used",
+  "file": "tools/web_engine.py",
+  "old": "        return checked(url, kept.read_bytes(), want)",
+  "new": "        return kept.read_bytes()",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_a_cached_file_needs_no_network_but_a_changed_one_is_refused"
+  ]
+ },
+ {
+  "id": "web-cache-tighten",
+  "guard": "A cached file is used without the network",
+  "file": "tools/web_engine.py",
+  "old": "    if kept.exists():",
+  "new": "    if False:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_a_cached_file_needs_no_network_but_a_changed_one_is_refused",
+   "backend/tests/test_web_engine.py::test_a_second_build_needs_no_network_and_the_folder_holds_what_the_lock_names"
+  ]
+ },
+ {
+  "id": "web-host-loosen",
+  "guard": "Only https on the locked hosts is downloaded",
+  "file": "tools/web_engine.py",
+  "old": "    if parts.scheme != \"https\" or parts.hostname not in hosts:",
+  "new": "    if False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_only_https_on_the_three_hosts_is_fetched"
+  ]
+ },
+ {
+  "id": "web-scheme-loosen",
+  "guard": "Only https on the locked hosts is downloaded",
+  "file": "tools/web_engine.py",
+  "old": "    if parts.scheme != \"https\" or parts.hostname not in hosts:",
+  "new": "    if parts.hostname not in hosts:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_only_https_on_the_three_hosts_is_fetched"
+  ]
+ },
+ {
+  "id": "web-host-tighten",
+  "guard": "Only https on the locked hosts is downloaded",
+  "file": "tools/web_engine.py",
+  "old": "HOSTS = {\"registry.npmjs.org\", \"cdn.jsdelivr.net\", \"files.pythonhosted.org\"}",
+  "new": "HOSTS = {\"registry.npmjs.org\", \"cdn.jsdelivr.net\"}",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_every_locked_file_is_named_by_exact_version_and_sha256_on_a_host_we_allow"
+  ]
+ },
+ {
+  "id": "web-audit-strict-loosen",
+  "guard": "Every web engine pin is audited strictly",
+  "file": "tools/web_engine.py",
+  "old": "\"--no-deps\", \"--disable-pip\", \"--strict\"]).returncode",
+  "new": "\"--no-deps\", \"--disable-pip\"]).returncode",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_the_audit_reads_every_locked_pin_strictly"
+  ]
+ },
+ {
+  "id": "web-audit-pins-loosen",
+  "guard": "Every web engine pin is audited strictly",
+  "file": "tools/web_engine.py",
+  "old": "for p in (lock or load_lock())[\"packages\"]]",
+  "new": "for p in (lock or load_lock())[\"packages\"][:1]]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_the_audit_reads_every_locked_pin_strictly"
+  ]
+ },
+ {
+  "id": "web-zip-pycache-loosen",
+  "guard": "engine.zip holds no compiled files",
+  "file": "tools/web_engine.py",
+  "old": "if f.is_file() and \"__pycache__\" not in f.parts:",
+  "new": "if f.is_file():",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_engine_zip_is_the_same_bytes_each_time_and_holds_no_pycache"
+  ]
+ },
+ {
+  "id": "web-zip-pycache-tighten",
+  "guard": "engine.zip holds the engine's own files",
+  "file": "tools/web_engine.py",
+  "old": "if f.is_file() and \"__pycache__\" not in f.parts:",
+  "new": "if False:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_engine_zip_is_the_same_bytes_each_time_and_holds_no_pycache"
+  ]
+ },
+ {
+  "id": "web-cryptography-loosen",
+  "guard": "The engine starts without cryptography (the page has none)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "from flask import Flask, abort, request\n",
+  "new": "from cryptography import x509\nfrom flask import Flask, abort, request\n",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_the_engine_starts_without_cryptography"
+  ]
+ },
+ {
+  "id": "web-cryptography-tighten",
+  "guard": "make_cert still imports what it signs with",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "    from cryptography.hazmat.primitives import hashes, serialization\n",
+  "new": "",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_server.py"
+  ]
+ },
+ {
+  "id": "web-diff-status-loosen",
+  "guard": "The parity check fails on a different status",
+  "file": "tools/web_parity.mjs",
+  "old": "if (want[1] !== got[1])",
+  "new": "if (false)",
+  "kind": "loosen",
+  "tests": [
+   "node tools/web_parity.mjs --self-test"
+  ]
+ },
+ {
+  "id": "web-diff-body-loosen",
+  "guard": "The parity check fails on a different body",
+  "file": "tools/web_parity.mjs",
+  "old": "  if (a === b) return null;",
+  "new": "  if (true) return null;",
+  "kind": "loosen",
+  "tests": [
+   "node tools/web_parity.mjs --self-test"
+  ]
+ },
+ {
+  "id": "web-diff-body-tighten",
+  "guard": "The parity check passes identical answers",
+  "file": "tools/web_parity.mjs",
+  "old": "  if (a === b) return null;",
+  "new": "  if (false) return null;",
+  "kind": "tighten",
+  "tests": [
+   "node tools/web_parity.mjs --self-test"
+  ]
+ },
+ {
+  "id": "web-diff-order-loosen",
+  "guard": "The parity check fails on answers out of order",
+  "file": "tools/web_parity.mjs",
+  "old": "g && g[0] !== w[0]",
+  "new": "false",
+  "kind": "loosen",
+  "tests": [
+   "node tools/web_parity.mjs --self-test"
+  ]
+ },
+ {
+  "id": "web-diff-extra-loosen",
+  "guard": "The parity check fails on an answer nobody asked for",
+  "file": "tools/web_parity.mjs",
+  "old": "if (got.length > want.length)",
+  "new": "if (false)",
+  "kind": "loosen",
+  "tests": [
+   "node tools/web_parity.mjs --self-test"
+  ]
+ },
+ {
+  "id": "web-stall-loosen",
+  "guard": "The parity check fails when the page draws no frame for over 1 s",
+  "file": "tools/web_parity.mjs",
+  "old": "export const stalled = (wait) => wait > STALL_MS;",
+  "new": "export const stalled = (wait) => wait > STALL_MS * 100;",
+  "kind": "loosen",
+  "tests": [
+   "node tools/web_parity.mjs --self-test"
+  ]
+ },
+ {
+  "id": "web-stall-tighten",
+  "guard": "The parity check lets a 1 s wait for a frame pass",
+  "file": "tools/web_parity.mjs",
+  "old": "export const stalled = (wait) => wait > STALL_MS;",
+  "new": "export const stalled = (wait) => wait >= STALL_MS;",
+  "kind": "tighten",
+  "tests": [
+   "node tools/web_parity.mjs --self-test"
+  ]
+ },
+ {
+  "id": "web-wait-end-loosen",
+  "guard": "The frame wait counts a page that stops drawing before the work ends",
+  "file": "tools/web_parity.mjs",
+  "old": "f <= end), end];",
+  "new": "f <= end)];",
+  "kind": "loosen",
+  "tests": [
+   "node tools/web_parity.mjs --self-test"
+  ]
+ },
+ {
+  "id": "web-wait-start-loosen",
+  "guard": "The frame wait counts a page that draws nothing from the start",
+  "file": "tools/web_parity.mjs",
+  "old": "const t = [start, ...frames",
+  "new": "const t = [...frames",
+  "kind": "loosen",
+  "tests": [
+   "node tools/web_parity.mjs --self-test"
+  ]
+ },
+ {
+  "id": "web-worker-503-loosen",
+  "guard": "A worker that could not load answers every request in words",
+  "file": "frontend/engine/worker.js",
+  "old": "  if (!answer) out = say(503,",
+  "new": "  if (false) out = say(503,",
+  "kind": "loosen",
+  "tests": [
+   "node tools/web_parity.mjs --broken"
+  ]
+ },
+ {
+  "id": "web-worker-503-tighten",
+  "guard": "A worker that could load answers the requests",
+  "file": "frontend/engine/worker.js",
+  "old": "  if (!answer) out = say(503,",
+  "new": "  if (answer) out = say(503,",
+  "kind": "tighten",
+  "tests": [
+   "node tools/web_parity.mjs --broken"
+  ]
+ },
+ {
+  "id": "web-worker-status-loosen",
+  "guard": "The worker answers with the app's own status",
+  "file": "frontend/engine/worker.js",
+  "old": "      out = { status, body: text };",
+  "new": "      out = { status: 200, body: text };",
+  "kind": "loosen",
+  "tests": [
+   "node tools/web_parity.mjs",
+   "e2e"
+  ]
+ },
+ {
+  "id": "web-worker-body-loosen",
+  "guard": "The worker answers with the app's own body",
+  "file": "frontend/engine/worker.js",
+  "old": "      out = { status, body: text };",
+  "new": "      out = { status, body: text.trim() };",
+  "kind": "loosen",
+  "tests": [
+   "node tools/web_parity.mjs",
+   "e2e"
+  ]
+ },
+ {
+  "id": "web-worker-headers-loosen",
+  "guard": "The worker hands the request's headers to the app",
+  "file": "frontend/engine/worker.js",
+  "old": "JSON.stringify(headers || {})",
+  "new": "\"{}\"",
+  "kind": "loosen",
+  "tests": [
+   "node tools/web_parity.mjs",
+   "e2e"
+  ]
+ },
+ {
+  "id": "web-worker-500-loosen",
+  "guard": "A request the app cannot answer gets a plain 500, never silence",
+  "file": "frontend/engine/worker.js",
+  "old": "    } catch {\n      out = say(500, \"The checker ran into a problem and stopped this check. Try again.\");\n    }",
+  "new": "    } catch (e) {\n      throw e;\n    }",
+  "kind": "loosen",
+  "tests": [
+   "node tools/web_parity.mjs",
+   "e2e"
+  ]
+ },
+ {
+  "id": "web-name-loosen",
+  "guard": "A locked file name stays inside the folder and is the file its address names",
+  "file": "tools/web_engine.py",
+  "old": "        if not re.fullmatch(r\"[A-Za-z0-9][A-Za-z0-9._+-]*\\.whl\", p[\"file\"]) or \"..\" in p[\"file\"]:",
+  "new": "        if False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_a_locked_file_name_that_could_leave_the_folder_is_refused"
+  ]
+ },
+ {
+  "id": "web-name-dots-loosen",
+  "guard": "A locked file name stays inside the folder and is the file its address names",
+  "file": "tools/web_engine.py",
+  "old": "        if not re.fullmatch(r\"[A-Za-z0-9][A-Za-z0-9._+-]*\\.whl\", p[\"file\"]) or \"..\" in p[\"file\"]:",
+  "new": "        if not re.fullmatch(r\"[A-Za-z0-9][A-Za-z0-9._+-]*\\.whl\", p[\"file\"]):",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_a_locked_file_name_that_could_leave_the_folder_is_refused"
+  ]
+ },
+ {
+  "id": "web-name-tighten",
+  "guard": "A locked file name stays inside the folder and is the file its address names",
+  "file": "tools/web_engine.py",
+  "old": "        if not re.fullmatch(r\"[A-Za-z0-9][A-Za-z0-9._+-]*\\.whl\", p[\"file\"]) or \"..\" in p[\"file\"]:",
+  "new": "        if not re.fullmatch(r\"[A-Za-z0-9][A-Za-z0-9_+-]*\\.whl\", p[\"file\"]) or \"..\" in p[\"file\"]:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_every_real_wheel_name_in_the_lock_is_a_plain_file_name"
+  ]
+ },
+ {
+  "id": "web-name-url-loosen",
+  "guard": "A locked file name stays inside the folder and is the file its address names",
+  "file": "tools/web_engine.py",
+  "old": "        if p[\"file\"] != urllib.parse.urlsplit(p[\"url\"]).path.rsplit(\"/\", 1)[-1]:",
+  "new": "        if False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_a_locked_file_name_must_be_the_last_part_of_its_address"
+  ]
+ },
+ {
+  "id": "web-name-url-tighten",
+  "guard": "A locked file name stays inside the folder and is the file its address names",
+  "file": "tools/web_engine.py",
+  "old": "        if p[\"file\"] != urllib.parse.urlsplit(p[\"url\"]).path.rsplit(\"/\", 1)[-1]:",
+  "new": "        if p[\"file\"] != urllib.parse.urlsplit(p[\"url\"]).path.rsplit(\"/\", 1)[0]:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_every_real_wheel_name_in_the_lock_is_a_plain_file_name"
+  ]
+ },
+ {
+  "id": "web-out-loosen",
+  "guard": "The build empties only a folder it built itself",
+  "file": "tools/web_engine.py",
+  "old": "    if out.exists() and (not out.is_dir() or any(out.iterdir())) and not (out / MARKER).is_file():",
+  "new": "    if False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_the_build_never_removes_a_folder_it_did_not_build"
+  ]
+ },
+ {
+  "id": "web-out-tighten",
+  "guard": "The build empties only a folder it built itself",
+  "file": "tools/web_engine.py",
+  "old": "    if out.exists() and (not out.is_dir() or any(out.iterdir())) and not (out / MARKER).is_file():",
+  "new": "    if out.exists() and (not out.is_dir() or any(out.iterdir())):",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_the_build_makes_an_empty_folder_and_rebuilds_its_own"
+  ]
+ },
+ {
+  "id": "web-out-marker-tighten",
+  "guard": "The build empties only a folder it built itself",
+  "file": "tools/web_engine.py",
+  "old": "    (out / MARKER).write_text(\"tools/web_engine.py empties and rebuilds this folder\\n\", encoding=\"utf-8\")\n",
+  "new": "",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_the_build_makes_an_empty_folder_and_rebuilds_its_own"
+  ]
+ },
+ {
+  "id": "web-hop-loosen",
+  "guard": "A download follows a redirect only to https on the allowed hosts",
+  "file": "tools/web_engine.py",
+  "old": "        if parts.scheme != \"https\" or parts.hostname not in self.hosts:",
+  "new": "        if False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_a_redirect_to_http_or_another_host_is_refused"
+  ]
+ },
+ {
+  "id": "web-hop-scheme-loosen",
+  "guard": "A download follows a redirect only to https on the allowed hosts",
+  "file": "tools/web_engine.py",
+  "old": "        if parts.scheme != \"https\" or parts.hostname not in self.hosts:",
+  "new": "        if parts.hostname not in self.hosts:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_a_redirect_to_http_or_another_host_is_refused"
+  ]
+ },
+ {
+  "id": "web-hop-tighten",
+  "guard": "A download follows a redirect only to https on the allowed hosts",
+  "file": "tools/web_engine.py",
+  "old": "        if parts.scheme != \"https\" or parts.hostname not in self.hosts:",
+  "new": "        if True:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_a_redirect_to_https_on_an_allowed_host_is_followed"
+  ]
+ },
+ {
+  "id": "web-hop-opener-loosen",
+  "guard": "A download follows a redirect only to https on the allowed hosts",
+  "file": "tools/web_engine.py",
+  "old": "    with opener(hosts).open(url, timeout=120) as r:",
+  "new": "    with urllib.request.urlopen(url, timeout=120) as r:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_every_download_goes_through_the_redirect_checking_opener"
+  ]
+ },
+ {
+  "id": "web-npm-loosen",
+  "guard": "The pyodide tarball is the one npm published",
+  "file": "tools/web_engine.py",
+  "old": "    if integrity != \"sha512-\" + base64.b64encode(hashlib.sha512(tar).digest()).decode():",
+  "new": "    if False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_the_npm_tarball_must_match_npms_published_integrity"
+  ]
+ },
+ {
+  "id": "web-npm-tighten",
+  "guard": "The pyodide tarball is the one npm published",
+  "file": "tools/web_engine.py",
+  "old": "    if integrity != \"sha512-\" + base64.b64encode(hashlib.sha512(tar).digest()).decode():",
+  "new": "    if integrity != \"sha512-\" + base64.b64encode(hashlib.sha256(tar).digest()).decode():",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_the_npm_tarball_must_match_npms_published_integrity"
+  ]
+ },
+ {
+  "id": "web-relock-check-loosen",
+  "guard": "--relock --check fails on a lock --relock would change, and never writes it",
+  "file": "tools/web_engine.py",
+  "old": "                if text != LOCK.read_text(encoding=\"utf-8\"):",
+  "new": "                if False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_relock_check_fails_when_the_lock_differs_and_never_writes_it"
+  ]
+ },
+ {
+  "id": "web-relock-check-tighten",
+  "guard": "--relock --check fails on a lock --relock would change, and never writes it",
+  "file": "tools/web_engine.py",
+  "old": "                if text != LOCK.read_text(encoding=\"utf-8\"):",
+  "new": "                if True:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_relock_check_fails_when_the_lock_differs_and_never_writes_it"
+  ]
+ },
+ {
+  "id": "web-relock-check-writes-loosen",
+  "guard": "--relock --check fails on a lock --relock would change, and never writes it",
+  "file": "tools/web_engine.py",
+  "old": "            if \"--check\" in argv:",
+  "new": "            if False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_relock_check_fails_when_the_lock_differs_and_never_writes_it"
+  ]
+ },
+ {
+  "id": "web-enough-sheets-loosen",
+  "guard": "The parity check compares every bench sheet and answer",
+  "file": "tools/web_parity.mjs",
+  "old": "export const enough = (sheets, answers) => sheets >= SHEETS && answers >= ANSWERS;",
+  "new": "export const enough = (sheets, answers) => answers >= ANSWERS;",
+  "kind": "loosen",
+  "tests": [
+   "node tools/web_parity.mjs --self-test"
+  ]
+ },
+ {
+  "id": "web-enough-answers-loosen",
+  "guard": "The parity check compares every bench sheet and answer",
+  "file": "tools/web_parity.mjs",
+  "old": "export const enough = (sheets, answers) => sheets >= SHEETS && answers >= ANSWERS;",
+  "new": "export const enough = (sheets, answers) => sheets >= SHEETS;",
+  "kind": "loosen",
+  "tests": [
+   "node tools/web_parity.mjs --self-test"
+  ]
+ },
+ {
+  "id": "web-enough-tighten",
+  "guard": "The parity check compares every bench sheet and answer",
+  "file": "tools/web_parity.mjs",
+  "old": "export const enough = (sheets, answers) => sheets >= SHEETS && answers >= ANSWERS;",
+  "new": "export const enough = (sheets, answers) => sheets > SHEETS && answers > ANSWERS;",
+  "kind": "tighten",
+  "tests": [
+   "node tools/web_parity.mjs --self-test"
+  ]
+ },
+ {
+  "id": "web-worker-routes-loosen",
+  "guard": "The page answers only the routes the pane's checker calls; the rest get the engine's 404",
+  "file": "frontend/engine/worker.js",
+  "old": "    if path not in ROUTES:",
+  "new": "    if False:",
+  "kind": "loosen",
+  "tests": [
+   "node tools/web_parity.mjs",
+   "e2e"
+  ]
+ },
+ {
+  "id": "web-worker-routes-tighten",
+  "guard": "The page answers only the routes the pane's checker calls; the rest get the engine's 404",
+  "file": "frontend/engine/worker.js",
+  "old": "ROUTES = {\"/health\", \"/scan\", \"/profile\", \"/check\"}",
+  "new": "ROUTES = {\"/health\", \"/profile\", \"/check\"}",
+  "kind": "tighten",
+  "tests": [
+   "node tools/web_parity.mjs",
+   "e2e"
+  ]
+ },
+ {
+  "id": "web-build-plain-loosen",
+  "guard": "build() checks the file names of any lock it is given",
+  "file": "tools/web_engine.py",
+  "old": "    lock = plain(lock or load_lock())",
+  "new": "    lock = lock or load_lock()",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_a_lock_handed_to_build_is_checked_too_and_nothing_lands_outside"
+  ]
+ },
+ {
+  "id": "web-wheel-loosen",
+  "guard": "Every locked file is a wheel, never a runtime file's name",
+  "file": "tools/web_engine.py",
+  "old": "        if not re.fullmatch(r\"[A-Za-z0-9][A-Za-z0-9._+-]*\\.whl\", p[\"file\"]) or \"..\" in p[\"file\"]:",
+  "new": "        if not re.fullmatch(r\"[A-Za-z0-9][A-Za-z0-9._+-]*\", p[\"file\"]) or \"..\" in p[\"file\"]:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_a_locked_file_that_is_not_a_wheel_is_refused"
+  ]
+ },
+ {
+  "id": "web-wheel-tighten",
+  "guard": "Every locked file is a wheel, never a runtime file's name",
+  "file": "tools/web_engine.py",
+  "old": "        if not re.fullmatch(r\"[A-Za-z0-9][A-Za-z0-9._+-]*\\.whl\", p[\"file\"]) or \"..\" in p[\"file\"]:",
+  "new": "        if not re.fullmatch(r\"[A-Za-z0-9][A-Za-z0-9._+-]*\\.whl\\.whl\", p[\"file\"]) or \"..\" in p[\"file\"]:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_a_wheel_name_at_its_shortest_is_allowed"
+  ]
+ },
+ {
+  "id": "web-out-file-loosen",
+  "guard": "The build empties only a folder it built itself",
+  "file": "tools/web_engine.py",
+  "old": "    if out.exists() and (not out.is_dir() or any(out.iterdir())) and not (out / MARKER).is_file():",
+  "new": "    if out.exists() and any(out.iterdir()) and not (out / MARKER).is_file():",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_an_out_that_is_a_file_gets_the_same_plain_refusal"
+  ]
  }
 ]

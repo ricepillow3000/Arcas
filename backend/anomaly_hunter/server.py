@@ -15,10 +15,6 @@ import urllib.request
 from collections import Counter
 from pathlib import Path
 
-from cryptography import x509
-from cryptography.hazmat.primitives import hashes, serialization
-from cryptography.hazmat.primitives.asymmetric import ec
-from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 from flask import Flask, abort, request
 from flask.json.provider import DefaultJSONProvider
 from werkzeug.exceptions import HTTPException
@@ -435,6 +431,7 @@ def create_app(scan_csv=None):
 
 
 def _ku(**on):
+    from cryptography import x509  # here and in make_cert, not at the top: the engine in a page has no cryptography (AH-267)
     names = ("digital_signature", "content_commitment", "key_encipherment", "data_encipherment",
              "key_agreement", "key_cert_sign", "crl_sign", "encipher_only", "decipher_only")
     return x509.KeyUsage(**{n: n in on for n in names})
@@ -463,6 +460,10 @@ def make_cert(folder=HOME, days=5 * 365):
                Its key is never saved, so nothing can ever sign another cert with it.
     cert.pem + key.pem = server cert it signed. Stolen key -> can only pretend to be localhost.
     -> True if a new chain was written (installer must trust ca.pem), False if current one has > 60 days left."""
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
     now = datetime.datetime.now(datetime.timezone.utc)
     try:
         if (folder / "ca.pem").exists() and (folder / "key.pem").exists() and x509.load_pem_x509_certificate(

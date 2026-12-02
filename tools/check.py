@@ -1,7 +1,7 @@
 """Every gate, in layers, fastest first - run before every commit: python tools/check.py [--e2e] [--keep-going]
 0 CI workflows parse  1 security lint (ruff, Bandit rules), secrets anywhere in the git history, every mutant's text in its file once  2 pane self-check, website links and scripts  3 relay abuse tests and load test  4 engine tests + API fuzzing
 5 accuracy: the industry bench and the blind 14-domain bench (gates: no crash, no harmful fix, no new Medium+ false alarm), the group scorecard, the five-sheet eval
-6 dependencies with known vulnerabilities (needs the internet)  7 browser e2e and the website in a browser, with --e2e (needs .venv + playwright)
+6 dependencies with known vulnerabilities, the web engine lock as --relock writes it (needs the internet)  7 browser e2e, the website in a browser and the web engine against the PC's, with --e2e (needs .venv + playwright)
 8 mutation testing, with --mutate: every guard broken on purpose must turn a test red (tools/mutate.py; --e2e adds the browser's mutants)
 Stops at the first red layer (a broken base hides the real failure); --keep-going runs them all. Exit 1 = a red layer."""
 import subprocess
@@ -23,6 +23,9 @@ LAYERS = [
     ("mutants match their code", [PY, "tools/mutate.py", "--stale"]),
     ("pane self-check", ["node", "frontend/selfcheck.js"]),
     ("website links and scripts", ["node", "tools/test_site.mjs"]),
+    # AH-267: the comparisons the web engine's parity check makes, tried on made-up answers, and the worker with no engine
+    # beside it answering every request in words (the real run, in a browser, is --e2e)
+    ("web parity comparisons", ["node", "tools/web_parity.mjs", "--self-test", "--broken"]),
     ("relay abuse tests", ["node", "relay/test.mjs"]),
     # AH-158: the abuse tests fire bursts of 6; this fires 2,200 at once and needs exactly the caps through
     ("relay load test", ["node", "relay/load.mjs"]),
@@ -38,10 +41,17 @@ LAYERS = [
     # installed here, and setuptools 84.0.0 carried GHSA-xmj3-9gf7-h52w while the line above was green (AH-96)
     # --strict: a mistyped or made-up name in constraints.txt only printed "Dependency not found on PyPI" and passed (AH-105)
     ("known-vulnerable pins", [PY, "-m", "pip_audit", "-r", "constraints.txt", "--no-deps", "--disable-pip", "--strict"]),
+    # AH-267: the same for the pins of the web engine (Pyodide's own builds, which are not constraints.txt's): its
+    # cryptography 47.0.0 carried 4 advisories, so the page does not load it at all
+    ("known-vulnerable web engine pins", [PY, "tools/web_engine.py", "--audit"]),
+    # AH-267 review: the lock is only ever what --relock writes; it downloads ~30 MB on a cold cache, so it sits here
+    ("web engine lock is what --relock writes", [PY, "tools/web_engine.py", "--relock", "--check"]),
 ]
 if "--e2e" in sys.argv:
     LAYERS.append(("browser e2e", ["bash", "e2e/all.sh"]))
     LAYERS.append(("website in a browser", ["node", "tools/test_site.mjs", "--browser"]))
+    # AH-267: builds the web engine and answers every bench sheet through it in Chromium and through Flask in CPython
+    LAYERS.append(("web engine parity", ["node", "tools/web_parity.mjs"]))
 # AH-155: 15 of 110 planted bugs passed every test above while all of them were green
 if "--mutate" in sys.argv:
     LAYERS.append(("mutation testing", [PY, "tools/mutate.py", *(["--e2e"] if "--e2e" in sys.argv else [])]))
