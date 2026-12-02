@@ -18,9 +18,9 @@ function BlueBox($bmp) {
   $rows = @{}; $cols = @{}
   for ($y = 0; $y -lt $bmp.Height; $y += 2) { for ($x = 0; $x -lt $bmp.Width; $x += 2) {
     $c = $bmp.GetPixel($x, $y)
-    if ($c.R -le 2 -and $c.G -ge 97 -and $c.G -le 101 -and $c.B -ge 175 -and $c.B -le 179) { $rows[$y] = 1 + $rows[$y]; $cols[$x] = 1 + $cols[$x] } } }
+    if ($c.R -le 2 -and $c.G -ge 101 -and $c.G -le 105 -and $c.B -ge 190 -and $c.B -le 194) { $rows[$y] = 1 + $rows[$y]; $cols[$x] = 1 + $cols[$x] } } }
   $ys = @($rows.Keys | Where-Object { $rows[$_] -ge 120 } | Sort-Object); $xs = @($cols.Keys | Where-Object { $cols[$_] -ge 120 } | Sort-Object)
-  if ($ys.Count -gt 100 -and $xs.Count -gt 100) { @{ X = [int]$xs[0]; Y = [int]$ys[0]; W = [int]($xs[-1] - $xs[0] + 2); H = [int]($ys[-1] - $ys[0] + 2) } }
+  if ($ys.Count -gt 100 -and $xs.Count -gt 100) { @{ X = [int]$xs[0]; Y = [int]$ys[0] - 1; W = [int]($xs[-1] - $xs[0] + 2); H = [int]($ys[-1] - $ys[0] + 2) } }
 }
 function WhiteButtons($bmp, $r) {
   $cols = @()
