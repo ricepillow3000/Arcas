@@ -208,3 +208,31 @@ Lesson: **one rule, one definition.** Three places knew what "typed as a formula
 read quotes in a different order than Excel. Import the shared definition (`powerbi.FORMULA_START`, `typedAsFormula`)
 and read text the way its real reader does, in one pass.
 
+### 2026-12-01: the pane with no exe (AH-268)
+John asked that people can use Arcas without the Windows warning that Arcas.exe brings, and that nothing be put at risk.
+The pane now also runs from a plain web page with its own copy of the engine in a worker. What is accepted, and why:
+- **Nothing leaves the page.** Scans run in the worker, so a sheet is never sent anywhere; the e2e records every request of
+  the page and its worker and fails on any POST or PUT and on any host but its own and office.js. AI help and Power BI are
+  not offered there at all (no key box, no Ask AI, no CSV files), so the one thing that sent part of a sheet is absent.
+- **The policy is a `<meta>`, because a static host sends no headers.** A meta cannot say `frame-ancestors`, and Excel on
+  the web shows the pane in a frame, so the web pane can be framed by another page. Accepted: the pane holds no secret and
+  does nothing without a person pressing a button in their own workbook, and a framing page cannot read the pane's DOM
+  or the workbook. The meta does not govern the worker (a worker has its own policy, from its own response headers, and
+  a static host sends none); the worker is our own reviewed file, and every address it loads is read from its own folder.
+- **Which engine is decided by the page's own address and nothing else** (no setting, query string or stored flag), so
+  nobody can point a pane on the PC at the page's engine or the page at the PC's.
+- **Nothing new is stored**: no cookie, no database, no cache entry; the pane's existing localStorage keys only.
+- **Stop gives the engine up.** Python inside Pyodide cannot be interrupted from outside without cross-origin headers a
+  static host cannot send, so a stopped scan's worker is ended and another is started.
+
+Lesson: **a rule that lives in a header needs a second home where there is no header.** The pane's policy was only ever
+the engine's header; on a host that sends none the page's own meta is the whole policy, so it is tested as a string
+(`frontend/selfcheck.js`) and in a browser that tries to break it (an inline script is refused).
+- **What the pane remembers is visible and removable there.** Accepting a fix remembers its column and old and new values
+  (up to 200, in localStorage) for the card that says "you fixed this before". In the web pane the AI help section is
+  kept for that: it is called "What Arcas remembers", holds Forget and the privacy link, and shows no key box.
+- **The page's policy asks for no wasm.** A worker takes its policy from its own response, so a `'wasm-unsafe-eval'` in
+  the page's meta only loosened the page. It is out, and a mutant puts it back.
+- **Stop always wins.** An aborted signal fires no event, so a call made after Stop used to be sent and run to its end
+  with the engine up; the check is made before the engine-is-up exit.
+

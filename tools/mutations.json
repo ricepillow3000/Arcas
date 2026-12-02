@@ -8907,5 +8907,362 @@
   "tests": [
    "backend/tests/test_web_engine.py::test_an_out_that_is_a_file_gets_the_same_plain_refusal"
   ]
+ },
+ {
+  "id": "web-seam-loosen",
+  "guard": "AH-268: the pane asks its own engine only when it is not served by the PC's engine",
+  "file": "frontend/services/api.js",
+  "old": "export const inPage = globalThis.location ? location.origin !== SERVER : false;",
+  "new": "export const inPage = false;",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "web"
+ },
+ {
+  "id": "web-seam-tighten",
+  "guard": "AH-268: the pane asks its own engine only when it is not served by the PC's engine",
+  "file": "frontend/services/api.js",
+  "old": "export const inPage = globalThis.location ? location.origin !== SERVER : false;",
+  "new": "export const inPage = true;",
+  "kind": "tighten",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "flow"
+ },
+ {
+  "id": "web-stop-loosen",
+  "guard": "AH-268: a scan or timeout given up takes its engine with it, so the next scan is not queued behind it",
+  "file": "frontend/services/api.js",
+  "old": "  waiting.clear();\n  restartEngine();\n  others.forEach",
+  "new": "  waiting.clear();\n  others.forEach",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "web"
+ },
+ {
+  "id": "web-csp-inline-loosen",
+  "guard": "AH-268: the page's own Content-Security-Policy keeps out inline script and other places",
+  "file": "frontend/taskpane.html",
+  "old": "script-src 'self' https://appsforoffice.microsoft.com;",
+  "new": "script-src 'self' 'unsafe-inline' https://appsforoffice.microsoft.com;",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "web-csp-connect-loosen",
+  "guard": "AH-268: the page's own Content-Security-Policy keeps out inline script and other places",
+  "file": "frontend/taskpane.html",
+  "old": "connect-src 'self'; object-src 'none'",
+  "new": "connect-src *; object-src 'none'",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "web-csp-default-loosen",
+  "guard": "AH-268: the page's own Content-Security-Policy keeps out inline script and other places",
+  "file": "frontend/taskpane.html",
+  "old": "content=\"default-src 'self'; script-src 'self' https",
+  "new": "content=\"default-src 'self' https:; script-src 'self' https",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "web-csp-worker-tighten",
+  "guard": "AH-268: the page's policy lets the pane start its own worker",
+  "file": "frontend/taskpane.html",
+  "old": "worker-src 'self';",
+  "new": "worker-src 'none';",
+  "kind": "tighten",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "web"
+ },
+ {
+  "id": "web-csp-default-tighten",
+  "guard": "AH-268: the page's policy lets the pane load its own files",
+  "file": "frontend/taskpane.html",
+  "old": "content=\"default-src 'self'; script-src",
+  "new": "content=\"default-src 'none'; script-src",
+  "kind": "tighten",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "web"
+ },
+ {
+  "id": "web-pane-powerbi-loosen",
+  "guard": "AH-268: the web pane offers no AI help and no Power BI",
+  "file": "frontend/app.js",
+  "old": "  show(\"power-bi-box\", false);\n",
+  "new": "",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "web"
+ },
+ {
+  "id": "web-pane-powerbi-key-loosen",
+  "guard": "AH-268: a Power BI copy is never asked for from a page",
+  "file": "frontend/features/scan.js",
+  "old": "return !inPage && localStorage",
+  "new": "return localStorage",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "web"
+ },
+ {
+  "id": "web-pane-early-loosen",
+  "guard": "AH-268: the pane is up before its engine, and a failed engine is said in the web's words",
+  "file": "frontend/app.js",
+  "old": "    if (inPage) {\n      show(\"main-ui\");\n      show(\"server-down\", false);",
+  "new": "    if (inPage) {\n      show(\"server-down\", false);",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "web"
+ },
+ {
+  "id": "web-down-retrying-loosen",
+  "guard": "AH-268: the pane is up before its engine, and a failed engine is said in the web's words",
+  "file": "frontend/app.js",
+  "old": "show(\"retrying\", !inPage && Date.now() < until)",
+  "new": "show(\"retrying\", Date.now() < until)",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "web2"
+ },
+ {
+  "id": "web-scan-wait-loosen",
+  "guard": "AH-268: the pane is up before its engine, and a failed engine is said in the web's words",
+  "file": "frontend/features/scan.js",
+  "old": "if (!engineUp()) {",
+  "new": "if (false) {",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "web"
+ },
+ {
+  "id": "web-stop-aborted-loosen",
+  "guard": "AH-268: a call made after Stop is never sent to the engine, even with the engine up",
+  "file": "frontend/services/api.js",
+  "old": "  if (stop?.aborted) throw stopped(); // before the engine-is-up exit: an aborted signal fires no event, so a call let through here would run to its end\n  if (up) return;",
+  "new": "  if (up) return;\n  if (stop?.aborted) throw stopped();",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "web"
+ },
+ {
+  "id": "web-stop-aborted-tighten",
+  "guard": "AH-268: a call made after Stop gives up no engine",
+  "file": "frontend/services/api.js",
+  "old": "  if (stop?.aborted) throw stopped(); // before the engine-is-up exit",
+  "new": "  if (stop?.aborted) { restartEngine(); throw stopped(); } // before the engine-is-up exit",
+  "kind": "tighten",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "web"
+ },
+ {
+  "id": "web-stop-loading-tighten",
+  "guard": "AH-268: Stop while the engine is loading leaves it loading",
+  "file": "frontend/services/api.js",
+  "old": "stop.addEventListener(\"abort\", () => no(stopped()), { once: true })",
+  "new": "stop.addEventListener(\"abort\", () => { restartEngine(); no(stopped()); }, { once: true })",
+  "kind": "tighten",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "web2"
+ },
+ {
+  "id": "web-others-loosen",
+  "guard": "AH-268: a request waiting behind a stopped scan is asked again, never lost",
+  "file": "frontend/services/api.js",
+  "old": "  others.forEach((p) => p.done(null));",
+  "new": "  others.forEach(() => {});",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "web"
+ },
+ {
+  "id": "web-others-continue-loosen",
+  "guard": "AH-268: a request waiting behind a stopped scan is asked again, never lost",
+  "file": "frontend/services/api.js",
+  "old": "    if (!answer) continue;",
+  "new": "    if (!answer) return { status: 0, j: {} };",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "web"
+ },
+ {
+  "id": "web-listener-loosen",
+  "guard": "AH-268: a call that was answered leaves no Stop or timeout behind that could give up the engine",
+  "file": "frontend/services/api.js",
+  "old": "    }).finally(() => { signal.removeEventListener(\"abort\", cut); waiting.delete(id); });",
+  "new": "    }).finally(() => { waiting.delete(id); });",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "web"
+ },
+ {
+  "id": "web-health-ai-loosen",
+  "guard": "AH-268: the web pane never takes the AI help the page's engine reports",
+  "file": "frontend/app.js",
+  "old": "    if (!inPage) setAi(h.ai_available, h.ai_provider);",
+  "new": "    setAi(h.ai_available, h.ai_provider);",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "web"
+ },
+ {
+  "id": "web-tell-loosen",
+  "guard": "AH-268: a failed load tells the pane once, never for ever",
+  "file": "frontend/services/api.js",
+  "old": "    if (tell) document.dispatchEvent(new Event(\"arcas-stopped\"));",
+  "new": "    document.dispatchEvent(new Event(\"arcas-stopped\"));",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "web2"
+ },
+ {
+  "id": "web-down-exe-loosen",
+  "guard": "AH-268: the web pane never names Arcas.exe",
+  "file": "frontend/app.js",
+  "old": "press Try again.\";\n}",
+  "new": "press Try again. If that does not work, double-click Arcas.exe.\";\n}",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "web2"
+ },
+ {
+  "id": "web-down-title-loosen",
+  "guard": "AH-268: the web pane says it could not start",
+  "file": "frontend/app.js",
+  "old": "  $(\"down-title\").textContent = \"Arcas could not start.\";\n",
+  "new": "",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "web2"
+ },
+ {
+  "id": "web-remembers-hidden-loosen",
+  "guard": "AH-268: what the web pane remembers can be seen and forgotten there",
+  "file": "frontend/app.js",
+  "old": "  const section = $(\"settings\");\n",
+  "new": "  const section = $(\"settings\");\n  section.hidden = true;\n",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "web2"
+ },
+ {
+  "id": "web-powerbi-tighten",
+  "guard": "AH-268: the PC pane still keeps a Power BI copy when asked",
+  "file": "frontend/features/scan.js",
+  "old": "return !inPage && localStorage",
+  "new": "return false && localStorage",
+  "kind": "tighten",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "flow"
+ },
+ {
+  "id": "web-wasm-meta-loosen",
+  "guard": "AH-268: the page's policy holds only what the page needs (no wasm keyword)",
+  "file": "frontend/taskpane.html",
+  "old": "script-src 'self' https://appsforoffice.microsoft.com; worker-src",
+  "new": "script-src 'self' https://appsforoffice.microsoft.com 'wasm-unsafe-eval'; worker-src",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js",
+   "backend/tests/test_api_security.py::test_the_pane_page_under_the_pcs_header_is_never_looser_than_the_header"
+  ]
+ },
+ {
+  "id": "web-head-loosen",
+  "guard": "AH-268: only the call the engine is running gives it up when its time is out",
+  "file": "frontend/services/api.js",
+  "old": "if (head || stop?.aborted) giveUp();",
+  "new": "giveUp();",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "web"
+ },
+ {
+  "id": "web-head-tighten",
+  "guard": "AH-268: only the call the engine is running gives it up when its time is out",
+  "file": "frontend/services/api.js",
+  "old": "if (head || stop?.aborted) giveUp();",
+  "new": "if (stop?.aborted) giveUp();",
+  "kind": "tighten",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "web"
+ },
+ {
+  "id": "web-profile-working-loosen",
+  "guard": "AH-268: the pane asks nothing of the engine about the sheet while a scan runs",
+  "file": "frontend/features/profile.js",
+  "old": "state.working ? Promise.resolve() : (reading",
+  "new": "false ? Promise.resolve() : (reading",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "web2"
+ },
+ {
+  "id": "web-profile-working-tighten",
+  "guard": "AH-268: the pane asks nothing of the engine about the sheet while a scan runs",
+  "file": "frontend/features/profile.js",
+  "old": "state.working ? Promise.resolve() : (reading",
+  "new": "true ? Promise.resolve() : (reading",
+  "kind": "tighten",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "flow"
  }
 ]

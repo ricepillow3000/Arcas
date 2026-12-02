@@ -885,6 +885,24 @@ assert.ok((fixSk.match(/class="sk-bar /g) || []).length >= 2 && !/\bid=/.test(fi
 assert.ok(/<section id="empty-state"[^>]*>\s*<p>Arcas looks for mistakes in the sheet that is open and lists what it finds\.<\/p>\s*<p id="last-scan" hidden><\/p>/.test(html), "the empty state's heading stays first, the last check under it");
 assert.ok(/toggleAttribute\("data-opening"/.test(file("pages/fix.js")), "a row's card shows its skeleton by data-opening while it opens");
 assert.ok(!/\bstyle=|<style/.test(html), "the pane CSP refuses inline styles");
+// AH-268: a static host sends no headers of ours, so the page carries its own policy: nothing but its own files, office.js
+// and a worker of its own (the worker takes its own policy from its own response, so the page asks for no wasm). No 'unsafe-inline', no 'unsafe-eval', no wildcard. A meta cannot say
+// frame-ancestors (docs/security/SECURITY-LESSONS.md). The PC's engine still sends its stricter header: both apply
+{
+  const meta = /<meta http-equiv="Content-Security-Policy" content="([^"]*)">/.exec(html)?.[1];
+  assert.equal(meta, "default-src 'self'; script-src 'self' https://appsforoffice.microsoft.com; worker-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'",
+    "the pane's own Content-Security-Policy, as a meta in the head");
+  assert.ok(!/unsafe|\*|data:|blob:|frame-ancestors/.test(meta), "the pane's policy has no unsafe keyword, wildcard, data, blob or frame-ancestors");
+  const policyAt = html.indexOf("Content-Security-Policy"), scriptAt = html.search(/<script/);
+  assert.ok(policyAt < scriptAt, "the policy comes before any script");
+}
+// AH-268: the engine in the page is a dedicated worker of the pane's own file, asked by message and nothing else
+{
+  const api = file("services/api.js");
+  assert.ok(api.includes('new Worker(new URL("../engine/worker.js", import.meta.url), { type: "module" })'), "the pane starts its engine as a dedicated module worker of its own file");
+  for (const f of readdirSync(new URL(".", import.meta.url), { recursive: true }).filter((f) => f.endsWith(".js") && !f.endsWith("selfcheck.js") && !f.includes("web-engine")))
+    assert.ok(!/SharedWorker|serviceWorker|BroadcastChannel|indexedDB|document\.cookie|navigator\.sendBeacon|XMLHttpRequest|WebSocket/.test(file(f)), `${f}: no shared worker, service worker, database, cookie, beacon or socket`);
+}
 // the entrance is unhurried (John: "it seems like I'm rushing the user") and still at rest well inside launch's 2 s
 const motion = file("components/motion.js");
 const [, DUR, STEP, MAX_DELAY] = /const DUR = (\d+), STEP = (\d+), MAX_DELAY = (\d+);/.exec(motion).map(Number);

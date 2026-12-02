@@ -4,6 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Arcas</title>
+  <!-- the PC's engine sends its own, stricter header and both apply; a static web host sends none, so this is its whole policy -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://appsforoffice.microsoft.com; worker-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <!-- nosemgrep: missing-integrity - Microsoft updates office.js in place, a hash would break the pane -->
   <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
   <link href="assets/crest4-16.png" rel="icon" sizes="16x16" />
@@ -30,9 +32,9 @@
     </div>
 
     <section id="server-down" class="pad" hidden>
-      <p><b>Arcas has stopped.</b></p>
+      <p><b id="down-title">Arcas has stopped.</b></p>
       <p id="retrying">Arcas is trying again by itself.</p>
-      <p>Wait half a minute and press Try again. If that doesn't work, open your Downloads folder, double-click <code>Arcas.exe</code>, then press Try again.</p>
+      <p id="down-help">Wait half a minute and press Try again. If that doesn't work, open your Downloads folder, double-click <code>Arcas.exe</code>, then press Try again.</p>
       <button id="retry-health" class="secondary">Try again</button>
     </section>
 
@@ -210,6 +212,7 @@
 
       <div class="settings-band">
       <h2>Options</h2>
+      <p id="web-note" class="hint" hidden>AI help and Power BI are only in the Windows app.</p>
       <!-- AH-181: features/live.js -->
       <details id="live-box" class="more">
         <summary>Check as you work</summary>
@@ -233,7 +236,7 @@
         <p id="history-state" class="hint" role="status" aria-live="polite" hidden></p>
       </details>
 
-      <details class="more">
+      <details id="power-bi-box" class="more">
         <summary>Power BI (optional)</summary>
         <label class="check"><input type="checkbox" id="power-bi" /> Save each scan for Power BI</label>
         <p class="hint">Off: Arcas keeps no copy of your sheet. On: after each scan, Arcas saves a copy of your sheet and its flagged rows on this PC for Power BI to open.</p>
