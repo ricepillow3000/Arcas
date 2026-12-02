@@ -127,8 +127,6 @@ async function checkHealth(auto = false) {
     show("server-down", false);
   }
   try {
-    // AH-268: in a page the engine takes seconds to load (M12: the pane is ready in under 2 s), so the main view is up
-    // first, what the sheet looks like asked at once, and the engine's answer only fills in the version
     if (inPage) {
       show("main-ui");
       show("server-down", false);
@@ -158,13 +156,10 @@ async function checkHealth(auto = false) {
   }
 }
 
-// AH-268: the pane opened from a web host has no PC beside it: no AI help, no Power BI, no exe to point at
 function webPane() {
   $("ai-off").textContent = "AI help is not in this version of Arcas.";
   show("power-bi-box", false);
   show("web-note");
-  // the AI help section stays for what Arcas keeps (accepted fixes it recalls) and the privacy link: its key, its steps and
-  // its free-tier note go, and the section says what is left
   const section = $("settings");
   section.querySelector("summary").textContent = "What Arcas remembers";
   for (const e of [...section.children]) {

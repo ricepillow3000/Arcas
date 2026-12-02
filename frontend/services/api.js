@@ -1,9 +1,6 @@
 import { SERVER } from "../constants/index.js";
 import { ours } from "../utils/errors.js";
 
-// AH-268: which engine answers is decided by one fact, the page's own address. Opened from the PC's engine (SERVER) the pane
-// asks it, as ever. Opened from anywhere else (a web host) it asks its own copy of the engine in a worker (engine/worker.js,
-// AH-267): nothing leaves the page, and there is no setting, query or stored flag to turn it either way
 export const inPage = globalThis.location ? location.origin !== SERVER : false;
 
 let worker = null, up = false, loading = null, sent = 0;
@@ -22,16 +19,11 @@ function start() {
   });
 }
 
-// "Try again" after the engine could not load: a new worker, the old one let go
 export function restartEngine() {
   worker?.terminate();
   start();
 }
 
-// A scan inside the worker cannot be interrupted from outside (a page host cannot send the headers that would allow it), so
-// what is stopped, or has taken too long, is given up with its worker and a new one starts. Whatever else was waiting on the
-// old one is asked again once the new one is up, with its time counted from then: counted from the first ask, a short
-// limit (the profile's 30 s) ran out while the new engine loaded and gave that one up too, over and over (AH-268)
 function giveUp() {
   const others = [...waiting.values()];
   waiting.clear();
@@ -42,8 +34,6 @@ function giveUp() {
 const NOT_STARTED = "Arcas could not load its checker in this browser. Check that you are online, then press Try again.";
 export const stopped = () => Object.assign(ours("Stopped. Nothing was changed."), { stopped: true });
 
-// resolves when the engine in the page is up; a scan waits here and says so (features/scan.js). A load that failed tells the
-// pane (arcas-stopped), except for the health ask the pane makes in answer to that very event: it would tell itself, for ever
 export async function engineReady(stop = null, tell = true) {
   if (!inPage) return;
   if (stop?.aborted) throw stopped(); // before the engine-is-up exit: an aborted signal fires no event, so a call let through here would run to its end
@@ -65,9 +55,6 @@ async function viaWorker(method, path, text, seconds, stop) {
     let cut;
     const answer = await new Promise((done, no) => {
       waiting.set(id, { done });
-      // the engine answers one at a time and a call's clock starts when it is sent: only the call the engine is running (the
-      // oldest waiting) gives it up when its time is out, or a Stop does. One waiting behind a long scan only gives up its own
-      // wait: its health or profile ask used to end the person's scan, and the scan began again on a new engine
       cut = () => { const head = waiting.keys().next().value === id; waiting.delete(id); if (head || stop?.aborted) giveUp(); no(signal.reason); };
       signal.addEventListener("abort", cut, { once: true });
       worker.postMessage(message);
