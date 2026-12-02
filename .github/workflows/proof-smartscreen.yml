@@ -1,0 +1,28 @@
+name: Proof SmartScreen
+on:
+  push:
+    branches: [claude/ah-279-proof]
+permissions:
+  contents: read
+jobs:
+  shots:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+      - name: Download the current release the way a browser does
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force "$env:USERPROFILE\Downloads" | Out-Null
+          $exe = "$env:USERPROFILE\Downloads\Arcas.exe"
+          Invoke-WebRequest "https://github.com/$env:GITHUB_REPOSITORY/releases/latest/download/Arcas.exe" -OutFile $exe
+          Set-Content -Path $exe -Stream Zone.Identifier -Value "[ZoneTransfer]`r`nZoneId=3`r`nHostUrl=https://github.com/$env:GITHUB_REPOSITORY/releases/latest/download/Arcas.exe"
+          "size $((Get-Item $exe).Length)"
+      - name: Open it and shoot the box
+        shell: powershell
+        run: .\.github\proof\smartscreen.ps1 "$env:RUNNER_TEMP\shots"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
+        if: always()
+        with:
+          name: smartscreen-shots
+          path: ${{ runner.temp }}/shots
