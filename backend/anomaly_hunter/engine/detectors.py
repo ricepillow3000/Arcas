@@ -355,7 +355,7 @@ def limits_detector(df, column_types, limits, typos_only=False, listing=False, q
             return len(np.unique(sv[lo:hi])) - 1
 
         for i, v in enumerate(x):
-            if np.isnan(v) or formula[i] or meant[i]:
+            if np.isnan(v) or meant[i]:
                 continue
             weird, fix = _crossed(v, w_lo, w_hi), None
             if weird is not None and mirrored(i, j, v):  # a counter-entry: past its limit, but no slip

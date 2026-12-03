@@ -2468,17 +2468,6 @@
   ]
  },
  {
-  "id": "formula-cells-loosen",
-  "guard": "A formula's cell is never judged or named by the limits; a typed cell among formulas still is (AH-198)",
-  "file": "backend/anomaly_hunter/engine/detectors.py",
-  "old": "if np.isnan(v) or formula[i] or meant[i]:",
-  "new": "if np.isnan(v) or meant[i]:",
-  "kind": "loosen",
-  "tests": [
-   "backend/tests/test_formula_cells.py::test_a_slip_in_an_input_is_named_on_the_input_never_on_the_formula_it_feeds"
-  ]
- },
- {
   "id": "formula-cells-tighten",
   "guard": "A formula's cell is never judged or named by the limits; a typed cell among formulas still is (AH-198)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
@@ -9820,13 +9809,14 @@
  },
  {
   "id": "detector-formula-cells-loosen",
-  "guard": "a formula cell is not one of the values a slip is judged against",
+  "guard": "A formula's cell is never judged or named by the limits, nor one of the values a slip is judged against (AH-198, AH-294)",
   "file": "backend/anomaly_hunter/engine/detectors.py",
   "old": "x = np.where(formula, np.nan, df[col].to_numpy(dtype=float))",
   "new": "x = df[col].to_numpy(dtype=float)",
   "kind": "loosen",
   "tests": [
-   "backend/tests/test_short_lists.py"
+   "backend/tests/test_short_lists.py",
+   "backend/tests/test_formula_cells.py"
   ]
  },
  {
