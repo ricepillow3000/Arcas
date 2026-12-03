@@ -2123,6 +2123,18 @@ if (mode === "flow3") {
     const gone = await open(40), kept = await mem.evaluate(() => JSON.parse(localStorage.getItem("anomalyHunterAiMemory") || "[]").length);
     ok(!gone.why.includes("You fixed this the same way before") && gone.label !== "Your earlier fix: check it before you accept" && kept === 0 && slipped.length === 0,
       "AH-219: once undone, a fresh scan's card no longer offers it - " + JSON.stringify({ gone, kept, slipped }));
+    // AH-284: localStorage is shared with every page on this address, so another page can plant a remembered fix and turn
+    // auto-fix on. Auto-fix writes only what the engine proved; a planted fix is a card that waits for Accept
+    await mem.evaluate(() => { localStorage.setItem("anomalyHunterAiMemory", JSON.stringify([{ h: "Units", k: "x", o: "7777", n: "Attacker Ltd", t: "limits" }]));
+      localStorage.setItem("anomalyHunterAutoFix", "1"); });
+    const w284 = await mem.evaluate(() => __log.length);
+    await back();
+    await mem.click("#scan"); await ready();
+    const planted = await open(40);
+    ok(!JSON.stringify(await mem.evaluate((n) => __log.slice(n), w284)).includes("Attacker") && (await mem.evaluate(() => __cell("Sales", "C40").v)) === 7777
+      && planted.first === "C40: 7777 → Attacker Ltd" && planted.accept,
+      "AH-284: with auto-fix on, a planted remembered fix is never written by itself, only a card that waits for Accept - " + JSON.stringify({ planted, notice: await mem.textContent("#notice") }));
+    await mem.evaluate(() => { localStorage.setItem("anomalyHunterAutoFix", "0"); localStorage.removeItem("anomalyHunterAiMemory"); });
     await mem.close();
   }
 }
