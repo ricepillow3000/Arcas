@@ -5251,6 +5251,28 @@
   ]
  },
  {
+  "id": "subtotal-aside-memorandum-tighten",
+  "guard": "A lone total never flags a Memo, Less, Budget, Note or \"of which\" line it leaves out, but does flag a word that only starts like one (AH-293)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "memo(randum)?|",
+  "new": "memo|",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_lone_total.py::test_a_lone_total_that_skips_a_memo_line_says_nothing_but_a_plain_line_is_flagged"
+  ]
+ },
+ {
+  "id": "subtotal-aside-punctuation-tighten",
+  "guard": "A lone total never flags a Memo, Less, Budget, Note or \"of which\" line it leaves out, but does flag a word that only starts like one (AH-293)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "^\\W*(memo",
+  "new": "^(memo",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_lone_total.py::test_a_lone_total_that_skips_a_memo_line_says_nothing_but_a_plain_line_is_flagged"
+  ]
+ },
+ {
   "id": "subtotal-inside-loosen",
   "guard": "A SUBTOTAL leaves out the SUBTOTALs inside its range, as Excel does; a SUM counts them twice (AH-213)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",

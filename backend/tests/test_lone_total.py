@@ -66,9 +66,11 @@ def lone(rows, formula):
 
 def test_a_lone_total_that_skips_a_memo_line_says_nothing_but_a_plain_line_is_flagged():
     items = [["Rent", 1200], ["Utilities", 310.5], ["Supplies", 88.2], ["Insurance", 240], ["Wages", 4100]]
-    for label in ("Memo: VAT", "memo", "Less: returns", "Budget", "Note: accrued", "Wages, of which bonus", "OF WHICH VAT"):
+    for label in ("Memo: VAT", "memo", "Less: returns", "Budget", "Note: accrued", "Wages, of which bonus", "OF WHICH VAT",
+                  "Memorandum items", "Memorandum: guarantees", "- Less: returns", "(Less) discounts"):
         assert lone(items + [[label, 120], ["Total", 5938.7]], "=SUM(R[-6]C:R[-2]C)") == {}, label
-    assert list(lone(items + [["Phone", 120], ["Total", 5938.7]], "=SUM(R[-6]C:R[-2]C)")) == [6]
+    for label in ("Phone", "Notes payable"):
+        assert list(lone(items + [[label, 120], ["Total", 5938.7]], "=SUM(R[-6]C:R[-2]C)")) == [6], label
 
 
 def test_a_lone_average_that_stops_short_of_a_budget_line_says_nothing():

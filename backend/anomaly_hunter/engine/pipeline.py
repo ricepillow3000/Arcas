@@ -2328,7 +2328,7 @@ def outside_list(df, skip, errors_log, invalid=None):
 # =SUBTOTAL(9,R[-9]C:R[-1]C), =AVERAGE(...) (SUBTOTAL's 1 and 101 average, 9 and 109 add)
 AGGREGATE = re.compile(r"=(?:(SUM|AVERAGE)\(|SUBTOTAL\((1|9|101|109),)R\[-(\d+)\]C:R\[-(\d+)\]C\)")
 ABOVE = re.compile(r"R\[-\d+\]")  # a reference to a row above, in R1C1
-ASIDE = re.compile(r"^(memo|less|budget|note)\b|\bof which\b", re.I)  # a line a total leaves out on purpose (John, AH-293)
+ASIDE = re.compile(r"^\W*(memo(randum)?|less|budget|note)\b|\bof which\b", re.I)  # a line a total leaves out on purpose (John, AH-293)
 FULL = 2  # other subtotals of the column that add every row of their group: then adding them all is the column's way
 
 
