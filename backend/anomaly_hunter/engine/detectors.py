@@ -106,7 +106,6 @@ BEYOND = 4  # a typo sits this many times past every other value in the column
 ALONE_CLIMB = 4.5
 
 
-
 def _alone_top(sv):
     """(top, next) when a column's top value stands alone above its top run, with an exact x10/x100/x1000 behind it that
     lands in the column's middle (10th-90th percentile); else None. A two-kind column (tuitions 2k-14k and 15k-60k) gets

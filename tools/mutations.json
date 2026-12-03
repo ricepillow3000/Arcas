@@ -9852,6 +9852,17 @@
   ]
  },
  {
+  "id": "short-list-edge-tighten",
+  "guard": "a list of exactly PROVE values is no short list",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "filled < PROVE and not (v < 0 and rare_minus) and fix is None",
+  "new": "filled <= PROVE and not (v < 0 and rare_minus) and fix is None",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_short_lists.py"
+  ]
+ },
+ {
   "id": "limits-formula-cells-loosen",
   "guard": "a Total =SUM cell is not one of the lines the limits are worked from",
   "file": "backend/anomaly_hunter/engine/limits.py",

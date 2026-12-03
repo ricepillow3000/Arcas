@@ -87,3 +87,23 @@ def test_a_column_of_30_lines_is_no_short_list_because_12_of_them_are_formulas()
     rows = [[f"L{k}", v] for k, v in enumerate(vals)]
     out = APP.post("/scan", json={"columns": ["Line", "Amount"], "rows": rows, "formulas": formulas, "strength": 5}).get_json()["rows"]
     assert 5 in sure(out), out[5]
+
+
+@pytest.mark.parametrize("total", [True, False])
+@pytest.mark.parametrize("name,i,typo", [("expenses", 0, 12000), ("petty cash", 0, 245)])
+def test_a_short_list_slip_under_four_times_the_biggest_honest_line_is_only_noted_by_the_owners_choice(name, i, typo, total):
+    out = scan(slipped(LISTS[name], i, typo), total)
+    assert i not in sure(out), out[i]
+    assert out[i]["severity"] == "Noted", out[i]
+
+
+HONEST_20 = [1200, 1100, 1300, 900, 1000, 1250, 950, 1050, 1150, 1000, 980, 1020, 1180, 1220, 1080, 1120, 960, 1010, 1090, 1140]
+
+
+def test_a_19_line_list_with_one_big_honest_line_is_quiet_but_20_lines_judge_it_as_before():
+    short = [[f"L{k}", v] for k, v in enumerate(HONEST_20[:19])]
+    short[0][1] = 4100
+    assert sure(scan(short, False)) == []
+    full = [[f"L{k}", v] for k, v in enumerate(HONEST_20)]
+    full[0][1] = 4100
+    assert sure(scan(full, False)) == [0]
