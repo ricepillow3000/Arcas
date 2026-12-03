@@ -105,7 +105,6 @@ BEYOND = 4  # a typo sits this many times past every other value in the column
 
 ALONE_CLIMB = 4.5
 
-SHORT_SLIP = 50  # a column shorter than PROVE votes only on a slip of two zeros or more (x100), never one zero (x10)
 
 
 def _alone_top(sv):
@@ -314,9 +313,8 @@ def limits_detector(df, column_types, limits, typos_only=False, listing=False, q
             continue
         b_lo, b_hi, w_lo, w_hi = limits[col]
         formula = computed.get(col, np.zeros(n, bool))
-        # a Total =SUM(lines) is no line: it hid a x100 slip it contains (AH-294). In a column of mostly formulas they ARE the
-        # column, and the one typed cell is judged against them
-        x = np.where(formula & (2 * formula.sum() < n), np.nan, df[col].to_numpy(dtype=float))
+        x = np.where(formula, np.nan, df[col].to_numpy(dtype=float))  # a Total =SUM(lines) is no line: it hid a x10 slip it holds (AH-294)
+        filled = int(df[col].notna().sum())  # the column's size counts its formulas too: 12 of 30 are no short list
         sd, st = spread(x) or 1.0, None  # st: column_stats, built on the first breach only
         # a value repeated in >= 0.1% of rows (and 5+ times) is a tariff/category (JFK rate code 2, the 5.76 toll),
         # not a typo: noted, never weird. Except "missing" codes, which repeat too: 0, -1, 99, 999, 9999...
@@ -382,10 +380,10 @@ def limits_detector(df, column_types, limits, typos_only=False, listing=False, q
             elif v not in common and (lim := weird) is not None and not in_tail(v) and not (
                     (fix := fix if fix is not None else likely_value(v, st := st or column_stats(x), b_lo, b_hi)) is None
                     and not (v < 0 and rare_minus) and sd >= SCALED * abs(med) and company(v, weird) >= 2) and not (
-                    len(sv) < PROVE and not (v < 0 and rare_minus) and (fix is None or fix != -v and abs(v / fix) < SHORT_SLIP)):
+                    filled < PROVE and not (v < 0 and rare_minus) and fix is None):
                 # three payrolls near 55,000 past a limit of 30,000: the column's own amount. A list shorter than PROVE cannot
-                # prove its spread: a 6-line expense list's Wages 4,100 by 1,200 rent was "weird limit 2500", and Hardware
-                # 48,500 by 9,200 had an x10 behind it that its median 5,450 reads as well. Only 2+ extra digits stand out (AH-294)
+                # prove its spread: a 6-line expense list's Wages 4,100 by 1,200 rent was "weird limit 2500". Only a typo
+                # reading (a lone value 4x past the rest) votes, so an honest 5x biggest line may too: John's choice (AH-294)
                 st = st or column_stats(x)
                 negative = v < 0 and st["nonneg"] >= 0.95 * (st["n"] - 1)  # a minus sign in a column that has none
                 if typos_only and fix is None and not negative:  # basics: an obvious typo or a stray minus sign

@@ -50,7 +50,7 @@ def scan(columns, rows, limits=None, order_by=None, strength=5, fair=True, formu
     [row, column] cells Excel says break their drop-down list. kept (AH-217): the subject rules this sheet kept, judged
     here again with no AI (rules.kept). start_row (AH-222): where the header sits, for the rows the formulas read by number."""
     df, types, errors = load_from_records(columns, rows)
-    suggested = suggest_limits_dict(df, numbers(types), knobs(strength)[1])
+    suggested = suggest_limits_dict(df, numbers(types), knobs(strength)[1], formulas)
     used = {**suggested, **(limits or {})}
     out, status = score(df, types, errors, used, order_by, strength, saved=list(limits or {}), grid=formulas,
                         learned=learn(list(df.columns), rows, learned, decisions), invalid=invalid, start_row=start_row,
