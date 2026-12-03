@@ -143,3 +143,49 @@ def test_a_table_may_send_5000_runs_and_not_one_more():
     r = post([runs_of(1001, 1001), *[runs_of(1001, 1000)] * 4], rows, cols)
     assert r.status_code == 400 and "'formats'" in r.get_json()["error"]
     assert post([runs_of(1001, 1000)] * 5, rows, cols).status_code == 200
+
+
+def test_a_sign_written_in_quotes_or_after_a_backslash_is_still_the_money_look():
+    quoted = [MONEY] * 40
+    for k in (3, 9, 15, 21):
+        quoted[k] = '"$"#,##0.00'
+    assert not said(one_line_in(quoted)[0])
+    escaped = ["\\$#,##0.00" if k % 2 else MONEY for k in range(40)]
+    assert not said(one_line_in(escaped)[0])
+    escaped[7] = "General"
+    out, at = one_line_in(escaped)
+    assert len(said(out)) == 1 and "Amount 1200.5 shows as" in out[at]["reason"]
+    euros = ['#,##0.00\\ "€"'] * 40
+    euros[7] = "General"
+    out, at = one_line_in(euros)
+    assert len(said(out)) == 1 and "Amount 1200.5 shows as" in out[at]["reason"]
+
+
+def test_a_format_that_holds_quotes_is_not_wrapped_in_quotes_again():
+    shown = ['"$"#,##0.00'] * 40
+    shown[7] = "General"
+    out, at = one_line_in(shown)
+    assert "\"\"" not in out[at]["reason"]
+    assert "uses '\"$\"#,##0.00'" in out[at]["reason"]
+
+
+def test_ten_times_the_rows_of_money_columns_with_a_fifth_shown_as_percent_take_far_less_than_ten_squared_the_time():
+    import time
+
+    import pandas as pd
+
+    from anomaly_hunter.engine.pipeline import mixed_formats
+
+    def best_of_three(n):
+        cols = [f"C{k}" for k in range(10)]
+        df = pd.DataFrame({c: [1000.5 + i for i in range(n)] for c in cols})
+        top = n * 4 // 5
+        shown = [[[MONEY, top], ["0%", n - top]] for _ in cols]
+        best = float("inf")
+        for _ in range(3):
+            t = time.perf_counter()
+            mixed_formats(df, {c: "number" for c in cols}, shown)
+            best = min(best, time.perf_counter() - t)
+        return best
+
+    assert best_of_three(20000) < 20 * best_of_three(2000)

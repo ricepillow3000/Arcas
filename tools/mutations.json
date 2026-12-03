@@ -10072,5 +10072,38 @@
    "e2e"
   ],
   "modes": "flow3"
+ },
+ {
+  "id": "format-quoted-sign-loosen",
+  "guard": "A cell of a money column shown another way (General, a percent) is a Low note when 80%+ of the column's numbers share one currency sign; a ratio row wearing the same look in every other money column is its own (AH-295)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "rf'\"[^\"{CASH}]*\"|",
+  "new": "rf'\"[^\"]*\"|",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_mixed_formats.py::test_a_sign_written_in_quotes_or_after_a_backslash_is_still_the_money_look"
+  ]
+ },
+ {
+  "id": "format-escaped-sign-loosen",
+  "guard": "A cell of a money column shown another way (General, a percent) is a Low note when 80%+ of the column's numbers share one currency sign; a ratio row wearing the same look in every other money column is its own (AH-295)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "|\\\\(?![{CASH}]).|",
+  "new": "|\\\\.|",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_mixed_formats.py::test_a_sign_written_in_quotes_or_after_a_backslash_is_still_the_money_look"
+  ]
+ },
+ {
+  "id": "format-quote-wrap-loosen",
+  "guard": "A cell of a money column shown another way (General, a percent) is a Low note when 80%+ of the column's numbers share one currency sign; a ratio row wearing the same look in every other money column is its own (AH-295)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if '\"' in fmt else",
+  "new": "if False else",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_mixed_formats.py::test_a_format_that_holds_quotes_is_not_wrapped_in_quotes_again"
+  ]
  }
 ]

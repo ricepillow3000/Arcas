@@ -2,6 +2,7 @@
 Shared by CLI and server."""
 import collections
 import datetime
+import functools
 import hashlib
 import itertools
 import os
@@ -2325,15 +2326,22 @@ def outside_list(df, skip, errors_log, invalid=None):
 
 
 MONEY_LOOK = 0.8  # a column wears one currency when this share of its numbers shows its sign
-SIGN = re.compile(r"\[\$([^\]-]*)[^\]]*\]|([$\u00a2-\u00a5\u20a0-\u20bf])")  # [$EUR-407], [$\u20ac-407], $, a pound, a euro...
+CASH = "$\u00a2-\u00a5\u20a0-\u20bf"
+SIGN = re.compile(rf"\[\$([^\]-]*)[^\]]*\]|([{CASH}])")  # [$EUR-407], [$\u20ac-407], $, a pound, a euro...
 
 
+@functools.lru_cache(maxsize=4096)
 def currency_sign(fmt):
     """The currency a number format shows, or None: "$#,##0.00", its accounting padding (_($* #,##0.00_)), its negative
-    sections and its colours all say "$". The first section only, as it is the one a positive number wears."""
-    first = re.sub(r'"[^"]*"|\\.|_.|\*.|\[(?!\$)[^\]]*\]', "", fmt.split(";")[0])
+    sections and its colours all say "$", and so do "$"#,##0.00 and \\$#,##0.00 (a quoted or escaped sign is still the sign).
+    The first section only, as it is the one a positive number wears."""
+    first = re.sub(rf'"[^"{CASH}]*"|\\(?![{CASH}]).|_.|\*.|\[(?!\$)[^\]]*\]', "", fmt.split(";")[0])
     m = SIGN.search(first)
     return m and (m[1] or m[2]) or None
+
+
+def _quoted(fmt):
+    return f"'{_short(fmt)}'" if '"' in fmt else f'"{_short(fmt)}"'
 
 
 def mixed_formats(df, column_types, shown):
@@ -2344,6 +2352,7 @@ def mixed_formats(df, column_types, shown):
     every other money column: a ratio row (Gross margin % across a P&L) is a row's own format. -> reasons per row."""
     out = [[] for _ in range(len(df))]
     cols = {}
+    rows = collections.defaultdict(list)
     for col, runs in zip(df.columns, shown or ()):
         if column_types.get(col) != "number":
             continue
@@ -2354,15 +2363,17 @@ def mixed_formats(df, column_types, shown):
         if sign and hits >= MONEY_LOOK * len(filled):
             usual = collections.Counter(look[i] for i in filled if currency_sign(look[i]) == sign).most_common(1)[0][0]
             cols[col] = (look, filled, sign, usual)
+            for i in filled:
+                rows[i].append((col, look[i]))
     for col, (look, filled, sign, usual) in cols.items():
         for i in filled:
             if currency_sign(look[i]) == sign:
                 continue
-            peers = [o[0][i] for c, o in cols.items() if c != col and i in o[1]]
+            peers = [f for c, f in rows[i] if c != col]
             if peers and all(p == look[i] for p in peers):
                 continue
-            out[i].append(Why(f'{col} {say(df[col].iat[i])} shows as "{_short(look[i])}" where the rest of {col} uses '
-                              f'"{_short(usual)}"', col))
+            out[i].append(Why(f'{col} {say(df[col].iat[i])} shows as {_quoted(look[i])} where the rest of {col} uses '
+                              f'{_quoted(usual)}', col))
     return out
 
 
