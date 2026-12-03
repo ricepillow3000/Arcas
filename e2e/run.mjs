@@ -1853,6 +1853,14 @@ if (mode === "flow3") {
     });
     ok(held.accept === 0 && JSON.stringify(held.two) === '[1,"suspend,write,write"]' && held.three === 2 && JSON.stringify(held.old) === '[2,"c","d"]',
       "AH-218: a multi-cell write holds Excel's recalculation once, first; one cell or an older Excel never asks - " + JSON.stringify(held));
+    const old19 = await lay.evaluate(async () => {
+      const { readSheet } = await import("./services/excel.js"), read = async () => (await readSheet(() => {})).invalid.length;
+      const out = { with: await read() };
+      window.__noApi = "1.9";
+      out.without = await read();
+      return out;
+    });
+    ok(old19.with > 0 && old19.without === 0, "AH-282: an Excel without ExcelApi 1.9 reads the sheet with no drop-down cells and does not fail; one that has it lists them - " + JSON.stringify(old19));
     await lay.close();
   }
 
