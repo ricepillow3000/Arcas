@@ -86,6 +86,15 @@ def _learned(v):
         v.get("ignore", []), lambda k: type(k) is str and k in KINDS)
 
 
+def _borders(v, rows, cols):
+    """AH-296: {money: [column], double: [[row, column]]}: the money columns that hold a total, and the cells under which
+    the sheet has a double border, inside the table, at most INVALID of them -> True. Refused before any work."""
+    cell = lambda p: isinstance(p, list) and len(p) == 2 and type(p[0]) is int and type(p[1]) is int and 0 <= p[0] < rows and 0 <= p[1] < cols
+    return (isinstance(v, dict) and set(v) == {"money", "double"} and isinstance(v["money"], list) and len(v["money"]) <= cols
+            and all(type(c) is int and 0 <= c < cols for c in v["money"])
+            and isinstance(v["double"], list) and len(v["double"]) <= INVALID and all(cell(p) for p in v["double"]))
+
+
 def _rules(v):
     """AH-217: the subject rules a sheet kept from Check subject rules, sent back with each scan: at most MAX_RULES of
     {kind, and the headers it names}, a kind one of rules.KINDS, each header text of at most rules.HEADER characters, a
@@ -270,6 +279,11 @@ def create_app(scan_csv=None):
                                       and all(sum(p[1] for p in c) == len(rows) for c in shown)):
             return {"error": f"'formats' must give each column its number formats top to bottom as [format, rows] runs "
                              f"(at most {FORMAT_RUNS:,} in all, each format at most {EXCEL_FORMAT} characters) covering every row"}, 400
+        # AH-296: the money columns that hold a total and the cells with a double border under them, before any work
+        borders = body.get("borders")
+        if borders is not None and not _borders(borders, len(rows), len(cols)):
+            return {"error": f"'borders' must be {{\"money\": [column], \"double\": [[row, column]]}}, at most {INVALID:,} "
+                             f"double cells, all inside the table"}, 400
         # AH-217: the subject rules this sheet kept from Check subject rules, judged again here with no AI
         kept = body.get("rules")
         if kept is not None and not _rules(kept):
@@ -278,7 +292,7 @@ def create_app(scan_csv=None):
         # Agent 1, one scan, no stop. A bug in the engine is json_error's 500: our words, the traceback to server.log
         df, out, suggested, used, status, fair = scan_agent.scan(cols, rows, limits, order_by, _strength(body), formulas=formulas,
                                                                  learned=learned, decisions=decisions, invalid=invalid, kept=kept,
-                                                                 start_row=start_row, shown=shown)
+                                                                 start_row=start_row, shown=shown, borders=borders)
         saved = None  # Power BI copy: None = off, True = written, False = it failed (the pane says so)
         if scan_csv and body.get("power_bi") is not True:  # opt-in (2026-10-16): no plain-text copy of the sheet unasked
             with _CSV_LOCK:

@@ -200,6 +200,24 @@ export function invalidIn(t, areas) {
   return out;
 }
 
+// AH-296: an accountant's final total wears a double underline. The columns of a table that hold a summary formula are the
+// ones whose bottom borders are read (services/excel.js readBorders); a column is money when its last total's number format
+// has a currency sign or Excel's accounting padding
+const MONEY = /[$€£¥]|_\(/;
+export const totalColumns = (t) => (t.columns || []).flatMap((_, j) => (t.calc?.some((r) => r[j] && SUMMED.test(r[j])) ? [j] : []));
+
+// Pure: a table and, per total column j, its number formats and bottom border styles (one per row) -> /scan's `borders`:
+// the money columns and the [row, column] of each cell with a Double bottom (at most INVALID), or null when no column is money
+export function bordersOf(t, reads) {
+  const money = [], double = [];
+  for (const [j, { formats, styles }] of Object.entries(reads).map(([k, v]) => [+k, v])) {
+    if (!MONEY.test(formats[t.calc.findLastIndex((r) => r[j] && SUMMED.test(r[j]))] ?? "")) continue;
+    money.push(j);
+    styles.forEach((x, i) => x === "Double" && double.length < INVALID && double.push([i, j]));
+  }
+  return money.length ? { money, double } : null;
+}
+
 // Pure: what the reader could not read, said once: "Cells A18:B23 and A25 on this sheet were not checked: they hold no
 // table Arcas can read." At most 3 named
 export function unreadSaid(unread) {

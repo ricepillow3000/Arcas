@@ -1,7 +1,7 @@
 import { KEY, READ_CELLS } from "../constants/index.js";
 import { state } from "../hooks/use-state.js";
 import { maxCells, tableFromGrid } from "../utils/sheet.js";
-import { areaOf, asSheet, tablesFromGrid } from "../utils/layout.js";
+import { areaOf, asSheet, tablesFromGrid, bordersOf, totalColumns } from "../utils/layout.js";
 
 // Talking to Excel (Office.js): read and write the sheet, workbook settings, clicks in the sheet.
 export const getLimits = () =>
@@ -58,11 +58,30 @@ export async function readSheet(onSlice, most = Infinity, sheetKey = null, fits 
     // AH-212: every table on the sheet (utils/layout.js)
     const merged = areas && !areas.isNullObject ? String(areas.address).split(",") : [];
     const read = tablesFromGrid(values, formats, r0, c0, formulas, { merged });
+    await readBorders(ctx, sheet, read.tables);
     // last: the sheet's last used row, 1-based (AH-180: one on Excel's last row was likely cut off when it opened)
     return read.tables.length ? asSheet(read.tables, { sheet: sheet.name, cut: total < used.rowCount && [r0 + total, r0 + used.rowCount],
       last: r0 + used.rowCount, unread: read.unread, errors: read.errors,
       invalid: broken && !broken.isNullObject ? String(broken.address).split(",").map(areaOf).filter(Boolean) : [] }) : null;
   });
+}
+
+// AH-296: for each money column of a table that holds a total, its bottom borders (one cheap call a column, only what a
+// double underline needs), kept on the table as `borders` (utils/layout.js bordersOf); an Excel without ExcelApi 1.9
+// reads on without them
+async function readBorders(ctx, sheet, tables) {
+  if (!Office.context.requirements?.isSetSupported?.("ExcelApi", "1.9")) return;
+  const jobs = tables.flatMap((t) => totalColumns(t).map((j) => {
+    const r = sheet.getRangeByIndexes(t.startRow + 1, t.startCol + j, t.rows.length, 1).load("numberFormat");
+    return { t, j, r, p: r.getCellProperties({ format: { borders: { bottom: { style: true } } } }) };
+  }));
+  if (!jobs.length) return;
+  await ctx.sync();
+  for (const t of tables) {
+    const reads = {};
+    for (const x of jobs.filter((y) => y.t === t)) reads[x.j] = { formats: x.r.numberFormat.map((f) => f[0]), styles: x.p.value.map((c) => c[0].format?.borders?.bottom?.style) };
+    t.borders = bordersOf(t, reads);
+  }
 }
 
 // AH-180: every tab (at most TABS), in workbook order, as [{id, sheet, table}]: its first TAB_ROWS rows read as readSheet

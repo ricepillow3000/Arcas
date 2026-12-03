@@ -2374,6 +2374,27 @@ def mixed_formats(df, column_types, shown):
                 continue
             out[i].append(Why(f'{col} {say(df[col].iat[i])} shows as {_quoted(look[i])} where the rest of {col} uses '
                               f'{_quoted(usual)}', col))
+
+
+def underlines(df, skip, grid, borders):
+    """AH-296: an accountant's final total has a double underline, and no other number does. The pane sends `borders`
+    for the money columns that hold a total: the cells with a double border under them. The final total is the last
+    formula of its column that adds the rows above, with only totals rows under it. -> reasons per row."""
+    out = [[] for _ in range(len(df))]
+    if not grid or not borders:
+        return out
+    double = {tuple(p) for p in borders["double"]}
+    for j in sorted(set(borders["money"])):
+        col = df.columns[j]
+        adds = [i for i, row in enumerate(grid) if row[j]
+                and (m := AGGREGATE.fullmatch(row[j].replace(" ", ""))) and (m[1] == "SUM" or m[2] in ("9", "109"))]
+        if not adds or not skip[adds[-1] + 1:].all():
+            continue
+        if (adds[-1], j) not in double:
+            out[adds[-1]].append(Why(f"{col}'s final total has no double underline under it", col))
+        for i, c in sorted(double):
+            if c == j and i not in adds and not skip[i] and pd.notna(df[col].iat[i]):
+                out[i].append(Why(f"{col} {say(df[col].iat[i])} has a double underline under it, but only a final total gets one", col))
     return out
 
 
@@ -2836,7 +2857,7 @@ def _about(reason):
 
 
 def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), grid=None, learned=None, invalid=None, ruled=None,
-          start_row=None, shown=None):
+          start_row=None, shown=None, borders=None):
     """-> (rows, status). Severity = votes: 1 Low, 2 Medium, 3+ High. Weird limit or hygiene hit = at least Medium.
     Totals/summary rows are left out of every check (their numbers would distort the rest) and say so.
     learned (AH-205): (accepted, ignored, dismissed): the cells {(row, column)} holding a value the user dismissed in that
@@ -2844,9 +2865,10 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
     dropped before severity is decided. invalid (AH-213): [row, column] of each cell Excel says breaks its drop-down list.
     ruled (AH-217): the reasons per row of the subject rules the sheet kept (rules.kept), Medium as a sum's or an order's.
     start_row (AH-222): the header's 0-based sheet row, so a row the formulas read by its fixed number is found.
-    shown (AH-295): each column's number formats as [format, rows] runs, for mixed_formats."""
+    shown (AH-295): each column's number formats as [format, rows] runs, for mixed_formats. borders (AH-296): see underlines."""
     n, skip = len(df), summary_rows(df)
     empty = df[[c for c in df.columns if c != "source_file"]].apply(_blank).all(axis=1).to_numpy()  # before totals are blanked
+    under = underlines(df, skip, grid, borders)  # before the totals are blanked
     tot = subtotals(df, skip, grid)  # AH-213: the totals rows themselves, judged by their formulas, before they are blanked
     params, jumps = parameter_rows(df, column_types, grid, start_row)  # AH-222: left out of every column check, as a total
     skip = skip | params
@@ -2963,7 +2985,8 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
              ("whole_number", whole_numbers(df, column_types, skip)), ("named_bound", named_bounds(df, column_types, skip)),
              ("blank", spread), ("limits", lim["top_reasons"]), ("limits", lim["held_reasons"]), ("placeholder", coded),
              ("type", typ_coded), ("duplicate", repeats), ("date_form", many_forms), ("code", coded_top),
-             ("repeated_column", repeated_columns(df, column_types, skip, grid)), ("format", mixed_formats(df, column_types, shown))]
+             ("repeated_column", repeated_columns(df, column_types, skip, grid)), ("format", mixed_formats(df, column_types, shown)),
+             ("subtotal", under)]
     if s >= ALONE:
         notes.append(("limits", lim["alone_reasons"]))
     touched = set()  # rows a learned rule took a reason from: their fixes are kept only for the cells still named
@@ -3025,8 +3048,9 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
                                                      middle=tuple(np.nanquantile(df[col].to_numpy(dtype=float), [0.1, 0.9])))
 
     tot, fml, jump = dict(hyg)["subtotal"], dict(hyg)["formula"], dict(hyg)["series"]  # as learned left them
+    line = dict(notes)["subtotal"]
     for i in range(n):
-        if skip[i] and not tot[i] and not fml[i] and not jump[i]:  # a totals row is said only where its own formula is wrong (AH-213, AH-214)
+        if skip[i] and not tot[i] and not fml[i] and not jump[i] and not line[i]:  # a totals row is said only where its own formula is wrong (AH-213, AH-214)
             rows.append({"severity": None, "bucket": None, "magnitude": 0.0, "reason": "" if empty[i] else
                          "Parameter row (the table's formulas read it) - not checked" if params[i] else "Totals/summary row - not checked"})
             continue

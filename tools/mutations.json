@@ -10065,8 +10065,8 @@
   "id": "format-scan-sends-loosen",
   "guard": "The pane sends each table's number formats with its /scan, so a money column's odd cell is named (AH-295)",
   "file": "frontend/features/scan.js",
-  "old": "off_list: invalid.length ? invalid : null, formats: formatRuns(t), rules:",
-  "new": "off_list: invalid.length ? invalid : null, formats: null, rules:",
+  "old": "off_list: invalid.length ? invalid : null, formats: formatRuns(t), borders:",
+  "new": "off_list: invalid.length ? invalid : null, formats: null, borders:",
   "kind": "loosen",
   "tests": [
    "e2e"
@@ -10116,5 +10116,226 @@
   "tests": [
    "backend/tests/test_mixed_formats.py::test_ten_times_the_rows_of_money_columns_with_a_fifth_shown_as_percent_take_far_less_than_ten_squared_the_time"
   ]
+ },
+ {
+  "id": "borders-cap-loosen",
+  "guard": "/scan's borders: {money: [column], double: [[row, column]]}, at most INVALID (1,000) double cells, all inside the table, checked before any work (AH-296)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "len(v[\"double\"]) <= INVALID and",
+  "new": "len(v[\"double\"]) <= INVALID + 1 and",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_double_underline.py::test_borders_are_checked_before_any_work_at_their_limit"
+  ]
+ },
+ {
+  "id": "borders-cap-tighten",
+  "guard": "/scan's borders: {money: [column], double: [[row, column]]}, at most INVALID (1,000) double cells, all inside the table, checked before any work (AH-296)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "len(v[\"double\"]) <= INVALID and",
+  "new": "len(v[\"double\"]) <= INVALID - 1 and",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_double_underline.py::test_borders_are_checked_before_any_work_at_their_limit"
+  ]
+ },
+ {
+  "id": "borders-cell-loosen",
+  "guard": "/scan's borders: {money: [column], double: [[row, column]]}, at most INVALID (1,000) double cells, all inside the table, checked before any work (AH-296)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "0 <= p[0] < rows and",
+  "new": "0 <= p[0] <= rows and",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_double_underline.py::test_borders_are_checked_before_any_work_at_their_limit"
+  ]
+ },
+ {
+  "id": "borders-cell-tighten",
+  "guard": "/scan's borders: {money: [column], double: [[row, column]]}, at most INVALID (1,000) double cells, all inside the table, checked before any work (AH-296)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "0 <= p[1] < cols",
+  "new": "0 <= p[1] < cols - 1",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_double_underline.py::test_borders_are_checked_before_any_work_at_their_limit"
+  ]
+ },
+ {
+  "id": "borders-money-loosen",
+  "guard": "/scan's borders: {money: [column], double: [[row, column]]}, at most INVALID (1,000) double cells, all inside the table, checked before any work (AH-296)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "type(c) is int and 0 <= c < cols",
+  "new": "type(c) is int and 0 <= c <= cols",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_double_underline.py::test_borders_are_checked_before_any_work_at_their_limit"
+  ]
+ },
+ {
+  "id": "borders-money-tighten",
+  "guard": "/scan's borders: {money: [column], double: [[row, column]]}, at most INVALID (1,000) double cells, all inside the table, checked before any work (AH-296)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "type(c) is int and 0 <= c < cols",
+  "new": "type(c) is int and 0 <= c < cols - 1",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_double_underline.py::test_borders_are_checked_before_any_work_at_their_limit"
+  ]
+ },
+ {
+  "id": "underline-final-loosen",
+  "guard": "The final total of a money column (the last SUM or SUBTOTAL 9/109 of the rows above, only totals rows under it) wears a double underline, and no other number does (AH-296)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if not adds or not skip[adds[-1] + 1:].all():",
+  "new": "if not adds:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_double_underline.py::test_a_total_with_rows_of_data_under_it_is_no_final_total"
+  ]
+ },
+ {
+  "id": "underline-final-tighten",
+  "guard": "The final total of a money column (the last SUM or SUBTOTAL 9/109 of the rows above, only totals rows under it) wears a double underline, and no other number does (AH-296)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if not adds or not skip[adds[-1] + 1:].all():",
+  "new": "if not adds or not skip[adds[-1] + 1:].any():",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_double_underline.py::test_a_final_total_with_no_double_underline_is_said_low_on_its_own_cell_with_no_fix"
+  ]
+ },
+ {
+  "id": "underline-adds-loosen",
+  "guard": "The final total of a money column (the last SUM or SUBTOTAL 9/109 of the rows above, only totals rows under it) wears a double underline, and no other number does (AH-296)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "(m[1] == \"SUM\" or m[2] in (\"9\", \"109\"))",
+  "new": "m",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_double_underline.py::test_an_average_row_is_no_total_to_underline"
+  ]
+ },
+ {
+  "id": "underline-adds-tighten",
+  "guard": "The final total of a money column (the last SUM or SUBTOTAL 9/109 of the rows above, only totals rows under it) wears a double underline, and no other number does (AH-296)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "m[2] in (\"9\", \"109\"))",
+  "new": "m[2] == \"109\")",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_double_underline.py::test_the_last_of_several_totals_is_the_final_one"
+  ]
+ },
+ {
+  "id": "underline-money-loosen",
+  "guard": "The final total of a money column (the last SUM or SUBTOTAL 9/109 of the rows above, only totals rows under it) wears a double underline, and no other number does (AH-296)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "for j in sorted(set(borders[\"money\"])):",
+  "new": "for j in range(len(df.columns)):",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_double_underline.py::test_a_column_with_no_money_format_says_nothing"
+  ]
+ },
+ {
+  "id": "underline-subtotal-loosen",
+  "guard": "The final total of a money column (the last SUM or SUBTOTAL 9/109 of the rows above, only totals rows under it) wears a double underline, and no other number does (AH-296)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if c == j and i not in adds and not skip[i] and pd.notna",
+  "new": "if c == j and i not in adds and pd.notna",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_double_underline.py::test_a_double_underline_under_a_typed_subtotal_row_is_left_alone"
+  ]
+ },
+ {
+  "id": "underline-total-loosen",
+  "guard": "The final total of a money column (the last SUM or SUBTOTAL 9/109 of the rows above, only totals rows under it) wears a double underline, and no other number does (AH-296)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if c == j and i not in adds and not skip[i]",
+  "new": "if c == j and not skip[i]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_double_underline.py::test_a_final_total_with_its_double_underline_says_nothing"
+  ]
+ },
+ {
+  "id": "underline-missing-tighten",
+  "guard": "The final total of a money column (the last SUM or SUBTOTAL 9/109 of the rows above, only totals rows under it) wears a double underline, and no other number does (AH-296)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if (adds[-1], j) not in double:",
+  "new": "if (adds[-1], j) in double:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_double_underline.py::test_a_final_total_with_no_double_underline_is_said_low_on_its_own_cell_with_no_fix"
+  ]
+ },
+ {
+  "id": "borders-money-sign-loosen",
+  "guard": "The pane reads the bottom borders of each money column that holds a total (a currency sign or accounting padding on its last total's format) and sends each Double one as [row, column] of the table, at most INVALID, with every /scan (AH-296)",
+  "file": "frontend/utils/layout.js",
+  "old": "const MONEY = /[$€£¥]|_\\(/;",
+  "new": "const MONEY = /./;",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "borders-money-pad-tighten",
+  "guard": "The pane reads the bottom borders of each money column that holds a total (a currency sign or accounting padding on its last total's format) and sends each Double one as [row, column] of the table, at most INVALID, with every /scan (AH-296)",
+  "file": "frontend/utils/layout.js",
+  "old": "const MONEY = /[$€£¥]|_\\(/;",
+  "new": "const MONEY = /[$€£¥]/;",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "borders-double-loosen",
+  "guard": "The pane reads the bottom borders of each money column that holds a total (a currency sign or accounting padding on its last total's format) and sends each Double one as [row, column] of the table, at most INVALID, with every /scan (AH-296)",
+  "file": "frontend/utils/layout.js",
+  "old": "x === \"Double\" && double.length",
+  "new": "true && double.length",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "borders-double-cap-loosen",
+  "guard": "The pane reads the bottom borders of each money column that holds a total (a currency sign or accounting padding on its last total's format) and sends each Double one as [row, column] of the table, at most INVALID, with every /scan (AH-296)",
+  "file": "frontend/utils/layout.js",
+  "old": "double.length < INVALID",
+  "new": "double.length <= INVALID",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "borders-double-cap-tighten",
+  "guard": "The pane reads the bottom borders of each money column that holds a total (a currency sign or accounting padding on its last total's format) and sends each Double one as [row, column] of the table, at most INVALID, with every /scan (AH-296)",
+  "file": "frontend/utils/layout.js",
+  "old": "double.length < INVALID",
+  "new": "double.length < INVALID - 1",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "borders-sent-loosen",
+  "guard": "The pane reads the bottom borders of each money column that holds a total (a currency sign or accounting padding on its last total's format) and sends each Double one as [row, column] of the table, at most INVALID, with every /scan (AH-296)",
+  "file": "frontend/features/scan.js",
+  "old": "borders: t.borders || null,",
+  "new": "borders: null,",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "flow3"
  }
 ]

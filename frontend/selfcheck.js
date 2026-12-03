@@ -22,7 +22,7 @@ import * as K from "./constants/index.js";
 import { remember, forget, recall, clearAll, pastFix, SAME_SLIP, MAX_KEPT, OFFERED } from "./features/memory.js";
 import { historyOf, cellsSaid } from "./features/history.js";
 import { measures, copiedTabs, copiedSaid, lastRowSaid } from "./features/tabs.js";
-import { tablesFromGrid, sentOf, unreadSaid, errorsSaid, formatRuns, FORMAT_RUNS, asSheet, place, local, biggest, rowAt, areaOf, invalidIn, INVALID } from "./utils/layout.js";
+import { tablesFromGrid, sentOf, unreadSaid, errorsSaid, formatRuns, FORMAT_RUNS, asSheet, place, local, biggest, rowAt, areaOf, invalidIn, INVALID, bordersOf, totalColumns } from "./utils/layout.js";
 import { findingsAt, inRange, ignored, liveable, liveOn, soundOn, noteSaid, wrongAt, inList, checkedSaid, LIVE_ROWS, onRow, heldBack, ROW_KINDS, HOLD, reopens, leftAlone, NOT_AGAIN } from "./features/live.js";
 import { stopWords, taughtSaid, stoppedOf } from "./features/learned.js";
 import { kindsOf, kindLabel, listed, shownCount, MORE, SHOWN_MAX, KIND_MIN } from "./features/scan.js";
@@ -1494,6 +1494,20 @@ for (const [f, src] of paneSrc) assert.ok(!src.includes("setStartupBehavior"), `
   assert.equal(formatRuns(many(5000)).length, 1, "AH-295: at the cap, every run");
   assert.equal(formatRuns(many(5001)), null, "AH-295: past it, none");
   assert.ok(KIND_WORDS.format && !ONE_CELL.has("format"));
+// AH-296: an accountant's final total wears a double underline: only a money column that holds a total is read, and each of
+// its cells with a Double bottom goes to the engine as [row, column] of the table (at most INVALID); no money column, none sent
+{
+  const calc = [[null, null, null], [null, null, null], [null, "=SUM(R[-2]C:R[-1]C)", null]];
+  const t = { columns: ["Item", "Amount", "Qty"], rows: [["a", 5, 1], ["b", 7, 2], ["Total", 12, 3]], calc };
+  assert.deepEqual(totalColumns(t), [1], "AH-296: the columns that hold a total are the ones read");
+  const read = (format, styles) => ({ 1: { formats: ["General", "General", format], styles } });
+  assert.deepEqual(bordersOf(t, read("$#,##0.00", ["None", "Double", "Double"])), { money: [1], double: [[1, 1], [2, 1]] }, "AH-296: a dollar format");
+  assert.deepEqual(bordersOf(t, read("_(* #,##0.00_);_(* (#,##0.00)", [])), { money: [1], double: [] }, "AH-296: accounting padding is money");
+  assert.equal(bordersOf(t, read("0.00", ["Double"])), null, "AH-296: a plain number format is no money column");
+  assert.equal(bordersOf(t, {}), null, "AH-296: nothing read, nothing sent");
+  const many = { columns: ["A"], rows: Array.from({ length: 1002 }, () => [1]), calc: [...Array.from({ length: 1001 }, () => [null]), ["=SUM(R[-9]C:R[-1]C)"]] };
+  const cut = bordersOf(many, { 0: { formats: Array(1002).fill("$0"), styles: Array(1002).fill("Double") } });
+  assert.equal(cut.double.length, INVALID, "AH-296: at most INVALID double cells");
 }
 // AH-218: an Excel error in a cell no table holds was only "not checked" (when it sat beside a number) or not said at all
 // (alone on its row): each is named with what it means, inside a table never (the scan says those), at most 3 named

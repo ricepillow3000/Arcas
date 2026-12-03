@@ -55,7 +55,7 @@
               if (v !== "" && v !== null && !list.some((o) => String(o).toLowerCase() === String(v).toLowerCase())) bad.push(`${name}!${L(c)}${r + 1}`);
             } }
           return { isNullObject: !bad.length, address: bad.join(","), load() { return this; } }; } }; },
-        getCellProperties() { return { value: grid((k) => ({ format: { fill: { color: k.fill || "#FFFFFF" } } })) }; },
+        getCellProperties() { return { value: grid((k) => ({ format: { fill: { color: k.fill || "#FFFFFF" }, borders: { bottom: { style: k.bottom || "None" } } } })) }; },
         get numberFormat() { return grid((k) => k.nf); }, set numberFormat(v) { v.forEach((row, i) => row.forEach((f, j) => (cell(r0 + i, c0 + j).nf = f))); },
         format: { autofitColumns() {}, fill: { load() { return this; }, get color() { const all = grid((k) => k.fill ?? null).flat(); return all.every((x) => x === all[0]) ? all[0] ?? "#FFFFFF" : null; },
           set color(x) { for (let i = 0; i < nr; i++) for (let j = 0; j < nc; j++) cell(r0 + i, c0 + j).fill = x; },
@@ -142,6 +142,7 @@
   window.__drop = (n) => { delete sheets[n]; };
   window.__fill = (name, a, color) => { const [r, c] = parse(a); sheets[name].cell(r, c).fill = color; };
   window.__merge = (name, areas) => { sheets[name].merged = areas; }; // AH-212: kept in this page only
+  window.__border = (name, a, style) => { const [r, c] = parse(a); sheets[name].cell(r, c).bottom = style; }; // AH-296: a cell's bottom border style
   window.__validate = (name, range, list) => { (sheets[name].validation ||= []).push({ range, list }); }; // AH-213: this page only
   window.__formula = (name, a, f) => { const [r, c] = parse(a); sheets[name].cell(r, c).f = f; }; // value stays as loaded
   window.__cell = (name, a) => { const [r, c] = parse(a); const k = sheets[name].cells[r + "," + c] || {}; return { v: k.v, f: k.f, fill: k.fill, nf: k.nf }; };

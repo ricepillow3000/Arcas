@@ -1770,6 +1770,38 @@ if (mode === "flow3") {
   }
   await many.close();
 
+  // AH-296: an accountant's final total wears a double underline: the pane reads the bottom borders of a money column that
+  // holds a total and sends them as /scan's `borders`; a total with none is said Low, with its double said nothing
+  {
+    const led = await browser.newPage({ ignoreHTTPSErrors: true, viewport: { width: 360, height: 900 } });
+    const sent = [];
+    led.on("request", (r) => r.url().endsWith("/scan") && sent.push(JSON.parse(r.postData())));
+    await led.route("https://appsforoffice.microsoft.com/**", (r) => r.fulfill({ contentType: "text/javascript", body: fs.readFileSync(DIR + "fake-office.js", "utf8") }));
+    await led.goto("https://127.0.0.1:5055/taskpane.html");
+    await led.waitForSelector("#main-ui", { state: "visible" });
+    const items = [["Rent", 1200], ["Power", 310.5], ["Phones", 95.25], ["Paper", 41], ["Travel", 560.75], ["Repairs", 220]];
+    const rows = [["Item", "Amount"], ...items, ["Total", 2427.5]];
+    const run = async (double) => {
+      sent.length = 0;
+      await led.evaluate(([rows, double]) => {
+        __load("Ledger", rows); __formula("Ledger", "B8", "=SUM(B2:B7)");
+        for (let r = 2; r <= 8; r++) __format("Ledger", `B${r}`, "$#,##0.00");
+        for (const a of ["B2", "B3", "B4", "B5", "B6", "B7", "B8"]) __border("Ledger", a, "None");
+        for (const a of double) __border("Ledger", a, "Double");
+      }, [rows, double]);
+      await led.click("#scan");
+      await led.waitForFunction(() => !document.getElementById("scan").disabled && !__state.working);
+      return led.evaluate(() => [...document.querySelectorAll("#flagged-list li > button")].map((b) => b.innerText));
+    };
+    const bare = await run([]), bareSent = sent.at(-1).borders;
+    ok(JSON.stringify(bareSent) === '{"money":[1],"double":[]}' && bare.some((t) => /^Row 8\b/.test(t) && t.includes("Amount's final total has no double underline under it")),
+      "AH-296: the money column's borders reach /scan and a total with none is listed - " + JSON.stringify({ bareSent, bare }));
+    const doubled = await run(["B8"]);
+    ok(JSON.stringify(sent.at(-1).borders) === '{"money":[1],"double":[[6,1]]}' && !doubled.some((t) => t.includes("double underline")),
+      "AH-296: the total's double underline is sent as [row, column] and nothing is said - " + JSON.stringify({ sent: sent.at(-1).borders, doubled }));
+    await led.close();
+  }
+
   // AH-212: a power user's sheet of two tables: a header of two rows (Jan, Feb, Mar under a merged Costs), a Region merged
   // down each group, subtotal rows, then a second table stacked below two blank rows, and a label with its number under
   // it. Each table is its own /scan, merged labels filled and subtotals blank for the engine only; a planted cell in each

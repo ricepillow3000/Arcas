@@ -166,7 +166,7 @@ export async function scanRequest(s, powerBi) {
       power_bi: powerBi && k === big, start_row: t.startRow, sheet: String(s.sheet).slice(0, 31),
       decisions: t.rows.some((_, i) => decided[o + i]) ? t.rows.map((_, i) => decided[o + i] || null) : null,
       formulas: sent.calc?.some((r) => r.some(Boolean)) ? sent.calc : null, // AH-152: each cell's formula, only if any
-      learned: learnedFor(t), off_list: invalid.length ? invalid : null, formats: formatRuns(t), rules: saved.length ? saved : null };
+      learned: learnedFor(t), off_list: invalid.length ? invalid : null, formats: formatRuns(t), borders: t.borders || null, rules: saved.length ? saved : null };
   });
   return { level, hashes, keys, decided, requests };
 }
