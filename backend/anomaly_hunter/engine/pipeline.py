@@ -2328,6 +2328,7 @@ def outside_list(df, skip, errors_log, invalid=None):
 # =SUBTOTAL(9,R[-9]C:R[-1]C), =AVERAGE(...) (SUBTOTAL's 1 and 101 average, 9 and 109 add)
 AGGREGATE = re.compile(r"=(?:(SUM|AVERAGE)\(|SUBTOTAL\((1|9|101|109),)R\[-(\d+)\]C:R\[-(\d+)\]C\)")
 ABOVE = re.compile(r"R\[-\d+\]")  # a reference to a row above, in R1C1
+ASIDE = re.compile(r"^(memo|less|budget|note)\b|\bof which\b", re.I)  # a line a total leaves out on purpose (John, AH-293)
 FULL = 2  # other subtotals of the column that add every row of their group: then adding them all is the column's way
 
 
@@ -2338,8 +2339,8 @@ def subtotals(df, skip, grid=None):
     row's group runs up from it to the nearest row that is blank, a totals row (skip) or worked out from rows above (a
     subtotal, a gross profit =R[-6]C-R[-1]C, a running balance: a column of those has no group to judge). A subtotal
     that leaves out rows of its group is judged only where FULL other subtotals of the column add all of theirs (an
-    opening balance a Total movements leaves out is the layout) unless it stops short of the rows right above it (AH-293: a
-    lone Total missing the last row, judged alone); a SUBTOTAL skips the SUBTOTALs inside its range, as
+    opening balance a Total movements leaves out is the layout) unless it is the column's only one and stops short of the rows right above it (AH-293: a lone Total missing
+    the last row, never a Memo / Less / Budget / Note / "of which" line, John's list `ASIDE`); a SUBTOTAL skips the SUBTOTALs inside its range, as
     Excel does (a grand total of SUBTOTAL over the whole column counts nothing twice). -> reasons per row."""
     n, found = len(df), [{} for _ in range(len(df))]  # row -> {what is wrong: [(column, sentence)]}
     for j, col in enumerate(df.columns if grid else ()):
@@ -2366,7 +2367,11 @@ def subtotals(df, skip, grid=None):
         full = sum(not lost for lost in left.values())
         adds = sum(not lost and agg[i][2] for i, lost in left.items())  # ...of them, those that add
         for i, lost in left.items():
-            if lost and (full >= FULL or lost[0] > agg[i][1]):
+            if full < FULL:
+                lost = [r for r in lost if r > agg[i][1] and not any(
+                    isinstance(c, str) and ASIDE.search(c.strip()) for c in df.iloc[r]
+                )] if len(left) == 1 else []
+            if lost:
                 where = ("the row right above it" if lost == [i - 1] else "its first row" if lost == [inside[i]]
                          else f"{len(lost)} of them")
                 word = "subtotal" if agg[i][2] else "average"

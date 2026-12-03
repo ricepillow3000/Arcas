@@ -5186,10 +5186,10 @@
  },
  {
   "id": "subtotal-lone-loosen",
-  "guard": "A subtotal that stops short of the rows right above it is judged alone; rows left out at the top stay gated by FULL (AH-293)",
+  "guard": "A subtotal that stops short of the rows right above it is judged alone: only rows below its range, never the first row (AH-293)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "or lost[0] > agg[i][1]):",
-  "new": "or lost[0] > agg[i][1] + 1):",
+  "old": "r > agg[i][1] and not any(",
+  "new": "r > agg[i][1] + 1 and not any(",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_lone_total.py::test_a_lone_total_that_leaves_out_the_row_right_above_it_is_flagged"
@@ -5197,13 +5197,57 @@
  },
  {
   "id": "subtotal-lone-tighten",
-  "guard": "A subtotal that stops short of the rows right above it is judged alone; rows left out at the top stay gated by FULL (AH-293)",
+  "guard": "A subtotal that stops short of the rows right above it is judged alone: only rows below its range, never the first row (AH-293)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "or lost[0] > agg[i][1]):",
-  "new": "or lost[0] >= 0):",
+  "old": "r > agg[i][1] and not any(",
+  "new": "r >= 0 and not any(",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_lone_total.py::test_a_lone_total_that_leaves_out_the_first_row_says_nothing_because_that_is_an_opening_balance_layout"
+  ]
+ },
+ {
+  "id": "subtotal-alone-loosen",
+  "guard": "Only a column's one and only subtotal is judged alone; where every subtotal of a column stops short, that is the column's way (AH-293)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if len(left) == 1 else []",
+  "new": "if len(left) == 0 else []",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_lone_total.py::test_a_lone_total_that_leaves_out_the_row_right_above_it_is_flagged"
+  ]
+ },
+ {
+  "id": "subtotal-alone-tighten",
+  "guard": "Only a column's one and only subtotal is judged alone; where every subtotal of a column stops short, that is the column's way (AH-293)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if len(left) == 1 else []",
+  "new": "if len(left) >= 1 else []",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_subtotals.py::test_every_subtotal_of_a_column_stopping_one_row_short_of_a_memo_row_is_the_columns_own_way"
+  ]
+ },
+ {
+  "id": "subtotal-aside-loosen",
+  "guard": "A lone total never flags a Memo, Less, Budget, Note or \"of which\" line it leaves out, but does flag a word that only starts like one (AH-293)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "|note)\\b|",
+  "new": "|note)|",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_lone_total.py::test_a_word_that_only_starts_like_a_memo_word_is_still_a_row"
+  ]
+ },
+ {
+  "id": "subtotal-aside-tighten",
+  "guard": "A lone total never flags a Memo, Less, Budget, Note or \"of which\" line it leaves out, but does flag a word that only starts like one (AH-293)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "|budget|note)",
+  "new": "|budget)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_lone_total.py::test_a_lone_total_that_skips_a_memo_line_says_nothing_but_a_plain_line_is_flagged"
   ]
  },
  {

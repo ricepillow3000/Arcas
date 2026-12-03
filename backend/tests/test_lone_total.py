@@ -48,3 +48,34 @@ def test_a_running_balance_column_says_nothing():
         rows[k][2] = rows[k - 1][2] + rows[k][1]
     r = APP.post("/scan", json={"columns": ["Account", "Amount", "Balance"], "rows": rows, "strength": 5, "formulas": formulas})
     assert said(r.get_json()["rows"]) == {}
+
+
+def test_a_lone_total_that_leaves_out_both_its_first_and_its_last_row_is_flagged_for_the_last_one():
+    got = said(scan("=SUM(R[-5]C:R[-2]C)"))
+    assert list(got) == [6]
+    assert "leaves out the row right above it" in got[6]
+
+
+def lone(rows, formula):
+    formulas = [[None, None] for _ in rows]
+    formulas[-1][1] = formula
+    r = APP.post("/scan", json={"columns": ["Account", "Amount"], "rows": rows, "strength": 5, "formulas": formulas})
+    assert r.status_code == 200, r.get_json()
+    return said(r.get_json()["rows"])
+
+
+def test_a_lone_total_that_skips_a_memo_line_says_nothing_but_a_plain_line_is_flagged():
+    items = [["Rent", 1200], ["Utilities", 310.5], ["Supplies", 88.2], ["Insurance", 240], ["Wages", 4100]]
+    for label in ("Memo: VAT", "memo", "Less: returns", "Budget", "Note: accrued", "Wages, of which bonus", "OF WHICH VAT"):
+        assert lone(items + [[label, 120], ["Total", 5938.7]], "=SUM(R[-6]C:R[-2]C)") == {}, label
+    assert list(lone(items + [["Phone", 120], ["Total", 5938.7]], "=SUM(R[-6]C:R[-2]C)")) == [6]
+
+
+def test_a_lone_average_that_stops_short_of_a_budget_line_says_nothing():
+    rows = [["Jan", 10], ["Feb", 12], ["Mar", 11], ["Apr", 13], ["Budget", 50], ["Average", 11.5]]
+    assert lone(rows, "=AVERAGE(R[-5]C:R[-2]C)") == {}
+
+
+def test_a_word_that_only_starts_like_a_memo_word_is_still_a_row():
+    items = [["Rent", 1200], ["Utilities", 310.5], ["Supplies", 88.2], ["Insurance", 240], ["Wages", 4100]]
+    assert list(lone(items + [["Notebooks", 120], ["Total", 5938.7]], "=SUM(R[-6]C:R[-2]C)")) == [6]
