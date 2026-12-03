@@ -1494,6 +1494,8 @@ for (const [f, src] of paneSrc) assert.ok(!src.includes("setStartupBehavior"), `
   assert.equal(formatRuns(many(5000)).length, 1, "AH-295: at the cap, every run");
   assert.equal(formatRuns(many(5001)), null, "AH-295: past it, none");
   assert.ok(KIND_WORDS.format && !ONE_CELL.has("format"));
+}
+
 // AH-296: an accountant's final total wears a double underline: only a money column that holds a total is read, and each of
 // its cells with a Double bottom goes to the engine as [row, column] of the table (at most INVALID); no money column, none sent
 {

@@ -2374,6 +2374,7 @@ def mixed_formats(df, column_types, shown):
                 continue
             out[i].append(Why(f'{col} {say(df[col].iat[i])} shows as {_quoted(look[i])} where the rest of {col} uses '
                               f'{_quoted(usual)}', col))
+    return out
 
 
 def underlines(df, skip, grid, borders):
