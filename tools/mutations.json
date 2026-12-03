@@ -5731,8 +5731,8 @@
   "id": "kept-rules-mute-tighten",
   "guard": "A rule the sheet kept is judged again on each scan's rows with /rules' own code, no AI: a row against one that still holds is flagged, Medium; one that no longer holds flags nothing (AH-217)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "\"validation\", \"group\", \"rule\", \"ledger\", \"number_gap\")",
-  "new": "\"validation\", \"group\", \"ledger\", \"number_gap\")",
+  "old": "\"validation\", \"group\", \"rule\", \"ledger\", \"number_gap\", \"depreciation\")",
+  "new": "\"validation\", \"group\", \"ledger\", \"number_gap\", \"depreciation\")",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_kept_rules.py::test_stop_checking_mutes_a_kept_rule_in_its_column_and_an_accepted_value_never_does"
@@ -10551,6 +10551,205 @@
   "kind": "loosen",
   "tests": [
    "backend/tests/test_tax_and_gaps.py::test_ids_written_as_text_with_leading_zeros_have_no_gap_note"
+  ]
+ },
+ {
+  "id": "depreciation-rounding-loosen",
+  "guard": "A gap of 2 dollars in a schedule's arithmetic is flagged (AH-299)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "ROUNDED = 1  #",
+  "new": "ROUNDED = 2  #",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_a_gap_of_one_dollar_is_rounding_and_two_dollars_is_flagged"
+  ]
+ },
+ {
+  "id": "depreciation-rounding-tighten",
+  "guard": "A gap of 1 dollar is honest rounding (AH-299)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "ROUNDED = 1  #",
+  "new": "ROUNDED = 0  #",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_a_gap_of_one_dollar_is_rounding_and_two_dollars_is_flagged"
+  ]
+ },
+ {
+  "id": "depreciation-noise-loosen",
+  "guard": "A gap over a billionth of the amounts is flagged (AH-299)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "NOISE = 1e-9",
+  "new": "NOISE = 1e-5",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_on_a_schedule_in_trillions_a_gap_under_a_billionth_of_the_amounts_is_noise_and_a_bigger_one_is_not"
+  ]
+ },
+ {
+  "id": "depreciation-noise-tighten",
+  "guard": "A gap under a billionth of the amounts is noise (AH-299)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "NOISE = 1e-9",
+  "new": "NOISE = 1e-13",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_on_a_schedule_in_trillions_a_gap_under_a_billionth_of_the_amounts_is_noise_and_a_bigger_one_is_not"
+  ]
+ },
+ {
+  "id": "depreciation-accumulated-header-loosen",
+  "guard": "Only an accumulated depreciation header is read as one (AH-299)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "(?:accumulated|accum|acc) (?:depreciation|depr|dep)",
+  "new": "(?:accumulated|accum|acc) \\w+",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_one_header_that_is_not_depreciation_is_enough_to_leave_the_sheet_alone"
+  ]
+ },
+ {
+  "id": "depreciation-expense-header-loosen",
+  "guard": "Only a depreciation header is read as the expense (AH-299)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "(?:annual |yearly )?depreciation(?: expense)?",
+  "new": "(?:annual |yearly )?(?:depreciation|\\w+ expense)(?: expense)?",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_one_header_that_is_not_depreciation_is_enough_to_leave_the_sheet_alone",
+   "backend/tests/test_depreciation_schedule.py::test_a_running_total_with_headers_that_are_not_depreciation_is_not_judged"
+  ]
+ },
+ {
+  "id": "depreciation-abbreviation-tighten",
+  "guard": "Accum. Depr. and Acc Dep are read as accumulated depreciation (AH-299)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "(?:depreciation|depr|dep)\"",
+  "new": "(?:depreciation)\"",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_the_usual_ways_a_textbook_words_the_headers_are_read"
+  ]
+ },
+ {
+  "id": "depreciation-nbv-tighten",
+  "guard": "NBV is read as a book value (AH-299)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "|nbv|carrying",
+  "new": "|carrying",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_the_usual_ways_a_textbook_words_the_headers_are_read"
+  ]
+ },
+ {
+  "id": "depreciation-carrying-tighten",
+  "guard": "Carrying amount is read as a book value (AH-299)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "|carrying (?:amount|value)",
+  "new": "",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_the_usual_ways_a_textbook_words_the_headers_are_read"
+  ]
+ },
+ {
+  "id": "depreciation-opening-tighten",
+  "guard": "Opening book value is read as the beginning one (AH-299)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "(?:beginning|opening) (?:{BOOK})",
+  "new": "(?:beginning) (?:{BOOK})",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_the_usual_ways_a_textbook_words_the_headers_are_read"
+  ]
+ },
+ {
+  "id": "depreciation-closing-tighten",
+  "guard": "Closing book value is read as the ending one (AH-299)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "(?:(?:ending|closing) )?",
+  "new": "(?:(?:ending) )?",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_the_usual_ways_a_textbook_words_the_headers_are_read"
+  ]
+ },
+ {
+  "id": "depreciation-min-rows-loosen",
+  "guard": "Two years are too few to judge (AH-299)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "MIN_ROWS = 3",
+  "new": "MIN_ROWS = 2",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_three_years_are_enough_to_judge_and_two_are_not"
+  ]
+ },
+ {
+  "id": "depreciation-min-rows-tighten",
+  "guard": "Three years are enough to judge (AH-299)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "MIN_ROWS = 3",
+  "new": "MIN_ROWS = 4",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_three_years_are_enough_to_judge_and_two_are_not"
+  ]
+ },
+ {
+  "id": "depreciation-cost-majority-loosen",
+  "guard": "A cost only half the years agree on is no cost (AH-299)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "2 * sum(abs(t - cost) <= tol for t in sums.values()) > len(sums)",
+  "new": "2 * sum(abs(t - cost) <= tol for t in sums.values()) >= len(sums)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_a_cost_that_only_half_the_years_agree_on_is_no_cost_and_three_of_five_is"
+  ]
+ },
+ {
+  "id": "depreciation-cost-majority-tighten",
+  "guard": "A cost most of the years agree on is the cost (AH-299)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "2 * sum(abs(t - cost) <= tol for t in sums.values()) > len(sums)",
+  "new": "2 * sum(abs(t - cost) <= tol for t in sums.values()) > len(sums) + 1",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_a_cost_that_only_half_the_years_agree_on_is_no_cost_and_three_of_five_is"
+  ]
+ },
+ {
+  "id": "depreciation-two-equations-loosen",
+  "guard": "A cell is blamed on the word of two broken equations, not one (AH-299)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "if len(js) > 1 and set(js) <= broken",
+  "new": "if len(js) > 0 and set(js) <= broken",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_a_schedule_with_only_expense_and_accumulated_flags_the_year_the_total_stopped_adding_up"
+  ]
+ },
+ {
+  "id": "depreciation-backed-cell-loosen",
+  "guard": "A cell another holding equation backs is never blamed (AH-299)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "all(h in broken or (eqs[h][0] in \"AC\"",
+  "new": "all(True or (eqs[h][0] in \"AC\"",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_an_expense_slip_that_the_book_value_agrees_with_is_not_blamed_on_the_accumulated_depreciation"
+  ]
+ },
+ {
+  "id": "depreciation-carried-on-tighten",
+  "guard": "A wrong total carried on by the later years is flagged in its first year (AH-299)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "eqs[h][1][c] < 0)",
+  "new": "eqs[h][1][c] < -1)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_a_wrong_accumulated_depreciation_carried_on_by_every_later_year_is_flagged_in_its_first_year_only"
   ]
  }
 ]
