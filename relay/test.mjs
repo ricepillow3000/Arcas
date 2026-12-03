@@ -724,6 +724,17 @@ assert.equal(sent.length, before, "and never reaches Google");
   assert.equal(sent.length, before, "Google is not asked");
 }
 
+// AH-284: the list is keyed by the SHA-256 of a code, so a stored hash, an invite's name and the names every object
+// has are not codes
+{
+  const e = { ...env, COUNTER: namespace() };
+  googleStatus = 200;
+  const before = sent.length;
+  for (const code of [await hash("inv_ana"), "Ana", "__proto__", "constructor"])
+    assert.equal((await fix(e, { Authorization: `Bearer ${code}` })).status, 401, `"${code}" sent as the code is no invite`);
+  assert.equal(sent.length, before, "Google is not asked for any of them");
+}
+
 console.log("relay abuse tests passed");
 
 // the backup of the invite list, restored and loaded the way the worker loads it (AH-124)

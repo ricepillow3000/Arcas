@@ -134,13 +134,37 @@ for (const [f, src] of paneSrc) {
 
 // every value written into HTML goes through esc() (a number through asNumber()), not only the ones that look like they
 // come from the sheet: a row's "done" word and its severity were the last two left bare (AH-87 audit)
-for (const [f, src] of paneSrc) {
-  if (!/\.innerHTML\s*=/.test(src)) continue;
-  for (const [tpl] of src.matchAll(/`[^`]*`/g)) {
-    if (!tpl.includes("<")) continue; // not markup
-    for (const [, v] of tpl.matchAll(/\$\{([^}]*)\}/g)) assert.match(v, /^\s*(?:esc|asNumber)\(/, `${f}: \${${v}} reaches innerHTML without esc()`);
-  }
-}
+// each sink (innerHTML = or +=, outerHTML =, insertAdjacentHTML) takes only whole esc()/asNumber() calls: "${esc(a) + cell}"
+// started with esc( and still passed, and "<b>" + cell + "</b>" was never looked at (AH-284)
+const wholeCall = (v) => {
+  const m = /^\s*(?:esc|asNumber)\(/.exec(v);
+  if (!m) return false;
+  let depth = 1, i = m[0].length;
+  for (; i < v.length && depth; i++) depth += { "(": 1, ")": -1 }[v[i]] || 0;
+  return !depth && !v.slice(i).trim();
+};
+const unescapedHtml = (src) => {
+  if (!/\.(?:inner|outer)HTML\s*\+?=(?!=)|insertAdjacentHTML\(/.test(src)) return [];
+  const bad = [];
+  for (const [tpl] of src.matchAll(/`[^`]*`/g))
+    if (tpl.includes("<")) for (const [, v] of tpl.matchAll(/\$\{([^}]*)\}/g)) if (!wholeCall(v)) bad.push(`\${${v}}`);
+  for (const [, v] of src.matchAll(/(?:"[^"\n]*<[^"\n]*"|'[^'\n]*<[^'\n]*')\s*\+\s*(?!(?:esc|asNumber)\(|["'`])(\S+)/g)) bad.push(v);
+  for (const [, v] of src.matchAll(/((?:esc|asNumber)\([^()]*\)|["'`][^"'`\n]*["'`]|[^\s+]+)\s*\+\s*(?:"[^"\n]*<|'[^'\n]*<)/g)) if (!wholeCall(v) && !/^["'`]/.test(v)) bad.push(v);
+  return bad;
+};
+for (const [f, src] of paneSrc) assert.deepEqual(unescapedHtml(src), [], `${f}: a value reaches HTML without esc()`);
+for (const bad of [
+  "el.innerHTML += `<b>${cell}</b>`;",
+  "el.outerHTML = `<b>${esc(cell)}</b>${cell}`;",
+  'el.insertAdjacentHTML("beforeend", `<b>${cell}</b>`);',
+  "el.innerHTML = `<b>${esc(a) + cell}</b>`;",
+  'el.innerHTML = "<b>" + cell;',
+  'el.innerHTML = cell + "<b>";',
+]) assert.ok(unescapedHtml(bad).length, `refused: ${bad}`);
+for (const good of [
+  "el.innerHTML = `<b>${esc(a)}</b>${asNumber(n)}`;",
+  'el.innerHTML = "<b>" + esc(cell) + "</b>" + `<i>${esc(f(a, (b)))}</i>`;',
+]) assert.deepEqual(unescapedHtml(good), [], `allowed: ${good}`);
 
 // every inline <svg> is either a picture with a name (role="img" and a label) or hidden from screen readers
 // (aria-hidden="true", focusable="false" for old Edge): unnamed, a screen reader reads out "image" or its path data (AH-87)

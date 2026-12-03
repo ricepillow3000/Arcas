@@ -9795,5 +9795,83 @@
   "tests": [
    "node relay/test.mjs"
   ]
+ },
+ {
+  "id": "html-sink-trigger-loosen",
+  "guard": "the escaping check also covers innerHTML +=, outerHTML and insertAdjacentHTML (AH-284)",
+  "file": "frontend/selfcheck.js",
+  "old": "/\\.(?:inner|outer)HTML\\s*\\+?=(?!=)|insertAdjacentHTML\\(/.test(src)",
+  "new": "/\\.innerHTML\\s*=/.test(src)",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "html-whole-call-loosen",
+  "guard": "a ${} in HTML is one whole esc()/asNumber() call, not one that merely starts with it (AH-284)",
+  "file": "frontend/selfcheck.js",
+  "old": "return !depth && !v.slice(i).trim();",
+  "new": "return true;",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "html-join-after-loosen",
+  "guard": "a markup string joined to a bare value with + is refused (AH-284)",
+  "file": "frontend/selfcheck.js",
+  "old": "\\s*\\+\\s*(?!(?:esc|asNumber)\\(|[\"'`])(\\S+)/g)) bad.push(v);",
+  "new": "\\s*\\+\\s*(?!(?:esc|asNumber)\\(|[\"'`])(\\S+)/g)) void v;",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "html-whole-call-tighten",
+  "guard": "a nested call inside esc() is still one whole call (AH-284)",
+  "file": "frontend/selfcheck.js",
+  "old": "let depth = 1, i = m[0].length;",
+  "new": "let depth = 0, i = m[0].length;",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "html-join-before-loosen",
+  "guard": "a bare value joined in front of a markup string with + is refused (AH-284)",
+  "file": "frontend/selfcheck.js",
+  "old": "if (!wholeCall(v) && !/^[\"'`]/.test(v)) bad.push(v);",
+  "new": "if (!wholeCall(v) && !/^[\"'`]/.test(v)) void v;",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "autofix-past-fix-loosen",
+  "guard": "auto-fix writes only what the engine proved, never a remembered fix a page planted in localStorage (AH-284)",
+  "file": "frontend/features/autofix.js",
+  "old": "const fixes = exactFixes(state.lastRows, (k) => at(k).columns).filter(",
+  "new": "const { pastFix } = await import(\"./memory.js\");\n  const past = state.lastRows.flatMap((r, k) => (r?.kinds || []).flatMap(([kind, col]) => { const j = at(k).columns.indexOf(col), e = j < 0 ? null : pastFix(col, kind, at(k).rows[k][j]); return e ? [{ k, j, value: e.n }] : []; }));\n  const fixes = [...exactFixes(state.lastRows, (k) => at(k).columns), ...past].filter(",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "flow3"
+ },
+ {
+  "id": "relay-hash-as-code-loosen",
+  "guard": "a stored hash, a name or __proto__ sent as the invite code is a 401: only the hash of the code is looked up (AH-284)",
+  "file": "relay/worker.js",
+  "old": "who = code && tokens[await sha256(code)];",
+  "new": "who = code && (tokens[await sha256(code)] || tokens[code]);",
+  "kind": "loosen",
+  "tests": [
+   "node relay/test.mjs"
+  ]
  }
 ]
