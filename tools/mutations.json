@@ -9806,5 +9806,60 @@
    "e2e"
   ],
   "modes": "flow3"
+ },
+ {
+  "id": "short-list-loosen",
+  "guard": "a list shorter than PROVE votes only on a slip of two zeros or more",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "len(sv) < PROVE and not (v < 0 and rare_minus)",
+  "new": "False and not (v < 0 and rare_minus)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_short_lists.py"
+  ]
+ },
+ {
+  "id": "short-slip-loosen",
+  "guard": "one zero (x10) is no proof in a short list",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "SHORT_SLIP = 50",
+  "new": "SHORT_SLIP = 5",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_short_lists.py"
+  ]
+ },
+ {
+  "id": "short-slip-tighten",
+  "guard": "two zeros (x100) still prove a slip in a short list",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "SHORT_SLIP = 50",
+  "new": "SHORT_SLIP = 5000",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_short_lists.py"
+  ]
+ },
+ {
+  "id": "detector-formula-cells-loosen",
+  "guard": "a formula cell is not one of the values a slip is judged against",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "np.where(formula & (2 * formula.sum() < n), np.nan, df[col].to_numpy(dtype=float))",
+  "new": "df[col].to_numpy(dtype=float)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_short_lists.py"
+  ]
+ },
+ {
+  "id": "detector-formula-cells-tighten",
+  "guard": "in a column of mostly formulas they are the column the typed cell is judged against",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "formula & (2 * formula.sum() < n)",
+  "new": "formula",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_formula_cells.py::test_a_typed_cell_in_a_column_of_formulas_is_still_judged_by_its_limits"
+  ]
  }
 ]
