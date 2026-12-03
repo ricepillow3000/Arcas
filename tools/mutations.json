@@ -9797,61 +9797,6 @@
   ]
  },
  {
-  "id": "html-sink-trigger-loosen",
-  "guard": "the escaping check also covers innerHTML +=, outerHTML and insertAdjacentHTML (AH-284)",
-  "file": "frontend/selfcheck.js",
-  "old": "/\\.(?:inner|outer)HTML\\s*\\+?=(?!=)|insertAdjacentHTML\\(/.test(src)",
-  "new": "/\\.innerHTML\\s*=/.test(src)",
-  "kind": "loosen",
-  "tests": [
-   "node frontend/selfcheck.js"
-  ]
- },
- {
-  "id": "html-whole-call-loosen",
-  "guard": "a ${} in HTML is one whole esc()/asNumber() call, not one that merely starts with it (AH-284)",
-  "file": "frontend/selfcheck.js",
-  "old": "return !depth && !v.slice(i).trim();",
-  "new": "return true;",
-  "kind": "loosen",
-  "tests": [
-   "node frontend/selfcheck.js"
-  ]
- },
- {
-  "id": "html-join-after-loosen",
-  "guard": "a markup string joined to a bare value with + is refused (AH-284)",
-  "file": "frontend/selfcheck.js",
-  "old": "\\s*\\+\\s*(?!(?:esc|asNumber)\\(|[\"'`])(\\S+)/g)) bad.push(v);",
-  "new": "\\s*\\+\\s*(?!(?:esc|asNumber)\\(|[\"'`])(\\S+)/g)) void v;",
-  "kind": "loosen",
-  "tests": [
-   "node frontend/selfcheck.js"
-  ]
- },
- {
-  "id": "html-whole-call-tighten",
-  "guard": "a nested call inside esc() is still one whole call (AH-284)",
-  "file": "frontend/selfcheck.js",
-  "old": "let depth = 1, i = m[0].length;",
-  "new": "let depth = 0, i = m[0].length;",
-  "kind": "tighten",
-  "tests": [
-   "node frontend/selfcheck.js"
-  ]
- },
- {
-  "id": "html-join-before-loosen",
-  "guard": "a bare value joined in front of a markup string with + is refused (AH-284)",
-  "file": "frontend/selfcheck.js",
-  "old": "if (!wholeCall(v) && !/^[\"'`]/.test(v)) bad.push(v);",
-  "new": "if (!wholeCall(v) && !/^[\"'`]/.test(v)) void v;",
-  "kind": "loosen",
-  "tests": [
-   "node frontend/selfcheck.js"
-  ]
- },
- {
   "id": "autofix-past-fix-loosen",
   "guard": "auto-fix writes only what the engine proved, never a remembered fix a page planted in localStorage (AH-284)",
   "file": "frontend/features/autofix.js",
@@ -9872,6 +9817,116 @@
   "kind": "loosen",
   "tests": [
    "node relay/test.mjs"
+  ]
+ },
+ {
+  "id": "body-admin-loosen",
+  "guard": "a body that says is_admin gets another website nothing (AH-284)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "    def own_panel_only():\n",
+  "new": "    def own_panel_only():\n        if (request.get_json(silent=True) or {}).get(\"is_admin\"):\n            return None\n",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_api_security.py::test_no_magic_word_gets_another_website_in"
+  ]
+ },
+ {
+  "id": "html-sink-trigger-loosen",
+  "guard": "the escaping check covers innerHTML +=, outerHTML and insertAdjacentHTML (AH-284)",
+  "file": "frontend/selfcheck.js",
+  "old": "/\\.(?:inner|outer)HTML\\s*\\+?=(?!=)/g",
+  "new": "/\\.innerHTML\\s*=(?!=)/g",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "html-insert-arg-loosen",
+  "guard": "insertAdjacentHTML's second argument is checked, not the first (AH-284)",
+  "file": "frontend/selfcheck.js",
+  "old": "split(split(src.slice(m.index + m[0].length), \",\")[1] ?? \"?\"",
+  "new": "split(split(src.slice(m.index + m[0].length), \",\")[0] ?? \"?\"",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "html-whole-call-loosen",
+  "guard": "a ${} in HTML is one whole esc()/asNumber() call, not one that merely starts with it (AH-284)",
+  "file": "frontend/selfcheck.js",
+  "old": "return !depth && !v.slice(i).trim();",
+  "new": "return true;",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "html-whole-call-tighten",
+  "guard": "a nested call inside esc() is still one whole call (AH-284)",
+  "file": "frontend/selfcheck.js",
+  "old": "let depth = 1, i = m[0].length;",
+  "new": "let depth = 0, i = m[0].length;",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "html-bare-name-loosen",
+  "guard": "a bare name given to a sink is refused (AH-284)",
+  "file": "frontend/selfcheck.js",
+  "old": "const piece = (p) => markup(p) ||",
+  "new": "const piece = (p) => markup(p) || /^\\w+$/.test(p) ||",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "html-template-no-markup-loosen",
+  "guard": "a ${} in a template is checked even when the template has no < (AH-284)",
+  "file": "frontend/selfcheck.js",
+  "old": "[...p.matchAll(/\\$\\{([^}]*)\\}/g)].every(",
+  "new": "[...p.matchAll(/\\$\\{([^}]*)\\}/g)].filter(() => p.includes(\"<\")).every(",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "html-join-later-pieces-loosen",
+  "guard": "every piece joined with + is checked, not only the first (AH-284)",
+  "file": "frontend/selfcheck.js",
+  "old": "split(src.slice(m.index + m[0].length), \"+\", \";\").filter",
+  "new": "split(src.slice(m.index + m[0].length), \"+\", \";\").slice(0, 1).filter",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "html-map-template-loosen",
+  "guard": "a .map(...).join(\"\") is allowed only when its template is escaped (AH-284)",
+  "file": "frontend/selfcheck.js",
+  "old": "markup(/^[\\w.]+\\.map\\(\\(\\w+\\) => (`[^`]*`)\\)\\.join\\(\"\"\\)$/.exec(p)?.[1] ?? \"\")",
+  "new": "/^[\\w.]+\\.map\\(\\(\\w+\\) => (`[^`]*`)\\)\\.join\\(\"\"\\)$/.test(p)",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "html-map-join-tighten",
+  "guard": "a list's .map of an escaped template joined with \"\" is allowed (profile.js) (AH-284)",
+  "file": "frontend/selfcheck.js",
+  "old": "\\.join\\(\"\"\\)$/.exec(p)?.[1] ?? \"\")",
+  "new": "\\.join\\(\"x\"\\)$/.exec(p)?.[1] ?? \"\")",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
   ]
  }
 ]

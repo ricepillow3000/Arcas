@@ -53,6 +53,7 @@ FAKE_JWT = ".".join(base64.urlsafe_b64encode(json.dumps(p).encode()).rstrip(b"="
                     for p in ({"alg": "none", "typ": "JWT"}, {"sub": "admin", "role": "admin"})) + "."
 SHEET = {"columns": ["Name", "Qty"], "rows": [["a", 1], ["b", 2], ["c", 3], ["d", 2], ["e", 1], ["f", 2]]}
 MAGIC = "?admin=1&debug=true&role=admin"
+ADMIN_LOOKING = dict.fromkeys(["role", "is_admin", "admin", "user_id", "debug"], "admin") | {"is_admin": 1}
 
 
 @pytest.mark.parametrize("path,method", ROUTES)
@@ -66,6 +67,8 @@ def test_no_magic_word_gets_another_website_in(path, method):
              (path, {"Host": "evil.example", "X-Forwarded-Host": "127.0.0.1:5055"})]
     for url, headers in tries:
         assert c.open(url, method=method, headers=headers, json=SHEET).status_code == 403, (url, headers)
+    r = c.open(path, method=method, headers={"Origin": "https://evil.example"}, json={**SHEET, **ADMIN_LOOKING})
+    assert r.status_code == 403, "a body that says is_admin"
 
 
 @pytest.mark.parametrize("path,method", ROUTES)
@@ -79,7 +82,7 @@ def test_the_pane_gets_the_same_answer_whatever_admin_looking_extras_come_along(
                                 (path, {"Cookie": "session=admin; role=admin"}, None),
                                 (path, {"Authorization": f"Bearer {FAKE_JWT}"}, None),
                                 (path, {"X-HTTP-Method-Override": "DELETE", "X-Original-URL": "/admin"}, None),
-                                (path, None, dict.fromkeys(["role", "is_admin", "admin", "user_id", "debug"], "admin"))]:
+                                (path, None, ADMIN_LOOKING)]:
         assert ask(url, headers, extra) == plain, (url, headers, extra)
 
 
