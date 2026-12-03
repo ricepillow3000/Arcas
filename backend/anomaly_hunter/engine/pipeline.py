@@ -2379,7 +2379,8 @@ def mixed_formats(df, column_types, shown):
 def underlines(df, skip, grid, borders):
     """AH-296: an accountant's final total has a double underline, and no other number does. The pane sends `borders`
     for the money columns that hold a total: the cells with a double border under them. The final total is the last
-    formula of its column that adds the rows above, with only totals rows under it. -> reasons per row."""
+    formula of its column that reads the rows above, at or after its last SUM or SUBTOTAL (a net income under the
+    totals, a balance sheet's liabilities and equity), with only totals rows under it. -> reasons per row."""
     out = [[] for _ in range(len(df))]
     if not grid or not borders:
         return out
@@ -2388,12 +2389,15 @@ def underlines(df, skip, grid, borders):
         col = df.columns[j]
         adds = [i for i, row in enumerate(grid) if row[j]
                 and (m := AGGREGATE.fullmatch(row[j].replace(" ", ""))) and (m[1] == "SUM" or m[2] in ("9", "109"))]
-        if not adds or not skip[adds[-1] + 1:].all():
+        if not adds:
             continue
-        if (adds[-1], j) not in double:
-            out[adds[-1]].append(Why(f"{col}'s final total has no double underline under it", col))
+        last = max(i for i, row in enumerate(grid) if row[j] and ABOVE.search(row[j]))
+        if not skip[last + 1:].all():
+            continue
+        if (last, j) not in double:
+            out[last].append(Why(f"{col}'s final total has no double underline under it", col))
         for i, c in sorted(double):
-            if c == j and i not in adds and not skip[i] and pd.notna(df[col].iat[i]):
+            if c == j and i not in adds and i != last and not skip[i] and pd.notna(df[col].iat[i]):
                 out[i].append(Why(f"{col} {say(df[col].iat[i])} has a double underline under it, but only a final total gets one", col))
     return out
 

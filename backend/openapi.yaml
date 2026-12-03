@@ -69,7 +69,7 @@ paths:
                       required: [money, double]
                       additionalProperties: false
                       properties:
-                        money: {type: array, items: {type: integer, minimum: 0}}
+                        money: {type: array, maxItems: 16384, items: {type: integer, minimum: 0}}
                         double:
                           type: array
                           maxItems: 1000

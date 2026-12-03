@@ -101,3 +101,24 @@ def test_borders_are_checked_before_any_work_at_their_limit():
         assert r.status_code == 400 and "'borders'" in r.get_json()["error"], bad
     assert APP.post("/scan", json={"columns": COLS, "rows": ROWS, "strength": 5, "formulas": SUM, "borders": {"money": [0, 1], "double": [[6, 1], [0, 0]]}},
                     headers={"Origin": "https://127.0.0.1:5055"}).status_code == 200
+
+
+INCOME = [["Sales", 5000.0], ["Fees", 1200.0], ["Interest", 300.0], ["Total revenue", 6500.0], ["Rent", 1500.0],
+          ["Wages", 2500.0], ["Power", 400.0], ["Total expenses", 4400.0], ["Net income", 2100.0]]
+N = [None, None]
+INCOME_F = [N, N, N, [None, "=SUM(R[-3]C:R[-1]C)"], N, N, N, [None, "=SUM(R[-3]C:R[-1]C)"], [None, "=R[-5]C-R[-1]C"]]
+
+
+def test_a_net_income_line_under_the_totals_is_the_final_one():
+    out = flagged(scan({"money": [1], "double": [[8, 1]]}, INCOME, INCOME_F))
+    assert not out
+    out = flagged(scan({"money": [1], "double": []}, INCOME, INCOME_F))
+    assert list(out) == [8] and out[8]["reason"] == "Amount's final total has no double underline under it"
+
+
+def test_a_balance_sheet_total_of_liabilities_and_equity_is_the_final_one():
+    rows = [["Cash", 900.0], ["Stock", 600.0], ["Total assets", 1500.0], ["Loans", 500.0], ["Total liabilities", 500.0],
+            ["Equity", 1000.0], ["Total liabilities and equity", 1500.0]]
+    formulas = [N, N, [None, "=SUM(R[-2]C:R[-1]C)"], N, [None, "=SUM(R[-1]C:R[-1]C)"], N, [None, "=R[-2]C+R[-1]C"]]
+    assert not flagged(scan({"money": [1], "double": [[6, 1]]}, rows, formulas))
+    assert list(flagged(scan({"money": [1], "double": []}, rows, formulas))) == [6]

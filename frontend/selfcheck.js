@@ -22,7 +22,7 @@ import * as K from "./constants/index.js";
 import { remember, forget, recall, clearAll, pastFix, SAME_SLIP, MAX_KEPT, OFFERED } from "./features/memory.js";
 import { historyOf, cellsSaid } from "./features/history.js";
 import { measures, copiedTabs, copiedSaid, lastRowSaid } from "./features/tabs.js";
-import { tablesFromGrid, sentOf, unreadSaid, errorsSaid, formatRuns, FORMAT_RUNS, asSheet, place, local, biggest, rowAt, areaOf, invalidIn, INVALID, bordersOf, totalColumns } from "./utils/layout.js";
+import { tablesFromGrid, sentOf, unreadSaid, errorsSaid, formatRuns, FORMAT_RUNS, asSheet, place, local, biggest, rowAt, areaOf, invalidIn, INVALID, bordersOf, totalColumns, finalRow } from "./utils/layout.js";
 import { findingsAt, inRange, ignored, liveable, liveOn, soundOn, noteSaid, wrongAt, inList, checkedSaid, LIVE_ROWS, onRow, heldBack, ROW_KINDS, HOLD, reopens, leftAlone, NOT_AGAIN } from "./features/live.js";
 import { stopWords, taughtSaid, stoppedOf } from "./features/learned.js";
 import { kindsOf, kindLabel, listed, shownCount, MORE, SHOWN_MAX, KIND_MIN } from "./features/scan.js";
@@ -1500,13 +1500,23 @@ for (const [f, src] of paneSrc) assert.ok(!src.includes("setStartupBehavior"), `
   const calc = [[null, null, null], [null, null, null], [null, "=SUM(R[-2]C:R[-1]C)", null]];
   const t = { columns: ["Item", "Amount", "Qty"], rows: [["a", 5, 1], ["b", 7, 2], ["Total", 12, 3]], calc };
   assert.deepEqual(totalColumns(t), [1], "AH-296: the columns that hold a total are the ones read");
-  const read = (format, styles) => ({ 1: { formats: ["General", "General", format], styles } });
+  const read = (format, styles, fonts = [], table = false) => ({ 1: { formats: ["General", "General", format], styles, fonts, table } });
   assert.deepEqual(bordersOf(t, read("$#,##0.00", ["None", "Double", "Double"])), { money: [1], double: [[1, 1], [2, 1]] }, "AH-296: a dollar format");
   assert.deepEqual(bordersOf(t, read("_(* #,##0.00_);_(* (#,##0.00)", [])), { money: [1], double: [] }, "AH-296: accounting padding is money");
   assert.equal(bordersOf(t, read("0.00", ["Double"])), null, "AH-296: a plain number format is no money column");
   assert.equal(bordersOf(t, {}), null, "AH-296: nothing read, nothing sent");
+  assert.deepEqual(bordersOf(t, read("$0", ["None", "None", "None"], ["None", "Double", "DoubleAccounting"])), { money: [1], double: [[1, 1], [2, 1]] },
+    "AH-296: a Double or Double Accounting font underline is the line too");
+  assert.deepEqual(bordersOf(t, read("$0", ["None", "None"], ["Single", "SingleAccounting"])), { money: [1], double: [] }, "AH-296: a single underline is not");
+  assert.equal(bordersOf(t, read("$0", ["Double"], [], true)), null, "AH-296: a total in an Excel table, whose style draws the line, sends nothing");
+  const net = { columns: ["Line", "Amount"], rows: [["a", 5], ["Total", 5], ["Net income", 5]],
+    calc: [[null, null], [null, "=SUM(R[-1]C:R[-1]C)"], [null, "=R[-1]C-R[-2]C"]] };
+  assert.equal(finalRow(net, 1), 2, "AH-296: the final line is the last formula reading rows above, at or after the last total");
+  assert.equal(finalRow(t, 0), -1, "AH-296: a column with no total has none");
+  assert.deepEqual(bordersOf(net, { 1: { formats: ["", "0.00", "$0"], styles: ["None", "None", "Double"], fonts: [], table: false } }), { money: [1], double: [[2, 1]] },
+    "AH-296: the money format is the final line's, a net income under the totals");
   const many = { columns: ["A"], rows: Array.from({ length: 1002 }, () => [1]), calc: [...Array.from({ length: 1001 }, () => [null]), ["=SUM(R[-9]C:R[-1]C)"]] };
-  const cut = bordersOf(many, { 0: { formats: Array(1002).fill("$0"), styles: Array(1002).fill("Double") } });
+  const cut = bordersOf(many, { 0: { formats: Array(1002).fill("$0"), styles: Array(1002).fill("Double"), fonts: [], table: false } });
   assert.equal(cut.double.length, INVALID, "AH-296: at most INVALID double cells");
 }
 // AH-218: an Excel error in a cell no table holds was only "not checked" (when it sat beside a number) or not said at all

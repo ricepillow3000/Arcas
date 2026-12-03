@@ -1781,7 +1781,7 @@ if (mode === "flow3") {
     await led.waitForSelector("#main-ui", { state: "visible" });
     const items = [["Rent", 1200], ["Power", 310.5], ["Phones", 95.25], ["Paper", 41], ["Travel", 560.75], ["Repairs", 220]];
     const rows = [["Item", "Amount"], ...items, ["Total", 2427.5]];
-    const run = async (double) => {
+    const run = async (double, setup = () => {}) => {
       sent.length = 0;
       await led.evaluate(([rows, double]) => {
         __load("Ledger", rows); __formula("Ledger", "B8", "=SUM(B2:B7)");
@@ -1789,6 +1789,7 @@ if (mode === "flow3") {
         for (const a of ["B2", "B3", "B4", "B5", "B6", "B7", "B8"]) __border("Ledger", a, "None");
         for (const a of double) __border("Ledger", a, "Double");
       }, [rows, double]);
+      await led.evaluate(setup);
       await led.click("#scan");
       await led.waitForFunction(() => !document.getElementById("scan").disabled && !__state.working);
       return led.evaluate(() => [...document.querySelectorAll("#flagged-list li > button")].map((b) => b.innerText));
@@ -1799,6 +1800,17 @@ if (mode === "flow3") {
     const doubled = await run(["B8"]);
     ok(JSON.stringify(sent.at(-1).borders) === '{"money":[1],"double":[[6,1]]}' && !doubled.some((t) => t.includes("double underline")),
       "AH-296: the total's double underline is sent as [row, column] and nothing is said - " + JSON.stringify({ sent: sent.at(-1).borders, doubled }));
+    // the classic: a Double Accounting underline on the total's text is the line too; a total in an Excel table, whose style
+    // draws the line, sends nothing; a read that throws still scans, with no borders
+    const fonted = await run([], () => __underline("Ledger", "B8", "DoubleAccounting"));
+    ok(JSON.stringify(sent.at(-1).borders) === '{"money":[1],"double":[[6,1]]}' && !fonted.some((t) => t.includes("double underline")),
+      "AH-296: a Double Accounting font underline counts as the double underline - " + JSON.stringify({ sent: sent.at(-1).borders, fonted }));
+    const tabled = await run([], () => __table("Ledger", "A1:B8"));
+    ok(sent.at(-1).borders === null && !tabled.some((t) => t.includes("double underline")),
+      "AH-296: a total inside an Excel table sends no borders and nothing is said - " + JSON.stringify({ sent: sent.at(-1).borders, tabled }));
+    const threw = await run([], () => { window.__borderError = true; });
+    ok(sent.length === 1 && sent.at(-1).borders === null && threw.length === 0 && !(await led.evaluate(() => document.getElementById("scan").disabled)),
+      "AH-296: a borders read that throws still scans, with no borders - " + JSON.stringify({ n: sent.length, sent: sent.at(-1).borders, threw }));
     await led.close();
   }
 

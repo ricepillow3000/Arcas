@@ -206,14 +206,24 @@ export function invalidIn(t, areas) {
 const MONEY = /[$€£¥]|_\(/;
 export const totalColumns = (t) => (t.columns || []).flatMap((_, j) => (t.calc?.some((r) => r[j] && SUMMED.test(r[j])) ? [j] : []));
 
-// Pure: a table and, per total column j, its number formats and bottom border styles (one per row) -> /scan's `borders`:
-// the money columns and the [row, column] of each cell with a Double bottom (at most INVALID), or null when no column is money
+// Pure: the row of column j's final line, the last formula reading rows above (so at or after its last summary formula) (a net
+// income under the totals, a balance sheet's liabilities and equity), or -1 where the column holds no total
+export function finalRow(t, j) {
+  const f = (t.calc || []).map((r) => r[j]), total = f.findLastIndex((x) => x && SUMMED.test(x));
+  return total < 0 ? -1 : f.findLastIndex((x, i) => x && /R\[-\d+\]/.test(x));
+}
+
+// Pure: a table and, per total column j, its number formats, bottom border styles and font underlines (one per row, down to
+// the final line) and whether the final line sits in an Excel table (its style draws the line, which Excel does not tell:
+// nothing is sent) -> /scan's `borders`: the money columns and the [row, column] of each cell with a Double bottom border
+// or a Double or Double Accounting underline (at most INVALID), or null when no column is money
+const DOUBLE = new Set(["Double", "DoubleAccounting"]);
 export function bordersOf(t, reads) {
   const money = [], double = [];
-  for (const [j, { formats, styles }] of Object.entries(reads).map(([k, v]) => [+k, v])) {
-    if (!MONEY.test(formats[t.calc.findLastIndex((r) => r[j] && SUMMED.test(r[j]))] ?? "")) continue;
+  for (const [j, { formats, styles, fonts, table }] of Object.entries(reads).map(([k, v]) => [+k, v])) {
+    if (table || !MONEY.test(formats[finalRow(t, j)] ?? "")) continue;
     money.push(j);
-    styles.forEach((x, i) => x === "Double" && double.length < INVALID && double.push([i, j]));
+    styles.forEach((x, i) => (x === "Double" || DOUBLE.has(fonts[i])) && double.length < INVALID && double.push([i, j]));
   }
   return money.length ? { money, double } : null;
 }

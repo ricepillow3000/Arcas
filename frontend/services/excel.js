@@ -1,7 +1,7 @@
 import { KEY, READ_CELLS } from "../constants/index.js";
 import { state } from "../hooks/use-state.js";
 import { maxCells, tableFromGrid } from "../utils/sheet.js";
-import { areaOf, asSheet, tablesFromGrid, bordersOf, totalColumns } from "../utils/layout.js";
+import { areaOf, asSheet, tablesFromGrid, bordersOf, totalColumns, finalRow } from "../utils/layout.js";
 
 // Talking to Excel (Office.js): read and write the sheet, workbook settings, clicks in the sheet.
 export const getLimits = () =>
@@ -66,21 +66,29 @@ export async function readSheet(onSlice, most = Infinity, sheetKey = null, fits 
   });
 }
 
-// AH-296: for each money column of a table that holds a total, its bottom borders (one cheap call a column, only what a
-// double underline needs), kept on the table as `borders` (utils/layout.js bordersOf); an Excel without ExcelApi 1.9
-// reads on without them
+// AH-296: for each column of a table that holds a total, its number formats, bottom borders and font underlines down to
+// its final line (one call a column, at most READ_CELLS rows, only what a double underline needs) and whether the final
+// line sits in an Excel table, kept on the table as `borders` (utils/layout.js bordersOf). An Excel without ExcelApi 1.9, or
+// a read that fails, leaves them off and the scan goes on
 async function readBorders(ctx, sheet, tables) {
   if (!Office.context.requirements?.isSetSupported?.("ExcelApi", "1.9")) return;
-  const jobs = tables.flatMap((t) => totalColumns(t).map((j) => {
-    const r = sheet.getRangeByIndexes(t.startRow + 1, t.startCol + j, t.rows.length, 1).load("numberFormat");
-    return { t, j, r, p: r.getCellProperties({ format: { borders: { bottom: { style: true } } } }) };
-  }));
-  if (!jobs.length) return;
-  await ctx.sync();
-  for (const t of tables) {
-    const reads = {};
-    for (const x of jobs.filter((y) => y.t === t)) reads[x.j] = { formats: x.r.numberFormat.map((f) => f[0]), styles: x.p.value.map((c) => c[0].format?.borders?.bottom?.style) };
-    t.borders = bordersOf(t, reads);
+  try {
+    const jobs = tables.flatMap((t) => totalColumns(t).map((j) => {
+      const last = finalRow(t, j), at = (r, n) => sheet.getRangeByIndexes(t.startRow + 1 + r, t.startCol + j, n, 1);
+      const r = at(0, Math.min(last + 1, READ_CELLS)).load("numberFormat");
+      return { t, j, r, p: r.getCellProperties({ format: { borders: { bottom: { style: true } }, font: { underline: true } } }),
+        in: at(last, 1).getTables(false).load("count") };
+    }));
+    if (!jobs.length) return;
+    await ctx.sync();
+    for (const t of tables) {
+      const reads = {};
+      for (const x of jobs.filter((y) => y.t === t)) reads[x.j] = { formats: x.r.numberFormat.map((f) => f[0]), table: x.in.count > 0,
+        styles: x.p.value.map((c) => c[0].format?.borders?.bottom?.style), fonts: x.p.value.map((c) => c[0].format?.font?.underline) };
+      t.borders = bordersOf(t, reads);
+    }
+  } catch {
+    for (const t of tables) t.borders = null;
   }
 }
 

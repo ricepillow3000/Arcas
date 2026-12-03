@@ -10187,8 +10187,8 @@
   "id": "underline-final-loosen",
   "guard": "The final total of a money column (the last SUM or SUBTOTAL 9/109 of the rows above, only totals rows under it) wears a double underline, and no other number does (AH-296)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "if not adds or not skip[adds[-1] + 1:].all():",
-  "new": "if not adds:",
+  "old": "if not skip[last + 1:].all():",
+  "new": "if False:",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_double_underline.py::test_a_total_with_rows_of_data_under_it_is_no_final_total"
@@ -10198,8 +10198,8 @@
   "id": "underline-final-tighten",
   "guard": "The final total of a money column (the last SUM or SUBTOTAL 9/109 of the rows above, only totals rows under it) wears a double underline, and no other number does (AH-296)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "if not adds or not skip[adds[-1] + 1:].all():",
-  "new": "if not adds or not skip[adds[-1] + 1:].any():",
+  "old": "if not skip[last + 1:].all():",
+  "new": "if not skip[last + 1:].any():",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_double_underline.py::test_a_final_total_with_no_double_underline_is_said_low_on_its_own_cell_with_no_fix"
@@ -10242,8 +10242,8 @@
   "id": "underline-subtotal-loosen",
   "guard": "The final total of a money column (the last SUM or SUBTOTAL 9/109 of the rows above, only totals rows under it) wears a double underline, and no other number does (AH-296)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "if c == j and i not in adds and not skip[i] and pd.notna",
-  "new": "if c == j and i not in adds and pd.notna",
+  "old": "and not skip[i] and pd.notna",
+  "new": "and pd.notna",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_double_underline.py::test_a_double_underline_under_a_typed_subtotal_row_is_left_alone"
@@ -10253,19 +10253,19 @@
   "id": "underline-total-loosen",
   "guard": "The final total of a money column (the last SUM or SUBTOTAL 9/109 of the rows above, only totals rows under it) wears a double underline, and no other number does (AH-296)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "if c == j and i not in adds and not skip[i]",
-  "new": "if c == j and not skip[i]",
+  "old": "if c == j and i not in adds and i != last and not skip[i]",
+  "new": "if c == j and i not in adds and not skip[i]",
   "kind": "loosen",
   "tests": [
-   "backend/tests/test_double_underline.py::test_a_final_total_with_its_double_underline_says_nothing"
+   "backend/tests/test_double_underline.py::test_a_net_income_line_under_the_totals_is_the_final_one"
   ]
  },
  {
   "id": "underline-missing-tighten",
   "guard": "The final total of a money column (the last SUM or SUBTOTAL 9/109 of the rows above, only totals rows under it) wears a double underline, and no other number does (AH-296)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "if (adds[-1], j) not in double:",
-  "new": "if (adds[-1], j) in double:",
+  "old": "if (last, j) not in double:",
+  "new": "if (last, j) in double:",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_double_underline.py::test_a_final_total_with_no_double_underline_is_said_low_on_its_own_cell_with_no_fix"
@@ -10297,8 +10297,8 @@
   "id": "borders-double-loosen",
   "guard": "The pane reads the bottom borders of each money column that holds a total (a currency sign or accounting padding on its last total's format) and sends each Double one as [row, column] of the table, at most INVALID, with every /scan (AH-296)",
   "file": "frontend/utils/layout.js",
-  "old": "x === \"Double\" && double.length",
-  "new": "true && double.length",
+  "old": "(x === \"Double\" ||",
+  "new": "(true ||",
   "kind": "loosen",
   "tests": [
    "node frontend/selfcheck.js"
@@ -10332,6 +10332,73 @@
   "file": "frontend/features/scan.js",
   "old": "borders: t.borders || null,",
   "new": "borders: null,",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "flow3"
+ },
+ {
+  "id": "underline-last-formula-tighten",
+  "guard": "The final total of a money column (the last SUM or SUBTOTAL 9/109 of the rows above, only totals rows under it) wears a double underline, and no other number does (AH-296)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if row[j] and ABOVE.search(row[j]))",
+  "new": "if i in adds)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_double_underline.py::test_a_net_income_line_under_the_totals_is_the_final_one"
+  ]
+ },
+ {
+  "id": "borders-font-loosen",
+  "guard": "The pane reads the bottom borders of each money column that holds a total (a currency sign or accounting padding on its last total's format) and sends each Double one as [row, column] of the table, at most INVALID, with every /scan (AH-296)",
+  "file": "frontend/utils/layout.js",
+  "old": "DOUBLE = new Set([\"Double\", \"DoubleAccounting\"])",
+  "new": "DOUBLE = new Set([\"Double\", \"DoubleAccounting\", \"Single\"])",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "borders-font-tighten",
+  "guard": "The pane reads the bottom borders of each money column that holds a total (a currency sign or accounting padding on its last total's format) and sends each Double one as [row, column] of the table, at most INVALID, with every /scan (AH-296)",
+  "file": "frontend/utils/layout.js",
+  "old": "DOUBLE = new Set([\"Double\", \"DoubleAccounting\"])",
+  "new": "DOUBLE = new Set([\"Double\"])",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "borders-table-loosen",
+  "guard": "The pane reads the bottom borders of each money column that holds a total (a currency sign or accounting padding on its last total's format) and sends each Double one as [row, column] of the table, at most INVALID, with every /scan (AH-296)",
+  "file": "frontend/utils/layout.js",
+  "old": "if (table || !MONEY",
+  "new": "if (!MONEY",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "borders-final-row-tighten",
+  "guard": "The pane reads the bottom borders of each money column that holds a total (a currency sign or accounting padding on its last total's format) and sends each Double one as [row, column] of the table, at most INVALID, with every /scan (AH-296)",
+  "file": "frontend/utils/layout.js",
+  "old": "x && /R\\[-\\d+\\]/.test(x)",
+  "new": "x && SUMMED.test(x)",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "borders-read-catch-loosen",
+  "guard": "The pane reads the bottom borders of each money column that holds a total (a currency sign or accounting padding on its last total's format) and sends each Double one as [row, column] of the table, at most INVALID, with every /scan (AH-296)",
+  "file": "frontend/services/excel.js",
+  "old": "  } catch {\n    for (const t of tables) t.borders = null;\n  }",
+  "new": "  } finally {\n  }",
   "kind": "loosen",
   "tests": [
    "e2e"
