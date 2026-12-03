@@ -97,6 +97,10 @@ export function recommendFix(columns, rows, i, limits, reason, startRow, startCo
       return void typos.push(`${c} "${v.trim()}" is text, so Excel's SUM and AVERAGE skip it. Accept types the number ${numberOf(v)} ` +
         `and sets the cell's format to ${formatOf(v)}, since a number typed into a Text cell stays text`);
     }
+    if (variant && reason.includes(`${c} ${v} is out of order in a column sorted by date, and with its day and month swapped it is ${likely[c]},`)) {
+      changes.push({ cell, new: likely[c] }); // a typed date, not the column's own word: it keeps the receipt line (AH-292)
+      return void typos.push(`${c} ${v} is out of order; with its day and month swapped it is ${likely[c]}, which fits between its neighbours`);
+    }
     if (variant) {
       changes.push({ cell, new: likely[c] });
       words++;

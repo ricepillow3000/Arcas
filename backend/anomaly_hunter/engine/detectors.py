@@ -274,6 +274,25 @@ def _labelled_minus(df, column_types, x):
     return np.zeros(len(x), bool)
 
 
+OPENING = re.compile(r"\s*(?:opening|beginning|(?:owner'?s?\s+)?capital)\b", re.I)
+OPENING_ROWS = 2  # the first rows of a sheet where an opening entry is looked for: a journal entry's two lines
+
+
+def _opening(df, column_types, cols):
+    """AH-292: the entry that opens the books, never a slip: a first row (of OPENING_ROWS) whose own words say it opens
+    them (Opening deposit, Beginning balance, Owner's capital), and the other line of that entry, the same amount. A 5000 opening deposit in a ledger of 64-2400 was Medium "(maybe 500)", and a tiny journal's 5000
+    capital and its cash side, both. Only the first rows: a "capital" row later in the sheet is judged like any other.
+    -> bool per row."""
+    n = len(df)
+    named, first = np.zeros(n, bool), slice(0, OPENING_ROWS)
+    for c in [c for c, t in column_types.items() if t == "text"][:64]:  # the first 64: a crafted wide sheet stays fast
+        named[first] |= df[c].iloc[first].astype(str).str.match(OPENING).to_numpy()
+    opens, v = named.copy(), df[cols].to_numpy(dtype=float)
+    for i in range(min(OPENING_ROWS, n)):
+        opens[i] |= any((np.isin(v[i], v[k]) & (v[i] != 0)).any() for k in np.flatnonzero(named[first]))
+    return opens
+
+
 def limits_detector(df, column_types, limits, typos_only=False, listing=False, quiet=(), *, held, computed):
     """Weird-limit breach = vote. Baseline-only breach = noted, no vote. likely[i] = {col: probable typo fix}.
     typos_only (strength 0): only breaches with an obvious typo behind them, or negatives in a column that never goes
@@ -304,6 +323,7 @@ def limits_detector(df, column_types, limits, typos_only=False, listing=False, q
         return any(hit[k] and np.isclose(typed[:, k], v, rtol=1e-12, atol=0).sum() <= max(RARE[0], RARE[1] * n)
                    and limits.get(cols[k]) and _crossed(v, *limits[cols[k]][:2]) is not None for k in range(len(cols)) if k != j)
 
+    opens = _opening(df, column_types, cols)
     r = {**_result(n), "noted": np.zeros(n, bool), "noted_reasons": [[] for _ in range(n)], "likely": [{} for _ in range(n)],
          "maybe": [{} for _ in range(n)],
          "alone_reasons": [[] for _ in range(n)], "top_reasons": [[] for _ in range(n)], "held_reasons": [[] for _ in range(n)]}
@@ -354,7 +374,7 @@ def limits_detector(df, column_types, limits, typos_only=False, listing=False, q
             return len(np.unique(sv[lo:hi])) - 1
 
         for i, v in enumerate(x):
-            if np.isnan(v) or formula[i] or meant[i]:
+            if np.isnan(v) or formula[i] or meant[i] or opens[i]:
                 continue
             weird, fix = _crossed(v, w_lo, w_hi), None
             if weird is not None and mirrored(i, j, v):  # a counter-entry: past its limit, but no slip

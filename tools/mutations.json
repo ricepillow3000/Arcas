@@ -2471,8 +2471,8 @@
   "id": "formula-cells-loosen",
   "guard": "A formula's cell is never judged or named by the limits; a typed cell among formulas still is (AH-198)",
   "file": "backend/anomaly_hunter/engine/detectors.py",
-  "old": "if np.isnan(v) or formula[i] or meant[i]:",
-  "new": "if np.isnan(v) or meant[i]:",
+  "old": "if np.isnan(v) or formula[i] or meant[i] or opens[i]:",
+  "new": "if np.isnan(v) or meant[i] or opens[i]:",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_formula_cells.py::test_a_slip_in_an_input_is_named_on_the_input_never_on_the_formula_it_feeds"
@@ -5731,8 +5731,8 @@
   "id": "kept-rules-mute-tighten",
   "guard": "A rule the sheet kept is judged again on each scan's rows with /rules' own code, no AI: a row against one that still holds is flagged, Medium; one that no longer holds flags nothing (AH-217)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "\"validation\", \"group\", \"rule\", \"ledger\")",
-  "new": "\"validation\", \"group\", \"ledger\")",
+  "old": "\"validation\", \"group\", \"rule\", \"ledger\", \"total\")",
+  "new": "\"validation\", \"group\", \"ledger\", \"total\")",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_kept_rules.py::test_stop_checking_mutes_a_kept_rule_in_its_column_and_an_accepted_value_never_does"
@@ -10178,8 +10178,8 @@
   "id": "ledger-skipped-totals-row-loosen",
   "guard": "A totals row the engine skips still says a trial balance's Debit and Credit differ (AH-286)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "and not jump[i] and not ledger[i]:",
-  "new": "and not jump[i]:",
+  "old": "and not jump[i] and not ledger[i] and not said_total[i]:",
+  "new": "and not jump[i] and not said_total[i]:",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_student_ledger.py::test_a_trial_balance_whose_debit_total_is_not_its_credit_total_names_both_totals"
@@ -10262,6 +10262,578 @@
   "kind": "tighten",
   "tests": [
    "backend/tests/test_student_ledger.py::test_account_titles_in_the_plural_is_an_account_column"
+  ]
+ },
+ {
+  "id": "either-fills-loosen",
+  "guard": "A bank register's Payment and Deposit, each row filling one, leave each other's blanks to the layout; a row blank in both is still a blank (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "EITHER = 2  # fills",
+  "new": "EITHER = 1  # fills",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_two_deposits_are_enough_to_read_the_layout_and_one_deposit_is_not"
+  ]
+ },
+ {
+  "id": "either-fills-tighten",
+  "guard": "A bank register's Payment and Deposit, each row filling one, leave each other's blanks to the layout; a row blank in both is still a blank (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "EITHER = 2  # fills",
+  "new": "EITHER = 3  # fills",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_two_deposits_are_enough_to_read_the_layout_and_one_deposit_is_not"
+  ]
+ },
+ {
+  "id": "either-disjoint-loosen",
+  "guard": "A bank register's Payment and Deposit, each row filling one, leave each other's blanks to the layout; a row blank in both is still a blank (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "shared[a, b] == 0",
+  "new": "shared[a, b] <= 1",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_row_that_fills_both_amounts_breaks_the_either_or_layout"
+  ]
+ },
+ {
+  "id": "either-blank-tighten",
+  "guard": "A bank register's Payment and Deposit, each row filling one, leave each other's blanks to the layout; a row blank in both is still a blank (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "blank[:, j] &= ~filled[:, b].astype(bool)",
+  "new": "blank[:, j] &= False",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_row_with_neither_payment_nor_deposit_is_still_a_blank_to_fill"
+  ]
+ },
+ {
+  "id": "total-copy-loosen",
+  "guard": "A Totals row's cell that is no sum (a copy of a number above it, or in a column of 0 or more no bigger than its biggest) is not judged as one, and a labelled Totals row is a summary row on its sums alone (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "np.isclose(rows, cell, rtol=1e-9, atol=1e-9).any(axis=0)",
+  "new": "np.zeros(rows.shape[1], bool)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_an_overdrawn_registers_closing_balance_on_its_totals_row_is_a_copy_not_a_sum"
+  ]
+ },
+ {
+  "id": "total-copy-tighten",
+  "guard": "A Totals row's cell that is no sum (a copy of a number above it, or in a column of 0 or more no bigger than its biggest) is not judged as one, and a labelled Totals row is a summary row on its sums alone (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "rtol=1e-9, atol=1e-9).any(axis=0)",
+  "new": "rtol=1e-9, atol=1e4).any(axis=0)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_journal_totals_row_typed_under_what_its_rows_add_up_to_is_flagged_naming_both_numbers"
+  ]
+ },
+ {
+  "id": "total-small-loosen",
+  "guard": "A Totals row's cell that is no sum (a copy of a number above it, or in a column of 0 or more no bigger than its biggest) is not judged as one, and a labelled Totals row is a summary row on its sums alone (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "(cell <= np.fmax.reduce(rows, axis=0))",
+  "new": "(cell < np.fmin.reduce(rows, axis=0))",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_share_column_whose_totals_cell_is_smaller_than_a_row_above_is_not_a_sum"
+  ]
+ },
+ {
+  "id": "total-small-tighten",
+  "guard": "A Totals row's cell that is no sum (a copy of a number above it, or in a column of 0 or more no bigger than its biggest) is not judged as one, and a labelled Totals row is a summary row on its sums alone (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "(cell <= np.fmax.reduce(rows, axis=0))",
+  "new": "(cell <= 2 * np.fmax.reduce(rows, axis=0))",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_journal_totals_row_typed_under_what_its_rows_add_up_to_is_flagged_naming_both_numbers"
+  ]
+ },
+ {
+  "id": "total-summary-reads-loosen",
+  "guard": "A Totals row's cell that is no sum (a copy of a number above it, or in a column of 0 or more no bigger than its biggest) is not judged as one, and a labelled Totals row is a summary row on its sums alone (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if total[i] and i - start >= 2:",
+  "new": "if False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_register_totals_row_whose_balance_is_the_closing_balance_is_not_a_sum"
+  ]
+ },
+ {
+  "id": "total-noise-loosen",
+  "guard": "A typed Totals row that is not what the rows above add up to is flagged Medium naming both numbers, never a fix; float noise and a total rounded to its written digits are not (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "1e-9 * (1 + abs(above))",
+  "new": "1e-2 * (1 + abs(above))",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_totals_row_to_the_cent_over_float_noise_is_clean_and_one_cent_off_is_flagged"
+  ]
+ },
+ {
+  "id": "total-noise-tighten",
+  "guard": "A typed Totals row that is not what the rows above add up to is flagged Medium naming both numbers, never a fix; float noise and a total rounded to its written digits are not (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "1e-9 * (1 + abs(above))",
+  "new": "1e-18 * (1 + abs(above))",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_float_noise_below_a_billionth_is_no_mismatch_even_on_tiny_sums"
+  ]
+ },
+ {
+  "id": "total-rounded-loosen",
+  "guard": "A typed Totals row that is not what the rows above add up to is flagged Medium naming both numbers, never a fix; float noise and a total rounded to its written digits are not (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "tol = 0.5 * 10.0 ** -_decimals(a[[i], k])",
+  "new": "tol = 5 * 10.0 ** -_decimals(a[[i], k])",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_total_rounded_to_the_dollar_over_cents_is_clean_until_it_is_off_by_more_than_half_a_dollar"
+  ]
+ },
+ {
+  "id": "total-rounded-tighten",
+  "guard": "A typed Totals row that is not what the rows above add up to is flagged Medium naming both numbers, never a fix; float noise and a total rounded to its written digits are not (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "tol = 0.5 * 10.0 ** -_decimals(a[[i], k])",
+  "new": "tol = 0.05 * 10.0 ** -_decimals(a[[i], k])",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_total_rounded_to_the_dollar_over_cents_is_clean_until_it_is_off_by_more_than_half_a_dollar"
+  ]
+ },
+ {
+  "id": "total-numbers-loosen",
+  "guard": "A typed Totals row that is not what the rows above add up to is flagged Medium naming both numbers, never a fix; float noise and a total rounded to its written digits are not (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "axis=0) >= 2) & _reads_as_sum",
+  "new": "axis=0) >= 1) & _reads_as_sum",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_totals_row_needs_two_rows_above_it_and_two_numbers_in_a_column"
+  ]
+ },
+ {
+  "id": "total-numbers-tighten",
+  "guard": "A typed Totals row that is not what the rows above add up to is flagged Medium naming both numbers, never a fix; float noise and a total rounded to its written digits are not (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "axis=0) >= 2) & _reads_as_sum",
+  "new": "axis=0) >= 5) & _reads_as_sum",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_journal_totals_row_typed_under_what_its_rows_add_up_to_is_flagged_naming_both_numbers"
+  ]
+ },
+ {
+  "id": "total-trial-balance-loosen",
+  "guard": "A typed Totals row that is not what the rows above add up to is flagged Medium naming both numbers, never a fix; float noise and a total rounded to its written digits are not; a trial balance's Debit and Credit are the ledger check's to say (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "cols = [c for c in numbers(column_types) if c not in trial_balance_amounts(df, column_types, skip)]",
+  "new": "cols = [c for c in numbers(column_types)]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_trial_balance_totals_cell_is_said_once_by_the_ledger_check_not_again_here"
+  ]
+ },
+ {
+  "id": "total-formula-loosen",
+  "guard": "A typed Totals row that is not what the rows above add up to is flagged Medium naming both numbers, never a fix; float noise and a total rounded to its written digits are not; a cell a formula wrote is the formula check's (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if grid and grid[i][list(df.columns).index(cols[k])] is not None:",
+  "new": "if False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_totals_cell_that_holds_a_formula_is_left_to_the_formula_check"
+  ]
+ },
+ {
+  "id": "swap-rows-loosen",
+  "guard": "A date typed with its day and month swapped, in a column sorted by date, gets a likely card only where the swapped date lies between its two neighbours; 8+ dates, midnight dates, never a formula's, never the first or last row (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "SWAP_ROWS = 8  # dates",
+  "new": "SWAP_ROWS = 7  # dates",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_eight_dates_are_enough_to_know_the_order_and_seven_are_not"
+  ]
+ },
+ {
+  "id": "swap-rows-tighten",
+  "guard": "A date typed with its day and month swapped, in a column sorted by date, gets a likely card only where the swapped date lies between its two neighbours; 8+ dates, midnight dates, never a formula's, never the first or last row (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "SWAP_ROWS = 8  # dates",
+  "new": "SWAP_ROWS = 9  # dates",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_eight_dates_are_enough_to_know_the_order_and_seven_are_not"
+  ]
+ },
+ {
+  "id": "swap-day-tighten",
+  "guard": "A date typed with its day and month swapped, in a column sorted by date, gets a likely card only where the swapped date lies between its two neighbours; 8+ dates, midnight dates, never a formula's, never the first or last row (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if was.day > 12:",
+  "new": "if was.day > 11:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_swap_is_read_on_the_12th_and_not_on_the_first_or_last_row"
+  ]
+ },
+ {
+  "id": "swap-fit-tighten",
+  "guard": "A date typed with its day and month swapped, in a column sorted by date, gets a likely card only where the swapped date lies between its two neighbours; 8+ dates, midnight dates, never a formula's, never the first or last row (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "<= rest[k]:",
+  "new": "< rest[k]:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_swapped_date_that_meets_its_next_neighbour_fits_and_one_a_day_past_it_does_not"
+  ]
+ },
+ {
+  "id": "swap-fit-loosen",
+  "guard": "A date typed with its day and month swapped, in a column sorted by date, gets a likely card only where the swapped date lies between its two neighbours; 8+ dates, midnight dates, never a formula's, never the first or last row (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "<= rest[k]:",
+  "new": "<= rest[k] + 86400000000000:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_swapped_date_that_meets_its_next_neighbour_fits_and_one_a_day_past_it_does_not"
+  ]
+ },
+ {
+  "id": "swap-time-loosen",
+  "guard": "A date typed with its day and month swapped, in a column sorted by date, gets a likely card only where the swapped date lies between its two neighbours; 8+ dates, midnight dates, never a formula's, never the first or last row (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "or (d != d.dt.normalize()).any():",
+  "new": "or (d != d.dt.normalize()).sum() > 99:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_date_with_a_time_in_it_is_never_given_a_swapped_date"
+  ]
+ },
+ {
+  "id": "swap-formula-loosen",
+  "guard": "A date typed with its day and month swapped, in a column sorted by date, gets a likely card only where the swapped date lies between its two neighbours; 8+ dates, midnight dates, never a formula's, never the first or last row (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "d = d[~computed.get(col, np.zeros(n, bool))[d.index]]",
+  "new": "d = d",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_column_of_formula_dates_is_never_given_a_swapped_date"
+  ]
+ },
+ {
+  "id": "swap-first-row-loosen",
+  "guard": "A date typed with its day and month swapped, in a column sorted by date, gets a likely card only where the swapped date lies between its two neighbours; 8+ dates, midnight dates, never a formula's, never the first or last row (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "not 0 < alone[0] < len(x) - 1",
+  "new": "not -1 < alone[0] < len(x) - 1",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_swap_that_fits_only_one_neighbour_at_either_end_is_no_card"
+  ]
+ },
+ {
+  "id": "swap-last-row-loosen",
+  "guard": "A date typed with its day and month swapped, in a column sorted by date, gets a likely card only where the swapped date lies between its two neighbours; 8+ dates, midnight dates, never a formula's, never the first or last row (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "not 0 < alone[0] < len(x) - 1",
+  "new": "not 0 < alone[0] < len(x)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_swap_that_fits_only_one_neighbour_at_either_end_is_no_card"
+  ]
+ },
+ {
+  "id": "relation-small-loosen",
+  "guard": "A column that is the exact sum or difference of 2-4 others in every row but one, on a sheet of 9-19 rows, flags that row naming every column of the rule, never a fix; a part nonzero on 3+ rows; to the cent (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "SMALL = 20  # rows from",
+  "new": "SMALL = 30  # rows from",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_the_small_sheet_check_reads_19_rows_and_leaves_20_to_the_row_arithmetic_checks_that_say_it_once"
+  ]
+ },
+ {
+  "id": "relation-small-tighten",
+  "guard": "A column that is the exact sum or difference of 2-4 others in every row but one, on a sheet of 9-19 rows, flags that row naming every column of the rule, never a fix; a part nonzero on 3+ rows; to the cent (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "SMALL = 20  # rows from",
+  "new": "SMALL = 18  # rows from",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_the_small_sheet_check_reads_19_rows_and_leaves_20_to_the_row_arithmetic_checks_that_say_it_once"
+  ]
+ },
+ {
+  "id": "relation-rows-loosen",
+  "guard": "A column that is the exact sum or difference of 2-4 others in every row but one, on a sheet of 9-19 rows, flags that row naming every column of the rule, never a fix; a part nonzero on 3+ rows; to the cent (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "RELATION_ROWS = 9  # rows",
+  "new": "RELATION_ROWS = 8  # rows",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_relation_needs_9_rows_and_exactly_one_that_breaks_it"
+  ]
+ },
+ {
+  "id": "relation-rows-tighten",
+  "guard": "A column that is the exact sum or difference of 2-4 others in every row but one, on a sheet of 9-19 rows, flags that row naming every column of the rule, never a fix; a part nonzero on 3+ rows; to the cent (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "RELATION_ROWS = 9  # rows",
+  "new": "RELATION_ROWS = 10  # rows",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_relation_needs_9_rows_and_exactly_one_that_breaks_it"
+  ]
+ },
+ {
+  "id": "relation-one-miss-loosen",
+  "guard": "A column that is the exact sum or difference of 2-4 others in every row but one, on a sheet of 9-19 rows, flags that row naming every column of the rule, never a fix; a part nonzero on 3+ rows; to the cent (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if (misses == 1).sum() != 1:",
+  "new": "if (misses <= 2).sum() != 1:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_relation_needs_9_rows_and_exactly_one_that_breaks_it"
+  ]
+ },
+ {
+  "id": "relation-live-part-loosen",
+  "guard": "A column that is the exact sum or difference of 2-4 others in every row but one, on a sheet of 9-19 rows, flags that row naming every column of the rule, never a fix; a part nonzero on 3+ rows; to the cent (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": ".min() < 3:",
+  "new": ".min() < 1:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_part_that_is_nonzero_on_three_rows_makes_a_rule_and_on_two_does_not"
+  ]
+ },
+ {
+  "id": "relation-live-part-tighten",
+  "guard": "A column that is the exact sum or difference of 2-4 others in every row but one, on a sheet of 9-19 rows, flags that row naming every column of the rule, never a fix; a part nonzero on 3+ rows; to the cent (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": ".min() < 3:",
+  "new": ".min() < 4:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_part_that_is_nonzero_on_three_rows_makes_a_rule_and_on_two_does_not"
+  ]
+ },
+ {
+  "id": "relation-cent-loosen",
+  "guard": "A column that is the exact sum or difference of 2-4 others in every row but one, on a sheet of 9-19 rows, flags that row naming every column of the rule, never a fix; a part nonzero on 3+ rows; to the cent (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "np.maximum(cent[t], 1e-6 * np.abs(y))",
+  "new": "np.maximum(cent[t] * 10, 1e-6 * np.abs(y))",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_relation_is_exact_to_the_cent_a_cent_off_is_rounding_and_two_cents_are_a_slip"
+  ]
+ },
+ {
+  "id": "relation-cent-tighten",
+  "guard": "A column that is the exact sum or difference of 2-4 others in every row but one, on a sheet of 9-19 rows, flags that row naming every column of the rule, never a fix; a part nonzero on 3+ rows; to the cent (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "np.maximum(cent[t], 1e-6 * np.abs(y))",
+  "new": "np.maximum(cent[t] / 10, 1e-6 * np.abs(y))",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_relation_is_exact_to_the_cent_a_cent_off_is_rounding_and_two_cents_are_a_slip"
+  ]
+ },
+ {
+  "id": "opening-rows-loosen",
+  "guard": "The entry that opens the books (a first row, of the first 2, whose words say opening, beginning or capital, and the same amount on its other line) is never judged by the limits: no vote, no guess, no note; a later row is (AH-292)",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "OPENING_ROWS = 2  # the",
+  "new": "OPENING_ROWS = 3  # the",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_an_opening_label_counts_on_the_first_two_rows_and_not_on_the_third"
+  ]
+ },
+ {
+  "id": "opening-rows-tighten",
+  "guard": "The entry that opens the books (a first row, of the first 2, whose words say opening, beginning or capital, and the same amount on its other line) is never judged by the limits: no vote, no guess, no note; a later row is (AH-292)",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "OPENING_ROWS = 2  # the",
+  "new": "OPENING_ROWS = 1  # the",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_an_opening_label_counts_on_the_first_two_rows_and_not_on_the_third"
+  ]
+ },
+ {
+  "id": "opening-word-opening-tighten",
+  "guard": "The entry that opens the books (a first row, of the first 2, whose words say opening, beginning or capital, and the same amount on its other line) is never judged by the limits: no vote, no guess, no note; a later row is (AH-292)",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "(?:opening|beginning|",
+  "new": "(?:beginning|",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_an_opening_deposit_on_the_first_row_is_no_slip_and_gets_no_guess_of_a_tenth"
+  ]
+ },
+ {
+  "id": "opening-word-beginning-tighten",
+  "guard": "The entry that opens the books (a first row, of the first 2, whose words say opening, beginning or capital, and the same amount on its other line) is never judged by the limits: no vote, no guess, no note; a later row is (AH-292)",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "(?:opening|beginning|",
+  "new": "(?:opening|",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_an_opening_is_read_from_its_own_words_beginning_capital_and_owners_capital"
+  ]
+ },
+ {
+  "id": "opening-word-owner-tighten",
+  "guard": "The entry that opens the books (a first row, of the first 2, whose words say opening, beginning or capital, and the same amount on its other line) is never judged by the limits: no vote, no guess, no note; a later row is (AH-292)",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "(?:owner'?s?\\s+)?capital",
+  "new": "capital",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_an_opening_is_read_from_its_own_words_beginning_capital_and_owners_capital"
+  ]
+ },
+ {
+  "id": "opening-word-capital-tighten",
+  "guard": "The entry that opens the books (a first row, of the first 2, whose words say opening, beginning or capital, and the same amount on its other line) is never judged by the limits: no vote, no guess, no note; a later row is (AH-292)",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "|(?:owner'?s?\\s+)?capital)",
+  "new": "|(?:owner'?s?\\s+)?capitalx)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_an_opening_is_read_from_its_own_words_beginning_capital_and_owners_capital"
+  ]
+ },
+ {
+  "id": "opening-same-amount-loosen",
+  "guard": "The entry that opens the books (a first row, of the first 2, whose words say opening, beginning or capital, and the same amount on its other line) is never judged by the limits: no vote, no guess, no note; a later row is (AH-292)",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "np.isin(v[i], v[k]) & (v[i] != 0)",
+  "new": "np.isin(v[i], v[k])",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_an_opening_row_does_not_free_another_row_that_only_shares_a_zero_with_it"
+  ]
+ },
+ {
+  "id": "opening-counter-line-tighten",
+  "guard": "The entry that opens the books (a first row, of the first 2, whose words say opening, beginning or capital, and the same amount on its other line) is never judged by the limits: no vote, no guess, no note; a later row is (AH-292)",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "opens[i] |= any(",
+  "new": "opens[i] |= False and any(",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_tiny_journals_opening_capital_and_its_cash_side_are_no_slips_but_a_later_x100_is"
+  ]
+ },
+ {
+  "id": "either-layout-count-tighten",
+  "guard": "A bank register's Payment and Deposit leave each other's blanks to the layout, but those blanks still count when a column is judged mostly filled: Deposit stays sparse, so an opening row blank in both gets no new flag on it (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "1 - (b | layout[:, j]).sum() / n >= threshold",
+  "new": "1 - b.sum() / n >= threshold",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_small_register_with_an_opening_row_gets_no_new_blank_flag_on_its_sparse_column"
+  ]
+ },
+ {
+  "id": "total-flagged-above-loosen",
+  "guard": "A typed Totals cell is not said off when a row above it in the same column is already flagged Medium or High in the same scan (one problem, one flag), and is said when nothing there is flagged or only another column's row is (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "for j in range(i))]\n        if skip[i] and not tot[i]",
+  "new": "for j in range(0))]\n        if skip[i] and not tot[i]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_total_is_not_said_off_when_a_row_above_it_in_the_same_column_is_already_flagged"
+  ]
+ },
+ {
+  "id": "total-flagged-above-column-tighten",
+  "guard": "A typed Totals cell is not said off when a row above it in the same column is already flagged Medium or High in the same scan (one problem, one flag), and is said when nothing there is flagged or only another column's row is (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "and r.cols[0] in rows[j].get(\"cells\", ())",
+  "new": "and True",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_flagged_row_in_one_column_does_not_hide_a_total_that_is_off_in_the_other"
+  ]
+ },
+ {
+  "id": "total-flagged-above-medium-tighten",
+  "guard": "A typed Totals cell is not said off when a row above it in the same column is already flagged Medium or High in the same scan (one problem, one flag), and is said when nothing there is flagged or only another column's row is (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "rows[j][\"severity\"] in (\"Medium\", \"High\")",
+  "new": "rows[j][\"severity\"] is not None",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_row_above_that_is_only_worth_a_check_does_not_hide_a_total_that_is_off"
+  ]
+ },
+ {
+  "id": "total-flagged-above-blank-loosen",
+  "guard": "A typed Totals cell is still said off when the flagged row above it in the same column is a blank cell: a blank adds nothing, so it does not explain the total (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": " and (pd.notna(df[r.cols[0]].iat[j]) or (df.index[j], r.cols[0]) in typed_text) for j in range(i))]",
+  "new": " for j in range(i))]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_blank_cell_above_that_is_flagged_does_not_hide_a_total_that_is_off"
+  ]
+ },
+ {
+  "id": "either-layout-groups-loosen",
+  "guard": "A long-format sheet's Value and Pct leave each other's blanks to the layout, but the group counts still see those blanks, so a GDP row blank in both is found where its group fills it (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "np.add.reduceat((blank | layout)[order].astype(np.int32), starts, axis=0))",
+  "new": "np.add.reduceat(blank[order].astype(np.int32), starts, axis=0))",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_long_format_and_scales.py::test_a_blank_in_a_long_format_value_column_is_found_where_its_group_fills_it"
+  ]
+ },
+ {
+  "id": "total-flagged-above-typed-text-loosen",
+  "guard": "A typed Totals cell is not said off when the flagged cell above it in the same column was typed as text or an error (a #REF! where a number was): it was a value, not a blank (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": " or (df.index[j], r.cols[0]) in typed_text) for j in range(i))]",
+  "new": ") for j in range(i))]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_an_error_typed_in_a_row_above_explains_a_total_that_no_longer_adds_up"
+  ]
+ },
+ {
+  "id": "card-swap-sentence-loosen",
+  "guard": "A day and month swapped date card says what it is, with the receipt line, and a capitals/spaces card stays the column's own word (AH-292, P-39)",
+  "file": "frontend/features/fix.js",
+  "old": "if (variant && reason.includes(`${c} ${v} is out of order",
+  "new": "if (false && variant && reason.includes(`${c} ${v} is out of order",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "card-swap-sentence-tighten",
+  "guard": "A day and month swapped date card says what it is, with the receipt line, and a capitals/spaces card stays the column's own word (AH-292, P-39)",
+  "file": "frontend/features/fix.js",
+  "old": "if (variant && reason.includes(`${c} ${v} is out of order in a column sorted by date, and with its day and month swapped it is ${likely[c]},`)) {",
+  "new": "if (variant) {",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
   ]
  }
 ]

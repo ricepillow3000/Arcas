@@ -1693,6 +1693,12 @@ assert.ok(KIND_WORDS.group && !ONE_CELL.has("group"), "AH-214: a row's group is 
   assert.deepEqual(caps.changes, [{ cell: "A2", new: "East" }]);
   assert.equal(caps.explanation, 'Region says "east " where the rest of the column says "East": same word, different capitals/spaces.',
     "P-39, fix round 1: the column's own word, said once, with no receipt line - " + caps.explanation);
+  // AH-292 fix round 2: a day and month swapped is said as that, never as a capitals/spaces variant, and it keeps the receipt line
+  const swap = recommendFix(["Date", "Amount"], [["2024-12-03", 5]], 0, {}, "Date 2024-12-03 is out of order in a column sorted by date, and with its day and month swapped it is 2024-03-12, "
+    + "which fits exactly between its neighbours (likely 2024-03-12)", 0, 0, { Date: "2024-03-12" });
+  assert.deepEqual(swap.changes, [{ cell: "A2", new: "2024-03-12" }]);
+  assert.equal(swap.explanation, "Date 2024-12-03 is out of order; with its day and month swapped it is 2024-03-12, which fits between its neighbours. "
+    + "Check it against the original receipt, invoice or report before you click Accept.", "AH-292: the swap's own sentence, with the receipt line - " + swap.explanation);
   // fix round 1: how long a scan took is the hint's quiet text in the summary's line, never its bold heading
   assert.ok(/\.summary \.summary-time \{ font: 400 13px\/1\.5 var\(--sans\); font-variant-numeric: tabular-nums; color: var\(--muted\); \}/.test(css)
     && file("features/scan.js").includes('className: "summary-time", textContent: checkedIn(secs)'), "the summary's time is hint text");
