@@ -75,6 +75,8 @@ def typed_totals(df, column_types, skip, grid=None):
     if not rows.any():
         return out
     a = df[cols].to_numpy(dtype=float)
+    if (np.isfinite(a[i]) & ~np.isfinite(a[:i][rows]).any(axis=0)).any():  # a number under a column of nothing sums nothing: Total Wine's 5000 Credit is a vendor's row
+        return out
     mine = np.isfinite(a[i]) & (np.sum(np.isfinite(a[:i][rows]), axis=0) >= 2) & _reads_as_sum(a[:i][rows], a[i])
     for k in np.flatnonzero(mine):
         if grid and grid[i][list(df.columns).index(cols[k])] is not None:

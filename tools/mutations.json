@@ -10857,5 +10857,27 @@
   "tests": [
    "node frontend/selfcheck.js"
   ]
+ },
+ {
+  "id": "total-orphan-number-loosen",
+  "guard": "A labelled row with a number under a column that is blank in every row above is no totals row (Total Wine's 5000 Credit is a vendor's), and a column with a number above still has its total judged (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if (np.isfinite(a[i]) & ~np.isfinite(a[:i][rows]).any(axis=0)).any():",
+  "new": "if False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_student_ledger.py::test_a_vendor_named_total_wine_with_its_own_amounts_stays_a_data_row"
+  ]
+ },
+ {
+  "id": "total-orphan-number-tighten",
+  "guard": "A labelled row with a number under a column that is blank in every row above is no totals row (Total Wine's 5000 Credit is a vendor's), and a column with a number above still has its total judged (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if (np.isfinite(a[i]) & ~np.isfinite(a[:i][rows]).any(axis=0)).any():",
+  "new": "if (np.isfinite(a[i]) & (np.isfinite(a[:i][rows]).sum(axis=0) < 2)).any():",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_total_in_a_column_with_one_number_above_is_still_judged_beside_a_column_that_is_off"
+  ]
  }
 ]

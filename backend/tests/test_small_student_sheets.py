@@ -129,6 +129,12 @@ def test_an_error_typed_in_a_row_above_explains_a_total_that_no_longer_adds_up()
     assert out[4]["severity"] == "Medium" and "rows above" not in out[12]["reason"]
 
 
+def test_a_total_in_a_column_with_one_number_above_is_still_judged_beside_a_column_that_is_off():
+    rows = [[f"Item {i}", float(v), 7.0 if i == 0 else None] for i, v in enumerate(COSTS)] + [["Totals", 1300.0, 7.0]]
+    out = scan(["Item", "Cost", "Fee"], rows)
+    assert "Cost 1300 on the totals row, but the rows above add up to 1200" in out[12]["reason"]
+
+
 def test_a_flagged_row_in_one_column_does_not_hide_a_total_that_is_off_in_the_other():
     rows = [[f"Item {i}", float(v), float(v)] for i, v in enumerate(COSTS)] + [["Totals", 1200.0, 1300.0]]
     rows[4][1] = 1000.0
