@@ -213,3 +213,10 @@ def test_a_total_row_the_scan_leaves_out_of_every_check_still_says_the_sides_dif
     rows[-1][2] = None
     out = scan(["Account No", "Account Name", "Type", "Debit", "Credit"], rows)
     assert "off by 250" in out[-1]["reason"] and out[-1]["severity"] == "Medium"
+
+
+def test_a_student_trial_balance_the_account_check_reads_says_its_gap_once():
+    import test_student_ledger as student
+    rows = student.trial_balance(**{"Wages Expense": (2050, None)})
+    reason = scan(student.TB_COLS, rows)[-1]["reason"]
+    assert reason.count("off by") == 1 and "a trial balance needs both the same" in reason

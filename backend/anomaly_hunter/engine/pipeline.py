@@ -11,6 +11,7 @@ import numpy as np
 import pandas as pd
 
 from anomaly_hunter.engine import fairness
+from anomaly_hunter.engine.ledger import accounts, trial_balance_amounts
 from anomaly_hunter.engine.detectors import Why, _result, ecod_detector, far_off, limits_detector, say, sequence_detector, unexplained
 from anomaly_hunter.engine.load import EXCEL_ERROR, NO_VALUE_WORD, PLACEHOLDER, _blank, _dates, _orders, numbers
 from anomaly_hunter.powerbi import FORMULA_START
@@ -34,13 +35,14 @@ def summary_rows(df):
     x = df[nums].to_numpy(dtype=float)
     run = np.vstack([np.zeros(len(nums)), np.nancumsum(x, axis=0)])  # run[i] = sum of rows before i
     start = 0
-    for i in np.flatnonzero(mask | sparse):  # only sparse rows can be unlabelled totals
+    total = rows_with("total_rows")
+    for i in np.flatnonzero(mask | sparse | total):  # only sparse rows can be unlabelled totals, a labelled one adds up whatever its width
         if mask[i]:
             start = i + 1
             continue
         above = run[i] - run[start]
         have = ~np.isnan(x[i]) & (above != 0)
-        if i - start >= 2 and sparse[i] and unlabelled[i] and have.any() and (np.abs(x[i][have] - above[have]) <= 0.005 * np.abs(above[have])).all():
+        if i - start >= 2 and have.any() and (np.abs(x[i][have] - above[have]) <= (0.005 if sparse[i] and unlabelled[i] else 1e-9 if total[i] else -1) * np.abs(above[have])).all():
             mask[i], start = True, i + 1
     return mask
 
@@ -119,7 +121,7 @@ def trial_balance(df, column_types, skip):
     out = [[] for _ in range(len(df))]
     sides = [[c for c in numbers(column_types) if rx.search(str(c))] for rx in LEDGER_SIDES]
     totals = df.index.isin(df.attrs.get("total_rows", ()))
-    if any(len(s) != 1 for s in sides) or "date" in column_types.values():
+    if any(len(s) != 1 for s in sides) or "date" in column_types.values() or trial_balance_amounts(df, column_types, skip):
         return out
     (a,), (b,) = sides
     x = {c: pd.to_numeric(df[c], errors="coerce") for c in (a, b)}
@@ -2821,7 +2823,7 @@ ALONE = 7  # from this level, a value past its usual limit that few others pass 
 KINDS = ("duplicate", "type", "blank", "placeholder", "code", "far_date", "sum", "spelling", "lost_zero", "date_form",
          "formula", "order", "gene_date", "date_order", "record", "balance", "scale", "key", "own_scale", "shifted",
          "fraction", "whole_number", "named_bound", "repeated_column", "limits", "series", "combination", "subtotal",
-         "validation", "group", "rule")
+         "validation", "group", "rule", "ledger")
 ONE_CELL = frozenset(("limits", "spelling", "type", "code", "far_date", "date_form", "lost_zero", "placeholder",
                       "gene_date", "fraction", "whole_number", "named_bound", "shifted", "validation", "scale"))
 DETECTOR_KINDS = {"limits": "limits", "sequence": "series", "ecod": "combination"}
@@ -2872,11 +2874,12 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
     in_step(df, column_types, skip, limits, reads, held)  # AH-208: a big row, not a slip
     # saved: the columns whose limits the user set - their limits win, so nothing is listed past the data's own band
     protected = fairness.protected(column_types)
-    lim = limits_detector(df, column_types, limits, typos_only=s < 1, listing=s >= ALONE,
+    pooled = {c: t for c, t in column_types.items() if c not in trial_balance_amounts(df, column_types, skip)}
+    lim = limits_detector(df, pooled, limits, typos_only=s < 1, listing=s >= ALONE,
                           quiet=set(protected) | set(saved), held=held, computed=computed)
     # protected columns (Age, Gender, Location...) are checked for slips like any column (limits, blanks, spellings), but
     # never used to judge whether a person is unusual: a 74-year-old is not an anomaly for being 74 (fairness blueprint)
-    judged = {c: t for c, t in column_types.items() if c not in protected
+    judged = {c: t for c, t in pooled.items() if c not in protected
               and not (c in computed and 2 * computed[c].sum() > n)}
     # the sentence and the card name one value. Where the row's arithmetic and a typo pattern disagree, the typo wins only
     # when the rule holds with it within its own rounding: "Spend -3314.28 (likely 3314.28)" had a card of 3314.7, worked
@@ -2955,7 +2958,8 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
            ("gene_date", genes), ("date_order", before), ("record", same), ("balance", owed), ("scale", scaled),
            ("spelling", proven), ("spelling", look), ("key", keyed), ("own_scale", own), ("blank", gaps), ("subtotal", tot),
            ("validation", outside_list(df, skip, errors_log, invalid)), ("group", wrong_group(df, column_types, skip)),
-           ("series", jumps), ("type", text_numbers(df, column_types, skip))] + (
+           ("series", jumps), ("type", text_numbers(df, column_types, skip)),
+           ("ledger", accounts(df, column_types, skip))] + (
               [("rule", ruled)] if ruled else [])
     # all "worth a check" (Low): a lone top value (AH-29), one its row's arithmetic confirms (AH-74), a placeholder code
     # (AH-45), many repeats (AH-48), a date column of many forms (AH-76), a column pasted twice (AH-182)
@@ -3024,9 +3028,9 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
         return bool(limits.get(col)) and unexplained(float(df[col].iat[i]), *limits[col][:4],
                                                      middle=tuple(np.nanquantile(df[col].to_numpy(dtype=float), [0.1, 0.9])))
 
-    tot, fml, jump, bal = (dict(hyg)[k] for k in ("subtotal", "formula", "series", "balance"))  # as learned left them
+    tot, fml, jump, bal, ledger = (dict(hyg)[k] for k in ("subtotal", "formula", "series", "balance", "ledger"))  # as learned left them
     for i in range(n):
-        if skip[i] and not tot[i] and not fml[i] and not jump[i] and not bal[i]:  # a totals row is said only where its own formula is wrong (AH-213, AH-214) or its sheet's two sides differ (AH-287)
+        if skip[i] and not tot[i] and not fml[i] and not jump[i] and not bal[i] and not ledger[i]:  # a totals row is said only where its own formula is wrong (AH-213, AH-214) or its sheet's two sides differ (AH-287, AH-286)
             rows.append({"severity": None, "bucket": None, "magnitude": 0.0, "reason": "" if empty[i] else
                          "Parameter row (the table's formulas read it) - not checked" if params[i] else "Totals/summary row - not checked"})
             continue

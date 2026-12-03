@@ -3,15 +3,15 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Arcas: consistent Excel data, with typos, formulas and numbers checked</title>
+<title>Arcas: your books, right in one tap</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: https://*.goatcounter.com; font-src 'self'; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
-<meta name="description" content="Arcas helps you get a consistent Excel sheet: on your own PC it finds typos, broken formulas and numbers that don't add up, and suggests a fix for each.">
+<meta name="description" content="Arcas fixes what it can prove in your journal, trial balance or invoice list in Excel: entries that don't balance, swapped digits, tax off by a cent, a check typed twice.">
 <link rel="canonical" href="https://ricepillow3000.github.io/Arcas/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Arcas">
-<meta property="og:title" content="Arcas: consistent Excel data, with typos, formulas and numbers checked">
-<meta property="og:description" content="Arcas helps you get a consistent Excel sheet: on your own PC it finds typos, broken formulas and numbers that don't add up, and suggests a fix for each.">
+<meta property="og:title" content="Arcas: your books, right in one tap">
+<meta property="og:description" content="Arcas fixes what it can prove in your journal, trial balance or invoice list in Excel: entries that don't balance, swapped digits, tax off by a cent, a check typed twice.">
 <meta property="og:url" content="https://ricepillow3000.github.io/Arcas/">
 <meta property="og:image" content="https://ricepillow3000.github.io/Arcas/assets/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -29,29 +29,28 @@
 <script src="boot.js"></script>
 <!-- structured data for search (AH-133): data blocks the browser never runs, so the CSP's script-src needs no change;
      tools/test_site.mjs checks each says what the page says, the questions word for word -->
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Arcas", "operatingSystem": "Windows", "applicationCategory": "BusinessApplication", "description": "Arcas helps you get a consistent Excel sheet: on your own PC it finds typos, broken formulas and numbers that don't add up, and suggests a fix for each.", "url": "https://ricepillow3000.github.io/Arcas/", "downloadUrl": "https://github.com/ricepillow3000/Arcas/releases/latest/download/Arcas.exe", "license": "https://github.com/ricepillow3000/Arcas/blob/main/LICENSE", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "author": {"@id": "https://ricepillow3000.github.io/Arcas/#maker"}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Arcas", "operatingSystem": "Windows", "applicationCategory": "BusinessApplication", "description": "Arcas fixes what it can prove in your journal, trial balance or invoice list in Excel: entries that don't balance, swapped digits, tax off by a cent, a check typed twice.", "url": "https://ricepillow3000.github.io/Arcas/", "downloadUrl": "https://github.com/ricepillow3000/Arcas/releases/latest/download/Arcas.exe", "license": "https://github.com/ricepillow3000/Arcas/blob/main/LICENSE", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "author": {"@id": "https://ricepillow3000.github.io/Arcas/#maker"}}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "Person", "@id": "https://ricepillow3000.github.io/Arcas/#maker", "name": "John Nguyen", "image": "https://ricepillow3000.github.io/Arcas/assets/john-480.webp", "email": "mailto:john4000.nguyen@gmail.com", "sameAs": ["https://www.linkedin.com/in/johnnguyen3000/", "https://app.joinhandshake.com/profiles/74fwhv", "https://github.com/ricepillow3000"]}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Is Arcas free?", "acceptedAnswer": {"@type": "Answer", "text": "Yes, for any number of people, at home or at work. There are no seats, no licence server and no account, and the code is open source under the MIT License."}}, {"@type": "Question", "name": "Does my data leave my PC?", "acceptedAnswer": {"@type": "Answer", "text": "No, not when it checks your sheet. Arcas does all its checking on your own computer and sends nothing. Part of your sheet leaves your computer only when you click Ask AI, Check words with AI or Check subject rules with AI. Then it goes to Google, through John's own server first unless you saved your own Google key. The privacy page lists exactly what goes."}}, {"@type": "Question", "name": "What does it need?", "acceptedAnswer": {"@type": "Answer", "text": "A Windows 10 or 11 PC, 64-bit, with desktop Excel for Microsoft 365, and a Windows account that is an administrator on that PC. It does not run on a Mac or in Excel on the web, and Excel 2021 and 2024 are not tested yet. To check, open Excel and click File > Account. If it says Microsoft 365 under Product information, you have the right Excel. Click About Excel: the first line ends with 64-bit or 32-bit."}}, {"@type": "Question", "name": "Does it change my cells without asking?", "acceptedAnswer": {"@type": "Answer", "text": "No. A suggested fix changes nothing until you click Accept, and Dismiss skips it. Auto-fix, which stays off until you turn it on, fixes by itself only slips of capitals and spaces, such as \"east \" where the column says \"East\", never a number, and Undo auto-fixes puts them back."}}, {"@type": "Question", "name": "How do I reach John?", "acceptedAnswer": {"@type": "Answer", "text": "Write to him with the form on this page, which opens your message on GitHub, email him at john4000.nguyen@gmail.com, or call him at (770) 265-9930. John usually replies within 2 business days."}}]}</script>
 </head>
 <body id="home">
 <a class="skip-link" href="#page">Skip to content</a>
-<aside class="notice-bar" aria-label="Announcement"><p>Free for Windows<span class="wide-only"> · a scan never leaves your PC</span></p></aside>
+<aside class="notice-bar" aria-label="Announcement"><p>Free in Excel<span class="wide-only"> on the web · a scan never leaves your PC</span></p></aside>
 <header class="bar">
   <div class="wrap cols">
     <a class="brand" href="#home" aria-label="Arcas home"><svg class="logo" viewBox="0 0 41 41" aria-hidden="true"><defs><radialGradient id="c41-d" cx="50%" cy="42%" r="62%"><stop offset="0" stop-color="#F7F5F0"/><stop offset="1" stop-color="#E3DBCA"/></radialGradient><filter id="c41-g" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="3" seed="3" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 .05 0 0 0 0 .1 0 0 0 0 .22 0 0 0 -2 1.25"/><feComponentTransfer><feFuncA type="linear" slope=".07"/></feComponentTransfer><feComposite in2="SourceGraphic" operator="in"/></filter><clipPath id="c41-r"><rect x="21" width="20" height="41"/></clipPath><clipPath id="c41-l"><rect width="20" height="41"/></clipPath><mask id="c41-m"><g clip-path="url(#c41-r)"><path class="sweep-a" d="M20.5 0 A20.5 20.5 0 0 1 20.5 41 Z" fill="#fff"/></g><g clip-path="url(#c41-l)"><path class="sweep-b" d="M20.5 41 A20.5 20.5 0 0 1 20.5 0 Z" fill="#fff"/></g></mask></defs><g><circle cx="20.5" cy="20.5" r="18.5" fill="url(#c41-d)"/><circle cx="20.5" cy="20.5" r="18.5" fill="#000" filter="url(#c41-g)"/><circle class="ring-sweep" cx="20.5" cy="20.5" r="19.5" fill="none" stroke="#997D3A" stroke-width="2" mask="url(#c41-m)"/><circle class="ring-whole" cx="20.5" cy="20.5" r="19.5" fill="none" stroke="#997D3A" stroke-width="2"/><path d="M15.5 9 L18.3 9 L18.1 12 L14.7 12Z" fill="#6B1E2E"/><path d="M19.3 9 L21.7 9 L21.9 12 L19.1 12Z" fill="#6B1E2E"/><path d="M22.7 9 L25.5 9 L26.3 12 L22.9 12Z" fill="#6B1E2E"/><path d="M14.5 13 L18 13 L17.7 16 L13.7 16Z" fill="#5B1E30"/><path d="M23 13 L26.5 13 L27.3 16 L23.3 16Z" fill="#5B1E30"/><path d="M13.5 17 L17.7 17 L17.4 20 L12.7 20Z" fill="#4B1C35"/><path d="M23.3 17 L27.5 17 L28.3 20 L23.6 20Z" fill="#4B1C35"/><path d="M12.5 21 L17.3 21 L17.1 24 L11.7 24Z" fill="#371C3A"/><path d="M18.3 21 L22.7 21 L22.9 24 L18.1 24Z" fill="#371C3A"/><path d="M23.7 21 L28.5 21 L29.3 24 L23.9 24Z" fill="#371C3A"/><path d="M11.4 25 L17 25 L16.7 28 L10.7 28Z" fill="#211B3C"/><path d="M24 25 L29.6 25 L30.3 28 L24.3 28Z" fill="#211B3C"/><path d="M10.4 29 L16.6 29 L16.4 32 L9.7 32Z" fill="#0C1938"/><path d="M24.4 29 L30.6 29 L31.3 32 L24.6 32Z" fill="#0C1938"/></g></svg><span>Arcas</span></a>
-    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="main-nav">Menu</button><nav class="links" id="main-nav" aria-label="Main"><a href="index.html" aria-current="page">Product</a><a href="checks.html">Checks</a><a href="privacy.html">Privacy &amp; security</a><a href="support.html">Support</a><a class="btn-trim" href="#download">Download</a></nav>
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="main-nav">Menu</button><nav class="links" id="main-nav" aria-label="Main"><a href="index.html" aria-current="page">Product</a><a href="checks.html">Checks</a><a href="privacy.html">Privacy &amp; security</a><a href="support.html">Support</a><a class="btn-trim" href="#download">Get Arcas</a></nav>
   </div>
 </header>
 
 <main id="page" data-page="home">
   <section class="hero" aria-labelledby="hero-title">
     <div class="wrap cols">
-      <h1 class="hero-head" id="hero-title" data-enter="left">Every cell, <em>consistent</em></h1>
+      <h1 class="hero-head" id="hero-title" data-enter="left">Your books, <em>right</em>. In one tap</h1>
       <div class="hero-copy" data-enter="left">
-        <p>Your small business's price lists, orders and budgets, checked: a list of typos, broken formulas and numbers that don't add up, each with a suggested fix.</p>
-        <div class="hero-cta"><a class="btn btn-primary" href="#download">Download for Windows</a><a class="btn btn-ghost" href="#preview" data-glide="frame">See what it finds</a><a class="btn btn-plain" href="#contact" data-glide="top">Contact John</a></div>
-        <p class="phone-only">Arcas runs on a Windows computer. Open this page on that computer to download it, or <a href="mailto:?subject=Arcas%20for%20Excel&amp;body=https%3A%2F%2Fricepillow3000.github.io%2FArcas%2F%23download">email yourself the link</a>.</p>
-        <span class="note">Free. It opens inside desktop Excel on Windows.</span>
+        <p>Open your journal, trial balance or invoice list in Excel. Arcas fixes what it can prove: entries that don't balance, swapped digits, tax off by a cent, a check typed twice. It shows you every change and how to undo it.</p>
+        <div class="hero-cta"><a class="btn btn-primary" href="#download">Use it in Excel on the web</a><a class="btn btn-ghost" href="#preview" data-glide="frame">See what it finds</a><a class="btn btn-plain" href="#contact" data-glide="top">Contact John</a></div>
+        <span class="note">Free. Works in Excel on the web, no download.</span>
       </div>
 
       <!-- The engine's real result on this sample sheet (60 orders, 3 planted errors): 3 probably wrong, 4 worth a check. 13 of its
@@ -64,7 +63,7 @@
                says probably wrong, outlined where worth a check (test_site_sample.py holds each to the scan) -->
           <div class="sheet-map" aria-hidden="true" title="Each mark is one row of the sheet: filled is probably wrong, outlined is worth a check."><i></i><i></i><i></i><i class="q" data-kind="time"></i><i></i><i></i><i></i><i></i><i></i><i class="w" data-kind="recon keying"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="q" data-kind="time"></i><i class="w" data-kind="recon keying time"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="w" data-kind="label"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="q" data-kind="time"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="q" data-kind="time"></i><i></i><i></i><i></i><i></i></div>
           <p class="ws-how">Click a flagged row, then Accept its fix.</p>
-          <div class="tabs" role="tablist" aria-label="Scan state" hidden>
+          <div class="tabs" role="tablist" aria-label="Scan state">
             <button type="button" role="tab" id="t-found" aria-selected="true" aria-controls="p-found">Findings</button>
             <button type="button" role="tab" id="t-busy" aria-selected="false" aria-controls="p-busy" tabindex="-1">Scanning</button>
             <button type="button" role="tab" id="t-clean" aria-selected="false" aria-controls="p-clean" tabindex="-1">After fixes</button>
@@ -317,6 +316,16 @@ Units jumped sharply near <span class="iso-date">2026-01-26</span>"</p>
 
   <section class="section band-panel" id="download" aria-labelledby="download-title">
     <div class="wrap cols" data-reveal-group>
+      <div class="web-install reveal-item">
+        <h3>Use Arcas in Excel on the web, no download</h3>
+        <p class="web-btns"><a class="btn btn-primary" href="arcas.xml" download>Download arcas.xml</a><a class="btn btn-ghost" href="https://excel.new" target="_blank" rel="noopener">Open Excel on the web</a></p>
+        <ol>
+          <li><span>Download <a href="arcas.xml" download><b>arcas.xml</b></a> (a small file that tells Excel where Arcas is).</span></li>
+          <li><span>Click <b>Open Excel on the web</b> (a blank workbook opens). Click <b>Home → Add-ins → More Add-ins</b>.</span><img src="assets/web-step-add-ins.webp" width="448" height="609" alt="Excel on the web with the Add-ins list open on the Home tab. The Add-ins button in the ribbon and the More Add-ins button at the bottom of the list are circled in red." loading="lazy" decoding="async"></li>
+          <li><span>Click <b>Manage My Add-ins → Upload My Add-in</b>, then <b>Browse</b>, pick <b>arcas.xml</b>, and click <b>Upload</b>.</span> <small>Can’t find the file? It’s in your Downloads folder.</small><img src="assets/web-step-my-add-ins.webp" width="628" height="480" alt="The Office Add-ins box in Excel on the web, with its My Add-ins tab circled in red. The Manage My Add-ins menu, which holds Upload My Add-in, is on that tab." loading="lazy" decoding="async"><img src="assets/web-step-upload.webp" width="626" height="480" alt="The Upload Add-in box with the Browse button and the Upload button circled in red." loading="lazy" decoding="async"></li>
+          <li><span>Click <b>Arcas</b> on the Home tab (in a small window it’s under <b>⋯</b>), then <b>Find problems</b>.</span><img src="assets/web-step-arcas.webp" width="294" height="490" alt="The Excel ribbon's more options menu (three dots) open, with the three dots and the Arcas button at the bottom of the menu circled in red." loading="lazy" decoding="async"></li>
+        </ol>
+      </div>
       <h2 class="sec-title reveal-item" data-depth="0.03" id="download-title">Get Arcas on your Windows PC</h2>
       <p class="sec-lede calm reveal-item">On a work computer, ask your IT team first. Arcas installs only on a Windows account that is an administrator on that PC.</p>
       <div class="stage reveal-item">

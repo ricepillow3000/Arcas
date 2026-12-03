@@ -15,7 +15,8 @@ a = Analysis(
     [str(ROOT / "packaging" / "entry.py")],
     pathex=[str(ROOT / "backend")],
     # the measured bias rules are data, not code: PyInstaller only bundles them when told (bias_context reads them beside itself)
-    datas=[(str(ROOT / "frontend"), "frontend"), (str(ROOT / "backend" / "anomaly_hunter" / "ai" / "bias_rules.json"), "anomaly_hunter/ai")],
+    datas=[(str(ROOT / "frontend"), "frontend"), (str(ROOT / "backend" / "anomaly_hunter" / "ai" / "bias_rules.json"), "anomaly_hunter/ai"),
+           (str(ROOT / "backend" / "anomaly_hunter" / "engine" / "account_sides.json"), "anomaly_hunter/engine")],
     excludes=["tkinter", "IPython", "pytest", "schemathesis"],  # not used at run time
 )
 # the pane's dev-only lint (tools/check.py runs it): in the bundle, the engine would serve it at /selfcheck.js
