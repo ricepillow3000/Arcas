@@ -122,3 +122,20 @@ def test_a_balance_sheet_total_of_liabilities_and_equity_is_the_final_one():
     formulas = [N, N, [None, "=SUM(R[-2]C:R[-1]C)"], N, [None, "=SUM(R[-1]C:R[-1]C)"], N, [None, "=R[-2]C+R[-1]C"]]
     assert not flagged(scan({"money": [1], "double": [[6, 1]]}, rows, formulas))
     assert list(flagged(scan({"money": [1], "double": []}, rows, formulas))) == [6]
+
+
+def test_a_balance_sheet_with_a_check_row_under_its_two_double_lines_says_nothing():
+    rows = [["Cash", 900.0], ["Stock", 600.0], ["Total assets", 1500.0], ["Loans", 500.0], ["Total liabilities", 500.0],
+            ["Equity", 1000.0], ["Total liabilities and equity", 1500.0], ["Check", 0.0]]
+    formulas = [N, N, [None, "=SUM(R[-2]C:R[-1]C)"], N, [None, "=SUM(R[-1]C:R[-1]C)"], N, [None, "=R[-2]C+R[-1]C"],
+                [None, "=R[-5]C-R[-1]C"]]
+    assert not flagged(scan({"money": [1], "double": [[2, 1], [6, 1]]}, rows, formulas))
+
+
+def test_an_income_statement_stacked_over_a_schedule_with_its_own_final_total_says_nothing():
+    rows = [["Sales", 5000.0], ["Rent", 1500.0], ["Wages", 2500.0], ["Total expenses", 4000.0], ["Net income", 1000.0],
+            ["Opening retained earnings", 3000.0], ["Add net income", 1000.0], ["Less dividends", -200.0],
+            ["Closing retained earnings", 3800.0]]
+    formulas = [N, N, N, [None, "=SUM(R[-2]C:R[-1]C)"], [None, "=R[-4]C-R[-1]C"], N, [None, "=R[-2]C"], N,
+                [None, "=SUM(R[-3]C:R[-1]C)"]]
+    assert not flagged(scan({"money": [1], "double": [[4, 1], [8, 1]]}, rows, formulas))

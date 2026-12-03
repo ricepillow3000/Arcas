@@ -10250,22 +10250,11 @@
   ]
  },
  {
-  "id": "underline-total-loosen",
-  "guard": "The final total of a money column (the last SUM or SUBTOTAL 9/109 of the rows above, only totals rows under it) wears a double underline, and no other number does (AH-296)",
-  "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "if c == j and i not in adds and i != last and not skip[i]",
-  "new": "if c == j and i not in adds and not skip[i]",
-  "kind": "loosen",
-  "tests": [
-   "backend/tests/test_double_underline.py::test_a_net_income_line_under_the_totals_is_the_final_one"
-  ]
- },
- {
   "id": "underline-missing-tighten",
   "guard": "The final total of a money column (the last SUM or SUBTOTAL 9/109 of the rows above, only totals rows under it) wears a double underline, and no other number does (AH-296)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "if (last, j) not in double:",
-  "new": "if (last, j) in double:",
+  "old": "if (last, j) not in double and",
+  "new": "if (last, j) in double and",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_double_underline.py::test_a_final_total_with_no_double_underline_is_said_low_on_its_own_cell_with_no_fix"
@@ -10404,5 +10393,50 @@
    "e2e"
   ],
   "modes": "flow3"
+ },
+ {
+  "id": "underline-later-double-loosen",
+  "guard": "The final total of a money column (the last SUM or SUBTOTAL 9/109 of the rows above, only totals rows under it) wears a double underline, and no other number does (AH-296)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "and not any((i, j) in double for i in later)",
+  "new": "",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_double_underline.py::test_a_balance_sheet_with_a_check_row_under_its_two_double_lines_says_nothing"
+  ]
+ },
+ {
+  "id": "underline-later-double-tighten",
+  "guard": "The final total of a money column (the last SUM or SUBTOTAL 9/109 of the rows above, only totals rows under it) wears a double underline, and no other number does (AH-296)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "and not any((i, j) in double for i in later)",
+  "new": "and not all((i, j) in double for i in later)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_double_underline.py::test_a_balance_sheet_with_a_check_row_under_its_two_double_lines_says_nothing"
+  ]
+ },
+ {
+  "id": "underline-formula-row-loosen",
+  "guard": "The final total of a money column (the last SUM or SUBTOTAL 9/109 of the rows above, only totals rows under it) wears a double underline, and no other number does (AH-296)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "c == j and not (grid[i][j] and ABOVE.search(grid[i][j]))",
+  "new": "c == j and False",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_double_underline.py::test_a_double_underline_under_a_row_that_is_no_total_is_said_low_with_no_fix"
+  ]
+ },
+ {
+  "id": "underline-formula-row-tighten",
+  "guard": "The final total of a money column (the last SUM or SUBTOTAL 9/109 of the rows above, only totals rows under it) wears a double underline, and no other number does (AH-296)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "c == j and not (grid[i][j] and ABOVE.search(grid[i][j]))",
+  "new": "c == j",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_double_underline.py::test_a_balance_sheet_with_a_check_row_under_its_two_double_lines_says_nothing",
+   "backend/tests/test_double_underline.py::test_an_income_statement_stacked_over_a_schedule_with_its_own_final_total_says_nothing"
+  ]
  }
 ]
