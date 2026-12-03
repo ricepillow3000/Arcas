@@ -75,9 +75,11 @@ def test_of_two_cells_a_swap_could_mend_the_one_the_sheet_writes_again_elsewhere
     assert sure(out) == {300: ["Debit"]}
 
 
-def test_of_two_cells_a_swap_could_mend_neither_is_named_when_neither_is_written_elsewhere():
-    rows = receipt(journal(), 6185.38, 6815.38)
-    assert sure(scan(rows)) == {}
+def test_of_two_cells_a_swap_could_mend_neither_gets_a_fix_when_neither_is_written_elsewhere():
+    # AH-287: the entry is still said off (its totals and gap, on its first line), but no cell is guessed
+    out = scan(receipt(journal(), 6185.38, 6815.38))
+    assert sure(out) == {300: ["Debit", "Credit"]} and not out[300].get("likely")
+    assert "off by 630 (a gap that divides by 9" in out[300]["reason"]
 
 
 def test_a_huge_amount_in_an_entry_that_does_not_balance_is_still_a_slip():
