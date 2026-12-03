@@ -34,13 +34,14 @@ def summary_rows(df):
     x = df[nums].to_numpy(dtype=float)
     run = np.vstack([np.zeros(len(nums)), np.nancumsum(x, axis=0)])  # run[i] = sum of rows before i
     start = 0
-    for i in np.flatnonzero(mask | sparse):  # only sparse rows can be unlabelled totals
+    labelled = rows_with("total_rows")
+    for i in np.flatnonzero(mask | sparse | labelled):  # only sparse rows can be unlabelled totals
         if mask[i]:
             start = i + 1
             continue
         above = run[i] - run[start]
         have = ~np.isnan(x[i]) & (above != 0)
-        if i - start >= 2 and sparse[i] and unlabelled[i] and have.any() and (np.abs(x[i][have] - above[have]) <= 0.005 * np.abs(above[have])).all():
+        if i - start >= 2 and (sparse[i] and unlabelled[i] or labelled[i]) and have.any() and (np.abs(x[i][have] - above[have]) <= 0.005 * np.abs(above[have])).all():
             mask[i], start = True, i + 1
     return mask
 

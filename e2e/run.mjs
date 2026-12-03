@@ -2618,6 +2618,15 @@ if (mode === "apply") {
   await find();
   const none = await bar();
   ok(!none.shown, "AH-255: a sheet whose fixes are all cards shows no bar - " + JSON.stringify(none));
+  // AH-289: a trial balance under three title rows ends in a TOTAL row that fills as many cells as an account: it is no record
+  const debits = [12500, 8200, 15300, 22000, 9800, 3600, 11250, 5340, 1800, 960], credits = [6400, 2100, 15000, 20000, 5400, 30000, 8000];
+  const trial = [["Contoso Ltd"], ["Trial Balance"], ["As of December 31, 2026"], ["Account No", "Account Name", "Debit", "Credit"],
+    ...debits.map((d, i) => [1000 + i, `Debit account ${i}`, d, ""]), ...credits.map((c, i) => [2000 + i, `Credit account ${i}`, "", c]),
+    ["TOTAL", "", debits.reduce((a, b) => a + b), credits.reduce((a, b) => a + b)]];
+  await page.evaluate((rows) => __load("Trial", rows, []), trial);
+  await find();
+  const totalRow = trial.length, listed = await page.$$eval("#flagged-list li > button", (bs) => bs.map((b) => b.innerText.replace(/\s+/g, " ")));
+  ok(!listed.some((t) => t.startsWith(`Row ${totalRow} `) || t.includes("90750")), "AH-289: a trial balance's TOTAL row is no flagged row and gets no fix card - " + JSON.stringify(listed));
   await page.evaluate((rows) => { __load("Ready", rows, [0]); __fill("Ready", "C22", "#00B0F0"); }, sheet); // C22 wears the person's own blue
   await find();
   const b0 = await bar();

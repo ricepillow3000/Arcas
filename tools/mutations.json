@@ -9718,5 +9718,49 @@
    "e2e"
   ],
   "modes": "flow3"
+ },
+ {
+  "id": "total-label-loosen",
+  "guard": "A row labelled Total, however full, is a summary row only where its numbers equal the sum of the rows above it within 0.5% (AH-289: a trial balance's TOTAL row was flagged and offered a fix card)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "labelled = rows_with(\"total_rows\")",
+  "new": "labelled = np.ones(len(df), bool)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_total_row_stays_out.py::test_a_full_row_not_labelled_total_is_never_taken_for_one_however_it_adds_up"
+  ]
+ },
+ {
+  "id": "total-label-tighten",
+  "guard": "A row labelled Total, however full, is a summary row only where its numbers equal the sum of the rows above it within 0.5% (AH-289: a trial balance's TOTAL row was flagged and offered a fix card)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "(sparse[i] and unlabelled[i] or labelled[i])",
+  "new": "(sparse[i] and unlabelled[i])",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_total_row_stays_out.py::test_a_full_total_row_that_adds_up_the_rows_above_is_left_out_with_no_flag"
+  ]
+ },
+ {
+  "id": "total-sum-loosen",
+  "guard": "A row labelled Total, however full, is a summary row only where its numbers equal the sum of the rows above it within 0.5% (AH-289: a trial balance's TOTAL row was flagged and offered a fix card)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "<= 0.005 * np.abs(above[have])",
+  "new": "<= 1e9 * np.abs(above[have])",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_total_row_stays_out.py::test_a_row_labelled_total_whose_numbers_do_not_add_up_the_rows_above_is_still_checked"
+  ]
+ },
+ {
+  "id": "total-sum-tighten",
+  "guard": "A row labelled Total, however full, is a summary row only where its numbers equal the sum of the rows above it within 0.5% (AH-289: a trial balance's TOTAL row was flagged and offered a fix card)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "<= 0.005 * np.abs(above[have])",
+  "new": "<= 0.0 * np.abs(above[have])",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_total_row_stays_out.py::test_a_total_that_is_half_a_percent_off_its_rows_is_still_left_out_and_past_that_it_is_checked"
+  ]
  }
 ]
