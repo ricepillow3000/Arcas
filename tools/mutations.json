@@ -9718,5 +9718,215 @@
    "e2e"
   ],
   "modes": "flow3"
+ },
+ {
+  "id": "magic-query-loosen",
+  "guard": "A ?admin=1 in the link never lets another website drive the engine",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "if request.host.split(\":\")[0] not in LOCAL or request.headers.get(\"Origin\") not in ORIGINS:",
+  "new": "if \"admin\" not in request.args and (request.host.split(\":\")[0] not in LOCAL or request.headers.get(\"Origin\") not in ORIGINS):",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_api_security.py::test_no_magic_word_gets_another_website_in"
+  ]
+ },
+ {
+  "id": "forwarded-host-loosen",
+  "guard": "The engine judges the Host it was called with, never X-Forwarded-Host",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "if request.host.split(\":\")[0] not in LOCAL or",
+  "new": "if request.headers.get(\"X-Forwarded-Host\", request.host).split(\":\")[0] not in LOCAL or",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_api_security.py::test_no_magic_word_gets_another_website_in"
+  ]
+ },
+ {
+  "id": "health-query-loosen",
+  "guard": "No query string changes what the engine answers",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "return {\"status\": \"ok\", \"version\": built,",
+  "new": "return {\"debug\": request.args.get(\"debug\"), \"status\": \"ok\", \"version\": built,",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_api_security.py::test_the_pane_gets_the_same_answer_whatever_admin_looking_extras_come_along"
+  ]
+ },
+ {
+  "id": "cookie-set-loosen",
+  "guard": "The engine never sets a cookie",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "        resp.headers[\"X-Content-Type-Options\"] = \"nosniff\"",
+  "new": "        resp.set_cookie(\"session\", \"1\")\n        resp.headers[\"X-Content-Type-Options\"] = \"nosniff\"",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_api_security.py::test_the_pane_gets_the_same_answer_whatever_admin_looking_extras_come_along"
+  ]
+ },
+ {
+  "id": "relay-tokens-cache-loosen",
+  "guard": "An invite switched off stops on its very next call, no list is kept between calls",
+  "file": "relay/worker.js",
+  "old": "tokens = JSON.parse(env.TOKENS || \"{}\");",
+  "new": "tokens = globalThis.cachedTokens ??= JSON.parse(env.TOKENS || \"{}\");",
+  "kind": "loosen",
+  "tests": [
+   "node relay/test.mjs"
+  ]
+ },
+ {
+  "id": "relay-forwarded-ip-loosen",
+  "guard": "X-Forwarded-For never picks the network that is counted",
+  "file": "relay/worker.js",
+  "old": "const ip = req.headers.get(\"CF-Connecting-IP\"); //",
+  "new": "const ip = req.headers.get(\"X-Forwarded-For\") || req.headers.get(\"CF-Connecting-IP\"); //",
+  "kind": "loosen",
+  "tests": [
+   "node relay/test.mjs"
+  ]
+ },
+ {
+  "id": "relay-link-code-loosen",
+  "guard": "A code in the link is no invite",
+  "file": "relay/worker.js",
+  "old": "const pub = !req.headers.has(\"Authorization\");\n    let who;\n    if (!pub) {\n      const code = req.headers.get(\"Authorization\").replace(/^Bearer /, \"\");",
+  "new": "const link = new URL(req.url).searchParams.get(\"invite\");\n    const pub = !req.headers.has(\"Authorization\") && !link;\n    let who;\n    if (!pub) {\n      const code = (req.headers.get(\"Authorization\") ?? `Bearer ${link}`).replace(/^Bearer /, \"\");",
+  "kind": "loosen",
+  "tests": [
+   "node relay/test.mjs"
+  ]
+ },
+ {
+  "id": "autofix-past-fix-loosen",
+  "guard": "auto-fix writes only what the engine proved, never a remembered fix a page planted in localStorage (AH-284)",
+  "file": "frontend/features/autofix.js",
+  "old": "const fixes = exactFixes(state.lastRows, (k) => at(k).columns).filter(",
+  "new": "const { pastFix } = await import(\"./memory.js\");\n  const past = state.lastRows.flatMap((r, k) => (r?.kinds || []).flatMap(([kind, col]) => { const j = at(k).columns.indexOf(col), e = j < 0 ? null : pastFix(col, kind, at(k).rows[k][j]); return e ? [{ k, j, value: e.n }] : []; }));\n  const fixes = [...exactFixes(state.lastRows, (k) => at(k).columns), ...past].filter(",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "flow3"
+ },
+ {
+  "id": "relay-hash-as-code-loosen",
+  "guard": "a stored hash, a name or __proto__ sent as the invite code is a 401: only the hash of the code is looked up (AH-284)",
+  "file": "relay/worker.js",
+  "old": "who = code && tokens[await sha256(code)];",
+  "new": "who = code && (tokens[await sha256(code)] || tokens[code]);",
+  "kind": "loosen",
+  "tests": [
+   "node relay/test.mjs"
+  ]
+ },
+ {
+  "id": "body-admin-loosen",
+  "guard": "a body that says is_admin gets another website nothing (AH-284)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "    def own_panel_only():\n",
+  "new": "    def own_panel_only():\n        if (request.get_json(silent=True) or {}).get(\"is_admin\"):\n            return None\n",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_api_security.py::test_no_magic_word_gets_another_website_in"
+  ]
+ },
+ {
+  "id": "html-sink-trigger-loosen",
+  "guard": "the escaping check covers innerHTML +=, outerHTML and insertAdjacentHTML (AH-284)",
+  "file": "frontend/selfcheck.js",
+  "old": "/\\.(?:inner|outer)HTML\\s*\\+?=(?!=)/g",
+  "new": "/\\.innerHTML\\s*=(?!=)/g",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "html-insert-arg-loosen",
+  "guard": "insertAdjacentHTML's second argument is checked, not the first (AH-284)",
+  "file": "frontend/selfcheck.js",
+  "old": "split(split(src.slice(m.index + m[0].length), \",\")[1] ?? \"?\"",
+  "new": "split(split(src.slice(m.index + m[0].length), \",\")[0] ?? \"?\"",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "html-whole-call-loosen",
+  "guard": "a ${} in HTML is one whole esc()/asNumber() call, not one that merely starts with it (AH-284)",
+  "file": "frontend/selfcheck.js",
+  "old": "return !depth && !v.slice(i).trim();",
+  "new": "return true;",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "html-whole-call-tighten",
+  "guard": "a nested call inside esc() is still one whole call (AH-284)",
+  "file": "frontend/selfcheck.js",
+  "old": "let depth = 1, i = m[0].length;",
+  "new": "let depth = 0, i = m[0].length;",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "html-bare-name-loosen",
+  "guard": "a bare name given to a sink is refused (AH-284)",
+  "file": "frontend/selfcheck.js",
+  "old": "const piece = (p) => markup(p) ||",
+  "new": "const piece = (p) => markup(p) || /^\\w+$/.test(p) ||",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "html-template-no-markup-loosen",
+  "guard": "a ${} in a template is checked even when the template has no < (AH-284)",
+  "file": "frontend/selfcheck.js",
+  "old": "[...p.matchAll(/\\$\\{([^}]*)\\}/g)].every(",
+  "new": "[...p.matchAll(/\\$\\{([^}]*)\\}/g)].filter(() => p.includes(\"<\")).every(",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "html-join-later-pieces-loosen",
+  "guard": "every piece joined with + is checked, not only the first (AH-284)",
+  "file": "frontend/selfcheck.js",
+  "old": "split(src.slice(m.index + m[0].length), \"+\", \";\").filter",
+  "new": "split(src.slice(m.index + m[0].length), \"+\", \";\").slice(0, 1).filter",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "html-map-template-loosen",
+  "guard": "a .map(...).join(\"\") is allowed only when its template is escaped (AH-284)",
+  "file": "frontend/selfcheck.js",
+  "old": "markup(/^[\\w.]+\\.map\\(\\(\\w+\\) => (`[^`]*`)\\)\\.join\\(\"\"\\)$/.exec(p)?.[1] ?? \"\")",
+  "new": "/^[\\w.]+\\.map\\(\\(\\w+\\) => (`[^`]*`)\\)\\.join\\(\"\"\\)$/.test(p)",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "html-map-join-tighten",
+  "guard": "a list's .map of an escaped template joined with \"\" is allowed (profile.js) (AH-284)",
+  "file": "frontend/selfcheck.js",
+  "old": "\\.join\\(\"\"\\)$/.exec(p)?.[1] ?? \"\")",
+  "new": "\\.join\\(\"x\"\\)$/.exec(p)?.[1] ?? \"\")",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
  }
 ]
