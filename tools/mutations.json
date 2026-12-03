@@ -5731,8 +5731,8 @@
   "id": "kept-rules-mute-tighten",
   "guard": "A rule the sheet kept is judged again on each scan's rows with /rules' own code, no AI: a row against one that still holds is flagged, Medium; one that no longer holds flags nothing (AH-217)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "         \"validation\", \"group\", \"rule\")",
-  "new": "         \"validation\", \"group\")",
+  "old": "\"validation\", \"group\", \"rule\", \"ledger\")",
+  "new": "\"validation\", \"group\", \"ledger\")",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_kept_rules.py::test_stop_checking_mutes_a_kept_rule_in_its_column_and_an_accepted_value_never_does"
@@ -9927,6 +9927,341 @@
   "kind": "tighten",
   "tests": [
    "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ledger-contra-depreciation-tighten",
+  "guard": "Accumulated Depreciation is a credit account (AH-286)",
+  "file": "backend/anomaly_hunter/engine/account_sides.json",
+  "old": "[\"accumulated depreciation\", \"C\"]",
+  "new": "[\"accumulated depreciation\", \"D\"]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_student_ledger.py::test_a_clean_trial_balance_with_contra_accounts_has_no_sure_flag"
+  ]
+ },
+ {
+  "id": "ledger-contra-returns-tighten",
+  "guard": "Sales Returns and Allowances is a debit account (AH-286)",
+  "file": "backend/anomaly_hunter/engine/account_sides.json",
+  "old": "[\"sales returns\", \"D\"]",
+  "new": "[\"sales returns\", \"C\"]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_student_ledger.py::test_a_clean_trial_balance_with_contra_accounts_has_no_sure_flag"
+  ]
+ },
+ {
+  "id": "ledger-contra-drawings-tighten",
+  "guard": "Owner's Drawings is a debit account (AH-286)",
+  "file": "backend/anomaly_hunter/engine/account_sides.json",
+  "old": "[\"drawings\", \"D\"]",
+  "new": "[\"drawings\", \"C\"]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_student_ledger.py::test_a_clean_trial_balance_with_contra_accounts_has_no_sure_flag",
+   "backend/tests/test_student_ledger.py::test_a_clean_journal_with_one_refund_line_has_no_sure_flag"
+  ]
+ },
+ {
+  "id": "ledger-unknown-tighten",
+  "guard": "A name the rules leave open (Cash Over and Short) is never judged (AH-286)",
+  "file": "backend/anomaly_hunter/engine/account_sides.json",
+  "old": "[\"over and short\", \"\"]",
+  "new": "[\"over and short\", \"D\"]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_student_ledger.py::test_cash_over_and_short_with_a_credit_total_is_not_judged"
+  ]
+ },
+ {
+  "id": "ledger-cost-of-tighten",
+  "guard": "Cost of Sales and Cost of Goods Sold are debit accounts, ahead of the word Sales (AH-286)",
+  "file": "backend/anomaly_hunter/engine/account_sides.json",
+  "old": "[\"cost of\", \"D\"]",
+  "new": "[\"cost of\", \"C\"]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_student_ledger.py::test_a_clean_trial_balance_of_cost_sales_tax_interest_and_loss_accounts_has_no_flag"
+  ]
+ },
+ {
+  "id": "summary-total-width-loosen",
+  "guard": "A row labelled Total whose numbers add the rows above is a summary row however many cells it fills (a trial balance's Totals, AH-286)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "else 1e-9 if total[i] else -1",
+  "new": "else -1",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_student_ledger.py::test_a_total_row_that_fills_more_cells_than_the_rows_above_is_still_a_summary_row"
+  ]
+ },
+ {
+  "id": "summary-total-sum-tighten",
+  "guard": "A row labelled Total is a summary row only where its numbers add the rows above (Total Wine is a vendor, AH-286)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "else 1e-9 if total[i] else -1",
+  "new": "else 5 if total[i] else -1",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_student_ledger.py::test_a_vendor_named_total_wine_with_its_own_amounts_stays_a_data_row"
+  ]
+ },
+ {
+  "id": "ledger-side-loosen",
+  "guard": "An account whose total is on the wrong side of its normal balance is flagged (AH-286)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "abs(got) > NOISE * scale and",
+  "new": "abs(got) > scale and",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_student_ledger.py::test_accounts_payable_ending_in_a_debit_is_flagged_on_its_row_naming_the_account_and_the_side",
+   "backend/tests/test_student_ledger.py::test_rent_expense_ending_in_a_credit_is_flagged_on_its_row_naming_the_account_and_the_side"
+  ]
+ },
+ {
+  "id": "ledger-debit-side-loosen",
+  "guard": "A debit-normal account ending in a credit is flagged (AH-286)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "(got > 0) != (normal == \"D\")",
+  "new": "(got > 0) and normal == \"C\"",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_student_ledger.py::test_rent_expense_ending_in_a_credit_is_flagged_on_its_row_naming_the_account_and_the_side"
+  ]
+ },
+ {
+  "id": "ledger-balance-loosen",
+  "guard": "A Debit total that is not the Credit total is flagged naming both (AH-286)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "if abs(debit - credit) > NOISE * scale:",
+  "new": "if abs(debit - credit) > scale:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_student_ledger.py::test_a_trial_balance_whose_debit_total_is_not_its_credit_total_names_both_totals",
+   "backend/tests/test_student_ledger.py::test_a_trial_balance_off_by_one_cent_is_flagged_and_one_off_by_float_noise_is_not"
+  ]
+ },
+ {
+  "id": "ledger-balance-noise-tighten",
+  "guard": "Float noise between the two totals is not a mismatch (AH-286)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "if abs(debit - credit) > NOISE * scale:",
+  "new": "if abs(debit - credit) > 0:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_student_ledger.py::test_a_trial_balance_off_by_one_cent_is_flagged_and_one_off_by_float_noise_is_not"
+  ]
+ },
+ {
+  "id": "ledger-noise-loosen",
+  "guard": "A cent between the two totals is a mismatch, not noise (AH-286)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "NOISE = 1e-9",
+  "new": "NOISE = 1e-3",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_student_ledger.py::test_a_trial_balance_off_by_one_cent_is_flagged_and_one_off_by_float_noise_is_not"
+  ]
+ },
+ {
+  "id": "ledger-totals-row-tighten",
+  "guard": "A Totals row is never an account (AH-286)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "TOTAL = re.compile(r\"\\s*(grand )?totals?\\b\", re.I)",
+  "new": "TOTAL = re.compile(r\"\\s*(grand )?totals?\\b\")",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_student_ledger.py::test_a_totals_row_typed_wrong_is_never_an_account_and_names_the_real_totals_on_its_own_row"
+  ]
+ },
+ {
+  "id": "ledger-known-share-loosen",
+  "guard": "A sheet whose accounts are mostly unknown is no ledger (AH-286)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "KNOWN_SHARE = 0.6",
+  "new": "KNOWN_SHARE = 0.1",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_student_ledger.py::test_a_sheet_whose_account_names_are_just_under_sixty_percent_known_is_not_read"
+  ]
+ },
+ {
+  "id": "ledger-known-share-tighten",
+  "guard": "A sheet with 60% of its account names known is read (AH-286)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "KNOWN_SHARE = 0.6",
+  "new": "KNOWN_SHARE = 0.9",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_student_ledger.py::test_a_sheet_whose_account_names_are_exactly_sixty_percent_known_is_read"
+  ]
+ },
+ {
+  "id": "ledger-trial-balance-amounts-tighten",
+  "guard": "A journal's amounts stay judged by the limits (AH-286)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "return [found[0], found[1]] if found else []",
+  "new": "return [c for c in df.columns if column_types.get(c) == 'number'][:2]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_student_ledger.py::test_a_journal_amount_a_thousand_times_the_rest_is_still_judged_by_its_limits"
+  ]
+ },
+ {
+  "id": "ledger-trial-balance-amounts-loosen",
+  "guard": "A trial balance's one-line-per-account amounts are not one population for the limits (AH-286)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "return [found[0], found[1]] if found else []",
+  "new": "return []",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_student_ledger.py::test_a_correct_trial_balance_has_no_row_flagged_not_even_its_totals_row"
+  ]
+ },
+ {
+  "id": "ledger-dated-sheet-loosen",
+  "guard": "A dated sheet (journal, ledger card, bank statement) is no trial balance (AH-286)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "any(t in (\"date\", \"number\") for c, t in",
+  "new": "any(t in (\"number\",) for c, t in",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_student_ledger.py::test_a_dated_bank_statement_with_an_account_column_is_not_read_as_a_trial_balance"
+  ]
+ },
+ {
+  "id": "ledger-extra-number-loosen",
+  "guard": "A sheet with a Balance column is a ledger card, no trial balance (AH-286)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "any(t in (\"date\", \"number\") for c, t in",
+  "new": "any(t in (\"date\",) for c, t in",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_student_ledger.py::test_a_sheet_with_a_third_amount_column_is_no_trial_balance"
+  ]
+ },
+ {
+  "id": "ledger-known-unique-loosen",
+  "guard": "An account on two rows is no trial balance (AH-286)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "if known.is_unique and equity.any() else None",
+  "new": "if equity.any() else None",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_student_ledger.py::test_an_account_on_two_rows_is_no_trial_balance_even_without_dates"
+  ]
+ },
+ {
+  "id": "ledger-negative-credit-loosen",
+  "guard": "Credits typed as negatives are read as credits (AH-286)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "credit.abs() if negative else credit",
+  "new": "credit",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_student_ledger.py::test_credits_typed_as_negative_numbers_are_read_as_credits"
+  ]
+ },
+ {
+  "id": "ledger-negative-credit-tighten",
+  "guard": "One negative credit among positive ones is not flipped (AH-286)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "credit.abs() if negative else credit",
+  "new": "credit.abs()",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_student_ledger.py::test_one_negative_credit_among_positive_ones_is_not_flipped"
+  ]
+ },
+ {
+  "id": "ledger-skipped-totals-row-loosen",
+  "guard": "A totals row the engine skips still says a trial balance's Debit and Credit differ (AH-286)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "and not jump[i] and not ledger[i]:",
+  "new": "and not jump[i]:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_student_ledger.py::test_a_trial_balance_whose_debit_total_is_not_its_credit_total_names_both_totals"
+  ]
+ },
+ {
+  "id": "ledger-equity-row-loosen",
+  "guard": "A trial balance has an equity row (capital, retained earnings, common stock); one undated journal entry has none (AH-286)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "if known.is_unique and equity.any() else None",
+  "new": "if known.is_unique else None",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_student_ledger.py::test_one_undated_journal_entry_is_not_read_as_a_trial_balance",
+   "backend/tests/test_student_ledger.py::test_undated_adjusting_entries_are_not_read_as_a_trial_balance"
+  ]
+ },
+ {
+  "id": "ledger-equity-retained-tighten",
+  "guard": "A trial balance with Retained Earnings and no capital row is read (AH-286)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "|retained earnings|common stock",
+  "new": "|common stock",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_student_ledger.py::test_a_trial_balance_with_retained_earnings_and_no_capital_row_is_read"
+  ]
+ },
+ {
+  "id": "ledger-equity-stock-tighten",
+  "guard": "A trial balance with Common Stock and no capital row is read (AH-286)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "|retained earnings|common stock",
+  "new": "|retained earnings",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_student_ledger.py::test_a_trial_balance_with_common_stock_and_no_capital_row_is_read"
+  ]
+ },
+ {
+  "id": "summary-total-exact-loosen",
+  "guard": "A labelled total that is not sparse is a summary row only where it adds the rows above exactly: a typed slip of 0.3% is flagged (AH-286)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "1e-9 if total[i] else -1",
+  "new": "0.005 if total[i] else -1",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_student_ledger.py::test_a_total_typed_a_little_off_its_column_s_sum_is_still_flagged_on_a_wide_total_row",
+   "backend/tests/test_student_ledger.py::test_a_totals_cell_typed_off_the_accounts_it_adds_is_flagged_naming_the_cell_and_the_real_sum"
+  ]
+ },
+ {
+  "id": "summary-total-exact-tighten",
+  "guard": "A total typed to the cent over cents amounts is still a summary row (float noise, AH-286)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "1e-9 if total[i] else -1",
+  "new": "0 if total[i] else -1",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_student_ledger.py::test_a_total_typed_to_the_cent_over_cents_amounts_is_still_a_summary_row"
+  ]
+ },
+ {
+  "id": "ledger-total-cell-loosen",
+  "guard": "A totals cell that differs from its column's sum is flagged naming both (AH-286)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "abs(float(typed) - real) > NOISE * scale",
+  "new": "abs(float(typed) - real) > scale",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_student_ledger.py::test_a_totals_cell_typed_off_the_accounts_it_adds_is_flagged_naming_the_cell_and_the_real_sum"
+  ]
+ },
+ {
+  "id": "ledger-account-titles-tighten",
+  "guard": "The plural Account Titles is an account column (AH-286)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "accounts?( names?| titles?)?",
+  "new": "account( name| title)?",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_student_ledger.py::test_account_titles_in_the_plural_is_an_account_column"
   ]
  }
 ]
