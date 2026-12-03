@@ -9682,5 +9682,41 @@
   "tests": [
    "node tools/test_site.mjs"
   ]
+ },
+ {
+  "id": "drop-down-path-loosen",
+  "guard": "Find problems reads the drop-down cells through range.dataValidation, only where ExcelApi 1.9 is there: Range has no getDataValidationInvalidCellsOrNullObject, and it threw in Excel on the web (AH-282)",
+  "file": "frontend/services/excel.js",
+  "old": ".dataValidation.getInvalidCellsOrNullObject()",
+  "new": ".getInvalidCellsOrNullObject()",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "flow3"
+ },
+ {
+  "id": "drop-down-gate-loosen",
+  "guard": "Find problems reads the drop-down cells through range.dataValidation, only where ExcelApi 1.9 is there: Range has no getDataValidationInvalidCellsOrNullObject, and it threw in Excel on the web (AH-282)",
+  "file": "frontend/services/excel.js",
+  "old": "const broken = Office.context.requirements?.isSetSupported?.(\"ExcelApi\", \"1.9\")",
+  "new": "const broken = true",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "flow3"
+ },
+ {
+  "id": "drop-down-gate-tighten",
+  "guard": "Find problems reads the drop-down cells through range.dataValidation, only where ExcelApi 1.9 is there: Range has no getDataValidationInvalidCellsOrNullObject, and it threw in Excel on the web (AH-282)",
+  "file": "frontend/services/excel.js",
+  "old": "const broken = Office.context.requirements?.isSetSupported?.(\"ExcelApi\", \"1.9\")",
+  "new": "const broken = false && Office.context.requirements?.isSetSupported?.(\"ExcelApi\", \"1.9\")",
+  "kind": "tighten",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "flow3"
  }
 ]

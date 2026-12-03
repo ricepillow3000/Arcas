@@ -88,7 +88,7 @@ const rows = [["OrderDate", "Region", "Units", "UnitCost", "Total"]];
 for (let i = 0; i < 300; i++) { const u = 40 + ((i * 7) % 23), c = 1.99 + (i % 4); rows.push([46028 + i, ["East", "West", "Central"][i % 3], u, c, +(u * c).toFixed(2)]); }
 rows[10][2] = -5; rows[21][2] = 7777; rows[50] = [...rows[49]]; rows[80][1] = "east "; rows[120][2] = "";
 const loader = (name, grid) => `;if (!sessionStorage.getItem("__fakeWorkbook")) __load(${JSON.stringify(name)}, ${JSON.stringify(grid)}, [0]);`;
-book = loader("Sales", rows);
+book = loader("Sales", rows) + `;__validate("Sales", "B2:B301", ["East", "West", "Central"]);`;
 if (process.argv[2] === "web2") book += loader("Empty", [["Notes"]]); // the pane opens on a tab with no table: its first look at the sheet asks nothing
 
 const page = await context.newPage();
@@ -130,6 +130,9 @@ await idle(); await page.waitForSelector("#results", { state: "visible" });
 const first = await shownRows(), reply = await lastScan(), want = new Map(reply.rows.flatMap((r, i) => (SEV[r.severity] ? [[i + 2, SEV[r.severity]]] : [])));
 ok([11, 22, 51, 81, 121].every((r) => want.has(r)) && first.length === want.size && first.every(([r, s]) => want.get(r) === s),
   "AH-268: the list is exactly what its engine flagged, the five planted slips among it - " + JSON.stringify(first));
+
+const offList = await page.evaluate(() => __w.log.filter((e) => e.path === "/scan" && e.body.startsWith("{")).map((e) => JSON.parse(e.body).off_list));
+ok(offList.some((l) => l && l.length), "AH-282: Find problems sends the cell Excel says is outside its drop-down list (the way Excel gives it: range.dataValidation) - " + JSON.stringify(offList));
 
 // ---- E: AI help and Power BI are not offered here, said in plain words, nothing dead to click ----
 const gone = (ids) => page.evaluate((ids) => ids.filter((id) => document.getElementById(id).checkVisibility()), ids);

@@ -2312,7 +2312,7 @@ VARIANT = 5  # rows a second formula of a column is written on before it is the 
 
 def outside_list(df, skip, errors_log, invalid=None):
     """AH-213: the cells Excel itself says break their data validation (a drop-down list's choices: "Reciept" in a list
-    of Receipt, Issue, Return), as the pane reads them (Range.getDataValidationInvalidCellsOrNullObject), [row, column]
+    of Receipt, Issue, Return), as the pane reads them (Range.dataValidation.getInvalidCellsOrNullObject), [row, column]
     of this table. Excel knows the list; the engine only says it, the value as typed, never a fix. -> reasons per row."""
     out, raw = [[] for _ in range(len(df))], {(i, c): r for i, c, r in errors_log}
     for i, j in sorted({(i, j) for i, j in invalid or ()}):
