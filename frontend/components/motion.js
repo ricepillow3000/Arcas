@@ -132,7 +132,35 @@ export function fadeIn(el) {
   el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 280, easing: EASE });
 }
 
+// AH-285: a fold a person presses (pointer, Enter or Space all click its summary) grows out of its summary the way the
+// website's menu does: the lines inside arrive one after another, 30 ms apart, each rising 6 px as it fades in, and the
+// plus loses its upright. Height cannot move here, so the content takes its place at once and only its lines arrive. A
+// script setting .open never clicks, so a fold the pane opens itself shows at once, as under reduced motion. A press while
+// the plus is still moving turns it round from where it is, never to an end first. Closing stays instant: the browser
+// hides a closed fold's lines in the same frame, and holding them (content-visibility in a transition) is not a
+// transform or an opacity
+const LINES = { duration: 180, easing: EASE, fill: "backwards" }, APART = 30, SPREAD = 3;
+export function initFolds() {
+  document.addEventListener("click", (e) => {
+    const sum = e.target.closest?.("summary"), fold = sum?.parentElement;
+    if (still() || !fold?.matches("details") || sum !== fold.firstElementChild) return;
+    const opening = !fold.open;
+    for (const el of fold.children) el.getAnimations().forEach((a) => a.id === "fold" && a.cancel());
+    let k = 0;
+    if (opening) for (const el of fold.children) if (el !== sum && !el.hidden) {
+      el.animate([{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { ...LINES, delay: Math.min(k++, SPREAD) * APART }).id = "fold";
+    }
+    const moving = sum.getAnimations({ subtree: true }).find((a) => a.id === "plus");
+    if (moving) return moving.reverse();
+    const plus = sum.animate(opening ? [{ transform: "scaleY(1)" }, { transform: "scaleY(0)" }] : [{ transform: "scaleY(0)" }, { transform: "scaleY(1)" }],
+      { ...LINES, pseudoElement: "::before" });
+    plus.id = "plus";
+    plus.addEventListener("finish", () => plus.cancel()); // the stylesheet holds the end pose
+  });
+}
+
 export function initMotion() {
+  initFolds();
   const calm = still();
   initField(document.querySelector(".pane-hero"), calm);
   // AH-193: the header shows before Office is ready, held at the entrance's start pose (global.css, held): the brand flies

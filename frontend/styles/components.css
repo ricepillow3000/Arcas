@@ -205,9 +205,14 @@ details.more + details.more { margin-top: 0; }
 details.more summary { list-style: none; display: flex; justify-content: space-between; align-items: center; gap: var(--gutter); cursor: pointer;
   min-height: 44px; font: 700 13px/1.4 var(--sans); color: var(--navy); }
 details.more summary::-webkit-details-marker { display: none; }
+/* AH-285: the plus is a bar and an upright; the upright shrinks to nothing by scaleY (a press plays it, components/motion.js
+   initFolds), so an open fold's plus is a minus in every motion setting. A gradient, not a colour, so High Contrast keeps it drawn */
+details.more summary { position: relative; }
 details.more summary::after { content: ""; flex: none; width: 12px; height: 12px;
-  background: linear-gradient(currentColor, currentColor) center / 11px 1.5px no-repeat, linear-gradient(currentColor, currentColor) center / 1.5px 11px no-repeat; }
-details.more[open] summary::after { background: linear-gradient(currentColor, currentColor) center / 11px 1.5px no-repeat; }
+  background: linear-gradient(currentColor, currentColor) center / 11px 1.5px no-repeat; }
+details.more summary::before { content: ""; position: absolute; right: 5.25px; top: 50%; width: 1.5px; height: 11px; margin-top: -5.5px;
+  background: linear-gradient(currentColor, currentColor); transform: scaleY(1); }
+details.more[open] > summary::before { transform: scaleY(0); }
 details.more summary:hover { color: var(--wine); }
 details.more summary:active { color: var(--wine); background: var(--tint-3); } /* pressed (AH-120) */
 details.more[open] summary { margin-bottom: var(--s3); }

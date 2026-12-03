@@ -1357,6 +1357,74 @@ const shortNote = async (box, note, summary, full) => {
 };
 
 if (mode === "ai") { // engine started with no key: the free AI through stub_ai.py (e2e/engine.py)
+  // AH-285: a fold a person presses grows out of its summary and its lines arrive one after another, 30 ms apart, as the
+  // website's menu does (transform and opacity only); a fold the pane opens itself, and any fold under reduced motion, shows
+  // its final state at once. The pane's heights with every fold closed, and its layout shift, stay as they were
+  { const FOLD = "#live-box", SUM = "#live-box > summary";
+    const HEIGHTS = { 320: 1134, 360: 1095, 500: 1083 }; // measured before AH-285, every fold closed
+    const heights = await atWidths(page, (p) => p.evaluate(() => document.documentElement.scrollHeight));
+    await page.setViewportSize({ width: 360, height: 900 }); await nextFrames(page);
+    ok(JSON.stringify(heights) === JSON.stringify(HEIGHTS), "AH-285: the pane's first screen is as tall as before at 320, 360 and 500 px - " + JSON.stringify(heights));
+    const quiet = () => page.waitForFunction(() => document.getAnimations().length === 0, null, { timeout: 3000 });
+    const shut = async () => { await page.$eval(FOLD, (d) => (d.open = false)); await quiet(); };
+    const arm = () => page.evaluate((sel) => { window.__fold = null;
+      document.addEventListener("click", () => {
+        const d = document.querySelector(sel), meta = new Set(["offset", "easing", "composite", "computedOffset"]);
+        window.__fold = d.getAnimations({ subtree: true }).map((a) => { const t = a.effect.getTiming(), kf = a.effect.getKeyframes();
+          return { child: [...d.children].indexOf(a.effect.target), pseudo: a.effect.pseudoElement || "", begins: t.delay, ends: t.delay + t.duration,
+            props: Object.keys(kf[0]).filter((k) => !meta.has(k)), fromOpacity: +kf[0].opacity, fromY: new DOMMatrix(kf[0].transform || "none").m42 }; });
+      }, { once: true });
+    }, FOLD);
+    const read = () => page.evaluate(() => window.__fold || []);
+    const judge = (name, as) => {
+      const kids = as.filter((a) => a.child >= 1 && !a.pseudo).sort((x, y) => x.child - y.child);
+      const gaps = kids.slice(1).map((a, k) => a.begins - kids[k].begins), first = Math.min(...as.map((a) => a.begins));
+      const plus = as.filter((a) => a.child === 0 && a.pseudo && a.props.includes("transform"));
+      ok(kids.length === 3 && kids.every((a) => a.fromOpacity === 0 && Math.abs(a.fromY - 6) < 0.01) && kids[0].begins === first && gaps.every((g) => Math.abs(g - 30) <= 10),
+        `AH-285: ${name}: its 3 lines arrive one after another, 30 ms apart, each from opacity 0 and 6 px up - ` + JSON.stringify(kids.map((a) => [a.child, a.begins - first, a.fromOpacity, a.fromY])));
+      ok(kids.length > 0 && Math.max(...as.map((a) => a.ends)) - first <= 320, `AH-285: ${name}: everything is at rest within 320 ms - ` + JSON.stringify(as.map((a) => a.ends - first)));
+      ok(as.length > 0 && as.every((a) => a.props.every((p) => ["transform", "translate", "opacity"].includes(p))), `AH-285: ${name}: only transform, translate and opacity move - ` + JSON.stringify(as.map((a) => a.props)));
+      ok(plus.length === 1, `AH-285: ${name}: the plus's upright shrinks by transform - ` + JSON.stringify(plus));
+    };
+    const shift0 = await page.evaluate(() => __shift);
+    await page.locator(FOLD).scrollIntoViewIfNeeded();
+    await arm(); await page.click(SUM);
+    judge("a press with the pointer on Check as you work", await read());
+    await shut();
+    await page.focus(SUM); await arm(); await page.keyboard.press("Enter");
+    judge("Enter on Check as you work's summary", await read());
+    await shut();
+    ok((await page.evaluate(() => __shift)) === shift0 && shift0 === 0, "AH-285: no layout shift from load through the presses (the pane's own opening below moves the page once, as before) - " + shift0);
+    // the pane's own opening: no movement at all
+    await page.$eval(FOLD, (d) => (d.open = true)); await nextFrames(page);
+    ok((await page.evaluate((s) => document.querySelector(s).getAnimations({ subtree: true }).length, FOLD)) === 0, "AH-285: a fold the pane opens itself shows at once, nothing moves");
+    await shut();
+    // reduced motion: nothing moves, nothing is hidden
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.click(SUM); await nextFrames(page);
+    const calm = await page.evaluate((s) => ({ open: document.querySelector(s).open, anims: document.getAnimations().length,
+      seen: [...document.querySelector(s).children].slice(1).map((e) => getComputedStyle(e).opacity) }), FOLD);
+    ok(calm.open && calm.anims === 0 && calm.seen.every((o) => o === "1"), "AH-285: under reduced motion the fold opens with no animation and nothing hidden - " + JSON.stringify(calm));
+    await page.emulateMedia({ reducedMotion: null }); await shut();
+    // two presses 80 ms apart: closed again, and nothing left running
+    await page.locator(SUM).scrollIntoViewIfNeeded();
+    const bx = await page.locator(SUM).boundingBox(), px = bx.x + bx.width / 2, py = bx.y + bx.height / 2;
+    const press = async (n = 1) => { await page.mouse.down({ clickCount: n }); await page.mouse.up({ clickCount: n }); };
+    await page.mouse.move(px, py);
+    const plusAt = (cond) => page.waitForFunction(([s, c]) => { const a = document.querySelector(s).getAnimations({ subtree: true }).find((x) => x.id === "plus");
+      return !!a && a.playState === "running" && (c === "out" ? a.currentTime >= 80 : a.currentTime <= 40); }, [FOLD, cond], { timeout: 2000 });
+    const settled = () => page.waitForFunction(() => document.getAnimations().length === 0, null, { timeout: 2000 }).catch(() => {});
+    await press(1); await plusAt("out");
+    const between = await page.evaluate((s) => document.querySelector(s).getAnimations({ subtree: true }).length, FOLD);
+    await press(2); await settled();
+    const twice = await page.evaluate((s) => ({ open: document.querySelector(s).open, anims: document.getAnimations().length }), FOLD);
+    ok(between > 0 && !twice.open && twice.anims === 0, "AH-285: a second press while the plus is still turning moves on from where it was and ends closed, nothing left running - " + JSON.stringify({ between, ...twice }));
+    await press(1); await plusAt("out"); await press(2); await plusAt("back"); await press(3); await settled();
+    const thrice = await page.evaluate((s) => ({ open: document.querySelector(s).open, anims: document.getAnimations().length,
+      seen: [...document.querySelector(s).children].slice(1).map((e) => [getComputedStyle(e).opacity, getComputedStyle(e).transform]) }), FOLD);
+    ok(thrice.open && thrice.anims === 0 && thrice.seen.every(([o, t]) => o === "1" && t === "none"), "AH-285: a third press while the plus is turning back ends open, its lines at rest - " + JSON.stringify(thrice));
+    await shut();
+  }
   await find();
   ok(await page.isVisible("#ai-fold") || !(await page.isVisible("#ai-off")), "AI help is on (the free AI, no key)");
   // AH-228 P-18 (AH-164's and AH-202's boxes, now folded): Check words and Check subject rules wait under one closed line,
@@ -1381,6 +1449,14 @@ if (mode === "ai") { // engine started with no key: the free AI through stub_ai.
     // AH-235: "What should this value be?" is the way to a fix, so a card the engine already fixed for sure does not show it
     ok(cards.every((c) => c.starter === (!c.fix || c.kind.startsWith("Best guess"))) && cards.some((c) => c.fix && !c.starter) && cards.some((c) => !c.fix && c.starter),
       "AH-235: the value starter is hidden on a card with a sure engine fix and shown on one with none - " + JSON.stringify(cards)); }
+  // AH-285: Ask AI opening by itself on a card with no fix (rule N8) shows at once: nothing in the fold ever moves
+  { await page.evaluate(() => { window.__foldMoved = 0; window.__foldStop = false;
+      const f = () => { __foldMoved = Math.max(__foldMoved, document.getElementById("ai-fold").getAnimations({ subtree: true }).length); if (!__foldStop) requestAnimationFrame(f); };
+      requestAnimationFrame(f); });
+    await openRow(121); await nextFrames(page);
+    const none = await page.evaluate(() => { __foldStop = true; return { open: document.getElementById("ai-fold").open, moved: __foldMoved }; });
+    ok(none.open && none.moved === 0, "AH-285: Ask AI opens by itself on a card with no fix, and nothing in it moves - " + JSON.stringify(none));
+    await back(); }
   await openRow(11);
   ok(await page.isVisible("#ai-fold") && !(await page.isVisible("#ai-off")), "Ask AI shown with the free AI on");
   await page.click("#ai-fold > summary");
