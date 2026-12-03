@@ -220,3 +220,8 @@ def test_a_student_trial_balance_the_account_check_reads_says_its_gap_once():
     rows = student.trial_balance(**{"Wages Expense": (2050, None)})
     reason = scan(student.TB_COLS, rows)[-1]["reason"]
     assert reason.count("off by") == 1 and "a trial balance needs both the same" in reason
+
+
+def test_a_vendor_list_with_no_credits_above_a_total_named_row_is_not_judged_as_a_trial_balance():
+    rows = [[f"Vendor {i}", 100 + i, None] for i in range(10)] + [["Total Wine", 5000, 5000]]
+    assert "over the rows above" not in scan(["Account", "Debit", "Credit"], rows)[-1]["reason"]

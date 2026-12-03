@@ -10818,5 +10818,27 @@
   "tests": [
    "backend/tests/test_ledger_checks.py::test_a_trial_balance_whose_debit_total_is_250_over_its_credit_total_is_flagged_on_the_total_row"
   ]
+ },
+ {
+  "id": "tb-both-sides-loosen",
+  "guard": "A sheet is judged as a trial balance only with amounts on both sides above its Total row (Total Wine is a vendor, AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": " and len(held) and x[a][rows].notna().any() and x[b][rows].notna().any():",
+  "new": " and len(held):",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_vendor_list_with_no_credits_above_a_total_named_row_is_not_judged_as_a_trial_balance"
+  ]
+ },
+ {
+  "id": "tb-both-sides-tighten",
+  "guard": "A sheet is judged as a trial balance only with amounts on both sides above its Total row (Total Wine is a vendor, AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "x[a][rows].notna().any() and x[b][rows].notna().any():",
+  "new": "x[a][rows].notna().all() and x[b][rows].notna().all():",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_trial_balance_whose_debit_total_is_250_over_its_credit_total_is_flagged_on_the_total_row"
+  ]
  }
 ]

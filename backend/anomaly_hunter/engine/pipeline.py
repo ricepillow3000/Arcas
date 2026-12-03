@@ -116,8 +116,8 @@ def document_numbers(df, column_types, skip):
 
 def trial_balance(df, column_types, skip):
     """AH-287: a sheet with one Debit and one Credit number column (a header word, the first check to read one: Dr, Debits),
-    no date column (a dated ledger or a bank statement never balances) and a row labelled Total: the two columns' sums
-    over the other rows must agree, to the half cent. Said on the last Total row holding an amount."""
+    no date column (a dated ledger or a bank statement never balances), amounts on both sides (a vendor list's Total Wine is
+    no total) and a row labelled Total: the two columns' sums over the other rows must agree, to the half cent. Said on the last Total row holding an amount."""
     out = [[] for _ in range(len(df))]
     sides = [[c for c in numbers(column_types) if rx.search(str(c))] for rx in LEDGER_SIDES]
     totals = df.index.isin(df.attrs.get("total_rows", ()))
@@ -128,7 +128,7 @@ def trial_balance(df, column_types, skip):
     rows = ~skip & ~totals
     d = round(x[a][rows].sum() - x[b][rows].sum(), 6)
     held = np.flatnonzero(totals & (x[a].notna() | x[b].notna()).to_numpy())
-    if abs(d) >= 0.005 and len(held):
+    if abs(d) >= 0.005 and len(held) and x[a][rows].notna().any() and x[b][rows].notna().any():
         out[held[-1]].append(Why(f"{a} adds up to {say(x[a][rows].sum())} and {b} to {say(x[b][rows].sum())} over the rows "
                                  f"above, {_gap(d)}", a, b))
     return out
