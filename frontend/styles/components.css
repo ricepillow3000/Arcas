@@ -206,13 +206,16 @@ details.more summary { list-style: none; display: flex; justify-content: space-b
   min-height: 44px; font: 700 13px/1.4 var(--sans); color: var(--navy); }
 details.more summary::-webkit-details-marker { display: none; }
 /* AH-285: the plus is a bar and an upright; the upright shrinks to nothing by scaleY (a press plays it, components/motion.js
-   initFolds), so an open fold's plus is a minus in every motion setting. A gradient, not a colour, so High Contrast keeps it drawn */
+   initFolds), so an open fold's plus is a minus in every motion setting. Every summary under a fold wears it, the nested
+   "What is sent?" ones too, each by its own fold's state (the end pose was kept for a direct child of a .more fold and
+   snapped the nested ones back to a plus). High Contrast repaints a background-image to none: the forced-colors block
+   keeps both bars drawn in the system text colour */
 details.more summary { position: relative; }
 details.more summary::after { content: ""; flex: none; width: 12px; height: 12px;
   background: linear-gradient(currentColor, currentColor) center / 11px 1.5px no-repeat; }
 details.more summary::before { content: ""; position: absolute; right: 5.25px; top: 50%; width: 1.5px; height: 11px; margin-top: -5.5px;
   background: linear-gradient(currentColor, currentColor); transform: scaleY(1); }
-details.more[open] > summary::before { transform: scaleY(0); }
+details[open] > summary::before { transform: scaleY(0); }
 details.more summary:hover { color: var(--wine); }
 details.more summary:active { color: var(--wine); background: var(--tint-3); } /* pressed (AH-120) */
 details.more[open] summary { margin-bottom: var(--s3); }
@@ -328,6 +331,7 @@ details.more[open] summary { margin-bottom: var(--s3); }
   .flagged-list .sev-Low .swatch, .legend .swatch.sev-Low { outline: 2px solid CanvasText; }
   .flagged-list button::before { display: none; }
   #status::before { forced-color-adjust: none; background: CanvasText; }
+  details.more summary::before, details.more summary::after { forced-color-adjust: none; background-image: linear-gradient(CanvasText, CanvasText); }
 }
 
 /* AH-218: Changes Arcas made: each fix on its own line beside its Undo, a hairline between, wrapping under it when narrow */

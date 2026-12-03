@@ -143,7 +143,7 @@ const LINES = { duration: 180, easing: EASE, fill: "backwards" }, APART = 30, SP
 export function initFolds() {
   document.addEventListener("click", (e) => {
     const sum = e.target.closest?.("summary"), fold = sum?.parentElement;
-    if (still() || !fold?.matches("details") || sum !== fold.firstElementChild) return;
+    if (e.defaultPrevented || still() || !fold?.matches("details") || sum !== fold.firstElementChild) return;
     const opening = !fold.open;
     for (const el of fold.children) el.getAnimations().forEach((a) => a.id === "fold" && a.cancel());
     let k = 0;

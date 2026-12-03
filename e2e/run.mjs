@@ -1436,6 +1436,23 @@ if (mode === "ai") { // engine started with no key: the free AI through stub_ai.
   await page.click("#ai-checks > summary");
   await shortNote("#odd-box", "#odd-box p", "What is sent?", ["It sends only the different words in your text columns to Google (through John's relay if you use an invite code), never your rows or numbers.", "Its answers are leads to check."]);
   await shortNote("#rules-box", "#rules-box p", "What is sent?", ["It sends only the first 200 column headers, each cut to 100 characters, and whether each column holds numbers, dates, text or IDs", "never a cell.", "Arcas checks each rule on every row on this PC."]);
+  // AH-285 fix round 1: every fold's sign says what its own fold is doing, nested folds too ("What is sent?" under More checks
+  // with AI snapped back to a plus after its upright shrank), and it stays drawn under Windows High Contrast
+  { const upright = (sel) => page.evaluate((s) => +(/^matrix\(([^,]+),([^,]+),([^,]+),([^,]+)/.exec(getComputedStyle(document.querySelector(s), "::before").transform)?.[4] ?? 1), sel);
+    const settled = () => page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"), null, { timeout: 3000 });
+    const NEST = "#odd-box .sends > summary";
+    await page.click(NEST); await settled(); const opened = await upright(NEST);
+    await page.click(NEST); await settled(); const closed = await upright(NEST);
+    ok(opened === 0 && closed === 1, `AH-285: a fold inside a fold shows a minus once open and a plus once closed, with no snap - ${JSON.stringify({ opened, closed })}`);
+    await page.emulateMedia({ forcedColors: "active" });
+    const drawn = await page.evaluate(() => ["::before", "::after"].map((p) => getComputedStyle(document.querySelector("#live-box > summary"), p).backgroundImage));
+    await page.emulateMedia({ forcedColors: null });
+    ok(drawn.every((b) => b !== "none"), "AH-285: under Windows High Contrast the plus (its bar and its upright) is still drawn - " + JSON.stringify(drawn));
+    await page.evaluate(() => { window.__stop = (e) => e.preventDefault(); document.querySelector("#live-box > summary").addEventListener("click", __stop); });
+    await page.click("#live-box > summary"); await nextFrames(page);
+    const cancelled = await page.evaluate(() => { document.querySelector("#live-box > summary").removeEventListener("click", __stop);
+      return { open: document.getElementById("live-box").open, anims: document.getAnimations().filter((a) => a.playState === "running").length }; });
+    ok(!cancelled.open && cancelled.anims === 0, "AH-285: a click something cancelled leaves the fold shut and nothing moving - " + JSON.stringify(cancelled)); }
   // AH-175: Ask AI is folded under a card's fix, "Want a different fix? Ask AI", and open by itself on a card with no fix
   { const look = () => page.evaluate(() => ({ title: document.getElementById("fix-title").textContent, fix: document.getElementById("fix-changes").children.length,
       open: document.getElementById("ai-fold").open, summary: document.querySelector("#ai-fold > summary").textContent, box: document.getElementById("fix-intent").checkVisibility(),
