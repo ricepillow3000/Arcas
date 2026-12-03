@@ -5,6 +5,7 @@ import numpy as np
 import pandas as pd
 
 from anomaly_hunter.engine.detectors import Why, say
+from anomaly_hunter.engine.ledger import TOTAL
 
 BOOK = r"(?:net )?book value|nbv|carrying (?:amount|value)"
 ROLES = {  # HEADER WORDS: a schedule is read only where the headers say depreciation
@@ -14,9 +15,11 @@ ROLES = {  # HEADER WORDS: a schedule is read only where the headers say depreci
     "n": re.compile(rf"(?:(?:ending|closing) )?(?:{BOOK})"),
 }
 YEAR = re.compile(r"year|yr|period")
+ASSET = re.compile(r"asset(?: name| id| no| number)?|item|equipment|description")  # HEADER WORDS: a new asset starts a new schedule
 ROUNDED = 1  # a whole-dollar schedule rounds each year: a gap of 1 is honest
 NOISE = 1e-9
 MIN_ROWS = 3
+MISREAD = 3  # a run with this many equations of one kind that all break is a layout misread (a sign, an order), not 3 slips
 
 
 def _name(col):
@@ -48,39 +51,71 @@ def _phrase(kind, role, n, V, i, p, x):
     return f"its row and the years around it make it {x}"
 
 
+def _sign(v):
+    """-1 for a column typed all negative (a contra account, an expense as a credit): read by its size."""
+    v = v[~np.isnan(v)]
+    return -1 if len(v) and (v <= 0).all() and (v < 0).any() else 1
+
+
+def _as_typed(v):
+    return say(v) if isinstance(v, (int, float, np.number)) else str(v).strip()
+
+
 def check(df, column_types, skip):
     out = [[] for _ in range(len(df))]
     cols = {r: _find(df, column_types, p) for r, p in ROLES.items()}
     cols = {r: c for r, c in cols.items() if c}
     if not {"e", "a"} <= cols.keys() or ("b" in cols and "n" not in cols) or len(set(cols.values())) < len(cols):
         return out
-    skip = np.asarray(skip, dtype=bool)
     num = {r: pd.to_numeric(df[c], errors="coerce").to_numpy(dtype=float) for r, c in cols.items()}
-    rows = [i for i in range(len(df)) if not skip[i] and not np.isnan(num["e"][i]) and not np.isnan(num["a"][i])]
-    if len(rows) < MIN_ROWS:
-        return out
+    sign = {r: _sign(num[r]) if r in "ea" else 1 for r in num}
+    num = {r: v * sign[r] for r, v in num.items()}
     tol = max(ROUNDED, NOISE * max(np.abs(v[~np.isnan(v)]).max(initial=0) for v in num.values()))
-    vals = {(i, r): num[r][i] for r in num for i in rows if not np.isnan(num[r][i])}
-    eqs = [("A", {(i, "a"): 1, (p, "a"): -1, (i, "e"): -1}, 0) for p, i in zip(rows, rows[1:])]
-    if "b" in cols:
-        both = [i for i in rows if (i, "b") in vals and (i, "n") in vals]
-        eqs += [("B", {(i, "n"): 1, (i, "b"): -1, (i, "e"): 1}, 0) for i in both]
-        eqs += [("C", {(i, "b"): 1, (p, "n"): -1}, 0) for p, i in zip(both, both[1:])]
-    elif "n" in cols:
-        sums = {i: vals[i, "n"] + vals[i, "a"] for i in rows if (i, "n") in vals}
-        cost = max(sums.values(), key=lambda s: sum(abs(t - s) <= tol for t in sums.values()), default=None)
-        if cost is not None and 2 * sum(abs(t - cost) <= tol for t in sums.values()) > len(sums):
-            eqs += [("S", {(i, "n"): 1, (i, "a"): 1}, -cost) for i in sums]
-    eqs = [e for e in eqs if all(c in vals for c in e[1])]
-    res = [sum(k * vals[c] for c, k in terms.items()) + const for _, terms, const in eqs]
+    texts = [c for c in df.columns if column_types.get(c) == "text"]
+    skipped = np.asarray(skip, dtype=bool).copy()
+    for c in texts:
+        skipped |= df[c].astype(str).str.match(TOTAL).to_numpy()
+    rows = [i for i in range(len(df)) if not skipped[i] and not np.isnan(num["e"][i]) and not np.isnan(num["a"][i])]
+    year = next((c for c in df.columns if YEAR.fullmatch(_name(c))), None)
+    years = pd.to_numeric(df[year], errors="coerce").to_numpy(dtype=float) if year is not None else None
+    if years is not None and len(rows) > 1 and all(years[q] < years[p] for p, q in zip(rows, rows[1:])):
+        rows.reverse()  # newest year first: read from the bottom
+    asset = next((df[c].astype(str).str.strip().to_numpy() for c in texts if ASSET.fullmatch(_name(c))), None)
+    runs = []  # a run is one asset's years that sit next to each other; a blank, a new asset or a total falling back starts another
+    for i in rows:
+        p = runs[-1][-1] if runs else None
+        joined = p is not None and abs(i - p) == 1 and (asset is None or asset[i] == asset[p]) and num["a"][i] >= num["a"][p] - tol
+        runs[-1].append(i) if joined else runs.append([i])
+    vals = {(i, r): num[r][i] for r in num for run in runs for i in run if not np.isnan(num[r][i])}
+    eqs = []
+    for run in (r for r in runs if len(r) >= MIN_ROWS):
+        mine = [("A", {(i, "a"): 1, (p, "a"): -1, (i, "e"): -1}, 0, i) for p, i in zip(run, run[1:])]
+        if "b" in cols:
+            both = [i for i in run if (i, "b") in vals and (i, "n") in vals]
+            mine += [("B", {(i, "n"): 1, (i, "b"): -1, (i, "e"): 1}, 0, i) for i in both]
+            mine += [("C", {(i, "b"): 1, (p, "n"): -1}, 0, i) for p, i in zip(both, both[1:]) if abs(i - p) == 1]
+        elif "n" in cols:
+            sums = {i: vals[i, "n"] + vals[i, "a"] for i in run if (i, "n") in vals}
+            cost = max(sums.values(), key=lambda s: sum(abs(t - s) <= tol for t in sums.values()), default=None)
+            if cost is not None and 2 * sum(abs(t - cost) <= tol for t in sums.values()) > len(sums):
+                mine += [("S", {(i, "n"): 1, (i, "a"): 1}, -cost, i) for i in sums]
+        mine = [e for e in mine if all(c in vals for c in e[1]) and not (e[0] in "BS" and e[3] == run[-1] and vals[e[3], "n"] == 0)]  # a write-off is not judged
+        off = [abs(sum(k * vals[c] for c, k in e[1].items()) + e[2]) > tol for e in mine]
+        if any(sum(e[0] == k for e in mine) >= MISREAD and all(o for e, o in zip(mine, off) if e[0] == k) for k in "ABCS"):
+            continue
+        eqs += mine
+    res = [sum(k * vals[c] for c, k in terms.items()) + const for _, terms, const, _ in eqs]
     broken = {j for j, r in enumerate(res) if abs(r) > tol}
     where = defaultdict(list)
-    for j, (_, terms, _) in enumerate(eqs):
+    for j, (_, terms, _, _) in enumerate(eqs):
         for c in terms:
             where[c].append(j)
 
     def should(c, j):
         return vals[c] - res[j] / eqs[j][1][c]
+
+    def backed(c):  # a holding equation of its own, not the one that carries a wrong value on to the next year
+        return not all(h in broken or (eqs[h][0] in "AC" and eqs[h][1][c] < 0) or (c[1] == "b" and eqs[h][0] == "B") for h in where[c])
 
     culprits, covered = {}, set()
     for c in sorted(where):  # a cell that, put right, mends every equation it sits in, and at least two of them
@@ -88,19 +123,20 @@ def check(df, column_types, skip):
         if len(js) > 1 and set(js) <= broken and not set(js) <= covered and max(should(c, j) for j in js) - min(should(c, j) for j in js) <= tol:
             culprits[c] = js[0]
             covered |= set(js)
-    for j in sorted(broken - covered):  # else the cell the equation computes (a wrong value carried on, every later year agreeing with it)
-        kind, terms, _ = eqs[j]
-        i = max(c[0] for c in terms)
-        c = {"A": (i, "a"), "B": (i, "n"), "C": (i, "b"), "S": (i, "n")}[kind]
-        if all(h in broken or (eqs[h][0] in "AC" and eqs[h][1][c] < 0) or (c[1] == "b" and eqs[h][0] == "B") for h in where[c]) and c not in culprits:
+    for j in sorted(broken - covered):  # else the cell the equation computes (a wrong value carried on, every later year agreeing with it), or the expense when both totals are backed
+        kind, _, _, i = eqs[j]
+        c = next((c for c in {"A": [(i, "a"), (i, "e")], "B": [(i, "n")], "C": [(i, "b")], "S": [(i, "n")]}[kind] if c not in culprits and not backed(c)), None)
+        if c:
             culprits[c] = j
     n = {r: str(cols[r]) for r in cols}
-    year = next((c for c in df.columns if YEAR.fullmatch(_name(c))), None)
+
+    def shown(r, k):
+        return say(sign[r] * vals[k, r])
+
     for (i, role), j in culprits.items():
-        kind, terms, _ = eqs[j]
-        later = max(c[0] for c in terms)
+        kind, terms, _, later = eqs[j]
         p = next((c[0] for c in terms if c[0] != later), None)
-        when = f"in year {say(df[year].iat[i])}" if year is not None and pd.notna(df[year].iat[i]) else "in this row"
-        out[i].append(Why(f"{n[role]} {say(vals[i, role])} {when}, but "
-                          f"{_phrase(kind, role, n, lambda r, k: say(vals[k, r]), later, p, say(should((i, role), j)))}", cols[role]))
+        when = f"in year {_as_typed(df[year].iat[i])}" if year is not None and pd.notna(df[year].iat[i]) else "in this row"
+        out[i].append(Why(f"{n[role]} {shown(role, i)} {when}, but "
+                          f"{_phrase(kind, role, n, shown, later, p, say(sign[role] * should((i, role), j)))}", cols[role]))
     return out

@@ -155,10 +155,12 @@ def test_a_cost_that_only_half_the_years_agree_on_is_no_cost_and_three_of_five_i
     assert list(flagged(ONE_BOOK, five)) == [3, 4]
 
 
-def test_an_expense_slip_that_the_book_value_agrees_with_is_not_blamed_on_the_accumulated_depreciation():
+def test_an_expense_slip_that_the_book_value_agrees_with_is_named_as_the_expense_not_the_accumulated_depreciation():
     one = without_beginning([list(r) for r in FIVE_YEARS])
     one[1][1] = 900
-    assert flagged(ONE_BOOK, one) == {}
+    got = flagged(ONE_BOOK, one)
+    assert list(got) == [1]
+    assert "depreciation expense 900 in year 2" in plain(got[1]) and "9000" in plain(got[1])
 
 
 def test_a_schedule_with_only_expense_and_accumulated_flags_the_year_the_total_stopped_adding_up():
@@ -175,3 +177,91 @@ def test_on_a_schedule_in_trillions_a_gap_under_a_billionth_of_the_amounts_is_no
         rows[3][3] += gap
         rows[4][3] += gap
         assert list(flagged(FIVE, rows)) == expected
+
+
+def test_a_year_typed_as_text_is_quoted_as_typed_and_never_fails_the_scan():
+    for label in ("FY{}", "20{}-2{}"):
+        rows = [[label.format(20 + r[0], 21 + r[0]) if "-" not in label else label.format(20 + r[0], 1 + r[0])] + list(r[1:]) for r in FIVE_YEARS]
+        rows[3][3] = 27000
+        got = flagged(FIVE, rows)
+        assert list(got) == [3] and str(rows[3][0]) in got[3]
+
+
+def test_a_totals_row_with_numbers_filled_is_not_judged_and_does_not_fail_the_scan():
+    assert flagged(FIVE, [list(r) for r in FIVE_YEARS] + [["Total", 50000, 45000, 45000, 5000]]) == {}
+
+
+def test_two_assets_stacked_under_the_same_headers_are_judged_each_on_its_own():
+    first, second = schedule(50000, [9000] * 5), schedule(20000, [4000] * 4)
+    assert flagged(FIVE, first + second) == {}
+    assert flagged(ONE_BOOK, without_beginning(first) + without_beginning(second)) == {}
+    assert flagged(["Asset"] + FIVE, [["Truck"] + r for r in first] + [["Desk"] + r for r in second]) == {}
+    two_assets = [["Truck"] + list(r) for r in first] + [["Desk"] + list(r) for r in second]
+    two_assets[7][5] = 9999  # the desk's ending book value in its year 3
+    assert list(flagged(["Asset"] + FIVE, two_assets)) == [7]
+
+
+def test_an_asset_column_that_changes_starts_a_new_schedule_even_when_the_accumulated_depreciation_keeps_rising():
+    first, second = schedule(50000, [9000] * 5), schedule(90000, [18000] * 5)
+    rows = [["Truck"] + r for r in first] + [["Plant"] + [r[0], r[1], r[2], r[3] + 45000, r[4]] for r in second]
+    assert flagged(["Asset"] + FIVE, rows) == {}
+
+
+def test_a_contra_accumulated_depreciation_typed_negative_or_both_depreciation_columns_negative_are_read_by_their_size():
+    assert flagged(FIVE, [[r[0], r[1], r[2], -r[3], r[4]] for r in FIVE_YEARS]) == {}
+    assert flagged(FIVE, [[r[0], r[1], -r[2], -r[3], r[4]] for r in FIVE_YEARS]) == {}
+    rows = [[r[0], r[1], -r[2], -r[3], r[4]] for r in FIVE_YEARS]
+    rows[3][3] = -27000
+    got = flagged(FIVE, rows)
+    assert list(got) == [3] and "-27000" in got[3] and "-36000" in got[3]
+
+
+def test_a_schedule_sorted_newest_year_first_is_read_bottom_to_top():
+    newest_first = FIVE_YEARS[::-1]
+    assert flagged(FIVE, newest_first) == {}
+    broken = [list(r) for r in newest_first]
+    broken[1][3] = 27000
+    assert list(flagged(FIVE, broken)) == [1]
+
+
+def test_a_layout_where_most_of_the_arithmetic_breaks_is_a_misreading_and_says_nothing():
+    rows = [list(r) for r in FIVE_YEARS]
+    for r in rows:
+        r[2] = 4500
+    assert flagged(FIVE, rows) == {}
+
+
+def test_a_blank_year_breaks_the_chain_and_nothing_is_compared_across_it():
+    blank_expense = [list(r) for r in FIVE_YEARS]
+    blank_expense[2][2] = None
+    assert flagged(FIVE, blank_expense) == {}
+    blank_accumulated = [list(r) for r in FIVE_YEARS]
+    blank_accumulated[2][3] = None
+    assert flagged(FIVE, blank_accumulated) == {}
+
+
+def test_an_asset_written_off_in_its_last_row_with_nothing_left_is_not_judged_but_a_wrong_last_row_is():
+    assert flagged(FIVE, [list(r) for r in FIVE_YEARS[:3]] + [[4, 23000, 0, 27000, 0]]) == {}
+    wrong = [list(r) for r in FIVE_YEARS]
+    wrong[4][4] = 4000
+    assert list(flagged(FIVE, wrong)) == [4]
+
+
+def test_a_negative_column_with_a_zero_in_it_is_still_read_by_its_size():
+    rows = [[0, 50000, 0, 0, 50000]] + [[r[0], r[1], -r[2], -r[3], r[4]] for r in FIVE_YEARS]
+    assert flagged(FIVE, rows) == {}
+    rows[4][3] = -27000
+    assert list(flagged(FIVE, rows)) == [4]
+
+
+def test_a_blank_ending_book_value_leaves_no_gap_to_compare_the_next_beginning_across():
+    rows = [list(r) for r in FIVE_YEARS]
+    rows[2][4] = None
+    assert flagged(FIVE, rows) == {}
+
+
+def test_three_separate_slips_in_one_schedule_are_each_flagged_and_are_no_misreading():
+    rows = [list(r) for r in FIVE_YEARS]
+    rows[1][2], rows[2][4], rows[3][3] = 900, 22000, 27000
+    rows[4][3] = 36000
+    assert list(flagged(FIVE, rows)) == [1, 2, 3]
