@@ -224,13 +224,6 @@ def test_a_schedule_sorted_newest_year_first_is_read_bottom_to_top():
     assert list(flagged(FIVE, broken)) == [1]
 
 
-def test_a_layout_where_most_of_the_arithmetic_breaks_is_a_misreading_and_says_nothing():
-    rows = [list(r) for r in FIVE_YEARS]
-    for r in rows:
-        r[2] = 4500
-    assert flagged(FIVE, rows) == {}
-
-
 def test_a_blank_year_breaks_the_chain_and_nothing_is_compared_across_it():
     blank_expense = [list(r) for r in FIVE_YEARS]
     blank_expense[2][2] = None
@@ -265,3 +258,84 @@ def test_three_separate_slips_in_one_schedule_are_each_flagged_and_are_no_misrea
     rows[1][2], rows[2][4], rows[3][3] = 900, 22000, 27000
     rows[4][3] = 36000
     assert list(flagged(FIVE, rows)) == [1, 2, 3]
+
+
+def test_an_accumulated_depreciation_that_falls_back_is_a_slip_unless_the_row_starts_a_new_asset():
+    rows = [list(r) for r in FIVE_YEARS]
+    rows[3][3] = 3600
+    got = flagged(FIVE, rows)
+    assert list(got) == [3] and "accumulated depreciation 3600 in year 4" in plain(got[3])
+    zero = [list(r) for r in FIVE_YEARS]
+    zero[1][3] = 0
+    got = flagged(FIVE, zero)
+    assert list(got) == [1] and "in year 2" in got[1]
+    carried = [list(r) for r in FIVE_YEARS]
+    for k in range(1, 5):
+        carried[k][3] = 3000 + 9000 * (k - 1)
+    got = flagged(FIVE, carried)
+    assert list(got) == [1] and "in year 2" in got[1]
+
+
+def test_a_total_that_never_adds_the_year_and_a_beginning_that_is_never_carried_are_flagged_in_each_year():
+    never = [[r[0], r[1], r[2], 9000, r[4]] for r in FIVE_YEARS]
+    assert list(flagged(FIVE, never)) == [1, 2, 3, 4]
+    not_carried = [[r[0], 50000, r[2], r[3], r[4]] for r in FIVE_YEARS]
+    assert list(flagged(FIVE, not_carried)) == [1, 2, 3, 4]
+
+
+def test_a_slip_in_the_first_year_is_blamed_on_the_first_year_and_not_on_the_correct_second():
+    for years in (5, 3):
+        rows = [list(r) for r in schedule(9000 * years, [9000] * years)]
+        rows[0][3] = 900
+        got = flagged(FIVE, rows)
+        assert list(got) == [0], years
+        assert "accumulated depreciation 900 in year 1" in plain(got[0]) and "is 9000" in plain(got[0])
+
+
+def test_a_description_that_is_different_on_every_row_is_not_an_asset():
+    rows = [[f"Year {r[0]} dep"] + list(r) for r in FIVE_YEARS]
+    rows[3][4] = 27000
+    assert list(flagged(["Description"] + FIVE, rows)) == [3]
+
+
+def test_a_blank_year_cell_says_this_row_and_not_an_empty_year():
+    rows = [list(r) for r in FIVE_YEARS]
+    rows[3][3] = 27000
+    for blank in (None, "  "):
+        rows[3][0] = blank
+        got = flagged(FIVE, rows)
+        assert list(got) == [3] and "in this row, but" in got[3]
+    texts = [[f"FY{r[0]}"] + r[1:] for r in rows]
+    texts[3][0] = "  "
+    got = flagged(FIVE, texts)
+    assert list(got) == [3] and "in this row, but" in got[3]
+
+
+def holds(text):
+    """The arithmetic a sentence spells out ("X + Y is Z", "X - Y is Z", "X less Y is Z") is true as written."""
+    tokens = re.findall(r"-?\d+(?:\.\d+)?|(?<=\s)[+-](?=\s)|\bless\b", plain(text).split(", but ", 1)[1].split(";")[0])
+    if len(tokens) != 4:
+        return True
+    x, op, y, z = tokens
+    x, y, z = float(x), float(y), float(z)
+    return abs({"+": x + y, "-": x - y, "less": x - y}[op] - z) < 1e-6
+
+
+def test_the_arithmetic_a_sentence_spells_out_is_true_as_written_in_every_layout():
+    def slip(rows, i, j, v):
+        rows = [list(r) for r in rows]
+        rows[i][j] = v
+        return rows
+    contra = [[r[0], r[1], r[2], -r[3], r[4]] for r in FIVE_YEARS]
+    negative = [[r[0], r[1], -r[2], -r[3], r[4]] for r in FIVE_YEARS]
+    cases = [(FIVE, slip(FIVE_YEARS, 3, 3, 27000)), (FIVE, slip(FIVE_YEARS, 2, 4, 22000)), (FIVE, slip(FIVE_YEARS, 3, 1, 24000)),
+             (FIVE, slip(FIVE_YEARS, 1, 2, 900)), (FIVE, slip(contra, 3, 3, -27000)), (FIVE, slip(negative, 3, 3, -27000)),
+             (FIVE, slip(negative, 2, 4, 22000)), (FIVE, slip(negative, 3, 1, 24000)), (FIVE, slip(negative, 1, 2, -900)),
+             (FIVE, slip(FIVE_YEARS, 3, 3, 27000)[::-1]), (FIVE, slip(contra, 3, 3, -27000)[::-1]),
+             (FIVE, slip(FIVE_YEARS, 0, 3, 900)), (FIVE, slip(contra, 0, 3, -900)), (ONE_BOOK, without_beginning(slip(FIVE_YEARS, 3, 3, 27000))), (ONE_BOOK, without_beginning(slip(FIVE_YEARS, 1, 2, 900)))]
+    seen = 0
+    for columns, rows in cases:
+        for text in flagged(columns, rows).values():
+            seen += 1
+            assert holds(text), text
+    assert seen >= len(cases)

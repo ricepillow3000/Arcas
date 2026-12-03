@@ -10842,28 +10842,6 @@
   ]
  },
  {
-  "id": "depreciation-fall-back-loosen",
-  "guard": "An accumulated depreciation that falls back starts a new schedule (AH-299 fix round 1)",
-  "file": "backend/anomaly_hunter/engine/depreciation.py",
-  "old": "num[\"a\"][i] >= num[\"a\"][p] - tol",
-  "new": "True",
-  "kind": "loosen",
-  "tests": [
-   "backend/tests/test_depreciation_schedule.py::test_two_assets_stacked_under_the_same_headers_are_judged_each_on_its_own"
-  ]
- },
- {
-  "id": "depreciation-fall-back-tighten",
-  "guard": "An accumulated depreciation that holds is the same schedule (AH-299 fix round 1)",
-  "file": "backend/anomaly_hunter/engine/depreciation.py",
-  "old": "num[\"a\"][i] >= num[\"a\"][p] - tol",
-  "new": "num[\"a\"][i] >= num[\"a\"][p] + tol",
-  "kind": "tighten",
-  "tests": [
-   "backend/tests/test_depreciation_schedule.py::test_a_wrong_accumulated_depreciation_carried_on_by_every_later_year_is_flagged_in_its_first_year_only"
-  ]
- },
- {
   "id": "depreciation-adjacent-loosen",
   "guard": "Only years next to each other in the sheet are chained (AH-299 fix round 1)",
   "file": "backend/anomaly_hunter/engine/depreciation.py",
@@ -10919,28 +10897,6 @@
   ]
  },
  {
-  "id": "depreciation-misread-loosen",
-  "guard": "A run whose equations of one kind all break is a misreading (AH-299 fix round 1)",
-  "file": "backend/anomaly_hunter/engine/depreciation.py",
-  "old": "MISREAD = 3 ",
-  "new": "MISREAD = 99 ",
-  "kind": "loosen",
-  "tests": [
-   "backend/tests/test_depreciation_schedule.py::test_a_layout_where_most_of_the_arithmetic_breaks_is_a_misreading_and_says_nothing"
-  ]
- },
- {
-  "id": "depreciation-misread-tighten",
-  "guard": "A few slips are not a misreading (AH-299 fix round 1)",
-  "file": "backend/anomaly_hunter/engine/depreciation.py",
-  "old": "all(o for e, o in zip(mine, off) if e[0] == k)",
-  "new": "any(o for e, o in zip(mine, off) if e[0] == k)",
-  "kind": "tighten",
-  "tests": [
-   "backend/tests/test_depreciation_schedule.py::test_three_separate_slips_in_one_schedule_are_each_flagged_and_are_no_misreading"
-  ]
- },
- {
   "id": "depreciation-expense-named-tighten",
   "guard": "The expense is named when both accumulated totals are backed (AH-299 fix round 1)",
   "file": "backend/anomaly_hunter/engine/depreciation.py",
@@ -10960,6 +10916,138 @@
   "kind": "loosen",
   "tests": [
    "backend/tests/test_depreciation_schedule.py::test_three_years_are_enough_to_judge_and_two_are_not"
+  ]
+ },
+ {
+  "id": "depreciation-fall-back-loosen",
+  "guard": "An accumulated that falls back to its own expense starts a new asset (AH-299 fix round 2)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "starts = num[\"a\"][i] < num[\"a\"][p] - tol and",
+  "new": "starts = False and",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_two_assets_stacked_under_the_same_headers_are_judged_each_on_its_own"
+  ]
+ },
+ {
+  "id": "depreciation-own-expense-loosen",
+  "guard": "An accumulated that falls back to something else is a slip (AH-299 fix round 2)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "and abs(num[\"a\"][i] - num[\"e\"][i]) <= tol if runs",
+  "new": "and True if runs",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_an_accumulated_depreciation_that_falls_back_is_a_slip_unless_the_row_starts_a_new_asset"
+  ]
+ },
+ {
+  "id": "depreciation-own-expense-tighten",
+  "guard": "A fall back to the row's own expense starts a new asset (AH-299 fix round 2)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "and abs(num[\"a\"][i] - num[\"e\"][i]) <= tol if runs",
+  "new": "and False if runs",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_two_assets_stacked_under_the_same_headers_are_judged_each_on_its_own"
+  ]
+ },
+ {
+  "id": "depreciation-asset-repeats-loosen",
+  "guard": "A column different on every row is no asset (AH-299 fix round 2)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "if asset is not None and not any(",
+  "new": "if asset is not None and False and not any(",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_a_description_that_is_different_on_every_row_is_not_an_asset"
+  ]
+ },
+ {
+  "id": "depreciation-asset-repeats-tighten",
+  "guard": "An asset column whose values repeat splits runs (AH-299 fix round 2)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "not any(asset[q] == asset[p] for p, q in zip(rows, rows[1:]))",
+  "new": "not all(asset[q] == asset[p] for p, q in zip(rows, rows[1:]))",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_an_asset_column_that_changes_starts_a_new_schedule_even_when_the_accumulated_depreciation_keeps_rising"
+  ]
+ },
+ {
+  "id": "depreciation-year-one-loosen",
+  "guard": "A first year's total is blamed only when it is not its own expense (AH-299 fix round 2)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "abs(vals[p, \"a\"] - vals[p, \"e\"]) > tol",
+  "new": "True",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_an_accumulated_depreciation_that_falls_back_is_a_slip_unless_the_row_starts_a_new_asset"
+  ]
+ },
+ {
+  "id": "depreciation-year-one-tighten",
+  "guard": "A first year's total that is not its own expense is blamed (AH-299 fix round 2)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "abs(vals[p, \"a\"] - vals[p, \"e\"]) > tol",
+  "new": "abs(vals[p, \"a\"] - vals[p, \"e\"]) > 10**9",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_a_slip_in_the_first_year_is_blamed_on_the_first_year_and_not_on_the_correct_second"
+  ]
+ },
+ {
+  "id": "depreciation-sentence-accumulated-loosen",
+  "guard": "The accumulated sentence's operator follows the signs (AH-299 fix round 2)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "{'+' if sign['a'] == sign['e'] else '-'} {V('e', i)} {n['e']} this year",
+  "new": "+ {V('e', i)} {n['e']} this year",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_the_arithmetic_a_sentence_spells_out_is_true_as_written_in_every_layout"
+  ]
+ },
+ {
+  "id": "depreciation-sentence-ending-loosen",
+  "guard": "The ending sentence's operator follows the expense's sign (AH-299 fix round 2)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "{'-' if sign['e'] == 1 else '+'} {V('e', i)} {n['e']} is",
+  "new": "- {V('e', i)} {n['e']} is",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_the_arithmetic_a_sentence_spells_out_is_true_as_written_in_every_layout"
+  ]
+ },
+ {
+  "id": "depreciation-sentence-beginning-loosen",
+  "guard": "The beginning sentence's operator follows the expense's sign (AH-299 fix round 2)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "{'+' if sign['e'] == 1 else '-'} {n['e']} {V('e', i)} is",
+  "new": "+ {n['e']} {V('e', i)} is",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_the_arithmetic_a_sentence_spells_out_is_true_as_written_in_every_layout"
+  ]
+ },
+ {
+  "id": "depreciation-sentence-year-after-loosen",
+  "guard": "The first year's sentence operator follows the signs (AH-299 fix round 2)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "{'-' if sign['a'] == sign['e'] else '+'} {V('e', i)} {n['e']} that year",
+  "new": "- {V('e', i)} {n['e']} that year",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_the_arithmetic_a_sentence_spells_out_is_true_as_written_in_every_layout"
+  ]
+ },
+ {
+  "id": "depreciation-blank-year-loosen",
+  "guard": "A blank year says this row (AH-299 fix round 2)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "when = f\"in year {typed}\" if typed else \"in this row\"",
+  "new": "when = f\"in year {typed}\"",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_a_blank_year_cell_says_this_row_and_not_an_empty_year"
   ]
  }
 ]
