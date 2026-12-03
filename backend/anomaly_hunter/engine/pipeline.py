@@ -2324,6 +2324,48 @@ def outside_list(df, skip, errors_log, invalid=None):
     return out
 
 
+MONEY_LOOK = 0.8  # a column wears one currency when this share of its numbers shows its sign
+SIGN = re.compile(r"\[\$([^\]-]*)[^\]]*\]|([$\u00a2-\u00a5\u20a0-\u20bf])")  # [$EUR-407], [$\u20ac-407], $, a pound, a euro...
+
+
+def currency_sign(fmt):
+    """The currency a number format shows, or None: "$#,##0.00", its accounting padding (_($* #,##0.00_)), its negative
+    sections and its colours all say "$". The first section only, as it is the one a positive number wears."""
+    first = re.sub(r'"[^"]*"|\\.|_.|\*.|\[(?!\$)[^\]]*\]', "", fmt.split(";")[0])
+    m = SIGN.search(first)
+    return m and (m[1] or m[2]) or None
+
+
+def mixed_formats(df, column_types, shown):
+    """AH-295: a cell of a money column shown another way: Amount's lines all wear "$#,##0.00", one "General" (1200.5 for
+    $1,200.50) or "0%" (120050%). `shown` is what the pane read, a column's formats top to bottom as [format, rows]
+    runs. A column wears a currency when 80%+ of its filled numbers show the same sign (decimals, padding and negative
+    sections may differ; a totals row is blank here already). A cell that shows another is named, never fixed, unless its row wears that same look in
+    every other money column: a ratio row (Gross margin % across a P&L) is a row's own format. -> reasons per row."""
+    out = [[] for _ in range(len(df))]
+    cols = {}
+    for col, runs in zip(df.columns, shown or ()):
+        if column_types.get(col) != "number":
+            continue
+        look = [f for f, n in runs for _ in range(n)]
+        filled = [i for i in range(len(df)) if pd.notna(df[col].iat[i])]
+        signs = collections.Counter(currency_sign(look[i]) for i in filled)
+        sign, hits = signs.most_common(1)[0] if signs else (None, 0)
+        if sign and hits >= MONEY_LOOK * len(filled):
+            usual = collections.Counter(look[i] for i in filled if currency_sign(look[i]) == sign).most_common(1)[0][0]
+            cols[col] = (look, filled, sign, usual)
+    for col, (look, filled, sign, usual) in cols.items():
+        for i in filled:
+            if currency_sign(look[i]) == sign:
+                continue
+            peers = [o[0][i] for c, o in cols.items() if c != col and i in o[1]]
+            if peers and all(p == look[i] for p in peers):
+                continue
+            out[i].append(Why(f'{col} {say(df[col].iat[i])} shows as "{_short(look[i])}" where the rest of {col} uses '
+                              f'"{_short(usual)}"', col))
+    return out
+
+
 # AH-213: a subtotal is a formula of the rows above it in its own column, one range: =SUM(R[-9]C:R[-1]C),
 # =SUBTOTAL(9,R[-9]C:R[-1]C), =AVERAGE(...) (SUBTOTAL's 1 and 101 average, 9 and 109 add)
 AGGREGATE = re.compile(r"=(?:(SUM|AVERAGE)\(|SUBTOTAL\((1|9|101|109),)R\[-(\d+)\]C:R\[-(\d+)\]C\)")
@@ -2770,7 +2812,7 @@ ALONE = 7  # from this level, a value past its usual limit that few others pass 
 KINDS = ("duplicate", "type", "blank", "placeholder", "code", "far_date", "sum", "spelling", "lost_zero", "date_form",
          "formula", "order", "gene_date", "date_order", "record", "balance", "scale", "key", "own_scale", "shifted",
          "fraction", "whole_number", "named_bound", "repeated_column", "limits", "series", "combination", "subtotal",
-         "validation", "group", "rule")
+         "validation", "group", "format", "rule")
 ONE_CELL = frozenset(("limits", "spelling", "type", "code", "far_date", "date_form", "lost_zero", "placeholder",
                       "gene_date", "fraction", "whole_number", "named_bound", "shifted", "validation", "scale"))
 DETECTOR_KINDS = {"limits": "limits", "sequence": "series", "ecod": "combination"}
@@ -2783,14 +2825,15 @@ def _about(reason):
 
 
 def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), grid=None, learned=None, invalid=None, ruled=None,
-          start_row=None):
+          start_row=None, shown=None):
     """-> (rows, status). Severity = votes: 1 Low, 2 Medium, 3+ High. Weird limit or hygiene hit = at least Medium.
     Totals/summary rows are left out of every check (their numbers would distort the rest) and say so.
     learned (AH-205): (accepted, ignored, dismissed): the cells {(row, column)} holding a value the user dismissed in that
     column, the [kind, column] pairs the user stopped, and the rows left as they are (dismissed). A reason they mute is
     dropped before severity is decided. invalid (AH-213): [row, column] of each cell Excel says breaks its drop-down list.
     ruled (AH-217): the reasons per row of the subject rules the sheet kept (rules.kept), Medium as a sum's or an order's.
-    start_row (AH-222): the header's 0-based sheet row, so a row the formulas read by its fixed number is found."""
+    start_row (AH-222): the header's 0-based sheet row, so a row the formulas read by its fixed number is found.
+    shown (AH-295): each column's number formats as [format, rows] runs, for mixed_formats."""
     n, skip = len(df), summary_rows(df)
     empty = df[[c for c in df.columns if c != "source_file"]].apply(_blank).all(axis=1).to_numpy()  # before totals are blanked
     tot = subtotals(df, skip, grid)  # AH-213: the totals rows themselves, judged by their formulas, before they are blanked
@@ -2909,7 +2952,7 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
              ("whole_number", whole_numbers(df, column_types, skip)), ("named_bound", named_bounds(df, column_types, skip)),
              ("blank", spread), ("limits", lim["top_reasons"]), ("limits", lim["held_reasons"]), ("placeholder", coded),
              ("type", typ_coded), ("duplicate", repeats), ("date_form", many_forms), ("code", coded_top),
-             ("repeated_column", repeated_columns(df, column_types, skip, grid))]
+             ("repeated_column", repeated_columns(df, column_types, skip, grid)), ("format", mixed_formats(df, column_types, shown))]
     if s >= ALONE:
         notes.append(("limits", lim["alone_reasons"]))
     touched = set()  # rows a learned rule took a reason from: their fixes are kept only for the cells still named

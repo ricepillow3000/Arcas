@@ -5441,8 +5441,8 @@
   "id": "invalid-sent-loosen",
   "guard": "The cells Excel says break their drop-down list go to the engine as each table's own [row, column], cut to the table, at most INVALID (1,000) a table (AH-213)",
   "file": "frontend/features/scan.js",
-  "old": "learned: learnedFor(t), off_list: invalid.length ? invalid : null, rules:",
-  "new": "learned: learnedFor(t), off_list: null, rules:",
+  "old": "learned: learnedFor(t), off_list: invalid.length ? invalid : null, formats:",
+  "new": "learned: learnedFor(t), off_list: null, formats:",
   "kind": "loosen",
   "tests": [
    "e2e"
@@ -5819,8 +5819,8 @@
   "id": "kept-rules-mute-tighten",
   "guard": "A rule the sheet kept is judged again on each scan's rows with /rules' own code, no AI: a row against one that still holds is flagged, Medium; one that no longer holds flags nothing (AH-217)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "         \"validation\", \"group\", \"rule\")",
-  "new": "         \"validation\", \"group\")",
+  "old": "         \"validation\", \"group\", \"format\", \"rule\")",
+  "new": "         \"validation\", \"group\", \"format\")",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_kept_rules.py::test_stop_checking_mutes_a_kept_rule_in_its_column_and_an_accepted_value_never_does"
@@ -9884,5 +9884,193 @@
    "backend/tests/test_formula_cells.py",
    "backend/tests/test_honest_patterns.py"
   ]
+ },
+ {
+  "id": "format-share-loosen",
+  "guard": "A cell of a money column shown another way (General, a percent) is a Low note when 80%+ of the column's numbers share one currency sign; a ratio row wearing the same look in every other money column is its own (AH-295)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "MONEY_LOOK = 0.8  #",
+  "new": "MONEY_LOOK = 0.77  #",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_mixed_formats.py::test_a_column_with_no_clear_money_majority_says_nothing"
+  ]
+ },
+ {
+  "id": "format-share-tighten",
+  "guard": "A cell of a money column shown another way (General, a percent) is a Low note when 80%+ of the column's numbers share one currency sign; a ratio row wearing the same look in every other money column is its own (AH-295)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "hits >= MONEY_LOOK * len(filled)",
+  "new": "hits > MONEY_LOOK * len(filled)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_mixed_formats.py::test_a_column_where_money_is_just_80_percent_still_names_the_other_cells"
+  ]
+ },
+ {
+  "id": "format-row-loosen",
+  "guard": "A cell of a money column shown another way (General, a percent) is a Low note when 80%+ of the column's numbers share one currency sign; a ratio row wearing the same look in every other money column is its own (AH-295)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if peers and all(p == look[i] for p in peers):",
+  "new": "if not peers and all(p == look[i] for p in peers):",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_mixed_formats.py::test_a_ratio_row_shown_as_a_percent_in_every_money_column_says_nothing"
+  ]
+ },
+ {
+  "id": "format-row-any-loosen",
+  "guard": "A cell of a money column shown another way (General, a percent) is a Low note when 80%+ of the column's numbers share one currency sign; a ratio row wearing the same look in every other money column is its own (AH-295)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if peers and all(p == look[i] for p in peers):",
+  "new": "if peers and any(p == look[i] for p in peers):",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_mixed_formats.py::test_a_ratio_row_shown_as_a_percent_in_every_money_column_says_nothing"
+  ]
+ },
+ {
+  "id": "format-row-tighten",
+  "guard": "A cell of a money column shown another way (General, a percent) is a Low note when 80%+ of the column's numbers share one currency sign; a ratio row wearing the same look in every other money column is its own (AH-295)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if peers and all(p == look[i] for p in peers):",
+  "new": "if len(peers) > 1 and all(p == look[i] for p in peers):",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_mixed_formats.py::test_a_ratio_row_across_just_two_money_columns_says_nothing_and_a_lone_money_column_still_names_its_cell"
+  ]
+ },
+ {
+  "id": "format-sign-loosen",
+  "guard": "A cell of a money column shown another way (General, a percent) is a Low note when 80%+ of the column's numbers share one currency sign; a ratio row wearing the same look in every other money column is its own (AH-295)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "        for i in filled:\n            if currency_sign(look[i]) == sign:\n                continue",
+  "new": "        for i in filled:\n            if currency_sign(look[i]) is not None:\n                continue",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_mixed_formats.py::test_a_dollar_column_with_a_cell_of_another_currency_names_it"
+  ]
+ },
+ {
+  "id": "format-sign-tighten",
+  "guard": "A cell of a money column shown another way (General, a percent) is a Low note when 80%+ of the column's numbers share one currency sign; a ratio row wearing the same look in every other money column is its own (AH-295)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "        for i in filled:\n            if currency_sign(look[i]) == sign:\n                continue",
+  "new": "        for i in filled:\n            if look[i] == usual:\n                continue",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_mixed_formats.py::test_every_way_of_writing_a_dollar_amount_counts_as_the_same_money_look"
+  ]
+ },
+ {
+  "id": "format-runs-loosen",
+  "guard": "A table sends at most 5000 [format, rows] runs, each format at most 255 characters, each column's runs adding up to the rows (AH-295)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "FORMAT_RUNS = 5000  #",
+  "new": "FORMAT_RUNS = 5001  #",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_mixed_formats.py::test_a_table_may_send_5000_runs_and_not_one_more"
+  ]
+ },
+ {
+  "id": "format-runs-tighten",
+  "guard": "A table sends at most 5000 [format, rows] runs, each format at most 255 characters, each column's runs adding up to the rows (AH-295)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "FORMAT_RUNS = 5000  #",
+  "new": "FORMAT_RUNS = 4999  #",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_mixed_formats.py::test_a_table_may_send_5000_runs_and_not_one_more"
+  ]
+ },
+ {
+  "id": "format-length-loosen",
+  "guard": "A table sends at most 5000 [format, rows] runs, each format at most 255 characters, each column's runs adding up to the rows (AH-295)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "EXCEL_FORMAT = 255  #",
+  "new": "EXCEL_FORMAT = 256  #",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_mixed_formats.py::test_formats_are_checked_before_any_work_at_their_limit"
+  ]
+ },
+ {
+  "id": "format-length-tighten",
+  "guard": "A table sends at most 5000 [format, rows] runs, each format at most 255 characters, each column's runs adding up to the rows (AH-295)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "EXCEL_FORMAT = 255  #",
+  "new": "EXCEL_FORMAT = 254  #",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_mixed_formats.py::test_formats_are_checked_before_any_work_at_their_limit"
+  ]
+ },
+ {
+  "id": "format-rows-loosen",
+  "guard": "A table sends at most 5000 [format, rows] runs, each format at most 255 characters, each column's runs adding up to the rows (AH-295)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "and all(sum(p[1] for p in c) == len(rows) for c in shown)",
+  "new": "and all(sum(p[1] for p in c) <= len(rows) for c in shown)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_mixed_formats.py::test_formats_are_checked_before_any_work_at_their_limit"
+  ]
+ },
+ {
+  "id": "format-rows-tighten",
+  "guard": "A table sends at most 5000 [format, rows] runs, each format at most 255 characters, each column's runs adding up to the rows (AH-295)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "and type(p[1]) is int and p[1] > 0 for c in shown",
+  "new": "and type(p[1]) is int and p[1] > 1 for c in shown",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_mixed_formats.py::test_a_table_may_send_5000_runs_and_not_one_more"
+  ]
+ },
+ {
+  "id": "format-runs-pane-loosen",
+  "guard": "A table sends at most 5000 [format, rows] runs, each format at most 255 characters, each column's runs adding up to the rows (AH-295)",
+  "file": "frontend/utils/layout.js",
+  "old": "export const FORMAT_RUNS = 5000;",
+  "new": "export const FORMAT_RUNS = 5001;",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "format-runs-pane-tighten",
+  "guard": "A table sends at most 5000 [format, rows] runs, each format at most 255 characters, each column's runs adding up to the rows (AH-295)",
+  "file": "frontend/utils/layout.js",
+  "old": "export const FORMAT_RUNS = 5000;",
+  "new": "export const FORMAT_RUNS = 4999;",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "format-unread-pane-loosen",
+  "guard": "A table sends at most 5000 [format, rows] runs, each format at most 255 characters, each column's runs adding up to the rows (AH-295)",
+  "file": "frontend/utils/layout.js",
+  "old": "if (!t.shown || t.shown.some((r) => !r)) return null;",
+  "new": "if (!t.shown) return null;",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "format-scan-sends-loosen",
+  "guard": "The pane sends each table's number formats with its /scan, so a money column's odd cell is named (AH-295)",
+  "file": "frontend/features/scan.js",
+  "old": "off_list: invalid.length ? invalid : null, formats: formatRuns(t), rules:",
+  "new": "off_list: invalid.length ? invalid : null, formats: null, rules:",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "flow3"
  }
 ]

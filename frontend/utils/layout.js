@@ -219,12 +219,24 @@ export function errorsSaid(errors) {
   return `Cells ${list} on this sheet show Excel errors, outside any table Arcas checks.`;
 }
 
-// Pure: the rows (0-based in the used range, [first, count]) whose number formats a table needs that were not read: its
-// header's two rows and first 20 data rows, where a table starts below the top `have` rows read (tableAt tells a date
-// column by its first 20 filled cells' formats)
-export function formatRows(tables, r0, have) {
-  return tables.map((t) => [Math.max(have, t.startRow - r0 - 1), t.startRow - r0 + 21]).filter(([a, b]) => b > a)
-    .map(([a, b]) => [a, b - a]);
+// AH-295: a table's number formats as the engine takes them (/scan's `formats`): each column's, top to bottom, as
+// [format, rows] runs covering every row, at most FORMAT_RUNS in all (server.FORMAT_RUNS), or null when a row's formats
+// were not read or the runs are too many (a column that ragged has no one look to hold a cell against)
+export const FORMAT_RUNS = 5000;
+export function formatRuns(t) {
+  if (!t.shown || t.shown.some((r) => !r)) return null;
+  let all = 0;
+  const cols = t.columns.map((_, j) => {
+    const runs = [];
+    for (const row of t.shown) {
+      const f = typeof row[j] === "string" ? row[j] : "General";
+      if (runs.at(-1)?.[0] === f) runs.at(-1)[1]++;
+      else runs.push([f, 1]);
+    }
+    all += runs.length;
+    return runs;
+  });
+  return all <= FORMAT_RUNS ? cols : null;
 }
 
 // The pane reads a sheet of several tables as one object: its rows one after another (row g), each table a view of them
@@ -233,14 +245,15 @@ export function formatRows(tables, r0, have) {
 // Pure: tables -> the sheet as the pane holds it
 export function asSheet(tables, extra = {}) {
   if (tables.length === 1) return { ...tables[0], ...extra };
-  const rows = [], calc = [], views = [];
+  const rows = [], calc = [], shown = [], views = [];
   for (const t of tables) {
     const o = rows.length;
-    views.push({ ...t, sheet: extra.sheet, startRow: t.startRow - o, o, n: t.rows.length, rows, calc });
+    views.push({ ...t, sheet: extra.sheet, startRow: t.startRow - o, o, n: t.rows.length, rows, calc, shown });
     rows.push(...t.rows);
     calc.push(...(t.calc || t.rows.map((r) => r.map(() => null))));
+    shown.push(...(t.shown || t.rows.map(() => null)));
   }
-  return { ...extra, tables: views, rows, calc, names: Object.assign({}, ...tables.map((t) => t.names)) };
+  return { ...extra, tables: views, rows, calc, shown, names: Object.assign({}, ...tables.map((t) => t.names)) };
 }
 
 // Pure: the table that holds row g of a sheet as the pane holds it (one table: the sheet)
@@ -248,7 +261,7 @@ export const place = (s, g) => (s?.tables ? s.tables.find((t) => g >= t.o && g <
 
 // Pure: a table as the engine reads it: its own rows only, at its real startRow (row g of the sheet is its row g - o)
 export const local = (t) => (t.o === undefined ? t
-  : { ...t, rows: t.rows.slice(t.o, t.o + t.n), calc: t.calc.slice(t.o, t.o + t.n), startRow: t.startRow + t.o, o: undefined, n: undefined });
+  : { ...t, rows: t.rows.slice(t.o, t.o + t.n), calc: t.calc.slice(t.o, t.o + t.n), shown: t.shown.slice(t.o, t.o + t.n), startRow: t.startRow + t.o, o: undefined, n: undefined });
 
 // Pure: the biggest table, the one the AI checks of a whole table read (Check words, Check subject rules, Before you scan)
 export const biggest = (s) => local(s?.tables ? [...s.tables].sort((a, b) => b.n - a.n)[0] : s);

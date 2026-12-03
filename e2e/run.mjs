@@ -1796,18 +1796,21 @@ if (mode === "flow3") {
     sheet[54][3] = "yes"; // D55: a capitals slip, a fix the card can write
     sheet[59][3] = "Maybe"; // D60: outside the column's drop-down list of Yes and No (AH-213)
     sheet.push(["", "", "", "", "", ""], ["Pass mark", 40, "", "", "", ""], ["", "", "", "", "", ""], ["#REF!", "", "", "", "", ""]); // A68: a formula's error, no table's (AH-218)
-    await lay.evaluate(([rows, sums]) => {
+    await lay.evaluate(async ([rows, sums]) => {
       __load("Layout", rows);
       for (const r of sums) for (const c of "CDEF") __formula("Layout", `${c}${r}`, `=SUM(${c}${r - 12}:${c}${r - 1})`);
       __merge("Layout", ["A1:F1", "A3:A4", "B3:B4", "C3:E3", "F3:F4", "B5:B16", "B18:B29"]);
       __validate("Layout", "D35:D64", ["Yes", "No"]);
+      // AH-295: Costs Jan shown as dollars all down but C9
+      await Excel.run(async (ctx) => { ctx.workbook.worksheets.getItem("Layout").getRangeByIndexes(4, 2, 26, 1).numberFormat = Array.from({ length: 26 }, (_, k) => [k === 4 ? "General" : "$#,##0.00"]); });
       __formula("Layout", "A68", "=SUM(#REF!)");
     }, [sheet, sums]);
     await lay.click("#scan");
     await lay.waitForFunction(() => !document.getElementById("scan").disabled && !__state.working);
     const got = await lay.evaluate(() => ({ list: [...document.querySelectorAll("#flagged-list li > button")].map((b) => b.innerText.split("\n")[0]),
       fills: ["F8", "C50", "F17", "B6", "A8", "D60", "C60"].map((a) => !!__cell("Layout", a).fill), notes: document.getElementById("book-notes").innerText,
-      row60: [...document.querySelectorAll("#flagged-list li > button")].map((b) => b.innerText).find((t) => /^Row 60\b/.test(t)) || "" }));
+      row60: [...document.querySelectorAll("#flagged-list li > button")].map((b) => b.innerText).find((t) => /^Row 60\b/.test(t)) || "",
+      row9: [...document.querySelectorAll("#flagged-list li > button")].map((b) => b.innerText).find((t) => /^Row 9\b/.test(t)) || "" }));
     const [one, two] = sent;
     ok(sent.length === 2 && JSON.stringify(one.columns) === '["Item","Region","Costs Jan","Costs Feb","Costs Mar","Total"]' && one.start_row === 3
       && one.rows[1][1] === "North" && one.rows[12].every((v) => v === "") && one.formulas?.[12][2] === "=SUM(R[-12]C:R[-1]C)" && one.formulas[1].every((f) => f === null)
@@ -1817,6 +1820,9 @@ if (mode === "flow3") {
       + JSON.stringify({ n: sent.length, one: one && [one.columns, one.start_row, one.rows[1], one.rows[12], one.formulas?.[12]], two: two && [two.columns, two.start_row, two.rows.length] }));
     ok(!one.off_list && JSON.stringify(two.off_list) === "[[25,3]]" && got.row60.includes('Approved "Maybe" is not one of the choices its drop-down list allows'),
       "AH-213: the cell Excel says is outside its drop-down list goes with its own table's /scan, and is listed in the engine's words - " + JSON.stringify({ one: one.off_list, two: two.off_list, row60: got.row60 }));
+    ok(JSON.stringify(one.formats[2]) === '[["$#,##0.00",4],["General",1],["$#,##0.00",21]]' && JSON.stringify(two.formats[3]) === '[["General",30]]'
+      && got.row9.includes('Costs Jan 128 shows as "General" where the rest of Costs Jan uses "$#,##0.00"'),
+      "AH-295: each table's /scan carries its columns' number formats as runs, and the one cell shown another way is listed in the engine's words - " + JSON.stringify({ one: one.formats[2], two: two.formats[3], row9: got.row9 }));
     ok(got.list.some((t) => /^Row 8\b/.test(t)) && got.list.some((t) => /^Row 50\b/.test(t)) && got.list.some((t) => /^Row 55\b/.test(t))
       && JSON.stringify(got.fills) === "[true,true,false,false,false,true,false]",
       "AH-212: the planted cell in each table is listed and coloured at its own sheet row, the subtotal and the merged label never - " + JSON.stringify(got));
