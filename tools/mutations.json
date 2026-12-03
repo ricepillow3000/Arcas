@@ -3159,7 +3159,7 @@
   "new": "found = found[:1]",
   "kind": "loosen",
   "tests": [
-   "backend/tests/test_balanced_records.py::test_of_two_cells_a_swap_could_mend_neither_is_named_when_neither_is_written_elsewhere"
+   "backend/tests/test_balanced_records.py::test_of_two_cells_a_swap_could_mend_neither_gets_a_fix_when_neither_is_written_elsewhere"
   ]
  },
  {
