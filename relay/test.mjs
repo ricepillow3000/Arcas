@@ -690,6 +690,40 @@ assert.equal(sent.length, before, "and never reaches Google");
   assert.equal(stillBad.status, 401, "no BURST binding (a deploy from before it): the refusal is unchanged");
 }
 
+// AH-284: three attacks that only a hand-run proved. An invite switched off stops on its very next call, a header the
+// caller writes never picks the network that is counted, and a code in the link is no invite
+{
+  const ben = await hash("inv_ben");
+  const e = { ...env, COUNTER: namespace(), TOKENS: JSON.stringify({ [await hash("inv_ana")]: "Ana", [ben]: "Ben" }) };
+  googleStatus = 200;
+  assert.equal((await fix(e, ana)).status, 200, "Ana is served while her invite is on");
+  const before = sent.length;
+  const off = await fix({ ...e, TOKENS: JSON.stringify({ [ben]: "Ben" }) }, ana);
+  assert.equal(off.status, 401, "the next call after her invite is switched off");
+  assert.equal(sent.length, before, "Google is not asked for her");
+}
+{
+  const e = { ...env, COUNTER: namespace(), PUBLIC_DAILY_PER_NETWORK: "2", PUBLIC_DAILY_TOTAL: "400", PUBLIC_MODELS: "gemini-3.5-flash-lite" };
+  const from = (xff) => fix(e, { ...atIp("203.0.113.50"), "X-Forwarded-For": xff });
+  googleStatus = 200;
+  assert.equal((await from("198.51.100.1")).status, 200);
+  assert.equal((await from("198.51.100.2")).status, 200);
+  assert.equal((await from("198.51.100.3")).status, 429, "a new X-Forwarded-For is the same network (CF-Connecting-IP), so the cap of 2 holds");
+}
+{
+  const e = { ...env, COUNTER: namespace(), PUBLIC_DAILY_PER_NETWORK: "15", PUBLIC_DAILY_TOTAL: "400", PUBLIC_MODELS: "gemini-3.5-flash-lite" };
+  googleStatus = 200;
+  const link = await worker.fetch(new Request("https://relay.example/fix?invite=inv_ana", {
+    method: "POST", headers: atIp("203.0.113.60"), body: JSON.stringify(good) }), e);
+  assert.equal(link.status, 200);
+  assert.equal(sent.at(-1).body.model, "gemini-3.5-flash-lite", "a code in the link is the public tier, never Ana's gemini-3.8-flash");
+  const jwt = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
+  const forged = `${jwt({ alg: "none", typ: "JWT" })}.${jwt({ sub: "Ana", role: "admin" })}.`;
+  const before = sent.length;
+  assert.equal((await fix(e, { Authorization: `Bearer ${forged}` })).status, 401, "an unsigned alg-none token is no invite code");
+  assert.equal(sent.length, before, "Google is not asked");
+}
+
 console.log("relay abuse tests passed");
 
 // the backup of the invite list, restored and loaded the way the worker loads it (AH-124)

@@ -9718,5 +9718,82 @@
    "e2e"
   ],
   "modes": "flow3"
+ },
+ {
+  "id": "magic-query-loosen",
+  "guard": "A ?admin=1 in the link never lets another website drive the engine",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "if request.host.split(\":\")[0] not in LOCAL or request.headers.get(\"Origin\") not in ORIGINS:",
+  "new": "if \"admin\" not in request.args and (request.host.split(\":\")[0] not in LOCAL or request.headers.get(\"Origin\") not in ORIGINS):",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_api_security.py::test_no_magic_word_gets_another_website_in"
+  ]
+ },
+ {
+  "id": "forwarded-host-loosen",
+  "guard": "The engine judges the Host it was called with, never X-Forwarded-Host",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "if request.host.split(\":\")[0] not in LOCAL or",
+  "new": "if request.headers.get(\"X-Forwarded-Host\", request.host).split(\":\")[0] not in LOCAL or",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_api_security.py::test_no_magic_word_gets_another_website_in"
+  ]
+ },
+ {
+  "id": "health-query-loosen",
+  "guard": "No query string changes what the engine answers",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "return {\"status\": \"ok\", \"version\": built,",
+  "new": "return {\"debug\": request.args.get(\"debug\"), \"status\": \"ok\", \"version\": built,",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_api_security.py::test_the_pane_gets_the_same_answer_whatever_admin_looking_extras_come_along"
+  ]
+ },
+ {
+  "id": "cookie-set-loosen",
+  "guard": "The engine never sets a cookie",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "        resp.headers[\"X-Content-Type-Options\"] = \"nosniff\"",
+  "new": "        resp.set_cookie(\"session\", \"1\")\n        resp.headers[\"X-Content-Type-Options\"] = \"nosniff\"",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_api_security.py::test_the_pane_gets_the_same_answer_whatever_admin_looking_extras_come_along"
+  ]
+ },
+ {
+  "id": "relay-tokens-cache-loosen",
+  "guard": "An invite switched off stops on its very next call, no list is kept between calls",
+  "file": "relay/worker.js",
+  "old": "tokens = JSON.parse(env.TOKENS || \"{}\");",
+  "new": "tokens = globalThis.cachedTokens ??= JSON.parse(env.TOKENS || \"{}\");",
+  "kind": "loosen",
+  "tests": [
+   "node relay/test.mjs"
+  ]
+ },
+ {
+  "id": "relay-forwarded-ip-loosen",
+  "guard": "X-Forwarded-For never picks the network that is counted",
+  "file": "relay/worker.js",
+  "old": "const ip = req.headers.get(\"CF-Connecting-IP\"); //",
+  "new": "const ip = req.headers.get(\"X-Forwarded-For\") || req.headers.get(\"CF-Connecting-IP\"); //",
+  "kind": "loosen",
+  "tests": [
+   "node relay/test.mjs"
+  ]
+ },
+ {
+  "id": "relay-link-code-loosen",
+  "guard": "A code in the link is no invite",
+  "file": "relay/worker.js",
+  "old": "const pub = !req.headers.has(\"Authorization\");\n    let who;\n    if (!pub) {\n      const code = req.headers.get(\"Authorization\").replace(/^Bearer /, \"\");",
+  "new": "const link = new URL(req.url).searchParams.get(\"invite\");\n    const pub = !req.headers.has(\"Authorization\") && !link;\n    let who;\n    if (!pub) {\n      const code = (req.headers.get(\"Authorization\") ?? `Bearer ${link}`).replace(/^Bearer /, \"\");",
+  "kind": "loosen",
+  "tests": [
+   "node relay/test.mjs"
+  ]
  }
 ]
