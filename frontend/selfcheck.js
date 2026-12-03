@@ -929,7 +929,7 @@ assert.ok(!/iterations:\s*Infinity/.test(motion), "components/motion.js: an anim
 // its upright can shrink by transform instead of vanishing
 {
   assert.ok(/details\[open\] > summary::before \{[^}]*transform: scaleY\(0\)/.test(css), "AH-285: an open fold's plus has lost its upright by scaleY, in every motion setting, nested folds too (the end pose reaches every summary the upright is drawn on)");
-  assert.ok(/@media \(forced-colors: active\) \{[^@]*details\.more summary::before, details\.more summary::after \{ forced-color-adjust: none; background-image: linear-gradient\(CanvasText/.test(css), "AH-285: under High Contrast the plus keeps both its bars drawn");
+  assert.ok(/@media \(forced-colors: active\) \{[^@]*details\.more summary::before, details\.more summary::after \{ forced-color-adjust: none; color: LinkText; background-image: linear-gradient\(currentColor/.test(css), "AH-285: under High Contrast the plus keeps both its bars drawn");
   const folds = /export function initFolds\(\) \{([\s\S]*?)\n\}\n/.exec(motion)?.[1] ?? "";
   assert.ok(/addEventListener\("click"/.test(folds) && /e\.defaultPrevented/.test(folds) && /closest\??\.?\("summary"\)/.test(folds) && /still\(\)/.test(folds) && /\.animate\(/.test(folds), "AH-285: a press on a summary starts the fold's movement, never under reduced motion");
   assert.ok(!/\b(height|width|margin|padding|top|left)\b\s*:/.test(folds), "AH-285: a fold's lines move by transform and opacity only");

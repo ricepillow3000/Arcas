@@ -150,11 +150,13 @@ export function initFolds() {
     if (opening) for (const el of fold.children) if (el !== sum && !el.hidden) {
       el.animate([{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { ...LINES, delay: Math.min(k++, SPREAD) * APART }).id = "fold";
     }
-    const moving = sum.getAnimations({ subtree: true }).find((a) => a.id === "plus");
-    if (moving) return moving.reverse();
+    // tagged with the pose it is heading to: a script may have shut or opened the fold mid-move, so only a plus heading
+    // away from the pose this press needs is turned round (a reversal always grew an opening plus back to a plus first)
+    const heading = opening ? "plus-minus" : "plus-plus", moving = sum.getAnimations({ subtree: true }).find((a) => a.id.startsWith("plus-"));
+    if (moving) { if (moving.id !== heading) { moving.reverse(); moving.id = heading; } return; }
     const plus = sum.animate(opening ? [{ transform: "scaleY(1)" }, { transform: "scaleY(0)" }] : [{ transform: "scaleY(0)" }, { transform: "scaleY(1)" }],
       { ...LINES, pseudoElement: "::before" });
-    plus.id = "plus";
+    plus.id = heading;
     plus.addEventListener("finish", () => plus.cancel()); // the stylesheet holds the end pose
   });
 }

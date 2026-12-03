@@ -617,10 +617,11 @@ are the folds (`details.more`, Options and the card's Ask AI), so they get the s
 
 - **Opening.** A press on a summary (pointer, Enter or Space all click it) lays the fold's content out at once; height does
   not move in the pane, so only its direct children arrive: each fades from opacity 0 and rises from 6 px, 180 ms on the
-  pane's `--ease`, the first at once, then 30, 60 and 90 ms later (a fourth line and any after it start at 90 ms with the third, so
-  all are at rest by 270 ms).
+  pane's `--ease`, the 1st, 2nd, 3rd and 4th lines start at 0, 30, 60 and 90 ms, and the 5th and any after it start at 90 ms with the 4th,
+  so all are at rest by 270 ms.
 - **The plus.** `summary::after` is the bar, `summary::before` the upright; opening takes the upright from `scaleY(1)` to 0
-  over the same 180 ms and closing gives it back. A press while it moves reverses it from where it is. The stylesheet holds
+  over the same 180 ms and closing gives it back. A press while it moves turns it round from where it is when it is heading away from the pose the press needs, and leaves it
+  running when it is heading there already (a script can shut or open a fold mid-move). The stylesheet holds
   the end pose (`details[open] > summary::before`, so nested folds keep their own sign), so the animation is cancelled when it ends.
 - **Closing.** Instant, the lines gone in the frame of the press. Holding them for a leaving animation takes
   `content-visibility` in a transition (with `::details-content` and `allow-discrete`), which is neither a transform nor an

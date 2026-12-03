@@ -209,7 +209,8 @@ details.more summary::-webkit-details-marker { display: none; }
    initFolds), so an open fold's plus is a minus in every motion setting. Every summary under a fold wears it, the nested
    "What is sent?" ones too, each by its own fold's state (the end pose was kept for a direct child of a .more fold and
    snapped the nested ones back to a plus). High Contrast repaints a background-image to none: the forced-colors block
-   keeps both bars drawn in the system text colour */
+   keeps both bars drawn in LinkText, the colour Chromium gives a summary's own words (CanvasText, or currentColor under
+   forced-color-adjust, were another colour than the label's) */
 details.more summary { position: relative; }
 details.more summary::after { content: ""; flex: none; width: 12px; height: 12px;
   background: linear-gradient(currentColor, currentColor) center / 11px 1.5px no-repeat; }
@@ -331,7 +332,7 @@ details.more[open] summary { margin-bottom: var(--s3); }
   .flagged-list .sev-Low .swatch, .legend .swatch.sev-Low { outline: 2px solid CanvasText; }
   .flagged-list button::before { display: none; }
   #status::before { forced-color-adjust: none; background: CanvasText; }
-  details.more summary::before, details.more summary::after { forced-color-adjust: none; background-image: linear-gradient(CanvasText, CanvasText); }
+  details.more summary::before, details.more summary::after { forced-color-adjust: none; color: LinkText; background-image: linear-gradient(currentColor, currentColor); }
 }
 
 /* AH-218: Changes Arcas made: each fix on its own line beside its Undo, a hairline between, wrapping under it when narrow */
