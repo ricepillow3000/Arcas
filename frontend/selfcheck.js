@@ -1699,6 +1699,7 @@ assert.ok(KIND_WORDS.group && !ONE_CELL.has("group"), "AH-214: a row's group is 
   assert.deepEqual(swap.changes, [{ cell: "A2", new: "2024-03-12" }]);
   assert.equal(swap.explanation, "Date 2024-12-03 is out of order; with its day and month swapped it is 2024-03-12, which fits between its neighbours. "
     + "Check it against the original receipt, invoice or report before you click Accept.", "AH-292: the swap's own sentence, with the receipt line - " + swap.explanation);
+  assert.ok(swap.guess && swap.unsure.includes("A2") && !swap.proven.length, "AH-292: a swapped date is a guess the person taps, never one Apply all takes");
   // fix round 1: how long a scan took is the hint's quiet text in the summary's line, never its bold heading
   assert.ok(/\.summary \.summary-time \{ font: 400 13px\/1\.5 var\(--sans\); font-variant-numeric: tabular-nums; color: var\(--muted\); \}/.test(css)
     && file("features/scan.js").includes('className: "summary-time", textContent: checkedIn(secs)'), "the summary's time is hint text");

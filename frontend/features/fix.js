@@ -99,6 +99,7 @@ export function recommendFix(columns, rows, i, limits, reason, startRow, startCo
     }
     if (variant && reason.includes(`${c} ${v} is out of order in a column sorted by date, and with its day and month swapped it is ${likely[c]},`)) {
       changes.push({ cell, new: likely[c] }); // a typed date, not the column's own word: it keeps the receipt line (AH-292)
+      guessed = true, unsure.push(cell); // a guess the person taps: Apply all never takes it
       return void typos.push(`${c} ${v} is out of order; with its day and month swapped it is ${likely[c]}, which fits between its neighbours`);
     }
     if (variant) {

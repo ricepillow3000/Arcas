@@ -10835,5 +10835,27 @@
   "tests": [
    "node frontend/selfcheck.js"
   ]
+ },
+ {
+  "id": "card-swap-guess-loosen",
+  "guard": "A day and month swapped date card is a guess the person taps, never one Apply all takes (AH-292)",
+  "file": "frontend/features/fix.js",
+  "old": "      guessed = true, unsure.push(cell); // a guess the person taps: Apply all never takes it\n",
+  "new": "      unsure.push(cell); // a guess the person taps: Apply all never takes it\n",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "card-swap-guess-tighten",
+  "guard": "A day and month swapped date card is a guess the person taps, never one Apply all takes (AH-292)",
+  "file": "frontend/features/fix.js",
+  "old": "      guessed = true, unsure.push(cell); // a guess the person taps: Apply all never takes it\n",
+  "new": "      guessed = true; // a guess the person taps: Apply all never takes it\n",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
  }
 ]
