@@ -5185,6 +5185,28 @@
   ]
  },
  {
+  "id": "subtotal-lone-loosen",
+  "guard": "A subtotal that stops short of the rows right above it is judged alone; rows left out at the top stay gated by FULL (AH-293)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "or lost[0] > agg[i][1]):",
+  "new": "or lost[0] > agg[i][1] + 1):",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_lone_total.py::test_a_lone_total_that_leaves_out_the_row_right_above_it_is_flagged"
+  ]
+ },
+ {
+  "id": "subtotal-lone-tighten",
+  "guard": "A subtotal that stops short of the rows right above it is judged alone; rows left out at the top stay gated by FULL (AH-293)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "or lost[0] > agg[i][1]):",
+  "new": "or lost[0] >= 0):",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_lone_total.py::test_a_lone_total_that_leaves_out_the_first_row_says_nothing_because_that_is_an_opening_balance_layout"
+  ]
+ },
+ {
   "id": "subtotal-inside-loosen",
   "guard": "A SUBTOTAL leaves out the SUBTOTALs inside its range, as Excel does; a SUM counts them twice (AH-213)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",

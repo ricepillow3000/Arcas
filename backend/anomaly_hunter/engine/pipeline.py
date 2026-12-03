@@ -2338,7 +2338,8 @@ def subtotals(df, skip, grid=None):
     row's group runs up from it to the nearest row that is blank, a totals row (skip) or worked out from rows above (a
     subtotal, a gross profit =R[-6]C-R[-1]C, a running balance: a column of those has no group to judge). A subtotal
     that leaves out rows of its group is judged only where FULL other subtotals of the column add all of theirs (an
-    opening balance a Total movements leaves out is the layout); a SUBTOTAL skips the SUBTOTALs inside its range, as
+    opening balance a Total movements leaves out is the layout) unless it stops short of the rows right above it (AH-293: a
+    lone Total missing the last row, judged alone); a SUBTOTAL skips the SUBTOTALs inside its range, as
     Excel does (a grand total of SUBTOTAL over the whole column counts nothing twice). -> reasons per row."""
     n, found = len(df), [{} for _ in range(len(df))]  # row -> {what is wrong: [(column, sentence)]}
     for j, col in enumerate(df.columns if grid else ()):
@@ -2365,7 +2366,7 @@ def subtotals(df, skip, grid=None):
         full = sum(not lost for lost in left.values())
         adds = sum(not lost and agg[i][2] for i, lost in left.items())  # ...of them, those that add
         for i, lost in left.items():
-            if lost and full >= FULL:
+            if lost and (full >= FULL or lost[0] > agg[i][1]):
                 where = ("the row right above it" if lost == [i - 1] else "its first row" if lost == [inside[i]]
                          else f"{len(lost)} of them")
                 word = "subtotal" if agg[i][2] else "average"

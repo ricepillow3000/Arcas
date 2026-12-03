@@ -81,11 +81,12 @@ def test_an_average_that_leaves_out_a_row_of_its_group_is_flagged_as_an_average(
 def test_a_subtotal_leaving_out_a_row_is_judged_only_where_two_other_subtotals_add_their_whole_group():
     # at the limit: two others add all of theirs, so this one's way is the odd one
     rows, formulas, subs, total = sheet()
-    formulas[subs[2]][3] = "=SUBTOTAL(9,R[-6]C:R[-2]C)"
+    formulas[subs[2]][3] = "=SUBTOTAL(9,R[-5]C:R[-1]C)"
     assert list(both_ways(rows, formulas, subs, total)[0]) == [subs[2]]
-    # one other only: an opening balance a "Total movements" leaves out is the sheet's own layout
+    # one other only: an opening balance a "Total movements" leaves out is the sheet's own layout (AH-293: a row left out
+    # right above it is judged alone, test_lone_total.py)
     rows, formulas, subs, total = sheet(groups=GROUPS[:2])
-    formulas[subs[1]][3] = "=SUBTOTAL(9,R[-6]C:R[-2]C)"
+    formulas[subs[1]][3] = "=SUBTOTAL(9,R[-5]C:R[-1]C)"
     assert both_ways(rows, formulas, subs, total)[0] == {}
 
 
