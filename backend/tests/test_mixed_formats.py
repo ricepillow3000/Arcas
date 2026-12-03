@@ -183,9 +183,9 @@ def test_ten_times_the_rows_of_money_columns_with_a_fifth_shown_as_percent_take_
         shown = [[[MONEY, top], ["0%", n - top]] for _ in cols]
         best = float("inf")
         for _ in range(3):
-            t = time.perf_counter()
+            t = time.process_time()
             mixed_formats(df, {c: "number" for c in cols}, shown)
-            best = min(best, time.perf_counter() - t)
+            best = min(best, time.process_time() - t)
         return best
 
     assert best_of_three(20000) < 20 * best_of_three(2000)

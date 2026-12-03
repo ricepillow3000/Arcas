@@ -10105,5 +10105,16 @@
   "tests": [
    "backend/tests/test_mixed_formats.py::test_a_format_that_holds_quotes_is_not_wrapped_in_quotes_again"
   ]
+ },
+ {
+  "id": "format-peers-scan-tighten",
+  "guard": "A cell of a money column shown another way (General, a percent) is a Low note when 80%+ of the column's numbers share one currency sign; a ratio row wearing the same look in every other money column is its own (AH-295)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "            peers = [f for c, f in rows[i] if c != col]\n",
+  "new": "            peers = [o[0][i] for c, o in cols.items() if c != col and i in o[1]]\n",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_mixed_formats.py::test_ten_times_the_rows_of_money_columns_with_a_fifth_shown_as_percent_take_far_less_than_ten_squared_the_time"
+  ]
  }
 ]
