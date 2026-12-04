@@ -180,14 +180,14 @@ for (const f of fs.readdirSync(path.join(SITE, "assets")).filter((f) => /\.(png|
   }
 }
 // the site's logos are docs/design/logo's drawings (README): every page's header is coin-41.svg and the download's is
-// coin-157.svg, so a redrawn mark can never leave one page on the old art; each is drawn for the size it is shown at,
+// coin-80.svg (coin-157.svg until AH-303), so a redrawn mark can never leave one page on the old art; each is drawn for the size it is shown at,
 // its rows' flat edges on whole pixels there (a row edge between pixels blurred at 1x, AH-203)
 {
   const drawing = (n) => fs.readFileSync(path.join(SITE, "..", "docs", "design", "logo", n), "utf8").trim();
   const inner = (svg) => svg.replace(/^<svg [^>]*>/, "").replace(/<\/svg>$/, "");
   const box = (svg) => /viewBox="([^"]+)"/.exec(svg)[1];
   for (const [n, re, pages] of [["coin-41.svg", /<svg class="logo" viewBox="[^"]+" aria-hidden="true">[\s\S]*?<\/svg>/, ALL],
-    ["coin-157.svg", /<svg class="logo logo-lg" viewBox="[^"]+" aria-hidden="true">[\s\S]*?<\/svg>/, ["index.html"]]]) {
+    ["coin-80.svg", /<svg class="logo logo-lg" viewBox="[^"]+" aria-hidden="true">[\s\S]*?<\/svg>/, ["index.html"]]]) {
     const want = drawing(n);
     for (const p of pages) {
       const got = re.exec(allHtml[p]);
@@ -1641,7 +1641,7 @@ for (const width of [1280, 390]) {
   }
 }
 
-// the download's logo (AH-203): John's A of tiles in its gold ring (docs/design/logo/coin-157.svg) directly above the
+// the download's logo (AH-203): John's A of tiles in its gold ring (docs/design/logo/coin-80.svg) directly above the
 // Download button, shown whole: its 14 tiles drawn inside the logo's box, one flat colour a row stepping from wine at the
 // top to navy at the bottom, the ring gold, the A dead centre in the ring (its box's middle the ring's, within half a
 // pixel: John, "make it dead center") and clear of it (no tile within a tenth of the ring's radius: "not touching the
@@ -2234,10 +2234,10 @@ async function scrollLinked(p, label, field) {
   const snap = async () => ({ deco: JSON.stringify(await decoration(p)), field: field ? (await fieldShot(p)).toString("base64") : "" });
   const go = async (y) => { await p.evaluate((y) => scrollTo(0, y), y); await p.waitForTimeout(400); };
   const vh = await p.evaluate(() => innerHeight);
-  // a quarter of the way through the screen: the checks' first hairline, their fifth's, the steps' first (AH-159: the
+  // a quarter of the way through the screen: the checks' first hairline, their fifth's, the proof's first (AH-159; the steps went into a closed box, AH-303: the
   // checks a line each, the table on checks.html)
   const spots = [];
-  for (const sel of [".check-list li:nth-child(1) .rule", ".check-list li:nth-child(5) .rule", ".steps li:nth-child(1) .rule"]) spots.push(Math.round((await layoutTop(p, sel)) - vh * 0.75));
+  for (const sel of [".check-list li:nth-child(1) .rule", ".check-list li:nth-child(5) .rule", ".proof > div:nth-child(1) .rule"]) spots.push(Math.round((await layoutTop(p, sel)) - vh * 0.75));
   for (const y of spots) {
     await go(0); await go(y);
     const a = await snap();
@@ -4125,9 +4125,19 @@ console.log(`page transitions: ${measured.moving} ms of motion on screen (${meas
     const t = await open("index.html", { width, height, motion: "reduce" });
     await t.page.evaluate(() => document.fonts.ready);
     const h = await t.page.evaluate(() => document.documentElement.scrollHeight);
-    want(h <= (width > 760 ? 6670 : 11050), `AH-159 the home page at ${width} x ${height} is ${h} px tall, ${(h / height).toFixed(1)} screens (at most ${width > 760 ? 6670 : 11050} px; AH-281 raised them from 6 and 10 screens for the Excel on the web box)`);
+    want(h <= (width > 760 ? 4700 : 8400), `AH-159 the home page at ${width} x ${height} is ${h} px tall, ${(h / height).toFixed(1)} screens (at most ${width > 760 ? 4700 : 8400} px; AH-281 raised them to 6670 and 11050 for the Excel on the web box, AH-303 slimmed the download and took them down to 4,624 and 8,266 measured)`);
     console.log(`AH-159 the home page at ${width} x ${height}: ${h} px, ${(h / height).toFixed(1)} screens`);
     await done(t, `AH-159 the home page's length at ${width}`, [API]);
+  }
+  // AH-303 (John, 2026-12-04: the download choices "a little too big", "as short as possible"): both choices, their buttons
+  // and pictures stay, in 1,500 px on a phone and 1,100 px on a laptop (4,089 and 2,658 before)
+  for (const [width, height, most] of [[390, 844, 1500], [1280, 800, 1100]]) {
+    const t = await open("index.html", { width, height, motion: "reduce" });
+    await t.page.evaluate(() => document.fonts.ready);
+    const h = await t.page.evaluate(() => document.getElementById("download").offsetHeight);
+    want(h <= most, `AH-303 the download section at ${width} x ${height} is ${h} px tall (at most ${most} px)`);
+    console.log(`AH-303 the download section at ${width} x ${height}: ${h} px`);
+    await done(t, `AH-303 the download's length at ${width}`, [API]);
   }
   // the one word in the headline's own font, weight and size, upright, in the wine, nothing under it or drawn after it
   {
@@ -4304,9 +4314,9 @@ console.log(`page transitions: ${measured.moving} ms of motion on screen (${meas
   for (const [width, height] of [[1280, 800], [390, 844]]) {
     const t = await open("index.html", { width, height, motion: "reduce" });
     const r = await t.page.evaluate(() => { const c = (sel, k, pseudo) => getComputedStyle(document.querySelector(sel), pseudo)[k];
-      return { step: c(".steps li .rule", "backgroundColor"), proof: c("#proof .rule", "backgroundColor"), band: c(".check-list .rule", "backgroundColor"),
+      return { proof: c("#proof .rule", "backgroundColor"), band: c(".check-list .rule", "backgroundColor"),
         cell: c("#p-found tbody tr:first-child td:nth-child(4)", "fontWeight"), flag: c("#r11 td.flag", "fontWeight"), note: c(".hero .note", "display") }; });
-    want(r.step === "rgb(153, 125, 58)" && r.proof === "rgb(153, 125, 58)" && r.band === "rgb(201, 168, 90)", `S5 at ${width}: the drawn lines ${JSON.stringify(r)}`);
+    want(r.proof === "rgb(153, 125, 58)" && r.band === "rgb(201, 168, 90)", `S5 at ${width}: the drawn lines ${JSON.stringify(r)}`);
     want(r.cell === "400" && r.flag === "800", `S6 at ${width}: the sample's cells at ${r.cell}, its flagged cell at ${r.flag}`);
     want(width > 760 ? r.note !== "none" : r.note === "none", `S8 at ${width}: the hero's note "Free for Windows with desktop Excel." is ${r.note}`);
     await done(t, `AH-193 S5 S6 S8 at ${width}`, [API]);

@@ -514,12 +514,15 @@ td.why i.ok { display: inline-block; width: 10px; height: 10px; margin-right: 8p
 
 /* the download, on a panel: the logo and the button over five columns, the facts from column 7, then the steps */
 .band-panel { background: var(--grain), var(--grid), var(--paper-2); }
-#download .sec-lede { grid-column: 1 / span 5; grid-row: 3; }
-#download .wrap { grid-template-rows: auto auto auto 1fr; } /* AH-227: steps taller than the lede and the download take their extra height under the download, never between them */
+#download .sec-title { grid-column: 7 / -1; grid-row: 1; font-size: var(--fs-1); line-height: 1.2; }
+.web-install h3 { font-size: var(--fs-1); line-height: 1.2; }
+#download .sec-lede { grid-column: 7 / -1; grid-row: 2; margin-top: var(--s3); font-size: var(--fs-0); }
+#download.section { padding-block: var(--s6); }
+#download .wrap { grid-template-rows: auto auto auto 1fr; row-gap: 0; } /* AH-227: steps taller than the lede and the download take their extra height under the download, never between them */
 /* the logo rises beside the lede and the facts, not under them */
-.stage { grid-column: 1 / span 5; grid-row: 4; margin-top: var(--s4); display: grid; gap: var(--s3); justify-items: start; }
-.logo-lg { width: auto; height: 157px; aspect-ratio: 1; margin-block-end: 3px; color: var(--ink); } /* coin-157.svg, 1 unit a pixel */
-.stage .btn { min-height: 64px; width: min(100%, 22rem); font-size: var(--fs-0); }
+.stage { grid-column: 7 / -1; grid-row: 3; margin-top: var(--s3); display: grid; gap: var(--s2); justify-items: start; }
+.logo-lg { width: auto; height: 80px; aspect-ratio: 1; color: var(--ink); } /* coin-80.svg, 1 unit a pixel (coin-157 until AH-303) */
+.stage .btn { min-height: 52px; width: min(100%, 22rem); font-size: var(--fs-0); }
 /* the MIT License, right under the download it covers (AH-159, John: "the MIT License is under the wrong spot") */
 /* AH-227 W-09: a phone can't run Arcas.exe: there the download section's main button emails the link, as the dock does */
 .phone-dl { display: none; }
@@ -561,16 +564,21 @@ dl.anchor { position: relative; margin: 0; display: grid; grid-template-columns:
 #rel { font-variant-numeric: tabular-nums; }
 /* the steps beside the download, from column 7 under the lede (AH-159: they were a row of four under it), two by two,
    then the file's details for IT, closed, and the code signing line */
-.steps { grid-column: 7 / -1; grid-row: 3 / span 2; margin-top: var(--s4); display: grid; grid-template-columns: minmax(0, 1fr); row-gap: var(--s4); }
+.steps { grid-column: 7 / -1; grid-row: 4; margin-top: var(--s3); display: grid; grid-template-columns: minmax(0, 1fr); row-gap: var(--s4); }
 .steps > * { grid-column: 1 / -1; }
-.web-install { grid-column: 1 / -1; grid-row: 1; margin-bottom: var(--s5); display: grid; gap: var(--s3); padding-bottom: var(--s5); border-bottom: 1px solid var(--rule); }
+.web-install { grid-column: 1 / span 6; grid-row: 1 / span 4; display: grid; gap: var(--s3); padding-right: var(--s4); }
 .web-btns { display: flex; flex-wrap: wrap; gap: var(--s2); margin: 0; }
-.web-install ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.web-install img { display: block; width: 100%; max-width: 420px; height: auto; border: 1px solid var(--rule); }
-.web-install small { font-size: var(--fs--1); }
-.steps ol, .web-install ol { margin: 0; padding: 0; list-style: none; counter-reset: step; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s4) var(--gutter); }
-.steps li, .web-install li { position: relative; counter-increment: step; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--s2); padding-top: var(--s2); font-size: var(--fs-0); color: var(--ink-2); } /* AH-227 W-12 */
-.steps li::before, .web-install li::before { content: counter(step, decimal-leading-zero); font: 800 var(--fs-5)/.9 var(--sans); letter-spacing: normal; color: var(--wine); font-variant-numeric: tabular-nums; }
+.web-install small { display: block; font-size: var(--fs--1); }
+/* each step's picture a small fixed box that opens the full one (AH-303: the download was 4,089 px on a phone); the box keeps its size, so nothing moves as it loads */
+.thumbs { display: flex; gap: var(--s1); }
+.thumb { display: block; flex: none; width: 96px; height: 96px; background: var(--paper); border: 1px solid var(--rule); }
+.thumb img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.steps ol, .web-install ol { margin: 0; padding: 0; list-style: none; counter-reset: step; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s2); }
+.steps li, .web-install li { position: relative; counter-increment: step; display: grid; grid-template-columns: 1.5rem minmax(0, 1fr) auto; align-items: start; column-gap: var(--s1); padding-top: var(--s2); font-size: var(--fs-0); color: var(--ink-2); } /* AH-227 W-12 */
+.steps li > div { grid-column: 2 / -1; }
+.install-steps ol { padding-bottom: var(--s2); }
+.install-steps li { padding-top: var(--s1); }
+.steps li::before, .web-install li::before { content: counter(step); font: 800 var(--fs-0)/1.55 var(--sans); letter-spacing: normal; color: var(--wine); font-variant-numeric: tabular-nums; }
 .steps li b, .web-install li b { color: var(--ink); }
 .steps .line { display: block; margin-top: 12px; font-size: var(--fs--1); word-break: normal; overflow-x: auto; white-space: nowrap; }
 /* the PowerShell line's Copy button (AH-138): home.js shows it (hidden with no script). Copied, its two icons trade places
@@ -599,10 +607,10 @@ dl.anchor { position: relative; margin: 0; display: grid; grid-template-columns:
 }
 @keyframes pulse { from { opacity: .6; transform: scale(1); } to { opacity: 0; transform: scale(var(--ring-to, 1.35)); } }
 /* the file's facts, the checksum and the Unblock route, closed under the steps (AH-135, AH-159): IT opens them */
-.check-file { align-self: start; border-top: 1px solid var(--rule); font-size: var(--fs--1); color: var(--ink-2); }
-.check-file summary { list-style: none; display: flex; align-items: center; justify-content: space-between; gap: var(--s2); min-height: 44px; cursor: pointer; font-weight: 700; color: var(--ink); }
-.check-file summary::-webkit-details-marker { display: none; }
-.check-file summary:active { background: var(--paper); }
+:is(.check-file, .install-steps) { align-self: start; border-top: 1px solid var(--rule); font-size: var(--fs--1); color: var(--ink-2); }
+:is(.check-file, .install-steps) summary { list-style: none; display: flex; align-items: center; justify-content: space-between; gap: var(--s2); min-height: 44px; cursor: pointer; font-weight: 700; color: var(--ink); }
+:is(.check-file, .install-steps) summary::-webkit-details-marker { display: none; }
+:is(.check-file, .install-steps) summary:active { background: var(--paper); }
 /* one column that may shrink below the PowerShell line's width (it scrolls in its own box): an auto track took the
    line's full width, and open at 320 px with text at 200% the page scrolled 321 px sideways (found by AH-138's check) */
 .check-file > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s2); padding-bottom: var(--s2); }
@@ -665,13 +673,13 @@ table.card { grid-column: 1 / -1; margin-top: var(--s7); width: 100%; border-col
 .faq summary:hover { background: var(--paper); }
 /* "Want to check the file first?" opens the same way, so it wears the same chevron (AH-148 fix round 2: it had no sign
    that it opens) */
-:is(.faq, .check-file) summary::after { content: ""; flex: none; width: 8px; height: 8px; margin: 0 4px 4px 0; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
-:is(.faq details, .check-file)[open] > summary::after { transform: translateY(3px) rotate(-135deg); }
+:is(.faq, .check-file, .install-steps) summary::after { content: ""; flex: none; width: 8px; height: 8px; margin: 0 4px 4px 0; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+:is(.faq details, .check-file, .install-steps)[open] > summary::after { transform: translateY(3px) rotate(-135deg); }
 .faq .a { padding: 0 var(--s3) var(--s3); color: var(--ink-2); font-size: var(--fs-0); }
 .faq .a p { margin: 0 0 8px; }
 .faq .a ol { margin: 0 0 8px; padding-left: 1.4em; }
 .faq .a b { color: var(--ink); }
-@media (prefers-reduced-motion: no-preference) { :is(.faq, .check-file) summary::after { transition: transform var(--pop-in) var(--ease-out); } }
+@media (prefers-reduced-motion: no-preference) { :is(.faq, .check-file, .install-steps) summary::after { transition: transform var(--pop-in) var(--ease-out); } }
 /* the home page's form is twice as tall as its five questions, and stood beside them alone with a column of nothing
    under them (AH-148 fix round 1): on a wide screen the form starts at the section's top, beside the heading and the
    lede, which take the questions' seven columns. The room the form leaves stays under the questions (pushed down to the
@@ -862,9 +870,9 @@ table.card { grid-column: 1 / -1; margin-top: var(--s7); width: 100%; border-col
    hairlines left to right, like a sentence */
 .rule { position: absolute; top: 0; left: 0; right: 0; height: 1px; background: var(--gold); transform-origin: 0 50%; } /* B3, gold is for lines (AH-193): navy is kept for frames */
 .checks-table .rule { top: -1px; background: var(--gold-hi); } /* drawn over the row's own top hairline */
-.steps li:nth-child(2) .rule, .it-ledger > div:nth-child(4n + 2) .rule { --col: 1; }
-.steps li:nth-child(3) .rule, .it-ledger > div:nth-child(4n + 3) .rule { --col: 2; }
-.steps li:nth-child(4) .rule, .it-ledger > div:nth-child(4n + 4) .rule { --col: 3; }
+.it-ledger > div:nth-child(4n + 2) .rule { --col: 1; }
+.it-ledger > div:nth-child(4n + 3) .rule { --col: 2; }
+.it-ledger > div:nth-child(4n + 4) .rule { --col: 3; }
 /* labels and headlines drift at their own rate (data-depth) for layered depth: zero where they sit mid-screen */
 /* .03: at .05 a two-line headline near the top of the screen came 26 px down, its glyphs 4 px into the lede under it and
    onto the fact's hairline (AH-132, 1440 x 900); data-depth in index.html says the same number, which motion.js reads */
@@ -1035,7 +1043,14 @@ html[data-moving] #field { z-index: 2; }
   /* the home form's gaps on a phone (AH-192: its public-post box and every footer's trademark line put the page 51 px past
      ten screens; John chose tightening over a bigger budget). Its two buttons stay stacked: at 390 px they need 428 of 308 */
   #contact form { gap: 10px; padding-block: var(--s2); }
-  .stage, .steps, .web-install, #download .sec-lede, .shot, .hero-copy, #checks .sec-title, .check-list, .all-checks { grid-row: auto; }
+  .stage, .steps, .web-install, #download :is(.sec-title, .sec-lede), .shot, .hero-copy, #checks .sec-title, .check-list, .all-checks { grid-row: auto; }
+  #download :is(.sec-title, .sec-lede), .web-install { grid-column: 1 / -1; }
+  .web-install { padding: 0 0 var(--s4); margin-bottom: var(--s4); border-bottom: 1px solid var(--rule); }
+  .thumbs { flex-direction: column; }
+  .thumb { width: 64px; height: 64px; }
+  .web-btns { gap: var(--s1); }
+  .web-btns .btn { flex: 1 1 auto; padding-inline: 12px; }
+  .web-install li { padding-top: var(--s1); }
   /* each step's number beside its words (AH-159: the home page in ten phone screens); the pane over its caption, 300 px
      wide in one set column (AH-171: the phone's home page within its 8,397 px) */
   .shot { grid-template-columns: minmax(0, 1fr); }
