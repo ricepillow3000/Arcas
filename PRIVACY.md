@@ -124,7 +124,7 @@ can be charged by Google for what AI help uses; without billing, the free tier c
 - Microsoft: Excel loads Microsoft's Office script for the pane, and Windows may check the downloaded file.
   Microsoft's privacy terms apply.
 - The pane loads only its own files and Microsoft's Office script; its Content Security Policy blocks everything
-  else. With the install, the pane and its fonts are on your PC; without it, Excel loads the pane, its fonts and its checker from this website, and GitHub, which hosts it, sees your IP address. Your sheet is never sent to it.
+  else. With the install, the pane and its fonts are on your PC; without it, Excel loads the pane, its fonts and its checker from the Arcas website, and GitHub, which hosts it, sees your IP address. Your sheet is never sent to it.
 - GoatCounter: this project's website, never the add-in, the pane or the engine, counts its page views with GoatCounter. Each page view sends GoatCounter one request with the page's address on this site and nothing else: no cookie, no referrer, no title, no screen size, and nothing at all under Do Not Track or Global Privacy Control. Like any server, GoatCounter's sees your IP address and browser with that request. [GoatCounter's privacy policy](https://www.goatcounter.com/help/privacy) says what it keeps.
 - Nothing is sold, and nothing is used for ads or tracking.
 

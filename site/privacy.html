@@ -171,7 +171,7 @@
         <ul>
           <li>The engine answers only on <code>127.0.0.1</code>, over HTTPS. Install adds a certificate to your Windows account that works only for <code>localhost</code> and <code>127.0.0.1</code>. The key that made it is never saved, so it can't sign anything else. Without the install there is no engine listening at all: the checker runs inside the pane and answers only it.</li>
           <li>Websites can't call the engine: it checks where each request comes from. Other programs on this PC can, like any local service.</li>
-          <li>The pane loads only its own files and Microsoft's Office script. Its Content Security Policy blocks everything else. With the install, the pane and its fonts are on your PC; without it, Excel loads the pane, its fonts and its checker from this website, and GitHub, which hosts it, sees your IP address. Your sheet is never sent to it.</li>
+          <li>The pane loads only its own files and Microsoft's Office script. Its Content Security Policy blocks everything else. With the install, the pane and its fonts are on your PC; without it, Excel loads the pane, its fonts and its checker from the Arcas website, and GitHub, which hosts it, sees your IP address. Your sheet is never sent to it.</li>
           <li>Install also adds a startup entry, so the engine runs when you log on, and a trusted add-in folder for Excel. Uninstall removes both.</li>
         </ul>
       </section>

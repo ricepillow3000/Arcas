@@ -418,7 +418,7 @@ def test_every_privacy_page_says_how_a_scan_runs_and_who_hosts_the_pane_without_
         "Without the install, the same engine runs inside the pane itself, in Excel on your PC.",
         "Without the install there is no engine listening at all: the checker runs inside the pane and answers only it.",
         "With the install, the pane and its fonts are on your PC; without it, Excel loads the pane, its fonts and its "
-        "checker from this website, and GitHub, which hosts it, sees your IP address. Your sheet is never sent to it.",
+        "checker from the Arcas website, and GitHub, which hosts it, sees your IP address. Your sheet is never sent to it.",
     )
     for page in PAGES:
         for sentence in said:
