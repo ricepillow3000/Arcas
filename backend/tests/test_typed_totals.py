@@ -75,7 +75,7 @@ def test_shares_of_33_point_3_with_a_total_of_100_are_flagged_for_the_person_to_
     assert SAID in out["reason"] and out["severity"] in SURE
 
 
-def test_whole_rows_with_a_total_one_over_their_sum_stay_flagged_as_on_main_until_john_decides():
+def test_whole_rows_with_a_total_one_over_their_sum_are_flagged_as_a_possible_slip():
     out = last_of(["Line", "USD 000"], [["A", 1235], ["B", 2346], ["C", 3457], ["D", 4568], ["Total", 11607]])
     assert out["severity"] in ("Noted",) + SURE and out["reason"] != "Totals/summary row - not checked"
 
@@ -130,6 +130,7 @@ def test_forty_half_hour_rows_summing_to_305_under_a_total_of_307_are_flagged_su
     assert sum(r[1] for r in rows) == 305
     out = last_of(["Day", "Hours"], rows + [["Total", 307]])
     assert SAID in out["reason"] and out["severity"] in SURE
+    assert "is not the sum of the rows above (305)" in plain(out["reason"])
 
 
 def test_five_hundred_one_decimal_rows_summing_to_5020_6_under_a_total_of_5041_are_flagged_sure():
@@ -137,3 +138,4 @@ def test_five_hundred_one_decimal_rows_summing_to_5020_6_under_a_total_of_5041_a
     assert round(sum(r[1] for r in rows), 6) == 5020.6
     out = last_of(["Item", "Kg"], rows + [["Total", 5041]])
     assert SAID in out["reason"] and out["severity"] in SURE
+    assert "is not the sum of the rows above (5020.6)" in plain(out["reason"])
