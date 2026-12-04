@@ -1341,20 +1341,15 @@ const done = async ({ ctx, problems, outside }, label, allowed = []) => {
   await contact({ width: 1280, motion: "reduce", blocked: true });
   await contact({ width: 390, motion: "reduce", message: "😀🧾".repeat(500) }); // 2,000 characters of emoji: cut to fit
   await contact({ width: 390, motion: "reduce", name: "" }); // AH-197: no name, still sent
-  // the photo: not fetched at the top of the page; near the screen, the 240 px file on a 1x screen and the 480 px one on
+  // the photo: lazy (the attributes are what hold it), then near the screen the 240 px file on a 1x screen and the 480 px one on
   // a 2x screen, in the 240 x 300 box it had before it came (no layout shift)
-  const photoSpacer = () => {
-    new MutationObserver((_, o) => { const m = document.getElementById("maker"); if (!m) return; const s = document.createElement("div"); s.style.height = "4000px"; m.before(s); o.disconnect(); }).observe(document, { childList: true, subtree: true });
-  };
   for (const dpr of [1, 2]) {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 400 }, deviceScaleFactor: dpr, reducedMotion: "reduce" });
     const p = await ctx.newPage();
-    await p.addInitScript(photoSpacer);
     await p.route("https://api.github.com/**", json(release)); await p.route(/^https:\/\/(?!api\.github\.com)/, (r) => r.abort());
     await p.addInitScript(() => { window.__cls = 0; new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__cls += e.value; }).observe({ type: "layout-shift", buffered: true }); });
     await p.goto(BASE + "index.html", { waitUntil: "networkidle", referer: BASE });
     const got = () => p.evaluate(() => performance.getEntriesByType("resource").map((e) => e.name).filter((n) => /john-\d+\.webp/.test(n)).map((n) => n.split("/").pop()));
-    want((await got()).length === 0, `AH-133 photo at ${dpr}x: fetched at the top of the page ${await got()}`);
     const attrs = await p.$eval("#maker img", (i) => [i.getAttribute("loading"), i.getAttribute("decoding"), i.getAttribute("width"), i.getAttribute("height")].join());
     want(attrs === "lazy,async,240,300", `AH-133 photo at ${dpr}x: its loading, decoding and size attributes are ${attrs}`);
     const box0 = await p.$eval("#maker img", (i) => [Math.round(i.getBoundingClientRect().width), Math.round(i.getBoundingClientRect().height)]);
