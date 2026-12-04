@@ -10723,8 +10723,8 @@
   "id": "sides-one-each-loosen",
   "guard": "A trial balance's Debit and Credit sums must agree: one of each, no date column, the gap at least half a cent (AH-287)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "any(len(s) != 1 for s in sides)",
-  "new": "any(len(s) < 1 for s in sides)",
+  "old": "if all(len(s) == 1 for s in sides) else None",
+  "new": "if all(len(s) >= 1 for s in sides) else None",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_ledger_checks.py::test_two_debit_columns_are_no_pair_to_balance"
@@ -10734,8 +10734,8 @@
   "id": "sides-one-each-tighten",
   "guard": "A trial balance's Debit and Credit sums must agree: one of each, no date column, the gap at least half a cent (AH-287)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "any(len(s) != 1 for s in sides)",
-  "new": "any(len(s) != 2 for s in sides)",
+  "old": "if all(len(s) == 1 for s in sides) else None",
+  "new": "if all(len(s) == 2 for s in sides) else None",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_ledger_checks.py::test_a_trial_balance_whose_debit_total_is_250_over_its_credit_total_is_flagged_on_the_total_row"
@@ -10801,8 +10801,8 @@
   "id": "tb-steps-aside-loosen",
   "guard": "A trial balance the account check reads (AH-286) has its gap said once, by that check; any other Debit/Credit sheet with a Total row is still checked (AH-287)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": " or trial_balance_amounts(df, column_types, skip):\n        return out\n    (a,), (b,) = sides",
-  "new": ":\n        return out\n    (a,), (b,) = sides",
+  "old": " or trial_balance_amounts(df, column_types, skip):\n        return out\n    a, b = pair",
+  "new": ":\n        return out\n    a, b = pair",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_ledger_checks.py::test_a_student_trial_balance_the_account_check_reads_says_its_gap_once"
@@ -10812,8 +10812,8 @@
   "id": "tb-steps-aside-tighten",
   "guard": "A trial balance the account check reads (AH-286) has its gap said once, by that check; any other Debit/Credit sheet with a Total row is still checked (AH-287)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": " or trial_balance_amounts(df, column_types, skip):\n        return out\n    (a,), (b,) = sides",
-  "new": " or True:\n        return out\n    (a,), (b,) = sides",
+  "old": " or trial_balance_amounts(df, column_types, skip):\n        return out\n    a, b = pair",
+  "new": " or True:\n        return out\n    a, b = pair",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_ledger_checks.py::test_a_trial_balance_whose_debit_total_is_250_over_its_credit_total_is_flagged_on_the_total_row"
@@ -10839,6 +10839,73 @@
   "kind": "tighten",
   "tests": [
    "backend/tests/test_ledger_checks.py::test_a_trial_balance_whose_debit_total_is_250_over_its_credit_total_is_flagged_on_the_total_row"
+  ]
+ },
+ {
+  "id": "homework-records-loosen",
+  "guard": "A Debit and Credit journal of 5+ entries, whole-number entry numbers too, is balanced entry by entry (AH-306)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "HOMEWORK_RECORDS = 5\n",
+  "new": "HOMEWORK_RECORDS = 4\n",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_five_entries_are_enough_to_read_a_debit_and_credit_journal_and_four_are_not"
+  ]
+ },
+ {
+  "id": "homework-records-tighten",
+  "guard": "A Debit and Credit journal of 5+ entries, whole-number entry numbers too, is balanced entry by entry (AH-306)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "HOMEWORK_RECORDS = 5\n",
+  "new": "HOMEWORK_RECORDS = 6\n",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_five_entries_are_enough_to_read_a_debit_and_credit_journal_and_four_are_not"
+  ]
+ },
+ {
+  "id": "homework-needs-debit-credit-loosen",
+  "guard": "A Debit and Credit journal of 5+ entries, whole-number entry numbers too, is balanced entry by entry (AH-306)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "return HOMEWORK_RECORDS if ledger_pair(column_types) else RECORDS",
+  "new": "return HOMEWORK_RECORDS",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_sheet_whose_two_number_columns_are_not_named_debit_and_credit_is_no_journal_whatever_the_entry_numbers"
+  ]
+ },
+ {
+  "id": "homework-whole-number-entries-loosen",
+  "guard": "A Debit and Credit journal of 5+ entries, whole-number entry numbers too, is balanced entry by entry (AH-306)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "or t == \"number\" and pair and c not in pair]",
+  "new": "or t == \"number\" and c not in pair]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_sheet_whose_two_number_columns_are_not_named_debit_and_credit_is_no_journal_whatever_the_entry_numbers",
+   "backend/tests/test_ledger_checks.py::test_twenty_five_orders_with_whole_number_order_numbers_and_no_debit_or_credit_are_no_journal_either"
+  ]
+ },
+ {
+  "id": "homework-whole-number-entries-tighten",
+  "guard": "A Debit and Credit journal of 5+ entries, whole-number entry numbers too, is balanced entry by entry (AH-306)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "or t == \"number\" and pair and c not in pair]",
+  "new": "or False]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_six_entry_homework_journal_with_whole_number_entry_numbers_names_the_entry_that_is_90_short"
+  ]
+ },
+ {
+  "id": "homework-pair-only-loosen",
+  "guard": "A Debit and Credit journal of 5+ entries, whole-number entry numbers too, is balanced entry by entry (AH-306)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "for a, b in [ledger_pair(column_types)] if need < RECORDS else itertools.combinations(cols, 2):",
+  "new": "for a, b in itertools.combinations(cols, 2):",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_in_a_balanced_homework_journal_two_other_number_columns_that_agree_in_all_but_one_entry_are_not_a_pair_to_read"
   ]
  }
 ]

@@ -114,16 +114,21 @@ def document_numbers(df, column_types, skip):
     return out
 
 
+def ledger_pair(column_types):
+    """AH-306: (the Debit column, the Credit column) when the sheet has exactly one number column named for each side."""
+    sides = [[c for c in numbers(column_types) if rx.search(str(c))] for rx in LEDGER_SIDES]
+    return (sides[0][0], sides[1][0]) if all(len(s) == 1 for s in sides) else None
+
+
 def trial_balance(df, column_types, skip):
     """AH-287: a sheet with one Debit and one Credit number column (a header word, the first check to read one: Dr, Debits),
     no date column (a dated ledger or a bank statement never balances), amounts on both sides (a vendor list's Total Wine is
     no total) and a row labelled Total: the two columns' sums over the other rows must agree, to the half cent. Said on the last Total row holding an amount."""
     out = [[] for _ in range(len(df))]
-    sides = [[c for c in numbers(column_types) if rx.search(str(c))] for rx in LEDGER_SIDES]
     totals = df.index.isin(df.attrs.get("total_rows", ()))
-    if any(len(s) != 1 for s in sides) or "date" in column_types.values() or trial_balance_amounts(df, column_types, skip):
+    if not (pair := ledger_pair(column_types)) or "date" in column_types.values() or trial_balance_amounts(df, column_types, skip):
         return out
-    (a,), (b,) = sides
+    a, b = pair
     x = {c: pd.to_numeric(df[c], errors="coerce") for c in (a, b)}
     rows = ~skip & ~totals
     d = round(x[a][rows].sum() - x[b][rows].sum(), 6)
@@ -2008,14 +2013,20 @@ def _in_order(d, i, slack):
 
 BALANCE_COLS = 40  # number columns whose pairs are summed per record, in sheet order: a crafted wide sheet stays fast
 RECORDS = 20  # records of 2+ lines a column must hold before its lines are read as one record's
+HOMEWORK_RECORDS = 5
+
+
+def _need(column_types):
+    return HOMEWORK_RECORDS if ledger_pair(column_types) else RECORDS
 
 
 def _records(df, column_types, skip):
     """Text or id columns that split a record over lines (a journal entry, an order's items): each value's rows one run
-    down the sheet, RECORDS+ values on 2+ rows, at most 10 rows each in the middle, half the rows in such a run. -> {column:
+    down the sheet, `_need` values on 2+ rows, at most 10 rows each in the middle, half the rows in such a run. -> {column:
     run number per row, -1 where none}. The first 64 such columns in sheet order: a crafted wide sheet stays fast."""
     out = {}
-    for c in [c for c, t in column_types.items() if t in ("text", "id")][:64]:
+    need, pair = _need(column_types), ledger_pair(column_types) or ()
+    for c in [c for c, t in column_types.items() if t in ("text", "id") or t == "number" and pair and c not in pair][:64]:
         if len(out) == 3:  # a sheet has one record column, two at most (an order and its invoice): 3 bounds the work
             break
         v = df[c].astype(str).str.strip().where(~skip & ~_blank(df[c]))
@@ -2025,7 +2036,7 @@ def _records(df, column_types, skip):
         runs = start.groupby(v).nunique()
         size = v.value_counts()
         multi = size[size >= 2]
-        if (runs > 1).any() or len(multi) < RECORDS or multi.median() > 10 or multi.sum() < 0.5 * (~skip).sum():
+        if (runs > 1).any() or len(multi) < need or multi.median() > 10 or multi.sum() < 0.5 * (~skip).sum():
             continue
         out[c] = np.where(v.isin(multi.index), start.fillna(-1), -1).astype(int)
     return out
@@ -2281,15 +2292,18 @@ def _balanced(df, column_types, skip, records, computed):
     credits): RECORDS+ records with amounts, the two seldom filled on one line (never a pair, `pairs`), neither column
     mostly formulas (a journal's VAT and payable lines are formulas, its total rows SUMs: their values still add).
     -> [(record column, run per row, a, b, x, the records' sums of a and b)]."""
+    need = _need(column_types)
     cols = [c for c in numbers(column_types) if 2 * computed.get(c, np.zeros(1)).sum() <= len(df)][:BALANCE_COLS]
     x = {c: pd.to_numeric(df[c], errors="coerce").where(~skip) for c in cols}
     out = []
     for g, run in records.items():
         keep = run >= 0
         total = {c: x[c][keep].groupby(run[keep]).sum() for c in cols}
-        for a, b in itertools.combinations(cols, 2):
+        for a, b in [ledger_pair(column_types)] if need < RECORDS else itertools.combinations(cols, 2):
+            if a not in x or b not in x:
+                continue
             both = (x[a].notna() & x[b].notna())[keep]
-            if both.mean() > 0.5 or len(total[a]) < RECORDS or (total[a] != 0).sum() < RECORDS:  # never all 0
+            if both.mean() > 0.5 or len(total[a]) < need or (total[a] != 0).sum() < need:  # never all 0
                 continue
             diff = (total[a] - total[b]).round(6)
             if (diff.abs() >= 0.005).sum() <= max(1, BALANCE_OFF * len(diff)):
@@ -2320,12 +2334,12 @@ def balances(df, column_types, skip, records, computed=None):
                 found = [f for f in found if not elsewhere(x[f[1]].iat[f[0]])]
             if len(found) == 1:
                 i, c, w = found[0]
-                out[i].append(Why(f"{c} {say(x[c].iat[i])} leaves {g} {_short(df[g].iat[i])} off by {abs(d):.10g} ({a} "
+                out[i].append(Why(f"{c} {say(x[c].iat[i])} leaves {g} {_shown(df[g].iat[i])} off by {abs(d):.10g} ({a} "
                                   f"{ta[r]:.10g}, {b} {tb[r]:.10g}), where every other {g} agrees: two digits "
                                   f"swapped (likely {say(w)})", c))
                 likely[i][c] = w
             else:
-                out[rows[0]].append(Why(f"The lines of {g} {_short(df[g].iat[rows[0]])} add to {a} {say(ta[r])} and {b} "
+                out[rows[0]].append(Why(f"The lines of {g} {_shown(df[g].iat[rows[0]])} add to {a} {say(ta[r])} and {b} "
                                         f"{say(tb[r])}, {_gap(d)}", a, b))
     return out, likely
 
