@@ -11754,8 +11754,8 @@
   "id": "balance-sheet-total-row-loosen",
   "guard": "A totals row the engine skips still says a balance sheet does not balance (AH-290)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "and not jump[i] and not bal[i] and not ledger[i]:",
-  "new": "and not jump[i] and not ledger[i]:",
+  "old": "and not jump[i] and not bal[i] and not ledger[i] and not line[i]:",
+  "new": "and not jump[i] and not ledger[i] and not line[i]:",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_balance_sheet.py::test_total_assets_that_is_not_liabilities_plus_equity_is_flagged_on_the_total_assets_row"
