@@ -11610,8 +11610,8 @@
   "id": "typed-total-section-loosen",
   "guard": "A typed Total is judged against the rows of its own section only: the next section's Total is not summed with the rows of the one before (AH-307)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "        start = i + 1\n    return out\n\n\ndef trial_balance(",
-  "new": "        pass\n    return out\n\n\ndef trial_balance(",
+  "old": "        start = i + 1\n    return out\n\n\ndef ledger_pair(",
+  "new": "        pass\n    return out\n\n\ndef ledger_pair(",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_typed_totals.py::test_two_sections_each_with_a_total_typed_40_over_are_both_flagged"
