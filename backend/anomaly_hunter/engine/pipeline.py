@@ -17,10 +17,17 @@ from anomaly_hunter.engine.detectors import Why, _result, ecod_detector, far_off
 from anomaly_hunter.engine.load import EXCEL_ERROR, NO_VALUE_WORD, PLACEHOLDER, _blank, _dates, _in_sequence, _orders, numbers
 from anomaly_hunter.powerbi import FORMULA_START
 
+def _rounding(values):
+    """The unit of the last digit each cell writes (33.3 -> 0.1, 100 -> 1). A Total rounded to it, over rows rounded the same, is
+    off the rows' sum by no more than that unit a row: 33.3 three times typed as 100, rows in thousands, cents added to whole dollars (AH-307)."""
+    return np.array([10.0 ** -len(f.split(".")[1]) if "." in (f := say(v)) else 1.0 for v in values])
+
+
 def summary_rows(df):
     """Rows that summarise the data instead of being data -> bool array: fully blank rows, rows labelled
     Total/Subtotal/Mean/... that are sparser than a normal row ("Total Wine" the vendor is a full row), and
-    unlabelled rows whose numbers equal the sum of the rows above them."""
+    unlabelled rows whose numbers equal the sum of the rows above them. A labelled Total counts when each of its numbers is that
+    sum to the unit of its own last digit a row."""
     if df.empty:  # headers only: nothing to summarise (np.median of nothing warns)
         return np.zeros(len(df), dtype=bool)
     cols = [c for c in df.columns if c != "source_file"]
@@ -43,7 +50,10 @@ def summary_rows(df):
             continue
         above = run[i] - run[start]
         have = ~np.isnan(x[i]) & (above != 0)
-        if i - start >= 2 and have.any() and (np.abs(x[i][have] - above[have]) <= (0.005 if sparse[i] and unlabelled[i] else 1e-9 if total[i] else -1) * np.abs(above[have])).all():
+        gap, seen = np.abs(x[i][have] - above[have]), (~np.isnan(x[start:i])).sum(axis=0)[have]
+        exact = (gap <= (0.005 if sparse[i] and unlabelled[i] else -1) * np.abs(above[have])).all()
+        rounded = total[i] and (gap <= _rounding(x[i][have]) * seen).all()
+        if i - start >= 2 and have.any() and (exact or rounded):
             mask[i], start = True, i + 1
     return mask
 

@@ -9978,8 +9978,8 @@
   "id": "summary-total-width-loosen",
   "guard": "A row labelled Total whose numbers add the rows above is a summary row however many cells it fills (a trial balance's Totals, AH-286)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "else 1e-9 if total[i] else -1",
-  "new": "else -1",
+  "old": "rounded = total[i] and (",
+  "new": "rounded = False and (",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_student_ledger.py::test_a_total_row_that_fills_more_cells_than_the_rows_above_is_still_a_summary_row"
@@ -9989,8 +9989,8 @@
   "id": "summary-total-sum-tighten",
   "guard": "A row labelled Total is a summary row only where its numbers add the rows above (Total Wine is a vendor, AH-286)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "else 1e-9 if total[i] else -1",
-  "new": "else 5 if total[i] else -1",
+  "old": "_rounding(x[i][have]) * seen",
+  "new": "5 * np.abs(above[have])",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_student_ledger.py::test_a_vendor_named_total_wine_with_its_own_amounts_stays_a_data_row"
@@ -10212,8 +10212,8 @@
   "id": "summary-total-exact-loosen",
   "guard": "A labelled total that is not sparse is a summary row only where it adds the rows above exactly: a typed slip of 0.3% is flagged (AH-286)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "1e-9 if total[i] else -1",
-  "new": "0.005 if total[i] else -1",
+  "old": "_rounding(x[i][have]) * seen",
+  "new": "0.005 * np.abs(above[have])",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_student_ledger.py::test_a_total_typed_a_little_off_its_column_s_sum_is_still_flagged_on_a_wide_total_row",
@@ -10224,8 +10224,8 @@
   "id": "summary-total-exact-tighten",
   "guard": "A total typed to the cent over cents amounts is still a summary row (float noise, AH-286)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "1e-9 if total[i] else -1",
-  "new": "0 if total[i] else -1",
+  "old": "_rounding(x[i][have]) * seen",
+  "new": "0 * seen",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_student_ledger.py::test_a_total_typed_to_the_cent_over_cents_amounts_is_still_a_summary_row"

@@ -59,3 +59,36 @@ def test_a_total_over_two_rows_is_not_judged_as_a_sum():
     rows, sums = sheet(0, n=2)
     rows[-1][1] = sums[0] + 5
     assert "is not the sum of the rows above" not in last(rows)["reason"]
+
+
+SAID = "is not the sum of the rows above"
+
+
+def last_of(columns, rows):
+    r = APP.post("/scan", json={"columns": columns, "rows": rows, "strength": 5})
+    assert r.status_code == 200, r.get_json()
+    return r.get_json()["rows"][-1]
+
+
+def test_shares_of_33_point_3_with_a_total_of_100_say_nothing():
+    out = last_of(["Region", "Share"], [["North", 33.3], ["South", 33.3], ["East", 33.3], ["Total", 100]])
+    assert SAID not in out["reason"] and out["severity"] not in SURE
+
+
+def test_rows_in_thousands_with_a_total_one_over_their_sum_say_nothing():
+    out = last_of(["Line", "USD 000"], [["A", 1235], ["B", 2346], ["C", 3457], ["D", 4568], ["Total", 11607]])
+    assert SAID not in out["reason"] and out["severity"] not in SURE
+
+
+def test_rows_in_cents_with_a_total_rounded_to_whole_dollars_say_nothing():
+    rows = [[f"Item {i}", round(100 + i * 13.37, 2)] for i in range(8)]
+    out = last_of(["Item", "Amount"], rows + [["Total", round(sum(r[1] for r in rows))]])
+    assert SAID not in out["reason"] and out["severity"] not in SURE
+
+
+def test_a_total_off_by_more_than_its_last_digit_over_each_row_is_still_flagged():
+    rows = [["Region %d" % i, 1000 + i] for i in range(12)]
+    rows.append(["Total", sum(r[1] for r in rows) + 13])
+    assert SAID in plain(last_of(["Region", "Q1"], rows)["reason"])
+    rows[-1][1] -= 1
+    assert SAID not in last_of(["Region", "Q1"], rows)["reason"]
