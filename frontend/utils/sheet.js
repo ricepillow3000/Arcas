@@ -19,9 +19,12 @@ export function tableFromGrid(values, formats, rowIndex, colIndex, formulas) {
   return tableAt(values[h], values.slice(h + 1), formats && formats.slice(h + 1), rowIndex + h, colIndex, formulas && formulas.slice(h + 1));
 }
 
-export function looksLikeData(row, fmts = [], below = []) {
+function looksLikeData(row, fmts = [], below = []) {
   const filled = row.filter((v) => v !== "" && v !== null);
-  if (filled.every((v) => typeof v === "number")) return true;
+  if (!filled.length) return false;
+  const nums = filled.filter((v) => typeof v === "number");
+  if (nums.length > 1 && nums.every((v, k) => Number.isInteger(v) && (k === 0 || v > nums[k - 1]))) return false;
+  if (nums.length === filled.length) return true;
   return row.some((v, j) => typeof v === "number" && !((Number.isInteger(v) && v >= 0 && v <= 2100) || (isDateFormat(fmts?.[j] ?? "") && !isDateFormat(below?.[j] ?? ""))));
 }
 

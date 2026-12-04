@@ -1144,6 +1144,11 @@ if (mode === "flow2") {
     ok(sent.columns.join() === "Column A,Column B,Column C,Column D,Column E" && sent.rows.length === 30 && sent.rows[0][0] === "2026-01-06" && sent.start_row === -1,
       "AH-298: a sales table with no header row is sent from row 1 with letters for names - " + JSON.stringify([sent.columns, sent.rows.length, sent.rows[0], sent.start_row]));
     ok(rowsShown.includes("Row 8") && !/Something went wrong/.test(await text("#notice")), "AH-298: its x100 Units is flagged on Row 8 - " + JSON.stringify(rowsShown));
+    bare[24] = [...bare[19]];
+    await page.evaluate((g) => __load("Bare twins", g, [0]), bare);
+    await find();
+    const twin = await page.$$eval("#flagged-list li > button", (bs) => bs.map((b) => b.innerText.replace(/\n/g, " ")).find((t) => t.startsWith("Row 25")));
+    ok(/Duplicate of row 20(?!\d)/.test(twin || ""), "AH-298: a copy on sheet row 25 names its twin on sheet row 20, not 21 - " + twin);
     await page.evaluate(() => __activate("Bare")); await find(); }
   await openRow(4);
   ok((await text("#fix-explanation")).includes("Column A") && (await text("#fix-changes")).includes("A4: 110"), "AH-298: its card names Column A and cell A4 - " + (await text("#fix-explanation")) + " | " + (await text("#fix-changes")));
