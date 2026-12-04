@@ -485,7 +485,9 @@ def test_a_relation_is_exact_to_the_cent_a_cent_off_is_rounding_and_two_cents_ar
     rows[1][4] = 3.17
     assert sure(scan(VAT, rows)) == {}
     rows[1][4] = 3.18
-    assert list(sure(scan(VAT, rows))) == [1]
+    found = scan(VAT, rows)
+    assert list(sure(found)) == [1]
+    assert "Gross - Net" in found[1]["reason"]
 
 
 def test_an_opening_is_read_from_its_own_words_beginning_capital_and_owners_capital():

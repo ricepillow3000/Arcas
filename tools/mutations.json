@@ -2471,8 +2471,8 @@
   "id": "formula-cells-loosen",
   "guard": "A formula's cell is never judged or named by the limits; a typed cell among formulas still is (AH-198)",
   "file": "backend/anomaly_hunter/engine/detectors.py",
-  "old": "if np.isnan(v) or formula[i] or meant[i] or opens[i]:",
-  "new": "if np.isnan(v) or meant[i] or opens[i]:",
+  "old": "if np.isnan(v) or formula[i] or meant[i] or opens[i] or _crossed(v, b_lo, b_hi) is not None and lookup(x, v):",
+  "new": "if np.isnan(v) or meant[i] or opens[i] or _crossed(v, b_lo, b_hi) is not None and lookup(x, v):",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_formula_cells.py::test_a_slip_in_an_input_is_named_on_the_input_never_on_the_formula_it_feeds"
@@ -10598,8 +10598,8 @@
   "id": "relation-one-miss-loosen",
   "guard": "A column that is the exact sum or difference of 2-4 others in every row but one, on a sheet of 9-19 rows, flags that row naming every column of the rule, never a fix; a part nonzero on 3+ rows; to the cent (AH-292)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "if (misses == 1).sum() != 1:",
-  "new": "if (misses <= 2).sum() != 1:",
+  "old": "one, exact = np.flatnonzero(misses == 1), np.flatnonzero(misses == 0)",
+  "new": "one, exact = np.flatnonzero(misses <= 2), np.flatnonzero(misses == 0)",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_small_student_sheets.py::test_a_relation_needs_9_rows_and_exactly_one_that_breaks_it"
@@ -10878,6 +10878,579 @@
   "kind": "tighten",
   "tests": [
    "backend/tests/test_small_student_sheets.py::test_a_total_in_a_column_with_one_number_above_is_still_judged_beside_a_column_that_is_off"
+  ]
+ },
+ {
+  "id": "amounts-few-loosen",
+  "guard": "A column of zeros with 2+ amounts is judged on its amounts, not on its zeros: an aging bucket's honest 800 was Medium; one lone amount still is judged (AH-292)",
+  "file": "backend/anomaly_hunter/engine/limits.py",
+  "old": "FEW_AMOUNTS = 2  # amounts",
+  "new": "FEW_AMOUNTS = 1  # amounts",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_one_lone_amount_in_a_column_of_zeros_is_still_past_its_limit"
+  ]
+ },
+ {
+  "id": "amounts-few-tighten",
+  "guard": "A column of zeros with 2+ amounts is judged on its amounts, not on its zeros: an aging bucket's honest 800 was Medium; one lone amount still is judged (AH-292)",
+  "file": "backend/anomaly_hunter/engine/limits.py",
+  "old": "FEW_AMOUNTS = 2  # amounts",
+  "new": "FEW_AMOUNTS = 3  # amounts",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_an_aging_bucket_with_two_honest_amounts_is_not_judged_by_its_zeros"
+  ]
+ },
+ {
+  "id": "amounts-zero-share-loosen",
+  "guard": "A column of zeros with 2+ amounts is judged on its amounts, not on its zeros: an aging bucket's honest 800 was Medium; one lone amount still is judged (AH-292)",
+  "file": "backend/anomaly_hunter/engine/limits.py",
+  "old": "len(pos) >= FEW_AMOUNTS and (x == 0).mean() >= 0.5 and (len(pos) >= 10 or pos.max() <= 10 * pos.min()))",
+  "new": "len(pos) >= FEW_AMOUNTS and (len(pos) >= 10 or pos.max() <= 10 * pos.min()))",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_three_amounts_in_a_bucket_of_zeros_still_name_the_one_typed_a_hundred_times_too_big",
+   "backend/tests/test_forum_round_two.py::test_a_column_with_fewer_zeros_than_amounts_is_judged_on_all_its_values_not_on_the_amounts_alone"
+  ]
+ },
+ {
+  "id": "lookup-rows-loosen",
+  "guard": "A figure that every row of one code of a text column carries (2+ rows, no other row of that code, 3+ codes) is that code's own, never an outlier: JPY 190 (AH-292)",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "LOOKUP = 2  # rows",
+  "new": "LOOKUP = 1  # rows",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_a_rate_written_once_for_its_currency_is_still_past_its_limit"
+  ]
+ },
+ {
+  "id": "lookup-rows-tighten",
+  "guard": "A figure that every row of one code of a text column carries (2+ rows, no other row of that code, 3+ codes) is that code's own, never an outlier: JPY 190 (AH-292)",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "LOOKUP = 2  # rows",
+  "new": "LOOKUP = 3  # rows",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_a_rate_written_twice_for_one_currency_and_for_no_other_is_that_currencys_rate"
+  ]
+ },
+ {
+  "id": "lookup-labels-loosen",
+  "guard": "A figure that every row of one code of a text column carries (2+ rows, no other row of that code, 3+ codes) is that code's own, never an outlier: JPY 190 (AH-292)",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "pd.Series(lab).nunique() >= 3:",
+  "new": "pd.Series(lab).nunique() >= 2:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_two_labels_in_a_flag_column_are_no_codes_for_a_figure"
+  ]
+ },
+ {
+  "id": "lookup-labels-tighten",
+  "guard": "A figure that every row of one code of a text column carries (2+ rows, no other row of that code, 3+ codes) is that code's own, never an outlier: JPY 190 (AH-292)",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "pd.Series(lab).nunique() >= 3:",
+  "new": "pd.Series(lab).nunique() >= 4:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_three_labels_are_enough_for_a_code_and_a_third_row_with_another_rate_takes_it_back"
+  ]
+ },
+ {
+  "id": "lookup-every-row-loosen",
+  "guard": "A figure that every row of one code of a text column carries (2+ rows, no other row of that code, 3+ codes) is that code's own, never an outlier: JPY 190 (AH-292)",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "(lab == first).sum() == len(at)",
+  "new": "(lab == first).sum() >= len(at)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_a_code_with_a_third_row_that_has_no_rate_is_not_every_row_of_that_code_carrying_it"
+  ]
+ },
+ {
+  "id": "flat-rows-loosen",
+  "guard": "A product with a column that is the same on every row (a flat rate, never 0 or 1) is a rule from 10 rows holding on all but max(1, 5%), said only where no other rule of the row says it, never a fix (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "FLAT_ROWS = 10  # rows",
+  "new": "FLAT_ROWS = 9  # rows",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_ten_rows_that_hold_are_enough_to_read_a_flat_rate_and_nine_are_not"
+  ]
+ },
+ {
+  "id": "flat-rows-tighten",
+  "guard": "A product with a column that is the same on every row (a flat rate, never 0 or 1) is a rule from 10 rows holding on all but max(1, 5%), said only where no other rule of the row says it, never a fix (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "FLAT_ROWS = 10  # rows",
+  "new": "FLAT_ROWS = 11  # rows",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_ten_rows_that_hold_are_enough_to_read_a_flat_rate_and_nine_are_not"
+  ]
+ },
+ {
+  "id": "flat-one-loosen",
+  "guard": "A product with a column that is the same on every row (a flat rate, never 0 or 1) is a rule from 10 rows holding on all but max(1, 5%), said only where no other rule of the row says it, never a fix (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "abs(np.nanmax(a[:, j])) not in (0, 1)][:FLAT_COLS]",
+  "new": "abs(np.nanmax(a[:, j])) not in (0,)][:FLAT_COLS]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_a_rate_of_one_is_no_rule"
+  ]
+ },
+ {
+  "id": "flat-one-tighten",
+  "guard": "A product with a column that is the same on every row (a flat rate, never 0 or 1) is a rule from 10 rows holding on all but max(1, 5%), said only where no other rule of the row says it, never a fix (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "abs(np.nanmax(a[:, j])) not in (0, 1)][:FLAT_COLS]",
+  "new": "abs(np.nanmax(a[:, j])) not in (0, 0.5, 1)][:FLAT_COLS]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_an_amount_that_is_miles_times_a_flat_rate_is_wrong_on_the_row_that_breaks_it"
+  ]
+ },
+ {
+  "id": "flat-miss-loosen",
+  "guard": "A product with a column that is the same on every row (a flat rate, never 0 or 1) is a rule from 10 rows holding on all but max(1, 5%), said only where no other rule of the row says it, never a fix (AH-292) (the two limits on a product's misses are one: both loosened)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "max(1, 0.05 * live.sum())\n                                  and (good & full).sum() >= 5 and (full & ~good).sum() <= max(1, 0.05 * full.sum()))",
+  "new": "max(2, 0.05 * live.sum())\n                                  and (good & full).sum() >= 5 and (full & ~good).sum() <= max(2, 0.05 * full.sum()))",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_two_amounts_that_break_a_flat_rate_are_no_rule_to_break"
+  ]
+ },
+ {
+  "id": "flat-miss-tighten",
+  "guard": "A product with a column that is the same on every row (a flat rate, never 0 or 1) is a rule from 10 rows holding on all but max(1, 5%), said only where no other rule of the row says it, never a fix (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "live.sum() - max(1, 0.05 * live.sum())",
+  "new": "live.sum() - max(0, 0.05 * live.sum())",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_an_amount_that_is_miles_times_a_flat_rate_is_wrong_on_the_row_that_breaks_it"
+  ]
+ },
+ {
+  "id": "flat-said-once-loosen",
+  "guard": "A product with a column that is the same on every row (a flat rate, never 0 or 1) is a rule from 10 rows holding on all but max(1, 5%), said only where no other rule of the row says it, never a fix (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "(r if not (s or m or e) else [])",
+  "new": "r",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_a_flat_rate_never_says_a_slip_the_sheets_other_rule_already_says"
+  ]
+ },
+ {
+  "id": "flat-said-once-tighten",
+  "guard": "A product with a column that is the same on every row (a flat rate, never 0 or 1) is a rule from 10 rows holding on all but max(1, 5%), said only where no other rule of the row says it, never a fix (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "(r if not (s or m or e) else [])",
+  "new": "[]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_an_amount_that_is_miles_times_a_flat_rate_is_wrong_on_the_row_that_breaks_it"
+  ]
+ },
+ {
+  "id": "flat-no-fix-loosen",
+  "guard": "A product with a column that is the same on every row (a flat rate, never 0 or 1) is a rule from 10 rows holding on all but max(1, 5%), said only where no other rule of the row says it, never a fix (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "                if flat:  # said, never solved: a VAT of 3.16 for a net of 15.83 gives 15.8, rounded off\n                    continue\n",
+  "new": "",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_vat_table_of_12_rows_with_one_net_that_does_not_make_the_gross_is_flagged_on_that_row"
+  ]
+ },
+ {
+  "id": "carry-steps-loosen",
+  "guard": "A number column that starts each row where a column of the row above left off (an opening stock, a running balance) on 8+ steps, all but 2, and 4 held for each other step: the step that breaks it is the slip; a total starting again from 0 or a new group's first row is no break; one flag a row (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "CARRY = 8  # steps",
+  "new": "CARRY = 7  # steps",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_eight_steps_that_hold_are_enough_to_read_a_balance_and_seven_are_not"
+  ]
+ },
+ {
+  "id": "carry-steps-tighten",
+  "guard": "A number column that starts each row where a column of the row above left off (an opening stock, a running balance) on 8+ steps, all but 2, and 4 held for each other step: the step that breaks it is the slip; a total starting again from 0 or a new group's first row is no break; one flag a row (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "CARRY = 8  # steps",
+  "new": "CARRY = 9  # steps",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_eight_steps_that_hold_are_enough_to_read_a_balance_and_seven_are_not"
+  ]
+ },
+ {
+  "id": "carry-off-loosen",
+  "guard": "A number column that starts each row where a column of the row above left off (an opening stock, a running balance) on 8+ steps, all but 2, and 4 held for each other step: the step that breaks it is the slip; a total starting again from 0 or a new group's first row is no break; one flag a row (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "CARRY_OFF = 2  # ...",
+  "new": "CARRY_OFF = 3  # ...",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_two_steps_that_break_and_a_third_that_does_not_are_a_rule_and_three_are_not"
+  ]
+ },
+ {
+  "id": "carry-off-tighten",
+  "guard": "A number column that starts each row where a column of the row above left off (an opening stock, a running balance) on 8+ steps, all but 2, and 4 held for each other step: the step that breaks it is the slip; a total starting again from 0 or a new group's first row is no break; one flag a row (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "CARRY_OFF = 2  # ...",
+  "new": "CARRY_OFF = 1  # ...",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_two_steps_that_break_and_a_third_that_does_not_are_a_rule_and_three_are_not"
+  ]
+ },
+ {
+  "id": "carry-most-loosen",
+  "guard": "A number column that starts each row where a column of the row above left off (an opening stock, a running balance) on 8+ steps, all but 2, and 4 held for each other step: the step that breaks it is the slip; a total starting again from 0 or a new group's first row is no break; one flag a row (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "CARRY_MOST = 4  # ...",
+  "new": "CARRY_MOST = 0  # ...",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_a_match_that_holds_inside_each_pair_while_every_step_between_pairs_is_a_new_group_is_chance_not_a_rule"
+  ]
+ },
+ {
+  "id": "carry-most-tighten",
+  "guard": "A number column that starts each row where a column of the row above left off (an opening stock, a running balance) on 8+ steps, all but 2, and 4 held for each other step: the step that breaks it is the slip; a total starting again from 0 or a new group's first row is no break; one flag a row (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "CARRY_MOST = 4  # ...",
+  "new": "CARRY_MOST = 6  # ...",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_a_balance_with_a_wrong_sign_on_one_day_is_the_slip_and_says_what_the_rows_around_it_agree_on"
+  ]
+ },
+ {
+  "id": "carry-restart-loosen",
+  "guard": "A number column that starts each row where a column of the row above left off (an opening stock, a running balance) on 8+ steps, all but 2, and 4 held for each other step: the step that breaks it is the slip; a total starting again from 0 or a new group's first row is no break; one flag a row (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "broke = ok & ~held & ~again & ~new",
+  "new": "broke = ok & ~held & ~new",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_a_total_that_starts_again_from_zero_each_year_is_a_new_total_not_a_break"
+  ]
+ },
+ {
+  "id": "carry-group-loosen",
+  "guard": "A number column that starts each row where a column of the row above left off (an opening stock, a running balance) on 8+ steps, all but 2, and 4 held for each other step: the step that breaks it is the slip; a total starting again from 0 or a new group's first row is no break; one flag a row (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "broke = ok & ~held & ~again & ~new",
+  "new": "broke = ok & ~held & ~again",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_a_first_row_of_a_new_item_that_does_not_open_where_the_last_closed_is_a_new_start"
+  ]
+ },
+ {
+  "id": "carry-still-loosen",
+  "guard": "A number column that starts each row where a column of the row above left off (an opening stock, a running balance) on 8+ steps, all but 2, and 4 held for each other step: the step that breaks it is the slip; a total starting again from 0 or a new group's first row is no break; one flag a row (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if not (step[held] != 0 if moves else x[t][1:][held] != x[t][:-1][held]).mean() >= 0.5:",
+  "new": "if not (step[held] != 0 if moves else x[t][1:][held] != x[t][:-1][held]).mean() >= 0.0:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_two_columns_that_sit_still_for_most_rows_are_no_carry_rule"
+  ]
+ },
+ {
+  "id": "carry-pair-loosen",
+  "guard": "A number column that starts each row where a column of the row above left off (an opening stock, a running balance) on 8+ steps, all but 2, and 4 held for each other step: the step that breaks it is the slip; a total starting again from 0 or a new group's first row is no break; one flag a row (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "and abs(x[t][r + 1] - step[r] - want) <= tol[r] and not out[r]:",
+  "new": "and not out[r]:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_two_adjacent_steps_that_break_with_no_cell_both_sides_agree_on_say_nothing"
+  ]
+ },
+ {
+  "id": "carry-pair-tighten",
+  "guard": "A number column that starts each row where a column of the row above left off (an opening stock, a running balance) on 8+ steps, all but 2, and 4 held for each other step: the step that breaks it is the slip; a total starting again from 0 or a new group's first row is no break; one flag a row (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "len(rows) == 2 and rows[1] == rows[0] + 1 and moves",
+  "new": "len(rows) == 2 and rows[1] == rows[0] + 2 and moves",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_a_balance_with_a_wrong_sign_on_one_day_is_the_slip_and_says_what_the_rows_around_it_agree_on"
+  ]
+ },
+ {
+  "id": "carry-once-loosen",
+  "guard": "A number column that starts each row where a column of the row above left off (an opening stock, a running balance) on 8+ steps, all but 2, and 4 held for each other step: the step that breaks it is the slip; a total starting again from 0 or a new group's first row is no break; one flag a row (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "for r in (r for r in rows if not out[r]):",
+  "new": "for r in rows:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_a_month_that_breaks_the_stocks_opening_and_its_closing_is_said_once"
+  ]
+ },
+ {
+  "id": "reused-codes-loosen",
+  "guard": "A code column of 8+ codes, each once but one twice, whose two rows differ in one other cell: one entry typed twice, said on the later row; never a name, a code with a space, two repeats or three copies (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "REUSED = 8  # codes",
+  "new": "REUSED = 7  # codes",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_eight_codes_are_enough_to_know_a_column_is_one_each_and_seven_are_not"
+  ]
+ },
+ {
+  "id": "reused-codes-tighten",
+  "guard": "A code column of 8+ codes, each once but one twice, whose two rows differ in one other cell: one entry typed twice, said on the later row; never a name, a code with a space, two repeats or three copies (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "REUSED = 8  # codes",
+  "new": "REUSED = 9  # codes",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_eight_codes_are_enough_to_know_a_column_is_one_each_and_seven_are_not"
+  ]
+ },
+ {
+  "id": "reused-one-cell-loosen",
+  "guard": "A code column of 8+ codes, each once but one twice, whose two rows differ in one other cell: one entry typed twice, said on the later row; never a name, a code with a space, two repeats or three copies (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "len(differ) == 1 and",
+  "new": "len(differ) <= 2 and",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_a_payment_number_on_two_rows_that_differ_in_two_cells_is_no_double_entry"
+  ]
+ },
+ {
+  "id": "reused-twice-tighten",
+  "guard": "A code column of 8+ codes, each once but one twice, whose two rows differ in one other cell: one entry typed twice, said on the later row; never a name, a code with a space, two repeats or three copies (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "(size >= 2).sum() == 1 and size.iloc[0] == 2",
+  "new": "(size >= 2).sum() == 1 and size.iloc[0] == 3",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_a_payment_number_used_twice_on_rows_that_differ_in_one_cell_is_one_entry_typed_twice"
+  ]
+ },
+ {
+  "id": "reused-one-repeat-loosen",
+  "guard": "A code column of 8+ codes, each once but one twice, whose two rows differ in one other cell: one entry typed twice, said on the later row; never a name, a code with a space, two repeats or three copies (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "(size >= 2).sum() == 1 and size.iloc[0] == 2",
+  "new": "(size >= 2).sum() >= 1 and size.iloc[0] == 2",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_codes_that_are_written_twice_or_three_times_are_a_column_of_repeats_not_one_slip"
+  ]
+ },
+ {
+  "id": "reused-code-loosen",
+  "guard": "A code column of 8+ codes, each once but one twice, whose two rows differ in one other cell: one entry typed twice, said on the later row; never a name, a code with a space, two repeats or three copies (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "v.str.contains(r\"\\d\").mean() < 0.9 or v.str.contains(r\"\\s\").any()",
+  "new": "v.str.contains(r\"\\s\").any()",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_a_name_or_a_code_with_a_space_that_comes_back_is_no_number_used_twice"
+  ]
+ },
+ {
+  "id": "reused-space-loosen",
+  "guard": "A code column of 8+ codes, each once but one twice, whose two rows differ in one other cell: one entry typed twice, said on the later row; never a name, a code with a space, two repeats or three copies (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "v.str.contains(r\"\\d\").mean() < 0.9 or v.str.contains(r\"\\s\").any()",
+  "new": "v.str.contains(r\"\\d\").mean() < 0.9",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_a_name_or_a_code_with_a_space_that_comes_back_is_no_number_used_twice"
+  ]
+ },
+ {
+  "id": "reused-copy-loosen",
+  "guard": "A code column of 8+ codes, each once but one twice, whose two rows differ in one other cell: one entry typed twice, said on the later row; never a name, a code with a space, two repeats or three copies (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "len(differ) == 1 and",
+  "new": "len(differ) <= 1 and",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_a_whole_copy_is_a_duplicate_and_not_said_a_second_time"
+  ]
+ },
+ {
+  "id": "small-pin-loosen",
+  "guard": "Where a small sheet's exact relation holds on all rows or all but one, the rows it holds on confirm every cell of it (never the one that breaks it): a stock's honest first month is not Medium (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "                if held is not None:\n                    confirm(held, len(df), [i for i in index[ok][~miss[:, way]]",
+  "new": "                if False:\n                    confirm(held, len(df), [i for i in index[ok][~miss[:, way]]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_a_stock_that_carries_every_month_has_nothing_flagged_and_its_first_month_is_not_medium"
+  ]
+ },
+ {
+  "id": "small-pin-tighten",
+  "guard": "Where a small sheet's exact relation holds on all rows or all but one, the rows it holds on confirm every cell of it (never the one that breaks it): a stock's honest first month is not Medium (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "[i for i in index[ok][~miss[:, way]] if i not in across]",
+  "new": "[i for i in index[ok] if i not in across]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_a_slip_inside_a_stocks_own_row_is_still_weird_and_the_first_month_is_the_only_one_let_off"
+  ]
+ },
+ {
+  "id": "carry-mirror-loosen",
+  "guard": "A carry break whose figure (3+ significant digits) the source column holds within 3 rows is that entry's other side, never a slip: a ledger's -18,400 debit and credit (AH-198, AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": ".strip(\"0\")) < 3\n                        or not np.isclose(x[src]",
+  "new": ".strip(\"0\")) < 1\n                        or not np.isclose(x[src]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_an_opening_that_is_not_the_closing_above_it_is_the_slip_and_the_first_month_is_not"
+  ]
+ },
+ {
+  "id": "carry-mirror-tighten",
+  "guard": "A carry break whose figure (3+ significant digits) the source column holds within 3 rows is that entry's other side, never a slip: a ledger's -18,400 debit and credit (AH-198, AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": ".strip(\"0\")) < 3\n                        or not np.isclose(x[src]",
+  "new": ".strip(\"0\")) < 5\n                        or not np.isclose(x[src]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_counter_entries.py::test_a_value_mirrored_by_the_other_column_a_few_rows_away_is_no_slip"
+  ]
+ },
+ {
+  "id": "reused-date-loosen",
+  "guard": "One person on two dates is a timesheet: a repeated code whose two rows differ only in a date is no entry typed twice (AH-292 fix round 1)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "len(differ) == 1 and column_types.get(differ[0]) != \"date\"",
+  "new": "len(differ) == 1 and column_types.get(differ[0]) != \"never\"",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_an_employee_on_two_dates_with_the_same_hours_is_no_entry_typed_twice"
+  ]
+ },
+ {
+  "id": "reused-date-tighten",
+  "guard": "One person on two dates is a timesheet: a repeated code whose two rows differ only in a date is no entry typed twice (AH-292 fix round 1)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "len(differ) == 1 and column_types.get(differ[0]) != \"date\"",
+  "new": "len(differ) == 1 and column_types.get(differ[0]) == \"never\"",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_a_payment_number_used_twice_on_rows_that_differ_in_one_cell_is_one_entry_typed_twice"
+  ]
+ },
+ {
+  "id": "amounts-size-loosen",
+  "guard": "Below 10 amounts, a mostly-zero column is judged on its amounts only when they are one size (max within 10x of min): two amounts 267x apart keep the zeros' limit (AH-292 fix round 1)",
+  "file": "backend/anomaly_hunter/engine/limits.py",
+  "old": "len(pos) >= FEW_AMOUNTS and (x == 0).mean() >= 0.5 and (len(pos) >= 10 or pos.max() <= 10 * pos.min()))",
+  "new": "len(pos) >= FEW_AMOUNTS and (x == 0).mean() >= 0.5 and (len(pos) >= 10 or pos.max() <= 1000 * pos.min()))",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_two_amounts_ten_times_apart_in_a_column_of_zeros_are_not_one_size_and_the_big_one_is_flagged"
+  ]
+ },
+ {
+  "id": "amounts-size-tighten",
+  "guard": "Below 10 amounts, a mostly-zero column is judged on its amounts only when they are one size (max within 10x of min): two amounts 267x apart keep the zeros' limit (AH-292 fix round 1)",
+  "file": "backend/anomaly_hunter/engine/limits.py",
+  "old": "len(pos) >= FEW_AMOUNTS and (x == 0).mean() >= 0.5 and (len(pos) >= 10 or pos.max() <= 10 * pos.min()))",
+  "new": "len(pos) >= FEW_AMOUNTS and (x == 0).mean() >= 0.5 and (len(pos) >= 10 or pos.max() < 10 * pos.min()))",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_two_amounts_ten_times_apart_in_a_column_of_zeros_are_not_one_size_and_the_big_one_is_flagged"
+  ]
+ },
+ {
+  "id": "lookup-steady-loosen",
+  "guard": "A lookup needs every label of 2+ rows to carry one figure: a customer whose two rows differ makes the column no lookup (AH-292 fix round 1)",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "(each.nunique()[each.size() >= LOOKUP] <= 1).all()",
+  "new": "(each.nunique()[each.size() >= LOOKUP] <= 2).all()",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_a_label_of_two_rows_that_carries_two_figures_makes_the_column_no_lookup"
+  ]
+ },
+ {
+  "id": "lookup-steady-tighten",
+  "guard": "A lookup needs every label of 2+ rows to carry one figure: a customer whose two rows differ makes the column no lookup (AH-292 fix round 1)",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "(each.nunique()[each.size() >= LOOKUP] <= 1).all()",
+  "new": "(each.nunique()[each.size() >= LOOKUP] <= 0).all()",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_a_rate_written_twice_for_one_currency_and_for_no_other_is_that_currencys_rate"
+  ]
+ },
+ {
+  "id": "lookup-steady-size-loosen",
+  "guard": "A lookup needs every label of 2+ rows to carry one figure: a customer whose two rows differ makes the column no lookup (AH-292 fix round 1)",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "(each.nunique()[each.size() >= LOOKUP] <= 1).all()",
+  "new": "(each.nunique()[each.size() >= LOOKUP + 1] <= 1).all()",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_a_label_of_two_rows_that_carries_two_figures_makes_the_column_no_lookup"
+  ]
+ },
+ {
+  "id": "amounts-ten-tighten",
+  "guard": "Below 10 amounts, a mostly-zero column is judged on its amounts only when they are one size; 10 or more are judged on them whatever their spread (census hours, AH-292 fix round 1)",
+  "file": "backend/anomaly_hunter/engine/limits.py",
+  "old": "len(pos) >= FEW_AMOUNTS and (x == 0).mean() >= 0.5 and (len(pos) >= 10 or pos.max() <= 10 * pos.min()))",
+  "new": "len(pos) >= FEW_AMOUNTS and (x == 0).mean() >= 0.5 and (len(pos) >= 12 or pos.max() <= 10 * pos.min()))",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_eleven_wide_amounts_in_a_column_of_zeros_are_judged_on_the_amounts_not_the_zeros"
+  ]
+ },
+ {
+  "id": "carry-held-loosen",
+  "guard": "A column groups rows only where the rule breaks at more than half of its label changes: an account column breaks at each, a date or price the balance carries across breaks at none, so a slip on a day's or a price block's first row is judged (AH-292 fix round 2)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "(held & ch).sum() * 2 < (ok & ch).sum()",
+  "new": "(held & ch).sum() * 2 <= (ok & ch).sum()",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_a_slip_on_the_first_row_of_a_new_price_block_is_a_slip_when_the_next_block_carries_on"
+  ]
+ },
+ {
+  "id": "carry-held-date-loosen",
+  "guard": "A column groups rows only where the rule breaks at more than half of its label changes: an account column breaks at each, a date or price the balance carries across breaks at none, so a slip on a day's or a price block's first row is judged (AH-292 fix round 2)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "(held & ch).sum() * 2 < (ok & ch).sum()",
+  "new": "True",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_a_slip_on_the_first_move_of_a_new_date_is_a_slip_when_two_moves_share_each_date"
+  ]
+ },
+ {
+  "id": "carry-held-tighten",
+  "guard": "A column groups rows only where the rule breaks at more than half of its label changes: an account column breaks at each, a date or price the balance carries across breaks at none, so a slip on a day's or a price block's first row is judged (AH-292 fix round 2)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "(held & ch).sum() * 2 < (ok & ch).sum()",
+  "new": "(held & ch).sum() * 2 < 0",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_a_ledger_whose_accounts_are_numbers_starts_each_account_from_its_own_balance"
   ]
  }
 ]

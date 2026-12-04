@@ -253,6 +253,7 @@ FEW = (2, 0.0025)  # the level-7+ list: a value past its usual limit that at mos
 SIBLINGS = 3  # rows either side where a counter-entry is looked for: the other line of a journal entry, a transfer's twin
 SCALED = 0.25  # ...only in a column whose values vary on their own scale (spread a quarter of the median or more), as
 # amounts do: 14 street trees placed at a latitude of 47.27 among 37.70-37.81 are one bad default, not a crowd
+LOOKUP = 2  # rows that carry one code's figure before it is a lookup (AH-292)
 RARE = (2, 0.005)  # ...written at most max(2, 0.5% of rows) times in the column that mirrors it: a match, not a habit
 NEAR = 0.1  # within this share of a value's distance from the median, other values are its company: a payroll near
 # 55,000 each month (median 5,400)
@@ -324,6 +325,26 @@ def limits_detector(df, column_types, limits, typos_only=False, listing=False, q
                    and limits.get(cols[k]) and _crossed(v, *limits[cols[k]][:2]) is not None for k in range(len(cols)) if k != j)
 
     opens = _opening(df, column_types, cols)
+    labels = {}
+
+    def lookup(x, v):
+        """AH-292: v is a code's own number: the rows holding it (2+) are every row of one label of a text column of 3+
+        labels, and that label sits on no other row, and every label of 2+ rows carries one figure (a customer whose two rows differ makes
+        the column no lookup). The same code always comes with the same figure (a currency's rate:
+        JPY 190, twice in each of two rate columns, was Medium 3 times); a typo changes one cell, never every row of a label."""
+        at = np.flatnonzero(x == v)
+        for g in [c for c, t in column_types.items() if t == "text"][:64] if len(at) >= LOOKUP else ():
+            if g not in labels:
+                t = df[g].astype(str).str.strip()
+                labels[g] = t.where(df[g].notna() & (t != "")).to_numpy(object)
+            lab = labels[g]
+            first = lab[at[0]]
+            if not pd.isna(first) and (lab == first).sum() == len(at) and pd.Series(lab).nunique() >= 3:
+                each = pd.DataFrame({"l": lab, "x": x}).dropna(subset=["l"]).groupby("l")["x"]
+                if (each.nunique()[each.size() >= LOOKUP] <= 1).all():
+                    return True
+        return False
+
     r = {**_result(n), "noted": np.zeros(n, bool), "noted_reasons": [[] for _ in range(n)], "likely": [{} for _ in range(n)],
          "maybe": [{} for _ in range(n)],
          "alone_reasons": [[] for _ in range(n)], "top_reasons": [[] for _ in range(n)], "held_reasons": [[] for _ in range(n)]}
@@ -374,7 +395,7 @@ def limits_detector(df, column_types, limits, typos_only=False, listing=False, q
             return len(np.unique(sv[lo:hi])) - 1
 
         for i, v in enumerate(x):
-            if np.isnan(v) or formula[i] or meant[i] or opens[i]:
+            if np.isnan(v) or formula[i] or meant[i] or opens[i] or _crossed(v, b_lo, b_hi) is not None and lookup(x, v):
                 continue
             weird, fix = _crossed(v, w_lo, w_hi), None
             if weird is not None and mirrored(i, j, v):  # a counter-entry: past its limit, but no slip
