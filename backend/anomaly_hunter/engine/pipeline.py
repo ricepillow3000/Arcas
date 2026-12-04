@@ -13,7 +13,7 @@ import pandas as pd
 from anomaly_hunter.engine import fairness
 from anomaly_hunter.engine.ledger import accounts, trial_balance_amounts
 from anomaly_hunter.engine.detectors import SIBLINGS as ENTRY_ROWS, Why, _result, ecod_detector, far_off, limits_detector, say, sequence_detector, unexplained
-from anomaly_hunter.engine.load import EXCEL_ERROR, NO_VALUE_WORD, PLACEHOLDER, _blank, _dates, _orders, numbers
+from anomaly_hunter.engine.load import EXCEL_ERROR, NO_VALUE_WORD, PLACEHOLDER, _blank, _dates, _in_sequence, _orders, numbers
 from anomaly_hunter.powerbi import FORMULA_START
 
 def _reads_as_sum(rows, cell):
@@ -1491,6 +1491,36 @@ def _half(x):
 FLAT_ROWS = 10  # rows a pair rule with a column that never changes (a flat rate) needs, where every other holds on SMALL
 FLAT_COLS = 8  # such columns read, in sheet order: a crafted wide sheet stays fast
 
+RATES = 64
+RATE_SPREAD = 0.05
+
+
+def _is_total(a, vary, j, t):
+    """Column j is the rated column t plus one other on 80% of the first 64 rows: a gross is 120% of its net only because it is net + VAT."""
+    s, others = a[:64], [k for k in vary if k not in (j, t)]
+    with np.errstate(invalid="ignore"):
+        hit = (np.abs(s[:, others] + s[:, [t]] - s[:, [j]]) <= _cent(a[:, j])).any(axis=1)
+    return bool(hit.mean() >= 0.8)
+
+
+def _rates(a, vary):
+    """AH-288: the fixed rates some number column is of another (Tax = 8.25% x Net, VAT 20%, a 10% Commission): [(x, rate)]
+    with the rate a share under 1, found from the first 64 rows like pairs' own sample and refined on the rows near it, written
+    to 5 decimals. Only a guess where to look: `pairs` holds the rate to its own bar (the cent, on 95% of the rows)."""
+    found = {}
+    with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
+        for x in vary:
+            ratio = a[:64, vary] / a[:64, [x]]
+            for k, t in enumerate(vary):
+                r = ratio[:, k][np.isfinite(ratio[:, k]) & (a[:64, t] != 0)]
+                if t == x or not len(r) or not 0 < (m := float(np.median(r))) < 1 or (np.abs(r - m) <= RATE_SPREAD * m).mean() < 0.8:
+                    continue
+                near = (a[:, x] != 0) & (np.abs(a[:, t] - m * a[:, x]) <= RATE_SPREAD * m * np.abs(a[:, x]))
+                if near.any() and not _is_total(a, vary, x, t):
+                    big = near & (np.abs(a[:, x]) >= np.median(np.abs(a[near, x])))
+                    found.setdefault((x, round(float(np.median(a[big, t] / a[big, x])), 5)), None)
+    return list(found)[:RATES]
+
 
 def pairs(df, column_types, skip, limits=None, held=None, grid=None):
     """A column that is two others multiplied or added in >= 95% of rows (Line Total = Qty x Unit Price, Net New =
@@ -1511,7 +1541,7 @@ def pairs(df, column_types, skip, limits=None, held=None, grid=None):
     a = df[cols][~skip].to_numpy(dtype=float)
     index = df.index[~skip]
     restated = _restated(grid, list(df.columns), cols, ~skip)
-    if len(cols) < 3 or len(a) < FLAT_ROWS:
+    if len(cols) < 2 or len(a) < FLAT_ROWS:
         return out, fix, fits, picks, rate
     bounds = lambda j: (limits or {}).get(cols[j]) or (None, None, None, None)
     usual = lambda j, v: (bounds(j)[0] is None or v >= bounds(j)[0]) and (bounds(j)[1] is None or v <= bounds(j)[1])
@@ -1520,12 +1550,16 @@ def pairs(df, column_types, skip, limits=None, held=None, grid=None):
     # a rate that is the same on every row is still the column Amount = Miles x Rate reads (AH-292): a factor of products only,
     # never 0 or 1 (x 1 is no rule), and a rule with one holds from FLAT_ROWS rows where others need SMALL
     fixed = [j for j in range(len(cols)) if len(np.unique(a[:, j][~np.isnan(a[:, j])])) == 1 and abs(np.nanmax(a[:, j])) not in (0, 1)][:FLAT_COLS]
+    real = len(cols)
+    rates = [(x, r) for x, r in _rates(a, vary) if not any(abs(r - np.nanmax(a[:, f])) <= 1e-5 for f in fixed)]
+    cols += [f"{r * 100:.10g}%" for _, r in rates]
+    a = np.column_stack([a, *[np.full(len(a), r) for _, r in rates]])
     cent = np.array([_cent(a[:, j]) for j in range(len(cols))])  # 1 cent, or the column's own last digit (AH-54)
     near = lambda y, got, c: np.abs(y - got) <= np.maximum(c, 1e-6 * np.abs(y))  # + float slack
     # ...or within what rounding can explain, where the exact rule does not hold: a race time = laps x an average lap time
     # written to the cent, so 16 laps carry 16 x 0.005 s (marbles, blind round 23: never learnt, a 26.1 typed 261 passed).
     # A column of whole numbers is exact (laps, units); one written to d decimals is off by up to half its last digit
-    half = np.array([_half(a[:, j]) for j in range(len(cols))])
+    half = np.array([_half(a[:, j]) if j < real else 0.0 for j in range(len(cols))])
     # ...and where rounding explains it, the total is rounded too: a gross written to the dollar from one with cents. Its
     # own half unit, whole numbers included: Broadway's gross missed avg ticket price (to the cent) x seats by 1.0004-1.009
     # times the half cent per seat, 62 Medium rows in blind round 37 (AH-54)
@@ -1546,6 +1580,7 @@ def pairs(df, column_types, skip, limits=None, held=None, grid=None):
     fracs = [j for j in vary if np.nanmin(a[:, j]) >= 0 and np.nanquantile(a[:, j], 0.99) < 1]
     rules += [((p, q, f), f"{cols[p]} × {cols[q]} × (1 - {cols[f]})", lambda x, y, z: x * y * (1 - z))
               for p, q in itertools.combinations([j for j in vary if j not in fracs], 2) for f in fracs]
+    rules += [((x, real + k), f"{cols[x]} × {cols[real + k]}", np.multiply) for k, (x, _) in enumerate(rates)]
     for cs, said, op in rules:
         got_s = op(*(sample[:, c] for c in cs))
         hits = near(sample, got_s[:, None], cent[None, :]).mean(axis=0)
@@ -1553,7 +1588,7 @@ def pairs(df, column_types, skip, limits=None, held=None, grid=None):
             tol = r[0][:, None] + own[None, :] + r[1]
             hits = np.maximum(hits, (np.abs(sample - got_s[:, None]) <= tol).mean(axis=0))
         for t in np.flatnonzero(hits >= 0.8):
-            if t in cs:
+            if t in cs or t >= real:
                 continue
             y, got = a[:, t], op(*(a[:, c] for c in cs))
             ok = ~np.isnan(y) & ~np.isnan(got)
@@ -1566,8 +1601,10 @@ def pairs(df, column_types, skip, limits=None, held=None, grid=None):
             # The tornado rule breaks on nearly all of f3's own rows; an honest New + Reactivated = Net adds, Reactivated
             # 0 in 80-90% of 60 months, holds on its 6-12 (a 20-row minimum there lost the rule and its slip, AH-54 review)
             full = ok & np.all([a[:, c] != 0 for c in cs], axis=0) if op is np.add else live
+            rated = cs[-1] >= real
+            alike = (np.abs(y[ok] - np.median(y[ok])) <= cent[t]).mean() if rated and ok.any() else 0
             need = FLAT_ROWS if set(cs) & set(fixed) else SMALL
-            holds = lambda good: ((good & (y != 0)).sum() >= need and (good & live).sum() >= live.sum() - max(1, 0.05 * live.sum())
+            holds = lambda good: (alike < 0.95 and (good & (y != 0)).sum() >= need and (good & live).sum() >= live.sum() - max(1, 0.05 * live.sum())
                                   and (good & full).sum() >= 5 and (full & ~good).sum() <= max(1, 0.05 * full.sum()))
             good, loose = ok & near(y, got, cent[t]), False
             r = rounded(y, cs, op, slice(None))
@@ -1590,8 +1627,9 @@ def pairs(df, column_types, skip, limits=None, held=None, grid=None):
                 if op is not np.add:  # the factors of Units x Price x (1 - Discount): Units, Price, 1 - Discount
                     f = [a[:, c] if k < 2 else 1 - a[:, c] for k, c in enumerate(cs)]
                     for k, c in enumerate(cs):
-                        others = np.all([g != 0 for m, g in enumerate(f) if m != k], axis=0)
-                        confirm(held, len(df), index[np.flatnonzero(good & live & others)], rule, [cols[c]])
+                        if c < real:
+                            others = np.all([g != 0 for m, g in enumerate(f) if m != k], axis=0)
+                            confirm(held, len(df), index[np.flatnonzero(good & live & others)], rule, [cols[c]])
             def answer(i, j):  # what cell j of row i must be for the rule to hold
                 with np.errstate(divide="ignore", invalid="ignore"):
                     if j == t:
@@ -1617,7 +1655,7 @@ def pairs(df, column_types, skip, limits=None, held=None, grid=None):
             def exactly(i, j):  # an answer that is a usual value written exactly like its column
                 v, d = answer(i, j), _decimals(a[:, j])
                 w = np.round(v, d)
-                return bool(np.isfinite(v) and usual(j, w) and abs(v - w) < 0.01 * 10.0 ** -d + 1e-9 * abs(v))
+                return bool(np.isfinite(v) and usual(j, w) and (rated and j == t or abs(v - w) < 0.01 * 10.0 ** -d + 1e-9 * abs(v)))
 
             def written(i, j):
                 """Cell j of row i has an answer that is a usual value written like its column and makes the row add up: exactly,
@@ -1626,15 +1664,19 @@ def pairs(df, column_types, skip, limits=None, held=None, grid=None):
                 return exactly(i, j) or bool(loose and np.isfinite(v) and usual(j, np.round(v, _decimals(a[:, j]))) and fits_with(i, j, np.round(v, _decimals(a[:, j]))))
 
             flat = bool(set(cs) & set(fixed))
-            for i in np.flatnonzero(ok & ~good & ~_left_out(a, y - got, [t, *cs]) & ~restated((t, *cs))):
-                (rate if flat else out)[index[i]].append(Why(f"{cols[t]} {say(y[i])} does not add up: {said} = {got[i]:.10g}", cols[t], *(cols[c] for c in cs)))
+            for i in np.flatnonzero(ok & ~good & ~_left_out(a, y - got, [t, *cs]) & ~restated((t, *(c for c in cs if c < real)))):
+                shown = np.round(got[i], _decimals(y)) if rated or flat else got[i]
+                (rate if flat else out)[index[i]].append(Why(f"{cols[t]} {say(y[i])} does not add up: {said} = {shown:.10g}", cols[t], *(cols[c] for c in cs if c < real)))
                 if flat:  # said, never solved: a VAT of 3.16 for a net of 15.83 gives 15.8, rounded off
                     continue
-                odd = [j for j in (t, *cs) if not usual(j, a[i, j])]
+                if rated and any(usual(cs[0], a[i, cs[0]] * 10.0 ** k) and fits_with(i, cs[0], a[i, cs[0]] * 10.0 ** k) for k in (-3, -2, -1, 1, 2, 3)):  # a base a power of ten off explains the row better than a new rated cell: Net x10 left its Tax right
+                    continue
+                cells = [j for j in (t, *cs) if j < real and not (rated and (j != t or y[i] == 0 or any(m[index[i]] for m, _ in (held or {}).get(cols[j], ()))))]
+                odd = [j for j in cells if not usual(j, a[i, j])]
                 # no odd cell (row 42 of a shop sheet: Total 30.93 for 7 x 2.99, every cell inside its range) is still
                 # solved when exactly one cell has an answer written like its column that makes the row add up (AH-237)
                 if len(odd) != 1:
-                    odd = [j for j in (t, *cs) if written(i, j)]
+                    odd = [j for j in cells if written(i, j)]
                     # two or three cells that could each be the slip: every answer goes to the user, who picks (AH-238, AH-243)
                     if 2 <= len(odd) <= 3 and all(exactly(i, j) for j in odd):
                         picks[index[i]] = {cols[j]: float(f"{np.round(answer(i, j), _decimals(a[:, j])):.10g}") for j in odd}
@@ -1648,7 +1690,7 @@ def pairs(df, column_types, skip, limits=None, held=None, grid=None):
                 # the answer is the column's own rounding of the arithmetic where that holds the rule within its rounding:
                 # Clicks / Impressions = 0.04405 for a CTR written to 3 places, 0.044, never the /1000 a typo pattern guessed
                 if np.isfinite(v) and usual(j, np.round(v, d)) and (
-                        abs(v - np.round(v, d)) < 0.01 * 10.0 ** -d + 1e-9 * abs(v) or j != t and fit(np.round(v, d))):
+                        abs(v - np.round(v, d)) < 0.01 * 10.0 ** -d + 1e-9 * abs(v) or (j != t or rated) and fit(np.round(v, d))):
                     fix[index[i]][cols[j]] = float(f"{np.round(v, d):.10g}")
                     fits[index[i]][cols[j]] = fit
     return out, fix, fits, picks, rate
@@ -2979,6 +3021,31 @@ def repeated_columns(df, column_types, skip, grid=None):
     return out
 
 
+COUNTED = 0.95
+GAPS_SHOWN = 5
+
+
+def skipped_numbers(df, column_types, skip):
+    """AH-288: an ID column of numbers (not codes typed as text, "000101") that counts up by 1 with a few numbers missing (checks 1041, 1042, 1045): the numbers an auditor
+    asks about. `load._in_sequence` says the column is a sequence; 95%+ of the span present says it is nearly consecutive,
+    so a column of random IDs, or one counting by 10, never gets a note. One note (worth a check) on the first row after
+    the first gap, naming up to GAPS_SHOWN gaps: a missing number is a fact, not a slip, so no fix."""
+    out = [[] for _ in range(len(df))]
+    for col, t in column_types.items():
+        s = df[col][~skip].dropna() if t == "id" and pd.api.types.is_numeric_dtype(df[col]) else ()
+        if not len(s) or not _in_sequence(s):
+            continue
+        u = np.unique(s.to_numpy(dtype=float))
+        at = np.flatnonzero(np.diff(u) > 1)
+        if not len(at) or len(u) < COUNTED * (u[-1] - u[0] + 1):
+            continue
+        gaps = [say(u[k] + 1) if u[k + 1] - u[k] == 2 else f"{say(u[k] + 1)}-{say(u[k + 1] - 1)}" for k in at]
+        said = f"{', '.join(gaps[:-1])} and {gaps[-1]}" if 1 < len(gaps) <= GAPS_SHOWN else \
+            ", ".join(gaps[:GAPS_SHOWN]) + (f" and {len(gaps) - GAPS_SHOWN} more" if len(gaps) > GAPS_SHOWN else "")
+        out[s.index[s == u[at[0] + 1]][0]].append(Why(f"{col} skips {said}", col))
+    return out
+
+
 GENE = re.compile(r"[A-Za-z]+[A-Za-z0-9.-]*")  # TP53, BRCA1, Sept2, HLA-DRB1: letters, then letters, digits, - and .
 MONTH = r"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)"
 AS_DATE = re.compile(rf"\d{{1,2}}-{MONTH}(?:-\d{{2,4}})?|{MONTH}-\d{{1,4}}|\d{{4}}-\d\d-\d\d(?:[T ][\d:.]+)?", re.I)
@@ -3034,7 +3101,7 @@ ALONE = 7  # from this level, a value past its usual limit that few others pass 
 KINDS = ("duplicate", "type", "blank", "placeholder", "code", "far_date", "sum", "spelling", "lost_zero", "date_form",
          "formula", "order", "gene_date", "date_order", "record", "balance", "scale", "key", "own_scale", "shifted",
          "fraction", "whole_number", "named_bound", "repeated_column", "limits", "series", "combination", "subtotal",
-         "validation", "group", "rule", "ledger", "total")
+         "validation", "group", "rule", "ledger", "total", "number_gap")
 ONE_CELL = frozenset(("limits", "spelling", "type", "code", "far_date", "date_form", "lost_zero", "placeholder",
                       "gene_date", "fraction", "whole_number", "named_bound", "shifted", "validation", "scale"))
 DETECTOR_KINDS = {"limits": "limits", "sequence": "series", "ecod": "combination"}
@@ -3179,7 +3246,8 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
              ("whole_number", whole_numbers(df, column_types, skip)), ("named_bound", named_bounds(df, column_types, skip)),
              ("blank", spread), ("limits", lim["top_reasons"]), ("limits", lim["held_reasons"]), ("placeholder", coded),
              ("type", typ_coded), ("duplicate", repeats), ("date_form", many_forms), ("code", coded_top),
-             ("repeated_column", repeated_columns(df, column_types, skip, grid))]
+             ("repeated_column", repeated_columns(df, column_types, skip, grid)),
+             ("number_gap", skipped_numbers(df, column_types, skip))]
     if s >= ALONE:
         notes.append(("limits", lim["alone_reasons"]))
     touched = set()  # rows a learned rule took a reason from: their fixes are kept only for the cells still named

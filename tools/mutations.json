@@ -5731,8 +5731,8 @@
   "id": "kept-rules-mute-tighten",
   "guard": "A rule the sheet kept is judged again on each scan's rows with /rules' own code, no AI: a row against one that still holds is flagged, Medium; one that no longer holds flags nothing (AH-217)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "\"validation\", \"group\", \"rule\", \"ledger\", \"total\")",
-  "new": "\"validation\", \"group\", \"ledger\", \"total\")",
+  "old": "\"validation\", \"group\", \"rule\", \"ledger\", \"total\", \"number_gap\")",
+  "new": "\"validation\", \"group\", \"ledger\", \"total\", \"number_gap\")",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_kept_rules.py::test_stop_checking_mutes_a_kept_rule_in_its_column_and_an_accepted_value_never_does"
@@ -6839,7 +6839,7 @@
   "id": "pairs-rounded-solve-tighten",
   "guard": "A factor the row's arithmetic pins within its columns' rounding is solved, not left to a typo pattern (AH-236)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": " or j != t and fit(np.round(v, d))):",
+  "old": " or (j != t or rated) and fit(np.round(v, d))):",
   "new": "):",
   "kind": "tighten",
   "tests": [
@@ -6850,7 +6850,7 @@
   "id": "pairs-rounded-solve-total-loosen",
   "guard": "A factor the row's arithmetic pins within its columns' rounding is solved, not left to a typo pattern (AH-236)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": " or j != t and fit(np.round(v, d))):",
+  "old": " or (j != t or rated) and fit(np.round(v, d))):",
   "new": " or fit(np.round(v, d))):",
   "kind": "loosen",
   "tests": [
@@ -6883,8 +6883,8 @@
   "id": "only-cell-unique-loosen",
   "guard": "A broken row with no odd cell is solved when exactly one cell has a usual answer written like its column (AH-237)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "odd = [j for j in (t, *cs) if written(i, j)]\n",
-  "new": "odd = [j for j in (t, *cs) if written(i, j)][:1]\n",
+  "old": "odd = [j for j in cells if written(i, j)]",
+  "new": "odd = [j for j in cells if written(i, j)][:1]",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_only_one_cell_fits.py::test_a_row_where_two_cells_could_each_be_the_slip_gets_no_fix"
@@ -6927,8 +6927,8 @@
   "id": "only-cell-usual-tighten",
   "guard": "A broken row with no odd cell is solved when exactly one cell has a usual answer written like its column (AH-237)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "return bool(np.isfinite(v) and usual(j, w) and abs(v - w)",
-  "new": "return bool(np.isfinite(v) and abs(v - w)",
+  "old": "return bool(np.isfinite(v) and usual(j, w) and (rated and j == t or abs(v - w)",
+  "new": "return bool(np.isfinite(v) and (rated and j == t or abs(v - w)",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_only_one_cell_fits.py::test_an_answer_outside_the_columns_usual_values_is_no_second_choice"
@@ -11017,8 +11017,8 @@
   "id": "flat-miss-loosen",
   "guard": "A product with a column that is the same on every row (a flat rate, never 0 or 1) is a rule from 10 rows holding on all but max(1, 5%), said only where no other rule of the row says it, never a fix (AH-292) (the two limits on a product's misses are one: both loosened)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "max(1, 0.05 * live.sum())\n                                  and (good & full).sum() >= 5 and (full & ~good).sum() <= max(1, 0.05 * full.sum()))",
-  "new": "max(2, 0.05 * live.sum())\n                                  and (good & full).sum() >= 5 and (full & ~good).sum() <= max(2, 0.05 * full.sum()))",
+  "old": "(good & live).sum() >= live.sum() - max(1, 0.05 * live.sum())\n                                  and (good & full).sum() >= 5 and (full & ~good).sum() <= max(1, 0.05 * full.sum()))",
+  "new": "(good & live).sum() >= live.sum() - max(2, 0.05 * live.sum())\n                                  and (good & full).sum() >= 5 and (full & ~good).sum() <= max(2, 0.05 * full.sum()))",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_forum_round_two.py::test_two_amounts_that_break_a_flat_rate_are_no_rule_to_break"
@@ -11451,6 +11451,439 @@
   "kind": "tighten",
   "tests": [
    "backend/tests/test_forum_round_two.py::test_a_ledger_whose_accounts_are_numbers_starts_each_account_from_its_own_balance"
+  ]
+ },
+ {
+  "id": "gap-share-loosen",
+  "guard": "A number column that counts up by 1 with a few numbers missing is one note naming the gaps (AH-288)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "COUNTED = 0.95",
+  "new": "COUNTED = 0.94",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_a_register_missing_5_of_100_numbers_is_noted_and_6_of_100_is_not"
+  ]
+ },
+ {
+  "id": "gap-share-tighten",
+  "guard": "A number column that counts up by 1 with a few numbers missing is one note naming the gaps (AH-288)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "COUNTED = 0.95",
+  "new": "COUNTED = 0.96",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_a_register_missing_5_of_100_numbers_is_noted_and_6_of_100_is_not"
+  ]
+ },
+ {
+  "id": "gap-sequence-loosen",
+  "guard": "A number column that counts up by 1 with a few numbers missing is one note naming the gaps (AH-288)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "or not _in_sequence(s):",
+  "new": "or False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_ids_that_are_not_a_sequence_have_no_note",
+   "backend/tests/test_tax_and_gaps.py::test_numbers_that_count_by_ten_have_no_note",
+   "backend/tests/test_tax_and_gaps.py::test_a_register_of_20_numbers_is_judged_and_one_of_19_is_not"
+  ]
+ },
+ {
+  "id": "gap-sequence-tighten",
+  "guard": "A number column that counts up by 1 with a few numbers missing is one note naming the gaps (AH-288)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "or not _in_sequence(s):",
+  "new": "or True:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_a_check_register_with_two_numbers_missing_notes_them_once"
+  ]
+ },
+ {
+  "id": "gap-shown-loosen",
+  "guard": "A number column that counts up by 1 with a few numbers missing is one note naming the gaps (AH-288)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "GAPS_SHOWN = 5",
+  "new": "GAPS_SHOWN = 6",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_six_gaps_are_listed_as_five_and_a_count"
+  ]
+ },
+ {
+  "id": "gap-shown-tighten",
+  "guard": "A number column that counts up by 1 with a few numbers missing is one note naming the gaps (AH-288)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "GAPS_SHOWN = 5",
+  "new": "GAPS_SHOWN = 4",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_six_gaps_are_listed_as_five_and_a_count",
+   "backend/tests/test_tax_and_gaps.py::test_a_single_missing_check_is_named_alone_and_several_gaps_are_listed"
+  ]
+ },
+ {
+  "id": "rate-cap-loosen",
+  "guard": "A column is the fixed rate of another (Tax = 8.25% x Net) on 95% of rows: the rows that break it are flagged, the fix is the rate of the row's net (AH-288)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "return list(found)[:RATES]",
+  "new": "return list(found)[:RATES + 1]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_only_the_first_rates_in_sheet_order_are_tried"
+  ]
+ },
+ {
+  "id": "rate-cap-tighten",
+  "guard": "A column is the fixed rate of another (Tax = 8.25% x Net) on 95% of rows: the rows that break it are flagged, the fix is the rate of the row's net (AH-288)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "return list(found)[:RATES]",
+  "new": "return list(found)[:RATES - 1]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_only_the_first_rates_in_sheet_order_are_tried"
+  ]
+ },
+ {
+  "id": "rate-spread-loosen",
+  "guard": "A column is the fixed rate of another (Tax = 8.25% x Net) on 95% of rows: the rows that break it are flagged, the fix is the rate of the row's net (AH-288)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "RATE_SPREAD = 0.05",
+  "new": "RATE_SPREAD = 0.5",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_a_column_that_only_roughly_follows_another_does_not_use_up_the_rates_tried"
+  ]
+ },
+ {
+  "id": "rate-spread-tighten",
+  "guard": "A column is the fixed rate of another (Tax = 8.25% x Net) on 95% of rows: the rows that break it are flagged, the fix is the rate of the row's net (AH-288)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "RATE_SPREAD = 0.05",
+  "new": "RATE_SPREAD = 0.00001",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_a_tax_that_is_not_the_rate_of_its_net_is_flagged_with_the_rate_as_the_fix"
+  ]
+ },
+ {
+  "id": "rate-sample-loosen",
+  "guard": "A column is the fixed rate of another (Tax = 8.25% x Net) on 95% of rows: the rows that break it are flagged, the fix is the rate of the row's net (AH-288)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "<= RATE_SPREAD * m).mean() < 0.8:",
+  "new": "<= RATE_SPREAD * m).mean() < 0.05:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_a_column_that_only_roughly_follows_another_does_not_use_up_the_rates_tried"
+  ]
+ },
+ {
+  "id": "rate-sample-tighten",
+  "guard": "A column is the fixed rate of another (Tax = 8.25% x Net) on 95% of rows: the rows that break it are flagged, the fix is the rate of the row's net (AH-288)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "<= RATE_SPREAD * m).mean() < 0.8:",
+  "new": "<= RATE_SPREAD * m).mean() < 0.99:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_the_rate_holds_with_5_of_100_rows_off_and_each_of_them_is_flagged"
+  ]
+ },
+ {
+  "id": "rate-below-one-loosen",
+  "guard": "A column is the fixed rate of another (Tax = 8.25% x Net) on 95% of rows: the rows that break it are flagged, the fix is the rate of the row's net (AH-288)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "not 0 < (m := float(np.median(r))) < 1",
+  "new": "not 0 < (m := float(np.median(r))) <= 1",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_a_commission_of_sixty_percent_is_a_rate_but_a_column_copied_whole_is_not"
+  ]
+ },
+ {
+  "id": "rate-below-one-tighten",
+  "guard": "A column is the fixed rate of another (Tax = 8.25% x Net) on 95% of rows: the rows that break it are flagged, the fix is the rate of the row's net (AH-288)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "not 0 < (m := float(np.median(r))) < 1",
+  "new": "not 0 < (m := float(np.median(r))) < 0.5",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_a_commission_of_sixty_percent_is_a_rate_but_a_column_copied_whole_is_not"
+  ]
+ },
+ {
+  "id": "rate-two-columns-tighten",
+  "guard": "A column is the fixed rate of another (Tax = 8.25% x Net) on 95% of rows: the rows that break it are flagged, the fix is the rate of the row's net (AH-288)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if len(cols) < 2 or len(a) < FLAT_ROWS:",
+  "new": "if len(cols) < 3 or len(a) < FLAT_ROWS:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_a_tax_that_is_not_the_rate_of_its_net_is_flagged_without_a_gross_column_too"
+  ]
+ },
+ {
+  "id": "rate-decimals-tighten",
+  "guard": "A column is the fixed rate of another (Tax = 8.25% x Net) on 95% of rows: the rows that break it are flagged, the fix is the rate of the row's net (AH-288)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "np.median(a[big, t] / a[big, x])), 5)",
+  "new": "np.median(a[big, t] / a[big, x])), 3)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_a_rate_written_to_five_decimals_is_found"
+  ]
+ },
+ {
+  "id": "rate-zero-tax-loosen",
+  "guard": "A column is the fixed rate of another (Tax = 8.25% x Net) on 95% of rows: the rows that break it are flagged, the fix is the rate of the row's net (AH-288)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "j != t or y[i] == 0 or any(m[index[i]]",
+  "new": "j != t or False and y[i] == 0 or any(m[index[i]]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_a_row_with_no_tax_at_all_is_flagged_but_never_given_a_fix"
+  ]
+ },
+ {
+  "id": "rate-zero-tax-tighten",
+  "guard": "A column is the fixed rate of another (Tax = 8.25% x Net) on 95% of rows: the rows that break it are flagged, the fix is the rate of the row's net (AH-288)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "j != t or y[i] == 0 or any(m[index[i]]",
+  "new": "j != t or y[i] < 100 or any(m[index[i]]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_a_tax_that_is_not_the_rate_of_its_net_is_flagged_with_the_rate_as_the_fix"
+  ]
+ },
+ {
+  "id": "rate-confirmed-loosen",
+  "guard": "A column is the fixed rate of another (Tax = 8.25% x Net) on 95% of rows: the rows that break it are flagged, the fix is the rate of the row's net (AH-288)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "or any(m[index[i]] for m, _ in (held or {})",
+  "new": "or any(False and m[index[i]] for m, _ in (held or {})",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_a_row_whose_gross_agrees_with_its_odd_tax_is_flagged_but_never_given_a_fix"
+  ]
+ },
+ {
+  "id": "rate-confirmed-tighten",
+  "guard": "A column is the fixed rate of another (Tax = 8.25% x Net) on 95% of rows: the rows that break it are flagged, the fix is the rate of the row's net (AH-288)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "or any(m[index[i]] for m, _ in (held or {})",
+  "new": "or any(True for m, _ in (held or {})",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_a_tax_that_is_not_the_rate_of_its_net_is_flagged_with_the_rate_as_the_fix"
+  ]
+ },
+ {
+  "id": "rate-written-tighten",
+  "guard": "A column is the fixed rate of another (Tax = 8.25% x Net) on 95% of rows: the rows that break it are flagged, the fix is the rate of the row's net (AH-288)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "(rated and j == t or abs(v - w) < 0.01",
+  "new": "(False and j == t or abs(v - w) < 0.01",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_a_tax_only_half_off_and_inside_the_columns_usual_range_still_gets_its_fix"
+  ]
+ },
+ {
+  "id": "rate-total-fix-tighten",
+  "guard": "A column is the fixed rate of another (Tax = 8.25% x Net) on 95% of rows: the rows that break it are flagged, the fix is the rate of the row's net (AH-288)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "or (j != t or rated) and fit(np.round(v, d))):",
+  "new": "or (j != t) and fit(np.round(v, d))):",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_a_tax_that_is_not_the_rate_of_its_net_is_flagged_with_the_rate_as_the_fix"
+  ]
+ },
+ {
+  "id": "gap-id-loosen",
+  "guard": "A number column that counts up by 1 with a few numbers missing is one note naming the gaps (AH-288)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if t == \"id\" and pd.api.types.is_numeric_dtype(df[col]) else ()",
+  "new": "if t in (\"id\", \"number\") and pd.api.types.is_numeric_dtype(df[col]) else ()",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_a_column_of_decimals_counting_up_has_no_gap_note"
+  ]
+ },
+ {
+  "id": "rate-alike-loosen",
+  "guard": "A column is the fixed rate of another (Tax = 8.25% x Net) on 95% of rows: the rows that break it are flagged, the fix is the rate of the row's net (AH-288)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "holds = lambda good: (alike < 0.95 and",
+  "new": "holds = lambda good: (alike < 0.96 and",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_a_column_that_is_its_usual_value_on_95_of_100_rows_is_no_rate_and_94_is"
+  ]
+ },
+ {
+  "id": "rate-alike-tighten",
+  "guard": "A column is the fixed rate of another (Tax = 8.25% x Net) on 95% of rows: the rows that break it are flagged, the fix is the rate of the row's net (AH-288)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "holds = lambda good: (alike < 0.95 and",
+  "new": "holds = lambda good: (alike < 0.94 and",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_a_column_that_is_its_usual_value_on_95_of_100_rows_is_no_rate_and_94_is"
+  ]
+ },
+ {
+  "id": "gap-numeric-loosen",
+  "guard": "A number column that counts up by 1 with a few numbers missing is one note naming the gaps (AH-288)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if t == \"id\" and pd.api.types.is_numeric_dtype(df[col]) else ()",
+  "new": "if t == \"id\" and True else ()",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_ids_written_as_text_with_leading_zeros_have_no_gap_note"
+  ]
+ },
+ {
+  "id": "rate-base-total-loosen",
+  "guard": "A rate is learned only against a column that is not itself the sum of two others: Net x 83.333% of a gross is no rate (AH-288 fix round 1, AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "not _is_total(a, vary, x, t)",
+  "new": "True",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_a_gross_one_too_high_gives_no_fix_that_changes_net_or_vat"
+  ]
+ },
+ {
+  "id": "rate-base-total-tighten",
+  "guard": "A rate is learned only against a column that is not itself the sum of two others: Net x 83.333% of a gross is no rate (AH-288 fix round 1, AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "not _is_total(a, vary, x, t)",
+  "new": "False",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_a_tax_that_is_not_the_rate_of_its_net_is_flagged_with_the_rate_as_the_fix"
+  ]
+ },
+ {
+  "id": "rate-base-total-share-loosen",
+  "guard": "A rate is learned only against a column that is not itself the sum of two others: Net x 83.333% of a gross is no rate (AH-288 fix round 1, AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "return bool(hit.mean() >= 0.8)",
+  "new": "return bool(hit.mean() >= 1.1)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_a_gross_one_too_high_gives_no_fix_that_changes_net_or_vat"
+  ]
+ },
+ {
+  "id": "rate-base-total-share-tighten",
+  "guard": "A rate is learned only against a column that is not itself the sum of two others: Net x 83.333% of a gross is no rate (AH-288 fix round 1, AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "return bool(hit.mean() >= 0.8)",
+  "new": "return bool(hit.mean() >= 0.0)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_a_tax_that_is_not_the_rate_of_its_net_is_flagged_with_the_rate_as_the_fix"
+  ]
+ },
+ {
+  "id": "rate-factor-fix-loosen",
+  "guard": "A rated rule (Tax = 8.25% x Net) solves a fix only for the rated column itself, never for the base: a rounded tax gives the net to the cent no better than 16.85 for 16.84 (AH-288 fix round 1)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "(rated and (j != t or",
+  "new": "(rated and (False or",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_a_net_far_too_big_is_never_solved_back_from_a_rounded_tax"
+  ]
+ },
+ {
+  "id": "rate-factor-fix-tighten",
+  "guard": "A rated rule (Tax = 8.25% x Net) solves a fix only for the rated column itself, never for the base: a rounded tax gives the net to the cent no better than 16.85 for 16.84 (AH-288 fix round 1)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "(rated and (j != t or",
+  "new": "(rated and (True or",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_a_tax_that_is_not_the_rate_of_its_net_is_flagged_with_the_rate_as_the_fix"
+  ]
+ },
+ {
+  "id": "rate-base-typo-loosen",
+  "guard": "A rated rule does not fix its Tax where a base a power of ten off makes the row hold: Net x10 left its Tax right (AH-288 fix round 1)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if rated and any(usual(cs[0], a[i, cs[0]] * 10.0 ** k) and fits_with(i, cs[0], a[i, cs[0]] * 10.0 ** k) for k in (-3, -2, -1, 1, 2, 3)):",
+  "new": "if False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_a_net_ten_times_too_big_never_gets_a_wrong_fix_or_changes_a_correct_tax"
+  ]
+ },
+ {
+  "id": "rate-base-typo-tighten",
+  "guard": "A rated rule does not fix its Tax where a base a power of ten off makes the row hold: Net x10 left its Tax right (AH-288 fix round 1)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if rated and any(usual(cs[0], a[i, cs[0]] * 10.0 ** k) and fits_with(i, cs[0], a[i, cs[0]] * 10.0 ** k) for k in (-3, -2, -1, 1, 2, 3)):",
+  "new": "if rated:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_a_tax_that_is_not_the_rate_of_its_net_is_flagged_with_the_rate_as_the_fix"
+  ]
+ },
+ {
+  "id": "rate-base-total-target-tighten",
+  "guard": "A rate is learned only against a column that is not itself the rated column plus one other: a Subtotal of Labour + Parts is a base, a Gross of Net + VAT is not (AH-288 fix round 2)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "np.abs(s[:, others] + s[:, [t]] - s[:, [j]])",
+  "new": "np.abs(s[:, others] + s[:, others[:1]] - s[:, [j]])",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_a_tax_off_its_subtotal_is_flagged_when_the_subtotal_is_labour_plus_parts"
+  ]
+ },
+ {
+  "id": "rate-base-typo-usual-loosen",
+  "guard": "A base a power of ten off explains a row only when the rescaled base is a usual value: a Tax a tenth too small is no Net typo (AH-288 fix round 2)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "any(usual(cs[0], a[i, cs[0]] * 10.0 ** k) and fits_with(",
+  "new": "any(fits_with(",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_a_tax_typed_a_tenth_too_small_is_given_the_true_tax_not_a_guess_at_its_net"
+  ]
+ },
+ {
+  "id": "rate-with-flat-column-loosen",
+  "guard": "A rate the sheet already holds as a flat column is not learned again, any other flat column leaves the implied rates on (AH-292 with AH-288, fix round 1)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if not any(abs(r - np.nanmax(a[:, f])) <= 1e-5 for f in fixed)]",
+  "new": "if True]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_a_flat_rate_never_says_a_slip_the_sheets_other_rule_already_says"
+  ]
+ },
+ {
+  "id": "rate-with-flat-column-tighten",
+  "guard": "A rate the sheet already holds as a flat column is not learned again, any other flat column leaves the implied rates on (AH-292 with AH-288, fix round 1)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if not any(abs(r - np.nanmax(a[:, f])) <= 1e-5 for f in fixed)]",
+  "new": "if not fixed]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_a_flat_shipping_charge_beside_net_and_tax_leaves_the_tax_rate_check_on",
+   "backend/tests/test_tax_and_gaps.py::test_a_tax_rate_column_of_8_25_on_every_row_still_flags_a_tax_off_that_rate"
+  ]
+ },
+ {
+  "id": "flat-shown-rounded-loosen",
+  "guard": "A flat-rate break shows its arithmetic rounded like the column (AH-292, fix round 1)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if rated or flat else got[i]",
+  "new": "if rated else got[i]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_a_flat_rate_break_shows_the_arithmetic_rounded_like_the_column"
   ]
  }
 ]
