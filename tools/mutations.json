@@ -10750,41 +10750,44 @@
   "id": "depreciation-sentence-accumulated-loosen",
   "guard": "The accumulated sentence's operator follows the signs (AH-299 fix round 2)",
   "file": "backend/anomaly_hunter/engine/depreciation.py",
-  "old": "{'+' if sign['a'] == sign['e'] else '-'} {V('e', i)} {n['e']} this year",
-  "new": "+ {V('e', i)} {n['e']} this year",
+  "old": "{_add(V('e', i), sign['a'] != sign['e'])} {n['e']} this {w} is",
+  "new": "+ {V('e', i)} {n['e']} this {w} is",
   "kind": "loosen",
   "tests": [
-   "backend/tests/test_depreciation_schedule.py::test_the_arithmetic_a_sentence_spells_out_is_true_as_written_in_every_layout"
+   "backend/tests/test_depreciation_schedule.py::test_the_arithmetic_a_sentence_spells_out_is_true_as_written_in_every_layout",
+   "backend/tests/test_depreciation_schedule.py::test_a_sentence_never_writes_plus_a_negative_in_any_layout"
   ]
  },
  {
   "id": "depreciation-sentence-ending-loosen",
   "guard": "The ending sentence's operator follows the expense's sign (AH-299 fix round 2)",
   "file": "backend/anomaly_hunter/engine/depreciation.py",
-  "old": "{'-' if sign['e'] == 1 else '+'} {V('e', i)} {n['e']} is",
-  "new": "- {V('e', i)} {n['e']} is",
+  "old": "{_add(V('e', i), sign['e'] == 1)}",
+  "new": "- {V('e', i)}",
   "kind": "loosen",
   "tests": [
-   "backend/tests/test_depreciation_schedule.py::test_the_arithmetic_a_sentence_spells_out_is_true_as_written_in_every_layout"
+   "backend/tests/test_depreciation_schedule.py::test_the_arithmetic_a_sentence_spells_out_is_true_as_written_in_every_layout",
+   "backend/tests/test_depreciation_schedule.py::test_a_sentence_never_writes_plus_a_negative_in_any_layout"
   ]
  },
  {
   "id": "depreciation-sentence-beginning-loosen",
   "guard": "The beginning sentence's operator follows the expense's sign (AH-299 fix round 2)",
   "file": "backend/anomaly_hunter/engine/depreciation.py",
-  "old": "{'+' if sign['e'] == 1 else '-'} {n['e']} {V('e', i)} is",
-  "new": "+ {n['e']} {V('e', i)} is",
+  "old": "{_add(V('e', i), sign['e'] == -1)}",
+  "new": "+ {V('e', i)}",
   "kind": "loosen",
   "tests": [
-   "backend/tests/test_depreciation_schedule.py::test_the_arithmetic_a_sentence_spells_out_is_true_as_written_in_every_layout"
+   "backend/tests/test_depreciation_schedule.py::test_the_arithmetic_a_sentence_spells_out_is_true_as_written_in_every_layout",
+   "backend/tests/test_depreciation_schedule.py::test_a_sentence_never_writes_plus_a_negative_in_any_layout"
   ]
  },
  {
   "id": "depreciation-blank-year-loosen",
   "guard": "A blank year says this row (AH-299 fix round 2)",
   "file": "backend/anomaly_hunter/engine/depreciation.py",
-  "old": "when = f\"in year {typed}\" if typed else \"in this row\"",
-  "new": "when = f\"in year {typed}\"",
+  "old": "when = (\"in \" if typed[:1].isalpha() else f\"in {word} \") + typed if typed else \"in this row\"",
+  "new": "when = (\"in \" if typed[:1].isalpha() else f\"in {word} \") + typed",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_depreciation_schedule.py::test_a_blank_year_cell_says_this_row_and_not_an_empty_year"
@@ -11258,6 +11261,39 @@
   "kind": "tighten",
   "tests": [
    "backend/tests/test_depreciation_schedule.py::test_with_no_year_the_rows_are_read_top_down_only_when_the_accumulated_never_falls_leaving_out_one_cell"
+  ]
+ },
+ {
+  "id": "depreciation-date-as-typed-loosen",
+  "guard": "A date in the year column is quoted as typed (AH-299 wording round)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "(written[year].iat[i] if year in written else _as_typed(df[year].iat[i]))",
+  "new": "_as_typed(df[year].iat[i])",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_a_date_in_the_year_column_is_quoted_as_typed_not_as_the_loader_reads_it"
+  ]
+ },
+ {
+  "id": "depreciation-label-year-loosen",
+  "guard": "A year already worded as a label gets no second word year (AH-299 wording round)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "\"in \" if typed[:1].isalpha() else f\"in {word} \"",
+  "new": "f\"in {word} \"",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_a_year_already_worded_as_a_label_is_not_given_a_second_word_year"
+  ]
+ },
+ {
+  "id": "depreciation-period-word-loosen",
+  "guard": "A Period column says period (AH-299 wording round)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "\"period\" if year is not None and _name(year) == \"period\" else \"year\"",
+  "new": "\"year\"",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_a_sentence_follows_the_columns_own_time_word"
   ]
  }
 ]

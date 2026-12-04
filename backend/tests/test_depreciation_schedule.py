@@ -183,6 +183,41 @@ def test_a_year_typed_as_text_is_quoted_as_typed_and_never_fails_the_scan():
         assert list(got) == [3] and str(rows[3][0]) in got[3]
 
 
+def test_a_date_in_the_year_column_is_quoted_as_typed_not_as_the_loader_reads_it():
+    rows = [[f"12/31/{2020 + k}"] + list(r[1:]) for k, r in enumerate(FIVE_YEARS)]
+    rows[3][3] = 27000
+    got = flagged(FIVE, rows)
+    assert list(got) == [3] and "in year 12/31/2023," in got[3] and "00:00:00" not in got[3]
+
+
+def test_a_year_already_worded_as_a_label_is_not_given_a_second_word_year():
+    for label in ("Year {}", "FY{}"):
+        rows = [[label.format(k + 1)] + list(r[1:]) for k, r in enumerate(FIVE_YEARS)]
+        rows[3][3] = 27000
+        got = flagged(FIVE, rows)
+        assert list(got) == [3] and f"in {label.format(4)}," in got[3] and "year " + label.format(4) not in got[3].lower()
+
+
+def test_a_sentence_never_writes_plus_a_negative_in_any_layout():
+    negative = [[r[0], r[1], -r[2], -r[3], r[4]] for r in FIVE_YEARS]
+    negative[3][3] = -27000
+    got = flagged(FIVE, negative)
+    assert list(got) == [3] and "+ -" not in got[3] and "- -" not in got[3] and holds(got[3])
+    for column, value in ((2, 21000), (1, 21000)):
+        books = [list(r) for r in negative]
+        books[3][column] = value
+        for text in flagged(FIVE, books).values():
+            assert "+ -" not in text and "- -" not in text and holds(text), text
+
+
+def test_a_sentence_follows_the_columns_own_time_word():
+    monthly = [list(r) for r in FIVE_YEARS]
+    monthly[3][3] = 27000
+    got = flagged(["Period"] + FIVE[1:], monthly)
+    assert list(got) == [3] and "the period before" in got[3] and "this period" in got[3] and "year" not in got[3].replace("in year", "")
+    assert "in period 4," in got[3]
+
+
 def test_a_totals_row_with_numbers_filled_is_not_judged_and_does_not_fail_the_scan():
     assert flagged(FIVE, [list(r) for r in FIVE_YEARS] + [["Total", 50000, 45000, 45000, 5000]]) == {}
 

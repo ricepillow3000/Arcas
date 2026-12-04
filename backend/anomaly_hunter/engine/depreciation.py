@@ -29,10 +29,15 @@ def _find(df, column_types, pattern):
     return cols[0] if len(cols) == 1 else None
 
 
+def _add(text, flip=False):
+    """"+ 5" or "- 5" for adding the typed amount (turned over when flip): the operator follows the sign, so "+ -5" is never written."""
+    return f"{'-' if text.startswith('-') != flip else '+'} {text.lstrip('-')}"
+
+
 PHRASES = {  # what a cell should be, said from the other cells of the equation that proves it
-    ("A", "a"): lambda n, V, i, p, x, sign: f"{V('a', p)} {n['a']} the year before {'+' if sign['a'] == sign['e'] else '-'} {V('e', i)} {n['e']} this year is {x}",
-    ("B", "n"): lambda n, V, i, p, x, sign: f"{V('b', i)} {n['b']} {'-' if sign['e'] == 1 else '+'} {V('e', i)} {n['e']} is {x}",
-    ("B", "b"): lambda n, V, i, p, x, sign: f"{n['n']} {V('n', i)} {'+' if sign['e'] == 1 else '-'} {n['e']} {V('e', i)} is {x}",
+    ("A", "a"): lambda n, V, i, p, x, sign, w: f"{V('a', p)} {n['a']} the {w} before {_add(V('e', i), sign['a'] != sign['e'])} {n['e']} this {w} is {x}",
+    ("B", "n"): lambda n, V, i, p, x, sign, w: f"{V('b', i)} {n['b']} {_add(V('e', i), sign['e'] == 1)} {n['e']} is {x}",
+    ("B", "b"): lambda n, V, i, p, x, sign, w: f"{n['n']} {V('n', i)} {_add(V('e', i), sign['e'] == -1)} {n['e']} is {x}",
 }
 
 
@@ -161,6 +166,8 @@ def check(df, column_types, skip):
 
     named = [c for c in where if c[1] != "e" and proved(c)]  # an expense sits in A and B and ties itself to nothing: it would only hide the cell beside it
     n = {r: str(cols[r]) for r in cols}
+    written = df.attrs.get("written", {})  # a date year is quoted the way it was typed, not as the loader reads it
+    word = "period" if year is not None and _name(year) == "period" else "year"
 
     def shown(r, k):
         return say(sign[r] * vals[k, r])
@@ -177,8 +184,8 @@ def check(df, column_types, skip):
         phrase = PHRASES.get((kind, role))
         if phrase:
             p = next((c[0] for c in terms if c[0] != later), None)
-            typed = _as_typed(df[year].iat[i]) if year is not None and pd.notna(df[year].iat[i]) else ""
-            when = f"in year {typed}" if typed else "in this row"
+            typed = (written[year].iat[i] if year in written else _as_typed(df[year].iat[i])) if year is not None and pd.notna(df[year].iat[i]) else ""
+            when = ("in " if typed[:1].isalpha() else f"in {word} ") + typed if typed else "in this row"
             x = say(sign[role] * (vals[i, role] - res[j] / terms[i, role]))
-            out[i].append(Why(f"{n[role]} {shown(role, i)} {when}, but {phrase(n, shown, later, p, x, sign)}", cols[role]))
+            out[i].append(Why(f"{n[role]} {shown(role, i)} {when}, but {phrase(n, shown, later, p, x, sign, word)}", cols[role]))
     return out
