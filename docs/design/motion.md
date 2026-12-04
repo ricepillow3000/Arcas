@@ -549,7 +549,7 @@ Alive, and still plain to read:
 ### Final pass (a third blind design review, 2026-11-10)
 
 - **On a phone each tab is its own height.** The tallest tab's height is held only above 760 px, where "See every check"
-  stays put; on a phone After fixes (its verdict and note over the table) is 145 px taller than the findings, and holding
+  stays put; on a phone the old third tab (its verdict and note over the table) is 145 px taller than the findings, and holding
   it left an empty band under row 57. Instead, a tab pressed on a phone moves the page by the least that shows its
   panel's top and half a screen of it (all of Scanning, whose one run had played below the fold), gliding with motion
   and jumping under reduced motion.

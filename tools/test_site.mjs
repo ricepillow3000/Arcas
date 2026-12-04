@@ -983,10 +983,15 @@ assert.ok(!/rotateY|perspective\(2400/.test(read("home.js")), "home.js still tur
 for (const f of SCRIPTS) assert.ok(!/sessionStorage|localStorage|indexedDB|document\.cookie/.test(read(f)), `${f} stores something in the browser, which privacy.html promises the site never does`);
 // AH-300: the loading screen is drawn by boot.js (every page's first script) and styled by styles.css; neither may round a corner
 {
-  const boot = read("boot.js"), css = read("styles.css"), rule = (/#loading[^{]*\{[^}]*\}/g.exec(css) || [""])[0];
+  const boot = read("boot.js"), css = read("styles.css");
   assert.ok(/document\.referrer/.test(boot) && /"loading"/.test(boot) && /Loading/.test(boot), "boot.js does not draw the loading screen");
   assert.ok(/animation: hold 600ms, out [^;]*1200ms/.test(css), "styles.css does not hold the loading screen 600 ms and fade it out by 1200 ms");
   assert.ok(/#loading\b/.test(css) && !/border-radius/.test(css.slice(css.indexOf("#loading"), css.indexOf("#loading") + 1500).split("\n\n")[0]), "styles.css does not style the loading screen with square corners");
+}
+// the sample's third tab went in AH-301 and the download's old layout in AH-159/AH-303: nothing may still describe them
+{
+  const gone = [["After" + " fixes", [process.argv[1], path.join(SITE, "..", "docs", "design", "motion.md"), path.join(SITE, "styles.css")]], ["the logo and the button over five columns, the facts from column 7", [path.join(SITE, "styles.css")]], ["two by two,\n   then the file's details for IT", [path.join(SITE, "styles.css")]]];
+  for (const [words, files] of gone) for (const f of files) assert.ok(!fs.readFileSync(f, "utf8").includes(words), `${path.basename(f)} still describes ${JSON.stringify(words)}, which the page no longer has`);
 }
 console.log(`website static check passed (${PAGES.length} pages, ${SCRIPTS.length} scripts)`);
 if (!process.argv.includes("--browser")) process.exit(0);
@@ -1454,7 +1459,7 @@ const done = async ({ ctx, problems, outside }, label, allowed = []) => {
       const over = await t.page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       if (over > 0) short.push(`AH-112 ${file} at ${width}px, text ${size}${tab ? ", " + tab : ""}: scrolls ${over} px sideways`);
     }
-    // AH-132: at 320 px the sample's tabs wrapped, "After fixes" alone on a second line and each tab 22 px tall; at 100%
+    // AH-132: at 320 px the sample's tabs wrapped, the last one alone on a second line and each tab 22 px tall; at 100%
     // text they share one line, each 24 px or more
     if (file === "index.html" && size === "100%") {
       const tabs = await t.page.$$eval('[role="tab"]', (b) => b.map((x) => { const r = x.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.width), Math.round(r.height)]; }));
@@ -3426,7 +3431,7 @@ for (const file of PAGES.filter((f) => /<header[\s\S]*aria-current="page"[\s\S]*
   await scanRun("no-preference");
   await scanRun("reduce");
   assert.deepEqual(miss, [], `AH-146 and AH-147:\n${miss.join("\n")}`);
-  console.log("AH-146: the phone's bar clips nothing, the open menu's links there a second later, no sideways scroll in the first 3 s at 320 and 390 px (and 320 px at 200%); AH-147: Scanning plays the pane's three words once, the bar filling once and full at 100%, nothing looping, then the findings and no more frames; chosen again it starts over; After fixes chosen mid-run stays; with reduced motion the same words and no animation");
+  console.log("AH-146: the phone's bar clips nothing, the open menu's links there a second later, no sideways scroll in the first 3 s at 320 and 390 px (and 320 px at 200%); AH-147: Scanning plays the pane's three words once, the bar filling once and full at 100%, nothing looping, then the findings and no more frames; chosen again it starts over; with reduced motion the same words and no animation");
 }
 console.log(`page transitions: ${measured.moving} ms of motion on screen (${measured.swap} ms in the page, ${measured.duration} ms from the click), both pages in ${measured.both} of ${measured.ofFrames} frames, ` +
   `the whitest of ${measured.frames} screencast frames ${(measured.white * 100).toFixed(2)}% white; seeked to its middle (${measured.mid.t} ms, the seek took ${measured.mid.spent} ms) the old page shows ${measured.mid.old.toFixed(1)} px and the new ${measured.mid.new.toFixed(1)} px of ${measured.mid.width}, ` +
@@ -3760,7 +3765,7 @@ console.log(`page transitions: ${measured.moving} ms of motion on screen (${meas
 // opened above a phone's screen; at 390 px the pinned Finding cut Region to "Ce" and pushed the flagged cells a swipe
 // away; "Want to check the file first?" had no sign it opens; the privacy summary's values lost their column heads on a
 // phone; the download bar came back over code signing and the footer; the checksum left "e85c2d" alone on a line and
-// "SHA-256" broke at its hyphen; and After fixes changed the sheet's height and columns, moving "See every check" ----
+// "SHA-256" broke at its hyphen; and the old third tab changed the sheet's height and columns, moving "See every check" ----
 {
   const miss = [];
   const want = (ok, what) => { if (!ok) miss.push(what); };
@@ -3891,7 +3896,7 @@ console.log(`page transitions: ${measured.moving} ms of motion on screen (${meas
   console.log("AH-148 fix round 2: a detail box beside or off its row's flagged cells with its head on screen (1440 and 390); the phone's sample whole at rest, row 3's Finding and flagged cells on screen; the check-file chevron and the aside's rule; the privacy summary's labels on a phone, heard once; the download bar down past the download; the checksum in two even halves, copied whole, SHA-256 unbroken; one height and one set of columns across the tabs");
 }
 // ---- AH-148 final pass, a third blind design review: on a phone an empty band of about 150 px sat under the sample's
-// last row (every tab held at After fixes' height); a checks-table "Row 17" landed on a phone with its flagged cell a
+// last row (every tab held at the old third tab's height); a checks-table "Row 17" landed on a phone with its flagged cell a
 // swipe away; the swipe hint showed on tabs with nothing to swipe, and a phone's tab changed what lay below the fold;
 // "170.43 ÷ 2.99" broke over two lines in a detail box; "All findings 7" beside types adding to 10 said nothing of rows
 // flagged twice; the case studies' cards had a hole mid-card; the support page's footer left "Source" alone on a line ----
@@ -4698,6 +4703,12 @@ console.log(`page transitions: ${measured.moving} ms of motion on screen (${meas
     const again = await t.page.evaluate(() => window.__load);
     assert.deepEqual([again.shown, again.opened], [null, 0], "a second page of the same visit shows the loading screen again");
     await done(t, "AH-300 a second page and the skip link", [API]);
+  }
+  for (const [from, shown] of [[BASE + "other-site/index.html", 1], [BASE + "Arcas/support.html", 0]]) {
+    const t = await visit("index.html", { width: 390, height: 844, url: BASE + "Arcas/index.html", referer: from });
+    await t.page.waitForLoadState("load");
+    assert.equal((await state(t.page)).opened, shown, `a visit coming from ${from.slice(BASE.length)} ${shown ? "skipped" : "got"} the loading screen: only a page of this site's own folder skips it, not another site on the same host`);
+    await done(t, "AH-300 where the visit came from", [API]);
   }
   {
     const t = await visit("index.html", { width: 1440, height: 900, motion: "reduce" });

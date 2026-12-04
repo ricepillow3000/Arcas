@@ -426,7 +426,7 @@ table.grid { width: 100%; border-collapse: collapse; font: 400 var(--fs--1)/1.3 
 .it-ledger dt { font: 700 var(--fs-0)/1.3 var(--sans); color: var(--ink); margin-bottom: 8px; }
 .it-ledger dd { margin: 0; font-size: var(--fs--1); color: var(--ink-2); }
 
-/* the download, on a panel: the logo and the button over five columns, the facts from column 7, then the steps */
+/* the download, on a panel: the Excel on the web box over six columns, the title, lede, logo and button from column 7, then the steps */
 .band-panel { background: var(--grain), var(--grid), var(--paper-2); }
 #download .sec-title { grid-column: 7 / -1; grid-row: 1; font-size: var(--fs-1); line-height: 1.2; }
 .web-install h3 { font-size: var(--fs-1); line-height: 1.2; }
@@ -476,8 +476,8 @@ dl.anchor { position: relative; margin: 0; display: grid; grid-template-columns:
 #sha a { word-break: normal; overflow-wrap: normal; }
 #sha::before { content: "0000000000000000000000000000000000000000000000000000000000000000"; float: left; width: 100%; margin-right: -100%; visibility: hidden; }
 #rel { font-variant-numeric: tabular-nums; }
-/* the steps beside the download, from column 7 under the lede (AH-159: they were a row of four under it), two by two,
-   then the file's details for IT, closed, and the code signing line */
+/* the steps beside the download, from column 7 under the button: the install steps and the file's details for IT,
+   each one closed box (AH-303) */
 .steps { grid-column: 7 / -1; grid-row: 4; margin-top: var(--s3); display: grid; grid-template-columns: minmax(0, 1fr); row-gap: var(--s4); }
 .steps > * { grid-column: 1 / -1; }
 .web-install { grid-column: 1 / span 6; grid-row: 1 / span 4; display: grid; gap: var(--s3); padding-right: var(--s4); }
