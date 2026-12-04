@@ -3159,7 +3159,7 @@
   "new": "found = found[:1]",
   "kind": "loosen",
   "tests": [
-   "backend/tests/test_balanced_records.py::test_of_two_cells_a_swap_could_mend_neither_is_named_when_neither_is_written_elsewhere"
+   "backend/tests/test_balanced_records.py::test_of_two_cells_a_swap_could_mend_neither_gets_a_fix_when_neither_is_written_elsewhere"
   ]
  },
  {
@@ -10178,8 +10178,8 @@
   "id": "ledger-skipped-totals-row-loosen",
   "guard": "A totals row the engine skips still says a trial balance's Debit and Credit differ (AH-286)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "and not jump[i] and not ledger[i]:",
-  "new": "and not jump[i]:",
+  "old": "and not bal[i] and not ledger[i]:",
+  "new": "and not bal[i]:",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_student_ledger.py::test_a_trial_balance_whose_debit_total_is_not_its_credit_total_names_both_totals"
@@ -10552,6 +10552,845 @@
   "tests": [
    "backend/tests/test_tax_and_gaps.py::test_ids_written_as_text_with_leading_zeros_have_no_gap_note"
   ]
+ },
+ {
+  "id": "doc-repeats-cap-loosen",
+  "guard": "A document number is a code used once on almost every row, 20+ rows, a few repeats, never a whole-row copy (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "0 < extra <= max(1, DOC_OFF * len(known))",
+  "new": "0 < extra <= max(1, 99 * len(known))",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_number_used_by_three_rows_in_forty_is_how_the_sheet_is_but_two_is_a_slip"
+  ]
+ },
+ {
+  "id": "doc-repeats-cap-tighten",
+  "guard": "A document number is a code used once on almost every row, 20+ rows, a few repeats, never a whole-row copy (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "0 < extra <= max(1, DOC_OFF * len(known))",
+  "new": "0 < extra <= 0",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_number_used_by_three_rows_in_forty_is_how_the_sheet_is_but_two_is_a_slip",
+   "backend/tests/test_ledger_checks.py::test_two_different_invoices_with_one_invoice_number_are_a_double_payment_to_check"
+  ]
+ },
+ {
+  "id": "doc-min-rows-loosen",
+  "guard": "A document number is a code used once on almost every row, 20+ rows, a few repeats, never a whole-row copy (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "len(known) < MANY or not 0",
+  "new": "len(known) < 1 or not 0",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_twenty_invoices_are_enough_to_tell_and_nineteen_are_not"
+  ]
+ },
+ {
+  "id": "doc-min-rows-tighten",
+  "guard": "A document number is a code used once on almost every row, 20+ rows, a few repeats, never a whole-row copy (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "len(known) < MANY or not 0",
+  "new": "len(known) < MANY + 1 or not 0",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_twenty_invoices_are_enough_to_tell_and_nineteen_are_not"
+  ]
+ },
+ {
+  "id": "doc-digits-loosen",
+  "guard": "A document number is a code used once on almost every row, 20+ rows, a few repeats, never a whole-row copy (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "known.str.contains(r\"\\d\").mean() < 0.9",
+  "new": "known.str.contains(r\"\\d\").mean() < 0.0",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_column_of_words_with_no_digits_that_repeats_is_no_document_number"
+  ]
+ },
+ {
+  "id": "doc-digits-tighten",
+  "guard": "A document number is a code used once on almost every row, 20+ rows, a few repeats, never a whole-row copy (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "known.str.contains(r\"\\d\").mean() < 0.9",
+  "new": "known.str.contains(r\"\\d\").mean() < 1.1",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_two_different_invoices_with_one_invoice_number_are_a_double_payment_to_check"
+  ]
+ },
+ {
+  "id": "doc-spaces-loosen",
+  "guard": "A document number is a code used once on almost every row, 20+ rows, a few repeats, never a whole-row copy (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "known.str.contains(r\"\\s\").mean() > 0.1",
+  "new": "known.str.contains(r\"\\s\").mean() > 1.1",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_name_or_an_address_that_repeats_is_no_document_number"
+  ]
+ },
+ {
+  "id": "doc-spaces-tighten",
+  "guard": "A document number is a code used once on almost every row, 20+ rows, a few repeats, never a whole-row copy (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "known.str.contains(r\"\\s\").mean() > 0.1",
+  "new": "known.str.contains(r\"\\s\").mean() > -1",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_two_different_invoices_with_one_invoice_number_are_a_double_payment_to_check"
+  ]
+ },
+ {
+  "id": "doc-whole-row-copy-loosen",
+  "guard": "A document number is a code used once on almost every row, 20+ rows, a few repeats, never a whole-row copy (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "dup = [d or n for d, n in",
+  "new": "dup = [d + n for d, n in",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_whole_row_typed_twice_is_the_duplicate_rows_and_not_a_second_sentence"
+  ]
+ },
+ {
+  "id": "doc-whole-row-copy-tighten",
+  "guard": "A document number is a code used once on almost every row, 20+ rows, a few repeats, never a whole-row copy (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "dup = [d or n for d, n in",
+  "new": "dup = [d for d, n in",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_two_different_invoices_with_one_invoice_number_are_a_double_payment_to_check"
+  ]
+ },
+ {
+  "id": "gap-nines-loosen",
+  "guard": "A gap that is a whole number of cents dividing by 9 says two digits may be swapped (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "round(cents) % 9 == 0",
+  "new": "True",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_an_entry_off_by_250_is_flagged_with_both_totals_and_the_gap_and_no_fix"
+  ]
+ },
+ {
+  "id": "gap-nines-tighten",
+  "guard": "A gap that is a whole number of cents dividing by 9 says two digits may be swapped (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "round(cents) % 9 == 0",
+  "new": "False",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_an_entry_off_by_a_gap_that_divides_by_9_says_two_digits_may_be_swapped"
+  ]
+ },
+ {
+  "id": "gap-whole-cents-loosen",
+  "guard": "A gap that is a whole number of cents dividing by 9 says two digits may be swapped (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "abs(cents - round(cents)) < 1e-6",
+  "new": "True",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_gap_that_is_not_a_whole_number_of_cents_has_no_swap_hint"
+  ]
+ },
+ {
+  "id": "gap-whole-cents-tighten",
+  "guard": "A gap that is a whole number of cents dividing by 9 says two digits may be swapped (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "abs(cents - round(cents)) < 1e-6",
+  "new": "False",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_gap_of_a_few_cents_that_divides_by_9_in_cents_says_it_too"
+  ]
+ },
+ {
+  "id": "entry-off-by-any-amount-tighten",
+  "guard": "An entry whose debits and credits differ is said off by its gap even where no swap mends it (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "            else:\n                out[rows[0]].append",
+  "new": "            elif False:\n                out[rows[0]].append",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_an_entry_off_by_250_is_flagged_with_both_totals_and_the_gap_and_no_fix"
+  ]
+ },
+ {
+  "id": "sides-one-each-loosen",
+  "guard": "A trial balance's Debit and Credit sums must agree: one of each, no date column, the gap at least half a cent (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if all(len(s) == 1 for s in sides) else None",
+  "new": "if all(len(s) >= 1 for s in sides) else None",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_two_debit_columns_are_no_pair_to_balance"
+  ]
+ },
+ {
+  "id": "sides-one-each-tighten",
+  "guard": "A trial balance's Debit and Credit sums must agree: one of each, no date column, the gap at least half a cent (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if all(len(s) == 1 for s in sides) else None",
+  "new": "if all(len(s) == 2 for s in sides) else None",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_trial_balance_whose_debit_total_is_250_over_its_credit_total_is_flagged_on_the_total_row"
+  ]
+ },
+ {
+  "id": "sides-no-date-loosen",
+  "guard": "A trial balance's Debit and Credit sums must agree: one of each, no date column, the gap at least half a cent (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "\"date\" in column_types.values()",
+  "new": "False",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_dated_statement_whose_debits_and_credits_differ_is_a_ledger_not_a_trial_balance"
+  ]
+ },
+ {
+  "id": "sides-no-date-tighten",
+  "guard": "A trial balance's Debit and Credit sums must agree: one of each, no date column, the gap at least half a cent (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "\"date\" in column_types.values()",
+  "new": "True",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_trial_balance_whose_debit_total_is_250_over_its_credit_total_is_flagged_on_the_total_row"
+  ]
+ },
+ {
+  "id": "sides-half-cent-loosen",
+  "guard": "A trial balance's Debit and Credit sums must agree: one of each, no date column, the gap at least half a cent (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if abs(d) >= 0.005 and len(held)",
+  "new": "if abs(d) >= 0 and len(held)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_balanced_trial_balance_is_not_flagged",
+   "backend/tests/test_ledger_checks.py::test_a_trial_balance_off_by_less_than_half_a_cent_is_balanced"
+  ]
+ },
+ {
+  "id": "sides-half-cent-tighten",
+  "guard": "A trial balance's Debit and Credit sums must agree: one of each, no date column, the gap at least half a cent (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if abs(d) >= 0.005 and len(held)",
+  "new": "if abs(d) >= 1e9 and len(held)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_trial_balance_whose_debit_total_is_250_over_its_credit_total_is_flagged_on_the_total_row"
+  ]
+ },
+ {
+  "id": "sides-total-row-tighten",
+  "guard": "A trial balance's Debit and Credit sums must agree: one of each, no date column, the gap at least half a cent (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "and not jump[i] and not bal[i] and",
+  "new": "and not jump[i] and",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_total_row_the_scan_leaves_out_of_every_check_still_says_the_sides_differ"
+  ]
+ },
+ {
+  "id": "tb-steps-aside-loosen",
+  "guard": "A trial balance the account check reads (AH-286) has its gap said once, by that check; any other Debit/Credit sheet with a Total row is still checked (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": " or trial_balance_amounts(df, column_types, skip):\n        return out\n    a, b = pair",
+  "new": ":\n        return out\n    a, b = pair",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_student_trial_balance_the_account_check_reads_says_its_gap_once"
+  ]
+ },
+ {
+  "id": "tb-steps-aside-tighten",
+  "guard": "A trial balance the account check reads (AH-286) has its gap said once, by that check; any other Debit/Credit sheet with a Total row is still checked (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": " or trial_balance_amounts(df, column_types, skip):\n        return out\n    a, b = pair",
+  "new": " or True:\n        return out\n    a, b = pair",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_trial_balance_whose_debit_total_is_250_over_its_credit_total_is_flagged_on_the_total_row"
+  ]
+ },
+ {
+  "id": "tb-both-sides-loosen",
+  "guard": "A sheet is judged as a trial balance only with amounts on both sides above its Total row (Total Wine is a vendor, AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": " and len(held) and x[a][rows].notna().any() and x[b][rows].notna().any():",
+  "new": " and len(held):",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_vendor_list_with_no_credits_above_a_total_named_row_is_not_judged_as_a_trial_balance"
+  ]
+ },
+ {
+  "id": "tb-both-sides-tighten",
+  "guard": "A sheet is judged as a trial balance only with amounts on both sides above its Total row (Total Wine is a vendor, AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "x[a][rows].notna().any() and x[b][rows].notna().any():",
+  "new": "x[a][rows].notna().all() and x[b][rows].notna().all():",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_trial_balance_whose_debit_total_is_250_over_its_credit_total_is_flagged_on_the_total_row"
+  ]
+ },
+ {
+  "id": "balance-sheet-gap-loosen",
+  "guard": "A balance sheet's Total Assets must equal Total Liabilities + Total Equity, judged only with every row it needs, once each (AH-290)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "abs(d) >= 0.005:",
+  "new": "abs(d) >= 0.004:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_balance_sheet.py::test_a_sheet_off_by_exactly_half_a_cent_is_flagged_and_one_just_under_is_not"
+  ]
+ },
+ {
+  "id": "balance-sheet-gap-tighten",
+  "guard": "A balance sheet's Total Assets must equal Total Liabilities + Total Equity, judged only with every row it needs, once each (AH-290)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "abs(d) >= 0.005:",
+  "new": "abs(d) > 0.005:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_balance_sheet.py::test_a_sheet_off_by_exactly_half_a_cent_is_flagged_and_one_just_under_is_not"
+  ]
+ },
+ {
+  "id": "balance-sheet-once-loosen",
+  "guard": "A balance sheet's Total Assets must equal Total Liabilities + Total Equity, judged only with every row it needs, once each (AH-290)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "one = {k: len(v) == 1 for k, v in at.items()}",
+  "new": "one = {k: len(v) >= 1 for k, v in at.items()}",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_balance_sheet.py::test_a_sheet_with_two_total_equity_rows_says_nothing"
+  ]
+ },
+ {
+  "id": "balance-sheet-once-tighten",
+  "guard": "A balance sheet's Total Assets must equal Total Liabilities + Total Equity, judged only with every row it needs, once each (AH-290)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "one = {k: len(v) == 1 for k, v in at.items()}",
+  "new": "one = {k: len(v) == 2 for k, v in at.items()}",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_balance_sheet.py::test_total_assets_that_is_not_liabilities_plus_equity_is_flagged_on_the_total_assets_row"
+  ]
+ },
+ {
+  "id": "balance-sheet-assets-needed-loosen",
+  "guard": "A balance sheet's Total Assets must equal Total Liabilities + Total Equity, judged only with every row it needs, once each (AH-290)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if not one[\"assets\"] or",
+  "new": "if False or",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_balance_sheet.py::test_a_sheet_with_no_total_assets_says_nothing"
+  ]
+ },
+ {
+  "id": "balance-sheet-assets-needed-tighten",
+  "guard": "A balance sheet's Total Assets must equal Total Liabilities + Total Equity, judged only with every row it needs, once each (AH-290)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if not one[\"assets\"] or",
+  "new": "if True or",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_balance_sheet.py::test_total_assets_that_is_not_liabilities_plus_equity_is_flagged_on_the_total_assets_row"
+  ]
+ },
+ {
+  "id": "balance-sheet-both-sides-needed-loosen",
+  "guard": "A balance sheet's Total Assets must equal Total Liabilities + Total Equity, judged only with every row it needs, once each (AH-290)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "one[\"liabilities\"] and one[\"equity\"]):",
+  "new": "one[\"liabilities\"] or one[\"equity\"]):",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_balance_sheet.py::test_a_sheet_with_no_total_equity_says_nothing"
+  ]
+ },
+ {
+  "id": "balance-sheet-both-sides-needed-tighten",
+  "guard": "A balance sheet's Total Assets must equal Total Liabilities + Total Equity, judged only with every row it needs, once each (AH-290)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "one[\"liabilities\"] and one[\"equity\"]):",
+  "new": "one[\"liabilities\"] and one[\"equity\"] and one[\"both\"]):",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_balance_sheet.py::test_total_assets_that_is_not_liabilities_plus_equity_is_flagged_on_the_total_assets_row"
+  ]
+ },
+ {
+  "id": "balance-sheet-combined-row-loosen",
+  "guard": "A balance sheet's Total Assets must equal Total Liabilities + Total Equity, judged only with every row it needs, once each (AH-290)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "parts = at[\"both\"] if one[\"both\"] else",
+  "new": "parts = at[\"both\"] if False else",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_balance_sheet.py::test_a_total_liabilities_and_equity_row_wins_over_the_two_totals_it_sits_below",
+   "backend/tests/test_balance_sheet.py::test_a_total_liabilities_and_equity_row_is_what_total_assets_is_held_against"
+  ]
+ },
+ {
+  "id": "balance-sheet-combined-row-tighten",
+  "guard": "A balance sheet's Total Assets must equal Total Liabilities + Total Equity, judged only with every row it needs, once each (AH-290)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "parts = at[\"both\"] if one[\"both\"] else",
+  "new": "parts = at[\"both\"] if one[\"both\"] and not one[\"liabilities\"] else",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_balance_sheet.py::test_a_total_liabilities_and_equity_row_wins_over_the_two_totals_it_sits_below"
+  ]
+ },
+ {
+  "id": "balance-sheet-blank-cell-loosen",
+  "guard": "A balance sheet's Total Assets must equal Total Liabilities + Total Equity, judged only with every row it needs, once each (AH-290)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if x.iloc[[a, *parts]].isna().any():",
+  "new": "if False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_balance_sheet.py::test_a_year_where_total_equity_is_blank_is_not_judged_but_the_other_year_is"
+  ]
+ },
+ {
+  "id": "balance-sheet-blank-cell-tighten",
+  "guard": "A balance sheet's Total Assets must equal Total Liabilities + Total Equity, judged only with every row it needs, once each (AH-290)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if x.iloc[[a, *parts]].isna().any():",
+  "new": "if True:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_balance_sheet.py::test_a_two_year_sheet_flags_only_the_year_that_is_off"
+  ]
+ },
+ {
+  "id": "balance-sheet-total-row-loosen",
+  "guard": "A totals row the engine skips still says a balance sheet does not balance (AH-290)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "and not jump[i] and not bal[i] and not ledger[i]:",
+  "new": "and not jump[i] and not ledger[i]:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_balance_sheet.py::test_total_assets_that_is_not_liabilities_plus_equity_is_flagged_on_the_total_assets_row"
+  ]
+ },
+ {
+  "id": "homework-records-loosen",
+  "guard": "A Debit and Credit journal of 5+ entries, whole-number entry numbers too, is balanced entry by entry (AH-306)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "HOMEWORK_RECORDS = 5\n",
+  "new": "HOMEWORK_RECORDS = 4\n",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_five_entries_are_enough_to_read_a_debit_and_credit_journal_and_four_are_not"
+  ]
+ },
+ {
+  "id": "homework-records-tighten",
+  "guard": "A Debit and Credit journal of 5+ entries, whole-number entry numbers too, is balanced entry by entry (AH-306)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "HOMEWORK_RECORDS = 5\n",
+  "new": "HOMEWORK_RECORDS = 6\n",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_five_entries_are_enough_to_read_a_debit_and_credit_journal_and_four_are_not"
+  ]
+ },
+ {
+  "id": "homework-needs-debit-credit-loosen",
+  "guard": "A Debit and Credit journal of 5+ entries, whole-number entry numbers too, is balanced entry by entry (AH-306)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "return HOMEWORK_RECORDS if ledger_pair(column_types) else RECORDS",
+  "new": "return HOMEWORK_RECORDS",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_sheet_whose_two_number_columns_are_not_named_debit_and_credit_is_no_journal_whatever_the_entry_numbers"
+  ]
+ },
+ {
+  "id": "homework-whole-number-entries-loosen",
+  "guard": "A Debit and Credit journal of 5+ entries, whole-number entry numbers too, is balanced entry by entry (AH-306)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "or t == \"number\" and pair and c not in pair]",
+  "new": "or t == \"number\" and c not in pair]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_sheet_whose_two_number_columns_are_not_named_debit_and_credit_is_no_journal_whatever_the_entry_numbers",
+   "backend/tests/test_ledger_checks.py::test_twenty_five_orders_with_whole_number_order_numbers_and_no_debit_or_credit_are_no_journal_either"
+  ]
+ },
+ {
+  "id": "homework-whole-number-entries-tighten",
+  "guard": "A Debit and Credit journal of 5+ entries, whole-number entry numbers too, is balanced entry by entry (AH-306)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "or t == \"number\" and pair and c not in pair]",
+  "new": "or False]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_six_entry_homework_journal_with_whole_number_entry_numbers_names_the_entry_that_is_90_short"
+  ]
+ },
+ {
+  "id": "homework-pair-only-loosen",
+  "guard": "A Debit and Credit journal of 5+ entries, whole-number entry numbers too, is balanced entry by entry (AH-306)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "for a, b in [ledger_pair(column_types)] if need < RECORDS else itertools.combinations(cols, 2):",
+  "new": "for a, b in itertools.combinations(cols, 2):",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_in_a_balanced_homework_journal_two_other_number_columns_that_agree_in_all_but_one_entry_are_not_a_pair_to_read"
+  ]
+ },
+ {
+  "id": "bare-top-row-loosen",
+  "guard": "a top row of only numbers or dates is the first record, named Column A, B...; a text header is still the header (AH-298)",
+  "file": "frontend/utils/sheet.js",
+  "old": "if (looksLikeData(values[h], formats?.[h], formats?.[h + 1])) {",
+  "new": "if (false) {",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js",
+   "e2e"
+  ],
+  "modes": "flow2"
+ },
+ {
+  "id": "bare-top-row-tighten",
+  "guard": "a top row of only numbers or dates is the first record, named Column A, B...; a text header is still the header (AH-298)",
+  "file": "frontend/utils/sheet.js",
+  "old": "if (looksLikeData(values[h], formats?.[h], formats?.[h + 1])) {",
+  "new": "if (true) {",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "bare-start-row-scan-loosen",
+  "guard": "a table with no header row starts one row above the sheet (start_row -1) and no higher, on /scan and on /fix (AH-298)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "type(start_row) is int and -1 <= start_row < EXCEL_ROWS",
+  "new": "type(start_row) is int and -2 <= start_row < EXCEL_ROWS",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_hostile_input.py::test_a_table_with_no_header_row_in_row_1_starts_at_minus_1_and_one_row_higher_is_a_clear_400"
+  ]
+ },
+ {
+  "id": "bare-start-row-scan-tighten",
+  "guard": "a table with no header row starts one row above the sheet (start_row -1) and no higher, on /scan and on /fix (AH-298)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "type(start_row) is int and -1 <= start_row < EXCEL_ROWS",
+  "new": "type(start_row) is int and 0 <= start_row < EXCEL_ROWS",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_hostile_input.py::test_a_table_with_no_header_row_in_row_1_starts_at_minus_1_and_one_row_higher_is_a_clear_400"
+  ]
+ },
+ {
+  "id": "bare-start-row-fix-loosen",
+  "guard": "a table with no header row starts one row above the sheet (start_row -1) and no higher, on /scan and on /fix (AH-298)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "nat(\"start_row\", EXCEL_ROWS, -1)",
+  "new": "nat(\"start_row\", EXCEL_ROWS, -2)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_hostile_input.py::test_a_table_with_no_header_row_in_row_1_starts_at_minus_1_and_one_row_higher_is_a_clear_400"
+  ]
+ },
+ {
+  "id": "bare-start-row-fix-tighten",
+  "guard": "a table with no header row starts one row above the sheet (start_row -1) and no higher, on /scan and on /fix (AH-298)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "nat(\"start_row\", EXCEL_ROWS, -1)",
+  "new": "nat(\"start_row\", EXCEL_ROWS)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_hostile_input.py::test_a_table_with_no_header_row_in_row_1_starts_at_minus_1_and_one_row_higher_is_a_clear_400"
+  ]
+ },
+ {
+  "id": "bare-values-loosen",
+  "guard": "a top row that holds a value no label is (46028, 2.5), or only numbers, is the first record; years, weeks and months over numbers stay a header (AH-298)",
+  "file": "frontend/utils/sheet.js",
+  "old": "return row.some((v, j) => typeof v === \"number\" && !((Number.isInteger(v) && v >= 0 && v <= 2100)",
+  "new": "return row.some((v, j) => false && typeof v === \"number\" && !((Number.isInteger(v) && v >= 0 && v <= 2100)",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "bare-values-tighten",
+  "guard": "a top row that holds a value no label is (46028, 2.5), or only numbers, is the first record; years, weeks and months over numbers stay a header (AH-298)",
+  "file": "frontend/utils/sheet.js",
+  "old": "(Number.isInteger(v) && v >= 0 && v <= 2100)",
+  "new": "(Number.isInteger(v) && v >= 0 && v <= 20)",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "bare-month-header-tighten",
+  "guard": "a top row that holds a value no label is (46028, 2.5), or only numbers, is the first record; years, weeks and months over numbers stay a header (AH-298)",
+  "file": "frontend/utils/sheet.js",
+  "old": "(isDateFormat(fmts?.[j] ?? \"\") && !isDateFormat(below?.[j] ?? \"\"))",
+  "new": "false",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "bare-year-loosen",
+  "guard": "a whole number up to 2100 beside a label is a year, so the row is a header",
+  "file": "frontend/utils/sheet.js",
+  "old": "v <= 2100",
+  "new": "v <= 1e9",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "bare-year-tighten",
+  "guard": "a whole number up to 2100 beside a label is a year, so the row is a header",
+  "file": "frontend/utils/sheet.js",
+  "old": "v <= 2100",
+  "new": "v <= 2099",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "bare-zero-loosen",
+  "guard": "a whole number from 0 beside a label is a header, a negative one is a record",
+  "file": "frontend/utils/sheet.js",
+  "old": "v >= 0 &&",
+  "new": "v >= -1e9 &&",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "bare-zero-tighten",
+  "guard": "a whole number from 0 beside a label is a header, a negative one is a record",
+  "file": "frontend/utils/sheet.js",
+  "old": "v >= 0 &&",
+  "new": "v >= 1 &&",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "bare-date-below-loosen",
+  "guard": "a date over plain numbers is a header, a date over dates is a record",
+  "file": "frontend/utils/sheet.js",
+  "old": " && !isDateFormat(below?.[j] ?? \"\"))",
+  "new": ")",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "bare-rising-loosen",
+  "guard": "whole numbers going strictly up from left to right (periods, years, account codes) are a header",
+  "file": "frontend/utils/sheet.js",
+  "old": "v > nums[k - 1]",
+  "new": "v >= nums[k - 1]",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "bare-rising-tighten",
+  "guard": "whole numbers going strictly up from left to right (periods, years, account codes) are a header",
+  "file": "frontend/utils/sheet.js",
+  "old": "nums.length > 1 &&",
+  "new": "nums.length > 2 &&",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "bare-rising-whole-loosen",
+  "guard": "whole numbers going strictly up from left to right (periods, years, account codes) are a header",
+  "file": "frontend/utils/sheet.js",
+  "old": "Number.isInteger(v) && (k === 0",
+  "new": "(k === 0",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "bare-empty-row-loosen",
+  "guard": "an empty top row is no record",
+  "file": "frontend/utils/sheet.js",
+  "old": "  if (!filled.length) return false;\n",
+  "new": "",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "bare-twin-row-loosen",
+  "guard": "a duplicate's row number is said as the sheet counts it",
+  "file": "frontend/features/scan.js",
+  "old": "`Duplicate of row ${+r + shift}`",
+  "new": "`Duplicate of row ${+r}`",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "bare-twin-row-list-loosen",
+  "guard": "a duplicate's row number is said as the sheet counts it",
+  "file": "frontend/components/row-item.js",
+  "old": "startRow + (place(state.lastScan, r.i)?.o || 0)",
+  "new": "0",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "flow2"
+ },
+ {
+  "id": "practice-write-loosen",
+  "guard": "the practice table is written only on a tab with no data",
+  "file": "frontend/services/excel.js",
+  "old": "if (active.id !== id || !used.isNullObject) return false;",
+  "new": "if (active.id !== id) return false;",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js",
+   "e2e"
+  ],
+  "modes": "web2 apply"
+ },
+ {
+  "id": "practice-write-tighten",
+  "guard": "the practice table is written on an empty tab",
+  "file": "frontend/services/excel.js",
+  "old": "if (active.id !== id || !used.isNullObject) return false;",
+  "new": "if (true) return false;",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js",
+   "e2e"
+  ],
+  "modes": "web2 apply"
+ },
+ {
+  "id": "practice-tab-loosen",
+  "guard": "the practice table is written only to the tab the button was shown for, still in front",
+  "file": "frontend/services/excel.js",
+  "old": "if (active.id !== id || !used.isNullObject) return false;",
+  "new": "if (!used.isNullObject) return false;",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js",
+   "e2e"
+  ],
+  "modes": "web2 apply"
+ },
+ {
+  "id": "practice-tab-tighten",
+  "guard": "the practice table is written when that tab is still in front",
+  "file": "frontend/services/excel.js",
+  "old": "if (active.id !== id || !used.isNullObject) return false;",
+  "new": "if (active.id === id || !used.isNullObject) return false;",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js",
+   "e2e"
+  ],
+  "modes": "web2 apply"
+ },
+ {
+  "id": "practice-show-loosen",
+  "guard": "the practice button shows only on an empty tab",
+  "file": "frontend/features/practice.js",
+  "old": "show(\"practice\", !!id);",
+  "new": "show(\"practice\", true);",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js",
+   "e2e"
+  ],
+  "modes": "web2 apply"
+ },
+ {
+  "id": "practice-show-tighten",
+  "guard": "the practice button shows on an empty tab",
+  "file": "frontend/features/practice.js",
+  "old": "show(\"practice\", !!id);",
+  "new": "show(\"practice\", false);",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js",
+   "e2e"
+  ],
+  "modes": "web2 apply"
+ },
+ {
+  "id": "practice-used-loosen",
+  "guard": "a tab with only formatting or validation is not empty",
+  "file": "frontend/services/excel.js",
+  "old": "const used = sheet.getUsedRangeOrNullObject().load(\"isNullObject\");\n    await ctx.sync();\n    return used.isNullObject ? sheet.id : null;",
+  "new": "const used = sheet.getUsedRangeOrNullObject(true).load(\"isNullObject\");\n    await ctx.sync();\n    return used.isNullObject ? sheet.id : null;",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js",
+   "e2e"
+  ],
+  "modes": "web2 apply"
+ },
+ {
+  "id": "practice-late-loosen",
+  "guard": "only the latest look at the tab changes the button",
+  "file": "frontend/features/practice.js",
+  "old": "if (me !== latest) return;",
+  "new": "if (false) return;",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js",
+   "e2e"
+  ],
+  "modes": "web2 apply"
+ },
+ {
+  "id": "practice-late-tighten",
+  "guard": "the latest look at the tab changes the button",
+  "file": "frontend/features/practice.js",
+  "old": "if (me !== latest) return;",
+  "new": "if (true) return;",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js",
+   "e2e"
+  ],
+  "modes": "web2 apply"
  },
  {
   "id": "depreciation-noise-loosen",
