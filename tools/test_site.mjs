@@ -428,7 +428,7 @@ for (const f of SCRIPTS) {
   // the contact form: a button near the top glides to it; name, what it is about, a message; the reply time beside it
   // and beside the support form
   assert.ok(/<div class="hero-cta">[\s\S]*?<a class="btn [^"]+" href="#contact" data-glide="top">Contact John<\/a>[\s\S]*?<\/div>/.test(home), "the hero has no Contact John button that glides to the form");
-  const card = (/<section class="form-card[^"]*" id="contact"[\s\S]*?<\/section>/.exec(home) || [""])[0];
+  const card = (/<details class="form-card[^"]*" id="contact"[\s\S]*?<\/details>/.exec(home) || [""])[0];
   assert.ok(card, "the home page has no contact form card");
   for (const [id, tag] of [["c-name", "input"], ["c-topic", "select"], ["c-message", "textarea"]]) assert.ok(card.includes(`<${tag} id="${id}"`), `the contact form has no ${tag}#${id}`);
   assert.deepEqual([...card.matchAll(/<option>([^<]+)<\/option>/g)].map((m) => m[1]), ["A question", "A problem", "An idea"], "the contact form's choices");
@@ -608,8 +608,7 @@ for (const f of SCRIPTS) {
   assert.deepEqual([...home.matchAll(/<button type="button" data-kind="(\w+)"[^>]*>([^<]+)</g)].map((m) => [m[1], m[2]]),
     [["all", "All findings"], ["recon", "Totals that don't add up"], ["keying", "Typing slips"], ["label", "Spelling"], ["time", "Dates"]], "the sample's filters"); // AH-227 W-07: the rulebook's W13 names
   for (const old of ["Reconciliation breaks", "Keying errors<span", "Label mismatches", "Temporal outliers"]) assert.ok(!home.includes(old), `the home page still says ${old}`);
-  // the maker's phone and email come before his photo on a phone, or the photo stays small: here it stays a third wide
-  assert.ok(/@media \(max-width: 760px\)[\s\S]*\.maker img\s*\{[^}]*width:\s*min\(33%, 240px\)/.test(css), "the maker's photo fills a phone's width");
+  assert.ok(/@media \(max-width: 760px\)[\s\S]*\.maker img\s*\{[^}]*width:\s*88px;\s*height:\s*110px/.test(css), "the maker's photo is not a small fixed 88 x 110 box beside his heading on a phone");
 }
 // ---- AH-148 (John, 2026-11-09): "feel more immersive, alive, less AI and human... while keeping technical data simple and
 // easy to read". The type and the page's details, held to the font file itself where a number comes from it ----
@@ -1041,6 +1040,7 @@ const json = (body, status = 200) => (r) => r.fulfill({ status, contentType: "ap
 // field's own motion (its pointer bend, its scroll-linked shape, its inversion on the band) name a GPU instead
 const GPU = () => { const get = WebGL2RenderingContext.prototype.getParameter;
   WebGL2RenderingContext.prototype.getParameter = function (k) { return k === 0x1F01 || k === 0x9246 ? "ANGLE (a test GPU)" : get.call(this, k); }; };
+const openedContact = (page) => page.evaluate(() => { const d = document.getElementById("contact"); if (d && d.tagName === "DETAILS") d.open = true; });
 // AH-302: the sample opens folded; this opens it, as a visitor would, before the older checks of its rows and filters
 const unfolded = (page) => page.evaluate(() => { const d = document.querySelector("details.filters"), m = document.querySelector("#p-found .more"); if (d) d.open = true; if (m && !m.hidden) { m.click(); document.activeElement.blur(); document.body.tabIndex = -1; document.body.focus(); document.body.blur(); document.body.removeAttribute("tabindex"); }
     return new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(ok)))); });
@@ -1337,20 +1337,20 @@ const done = async ({ ctx, problems, outside }, label, allowed = []) => {
   await contact({ width: 390, motion: "reduce", name: "" }); // AH-197: no name, still sent
   // the photo: not fetched at the top of the page; near the screen, the 240 px file on a 1x screen and the 480 px one on
   // a 2x screen, in the 240 x 300 box it had before it came (no layout shift)
-  // (on a phone 400 px tall since AH-159: the shorter page brought the photo to 2,036 px on a computer and 3,700 px on a
-  // phone, inside the 3,000 px past the screen at which Chromium fetches a lazy image at once, which says nothing of
-  // whether it waits; its box there is a third of the width at the picture's own 4:5. The shift counted is the one its
-  // arrival makes: a phone's first screen now holds the sample, whose load is held elsewhere)
-  // AH-302: the folded sample put the photo 3,195 px down on the phone (3,683 before), inside the 3,000 px past a 400 px
-  // screen; a 150 px window keeps it outside the same band, so the check still says it waits
+  const photoSpacer = () => {
+    new MutationObserver((_, o) => { const m = document.getElementById("maker"); if (!m) return; const s = document.createElement("div"); s.style.height = "4000px"; m.before(s); o.disconnect(); }).observe(document, { childList: true, subtree: true });
+  };
   for (const dpr of [1, 2]) {
-    const ctx = await browser.newContext({ viewport: { width: 390, height: 150 }, deviceScaleFactor: dpr, reducedMotion: "reduce" });
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 400 }, deviceScaleFactor: dpr, reducedMotion: "reduce" });
     const p = await ctx.newPage();
+    await p.addInitScript(photoSpacer);
     await p.route("https://api.github.com/**", json(release)); await p.route(/^https:\/\/(?!api\.github\.com)/, (r) => r.abort());
     await p.addInitScript(() => { window.__cls = 0; new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__cls += e.value; }).observe({ type: "layout-shift", buffered: true }); });
     await p.goto(BASE + "index.html", { waitUntil: "networkidle" });
     const got = () => p.evaluate(() => performance.getEntriesByType("resource").map((e) => e.name).filter((n) => /john-\d+\.webp/.test(n)).map((n) => n.split("/").pop()));
     want((await got()).length === 0, `AH-133 photo at ${dpr}x: fetched at the top of the page ${await got()}`);
+    const attrs = await p.$eval("#maker img", (i) => [i.getAttribute("loading"), i.getAttribute("decoding"), i.getAttribute("width"), i.getAttribute("height")].join());
+    want(attrs === "lazy,async,240,300", `AH-133 photo at ${dpr}x: its loading, decoding and size attributes are ${attrs}`);
     const box0 = await p.$eval("#maker img", (i) => [Math.round(i.getBoundingClientRect().width), Math.round(i.getBoundingClientRect().height)]);
     await p.evaluate(() => { window.__cls = 0; });
     await p.$eval("#maker", (m) => m.scrollIntoView({ block: "center" }));
@@ -1369,15 +1369,15 @@ const done = async ({ ctx, problems, outside }, label, allowed = []) => {
     const p = t.page;
     const r = await p.evaluate(() => {
       const blocks = [...document.querySelectorAll('script[type="application/ld+json"]')].map((s) => JSON.parse(s.textContent));
-      const shown = [...document.querySelectorAll("#faq details")].map((d) => [d.querySelector("summary").textContent.trim(), d.querySelector(".a").textContent.replace(/\s+/g, " ").trim()]);
+      const shown = [...document.querySelectorAll("#faq .faq details")].map((d) => [d.querySelector("summary").textContent.trim(), d.querySelector(".a").textContent.replace(/\s+/g, " ").trim()]);
       const ld = (blocks.find((b) => b["@type"] === "FAQPage") || { mainEntity: [] }).mainEntity.map((q) => [q.name, q.acceptedAnswer.text]);
       const prof = [...document.querySelectorAll(".profiles a")].map((a) => { const b = a.getBoundingClientRect(); return [a.textContent.trim(), Math.round(b.width) >= 24 && Math.round(b.height) >= 24, a.target]; });
       return { types: blocks.map((b) => b["@type"]).join(), same: JSON.stringify(shown) === JSON.stringify(ld), shown: shown.length, csp: window.__csp, prof };
     });
     want(r.types === "SoftwareApplication,Person,FAQPage" && r.same && r.shown === 5 && !r.csp.length, `AH-133 structured data: ${JSON.stringify(r)}`);
     want(JSON.stringify(r.prof) === JSON.stringify([["LinkedIn", true, ""], ["Handshake", true, ""], ["GitHub", true, ""]]), `AH-133 profile links: ${JSON.stringify(r.prof)}`);
-    await p.focus("#faq details:nth-of-type(3) summary"); await p.keyboard.press("Enter");
-    want(await p.$eval("#faq details:nth-of-type(3)", (d) => d.open), "AH-133 a home question does not open from the keyboard");
+    await p.focus("#faq .faq details:nth-of-type(3) summary"); await p.keyboard.press("Enter");
+    want(await p.$eval("#faq .faq details:nth-of-type(3)", (d) => d.open), "AH-133 a home question does not open from the keyboard");
     const bad = await p.evaluate(contrastProblems);
     want(!bad.length, `AH-133 an open question: contrast ${JSON.stringify(bad)}`);
     await done(t, "AH-133 structured data", [API]);
@@ -1407,6 +1407,7 @@ const done = async ({ ctx, problems, outside }, label, allowed = []) => {
     const p = t.page, label = `AH-135 Email John instead on ${file} at ${width}px${body.startsWith("Topic: A problem") ? ", no name" : ""}`;
     const look = () => p.evaluate(([m, c]) => ({ mail: window.__mail.slice(), at: location.pathname, focus: document.activeElement.id, missing: document.getElementById(m).hidden ? "" : document.getElementById(m).textContent,
       cut: !document.getElementById(c).hidden, result: !document.getElementById(m === "missing" ? "result" : "c-result").hidden }), [file === "index.html" ? "c-missing" : "missing", cutId]);
+    if (file === "index.html") await openedContact(p);
     await p.click("#" + id);
     let r = await look();
     want(JSON.stringify(r.mail) === '["stopped"]' && r.missing === missing && r.focus !== id && !r.result, `${label}: an empty form ${JSON.stringify(r)}`);
@@ -1562,7 +1563,7 @@ const done = async ({ ctx, problems, outside }, label, allowed = []) => {
       if (state.startsWith("t-")) await p.click("#" + state);
       if (state === "m11") { await p.click("#t-found"); await p.click('.rowbtn[aria-controls="m11"]'); }
       if (state === "submit") await p.click('button[type="submit"]');
-      if (state === "contact") { await p.click('#note button[type="submit"]'); await p.$$eval("#faq details", (ds) => ds.forEach((d) => { d.open = true; })); }
+      if (state === "contact") { await openedContact(p); await p.click('#note button[type="submit"]'); await p.$$eval("#faq details", (ds) => ds.forEach((d) => { d.open = true; })); }
       const tiny = await p.evaluate(() => {
         const out = new Map();
         for (const e of document.body.querySelectorAll("*")) {
@@ -1896,8 +1897,8 @@ for (const [width, height, min] of [[1280, 800, 340], [390, 844, 300]]) {
   await p.waitForTimeout(300);
   const r = await p.evaluate(() => { const i = document.querySelector("#checks .shot img"), b = i.getBoundingClientRect();
     return { w: i.clientWidth, h: i.clientHeight, natural: [i.naturalWidth, i.naturalHeight], right: Math.round(b.right), screen: innerWidth, cls: window.__cls }; });
-  // AH-227 W-35: on a phone a window of the picture at 1:1, its 364 px height whatever width the phone leaves it
-  assert.ok(r.w >= min && r.w <= 360 && Math.abs(r.h - (width > 760 ? r.w * 364 / 360 : 364)) <= 1 && r.right <= r.screen && r.natural.join() === "360,900" && r.cls === 0, `AH-171 the pane's picture at ${width} px: ${JSON.stringify(r)}`);
+  // AH-227 W-35: on a phone a window of the picture at 1:1, its 150 px height (AH-304) whatever width the phone leaves it
+  assert.ok(r.w >= min && r.w <= 360 && Math.abs(r.h - (width > 760 ? r.w * 364 / 360 : 150)) <= 1 && r.right <= r.screen && r.natural.join() === "360,900" && r.cls === 0, `AH-171 the pane's picture at ${width} px: ${JSON.stringify(r)}`);
   await done(t, `AH-171 the pane's picture at ${width} px`, [API]);
 }
 console.log("AH-171: the pane's picture drawn 1:1 at 1280 and on a phone, its box kept (CLS 0)");
@@ -2667,7 +2668,7 @@ for (const width of [1280, 390]) {
     // AH-133: the home page's contact form with its message shown, and every question open
     const states = file === "index.html" ? ["all", "recon", "keying", "label", "time", "busy", "clean", "box", "accepted", "contact", "faq", ...phone, ...(width <= 760 ? ["dock"] : [])] : file === "support.html" ? ["empty", "sent", "thanks", ...phone] : file === LOST ? ["page"] : ["page", ...phone];
     for (const state of states) {
-      if (state === "contact") await t.page.click('#note button[type="submit"]');
+      if (state === "contact") { await openedContact(t.page); await t.page.click('#note button[type="submit"]'); }
       if (state === "faq") await t.page.$$eval("#faq details", (ds) => ds.forEach((d) => { d.open = true; }));
       // AH-171: a row's box with its Accept, and the row once accepted (its gold mended line and "Fixed: ...")
       if (state === "box") { await t.page.click("#t-found"); await t.page.click('.typology [data-kind="all"]'); await t.page.click('.rowbtn[aria-controls="m11"]'); }
@@ -3396,6 +3397,7 @@ for (const file of PAGES.filter((f) => /<header[\s\S]*aria-current="page"[\s\S]*
   {
     const t = await open("index.html", { width: 390, height: 844 });
     const p = t.page, sel = '#note button[type="submit"]';
+    await openedContact(p);
     await p.waitForTimeout(ENTERED);
     // the button low on the screen, where the bar would lie (the review's frame), and then in the middle
     for (const low of [true, false]) {
@@ -3866,7 +3868,7 @@ console.log(`page transitions: ${measured.moving} ms of motion on screen (${meas
     want(q.shut[0] === '""' && q.shut[1] !== "none" && q.open !== q.shut[1] && q.wide === 0 && q.below && !q.head && q.height >= 44, `a question is not a full-width row with a chevron that turns: ${JSON.stringify(q)}`);
     // ... and the form, twice their height, no longer stands beside an empty column: it starts at the section's top, and
     // with every question shut the space under them beside it is under a third of its height (404 of 758 px before)
-    await p.evaluate(() => document.querySelectorAll("#faq details").forEach((d) => { d.open = false; }));
+    await p.evaluate(() => document.querySelectorAll("#faq details").forEach((d) => { d.open = d.id === "contact"; }));
     const at = await p.evaluate(() => { const f = document.querySelector("#faq .faq").getBoundingClientRect(), c = document.getElementById("contact").getBoundingClientRect(), h = document.getElementById("faq-title").getBoundingClientRect();
       return { under: Math.round(c.bottom - f.bottom), form: Math.round(c.height), top: Math.round(c.top - h.top) }; });
     want(at.under < at.form / 3 && Math.abs(at.top) <= 24, `an empty column stands beside the form: ${JSON.stringify(at)}`);
@@ -4137,7 +4139,8 @@ console.log(`page transitions: ${measured.moving} ms of motion on screen (${meas
     const t = await open("index.html", { width, height, motion: "reduce", folded: true });
     await t.page.evaluate(() => document.fonts.ready);
     const h = await t.page.evaluate(() => document.documentElement.scrollHeight);
-    want(h <= (width > 760 ? 4700 : 8400), `AH-159 the home page at ${width} x ${height} is ${h} px tall, ${(h / height).toFixed(1)} screens (at most ${width > 760 ? 4700 : 8400} px; AH-281 raised them to 6670 and 11050 for the Excel on the web box, AH-303 slimmed the download and took them down to 4,624 and 8,266 measured)`);
+    const most = width > 760 ? 4700 : 5900;
+    want(h <= most, `AH-159 the home page at ${width} x ${height} is ${h} px tall, ${(h / height).toFixed(1)} screens (at most ${most} px; AH-304, John 2026-12-04: "less than 7 swipes long, top to bottom", took the phone's cap from 8,400 to 5,900, 7 screens)`);
     console.log(`AH-159 the home page at ${width} x ${height}: ${h} px, ${(h / height).toFixed(1)} screens`);
     await done(t, `AH-159 the home page's length at ${width}`, [API]);
   }
@@ -4150,6 +4153,29 @@ console.log(`page transitions: ${measured.moving} ms of motion on screen (${meas
     want(h <= most, `AH-303 the download section at ${width} x ${height} is ${h} px tall (at most ${most} px)`);
     console.log(`AH-303 the download section at ${width} x ${height}: ${h} px`);
     await done(t, `AH-303 the download's length at ${width}`, [API]);
+  }
+  for (const how of ["the hero's Contact John", "the form below", "tell John", "#contact in the address"]) {
+    const t = await open("index.html", { width: 390, height: 844, motion: "reduce", folded: true, url: how === "#contact in the address" ? BASE + "index.html#contact" : null });
+    const p = t.page;
+    const state = () => p.evaluate(() => { const d = document.getElementById("contact"), m = document.getElementById("c-message"); return { tag: d.tagName, open: d.open, shown: m.checkVisibility() }; });
+    const before = await state();
+    if (how !== "#contact in the address") {
+      want(before.tag === "DETAILS" && !before.open && !before.shown, `AH-304 the contact form at 390 px starts folded shut: ${JSON.stringify(before)}`);
+      await p.click(how === "the hero's Contact John" ? '.hero-cta a[href="#contact"]' : how === "the form below" ? '#maker a[href="#contact"]' : '#proof a[href="#contact"]');
+      await p.waitForFunction(() => document.getElementById("contact").open, null, { timeout: 3000 }).catch(() => {});
+    } else await p.waitForFunction(() => document.getElementById("contact") && document.getElementById("contact").open, null, { timeout: 3000 }).catch(() => {});
+    const after = await state();
+    want(after.tag === "DETAILS" && after.open && after.shown, `AH-304 ${how} does not open the contact form: ${JSON.stringify(after)}`);
+    await done(t, `AH-304 contact opens from ${how}`, [API]);
+  }
+  {
+    const t = await open("index.html", { width: 390, height: 844, motion: "reduce", js: false, folded: true });
+    const r = await t.page.evaluate(() => { const d = document.getElementById("contact"), s = d.querySelector("summary"), n = [...document.querySelectorAll("noscript")].find((x) => /GitHub contact form/.test(x.textContent));
+      return { tag: d.tagName, summary: s && s.textContent.trim(), reach: s && s.getBoundingClientRect().height >= 44, noscript: !!n && !d.contains(n) }; });
+    if (r.tag === "DETAILS") await t.page.click("#contact > summary");
+    const opened = await t.page.evaluate(() => { const d = document.getElementById("contact"); return d.open === true && document.getElementById("c-email").checkVisibility(); });
+    want(r.tag === "DETAILS" && r.summary === "Contact John" && r.reach && r.noscript && opened, `AH-304 without a script the contact form is a box a finger opens, with the GitHub link beside it: ${JSON.stringify({ ...r, opened })}`);
+    await done(t, "AH-304 contact without a script", [API]);
   }
   // the one word in the headline's own font, weight and size, upright, in the wine, nothing under it or drawn after it
   {
@@ -4463,7 +4489,7 @@ console.log(`page transitions: ${measured.moving} ms of motion on screen (${meas
     const r = await p.evaluate(() => ({ sizes: ["#checks .check-list li", "#download .steps li", "#proof dd", "#proof .proof-note"].map((s) => [s, getComputedStyle(document.querySelector(s)).fontSize]).filter(([, f]) => f !== "17px"),
       shot: (() => { const i = document.querySelector("#checks .shot img"), c = getComputedStyle(i); return { fit: c.objectFit, w: i.clientWidth, h: i.clientHeight }; })() }));
     want(!r.sizes.length, `W-12 at ${width}px reading text not at body size: ${JSON.stringify(r.sizes)}`);
-    if (width < 761) want(r.shot.fit === "none" && r.shot.h === 364 && r.shot.w >= 300, `W-35 the pane's picture on a phone: ${JSON.stringify(r.shot)}`);
+    if (width < 761) want(r.shot.fit === "none" && r.shot.h === 150 && r.shot.w >= 300, `W-35 the pane's picture on a phone: ${JSON.stringify(r.shot)}`);
     await done(t, `AH-227 reading sizes at ${width}px`, [API]);
   }
   // W-18: the case studies and the code signing policy show their first words on the first screen at 1280 x 800

@@ -735,7 +735,11 @@
     return off;
   }
 
+  const unfold = () => { const d = document.getElementById("contact"); if (d && d.tagName === "DETAILS") d.open = true; };
+  document.addEventListener("click", (e) => { if (e.target.closest && e.target.closest('a[href="#contact"]')) unfold(); }, true);
+  addEventListener("hashchange", () => { if (location.hash === "#contact") unfold(); });
   document.addEventListener("ah:leave", (e) => { if (mounted && e.detail && e.detail.root === mounted.root) mounted.off(); });
-  document.addEventListener("ah:page", (e) => mount((e.detail && e.detail.root) || document));
+  document.addEventListener("ah:page", (e) => { mount((e.detail && e.detail.root) || document); if (location.hash === "#contact") unfold(); });
   mount(document);
+  if (location.hash === "#contact") unfold();
 })();

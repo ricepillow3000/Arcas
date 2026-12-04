@@ -686,12 +686,12 @@ table.card { grid-column: 1 / -1; margin-top: var(--s7); width: 100%; border-col
 .faq details { border-bottom: 1px solid var(--rule); }
 .faq details:last-child { border-bottom: 0; }
 .faq summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: var(--s2); min-height: 44px; padding: 16px var(--s3); font-weight: 700; color: var(--ink); }
-.faq summary::-webkit-details-marker { display: none; }
+:is(.faq, .form-card) summary::-webkit-details-marker { display: none; }
 .faq summary:hover { background: var(--paper); }
 /* "Want to check the file first?" opens the same way, so it wears the same chevron (AH-148 fix round 2: it had no sign
    that it opens) */
-:is(.faq, .check-file, .install-steps) summary::after { content: ""; flex: none; width: 8px; height: 8px; margin: 0 4px 4px 0; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
-:is(.faq details, .check-file, .install-steps)[open] > summary::after { transform: translateY(3px) rotate(-135deg); }
+:is(.faq, .check-file, .install-steps, details.form-card) summary::after { content: ""; flex: none; width: 8px; height: 8px; margin: 0 4px 4px 0; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+:is(.faq details, .check-file, .install-steps, details.form-card)[open] > summary::after { transform: translateY(3px) rotate(-135deg); }
 .faq .a { padding: 0 var(--s3) var(--s3); color: var(--ink-2); font-size: var(--fs-0); }
 .faq .a p { margin: 0 0 8px; }
 .faq .a ol { margin: 0 0 8px; padding-left: 1.4em; }
@@ -707,6 +707,10 @@ table.card { grid-column: 1 / -1; margin-top: var(--s7); width: 100%; border-col
   #faq .form-card { grid-row: 1 / span 3; margin-top: 0; }
 }
 .form-card { grid-column: 8 / -1; min-width: 0; border: 1px solid var(--ink); background: var(--grain), var(--grid), var(--paper-2); }
+.form-card > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: var(--s1); padding-right: var(--s2); background: var(--paper); min-height: 44px; }
+.form-card > summary:hover { background: var(--paper-2); }
+details.form-card[open] > summary { border-bottom: 1px solid var(--ink); }
+details.form-card h2 { padding-right: 0; border-bottom: 0; }
 .form-card h2 { font-size: var(--fs-2); padding: 18px var(--s3); background: var(--paper); border-bottom: 1px solid var(--ink); letter-spacing: normal; line-height: 1.1; }
 .form-card form { display: grid; gap: 20px; padding: var(--s3); }
 .notice { font-size: var(--fs--1); color: var(--ink); padding: 12px 14px; }
@@ -1048,17 +1052,13 @@ html[data-moving] #field { z-index: 2; }
   .sheet-map { gap: 0; }
   .sheet-map i.q::before { background: var(--wine); box-shadow: none; inset: 25% 0; }
   .it-ledger, .steps ol, .web-install ol { grid-template-columns: minmax(0, 1fr); gap: var(--s4); margin-top: var(--s5); }
-  .proof { grid-template-columns: minmax(0, 1fr); gap: var(--s4); margin-top: var(--s5); }
-  .maker { grid-template-columns: minmax(0, 1fr); margin-top: var(--s5); }
-  /* on a phone his photo stays a third of the width, so his phone and email come up with it (AH-135); the box keeps
-     the picture's own 4:5 from the start (CLS 0) */
-  .maker img { width: min(33%, 240px); height: auto; aspect-ratio: 4 / 5; }
+  .proof { gap: var(--s2); }
+  .maker { grid-template-columns: 88px minmax(0, 1fr); align-items: center; column-gap: var(--s2); }
+  .maker img { width: 88px; height: 110px; }
   .phone-dl { display: inline-flex; }
   #download .stage > a.btn-primary:not(.phone-dl) { display: none; }
   .hero .note { display: none; } /* AH-193: the notice bar and the phone line already say Windows; a third time was noise */
-  .ask { margin-top: var(--s5); }
-  /* the home form's gaps on a phone (AH-192: its public-post box and every footer's trademark line put the page 51 px past
-     ten screens; John chose tightening over a bigger budget). Its two buttons stay stacked: at 390 px they need 428 of 308 */
+  /* its two buttons stay stacked: at 390 px they need 428 of 308 */
   #contact form { gap: 10px; padding-block: var(--s2); }
   .stage, .steps, .web-install, #download :is(.sec-title, .sec-lede), .shot, .hero-copy, #checks .sec-title, .check-list, .all-checks { grid-row: auto; }
   #download :is(.sec-title, .sec-lede), .web-install { grid-column: 1 / -1; }
@@ -1068,16 +1068,13 @@ html[data-moving] #field { z-index: 2; }
   .web-btns { gap: var(--s1); }
   .web-btns .btn { flex: 1 1 auto; padding-inline: 12px; }
   .web-install li { padding-top: var(--s1); }
-  /* each step's number beside its words (AH-159: the home page in ten phone screens); the pane over its caption, 300 px
-     wide in one set column (AH-171: the phone's home page within its 8,397 px) */
   .shot { grid-template-columns: minmax(0, 1fr); }
   /* AH-227 W-35: a window of the pane at 1:1, its left edge kept (at 300 px wide it was drawn at 83%) */
-  .shot img { width: calc(100% - 2px); max-width: 360px; height: 364px; aspect-ratio: auto; object-fit: none; object-position: 0 45%; }
+  .shot img { width: calc(100% - 2px); max-width: 360px; height: 150px; aspect-ratio: auto; object-fit: none; object-position: 0 45%; }
   .steps li { grid-template-columns: auto minmax(0, 1fr); column-gap: var(--s2); }
   .steps ol, .web-install ol { margin-top: 0; gap: var(--s2); } /* AH-227 W-12 */
-  .stage { margin-top: var(--s5); }
-  .shot { margin-top: var(--s5); }
-  .check-list { grid-template-columns: minmax(0, 1fr); gap: var(--s2); }
+  .check-list, #checks .sec-title { grid-column: 1 / -1; }
+  .check-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s1) var(--s2); }
   .maker-text { font-size: var(--fs-0); }
   #home .sec-lede { font-size: var(--fs-0); }
   /* the checks table on a phone: each row a block, the check's name, what it catches, then the sample's row */
@@ -1087,12 +1084,8 @@ html[data-moving] #field { z-index: 2; }
   .checks-table tbody :is(th, td) { display: block; padding: 0; border: 0; }
   .checks-table tbody td.in-sample { margin-top: 4px; padding-top: 10px; border-top: 1px solid var(--rule-dark); }
   .checks-table .rule { top: -1px; }
-  .steps { margin-top: var(--s6); }
-  /* AH-227 W-12: the home page's reading text at body size, paid for on a phone by 8 to 16 px less between its blocks */
-  #home :is(.proof, .maker, .ask, .stage, .shot, .ws) { margin-top: var(--s4); }
-  #home .proof { gap: var(--s3); }
-  #home .check-list { gap: var(--s1); }
-  #home .steps { margin-top: var(--s5); }
+  #home :is(.proof, .maker, .ask, .stage, .shot, .ws, .steps) { margin-top: var(--s3); }
+  #home :is(.check-list, .proof-note, .to-cases, .all-checks) { margin-top: var(--s2); }
   .toc { position: relative; margin-bottom: var(--s5); }
   /* the field's paper under the text reaches only as far as the 16 px margin, so it never makes the page scroll sideways */
   .calm::before { inset: -24px -16px; mask-image: linear-gradient(90deg, transparent, #000 16px, #000 calc(100% - 16px), transparent), linear-gradient(transparent, #000 24px, #000 calc(100% - 24px), transparent); }
@@ -1149,6 +1142,17 @@ html[data-moving] #field { z-index: 2; }
   .toc a { padding-block: 11.5px; }
   .notice-bar p a { padding-block: 12px; margin-block: -12px; }
   .foot nav a, .in-sample .to-row { padding-block: 11.5px; margin-block: -11.5px; }
+  #home .section { padding-block: var(--s3); line-height: 1.45; }
+  #home .sec-title { font-size: var(--fs-2); }
+  .faq summary { padding-block: 12px; }
+  #home .check-list li { align-content: start; padding-top: var(--s1); }
+  #home .proof dt { font-size: var(--fs-1); margin-bottom: var(--s1); }
+  #home .maker { grid-template-columns: 88px minmax(0, 1fr); align-items: center; column-gap: var(--s2); }
+  #home .profiles { gap: var(--s1); }
+  #home .profiles .btn { padding-inline: 10px; }
+  #home .maker img { width: 88px; height: 110px; }
+  #home .maker-text { display: contents; }
+  #home .maker-text > :not(.sec-title) { grid-column: 1 / -1; }
 }
 @media (min-width: 761px) { .dock { display: none; } }
 /* AH-227 W-23: on the narrowest phones (320 px, text at 200%) the notice line took 3 lines and Menu wrapped under the
