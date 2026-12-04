@@ -932,7 +932,10 @@ function woff2(file) {
   // bytes, home.js about 480, motion.js 160: the box's focus, its cell in view, the bar beside the sample, the pane's step
   // 3, the landing that skips the entrance, and the comments that say why), the rest each page's own words (the home
   // page's most: the how-to over the sheet, the phone's download, step 1's browser warning, the thank-you in the form); AH-281 raised index.html's by 550, privacy.html's by 100 and thanks.html's by 50 for the Excel on the web box (the home page's own words, the rest the styles.css they share)
-  const CAPS = { "index.html": 92100, "privacy.html": 87500, "support.html": 84000, "terms.html": 80850, "thanks.html": 79600, "checks.html": 81000, "cases.html": 80750, "code-signing.html": 80350 };
+  // AH-283 raised each cap by 1842 (styles.css 925, transition.js 917, gzipped, shared by every page): the phone's menu that grows
+  // out of the bar (surface, links, Close, a nav that scrolls on a short screen with its own bottom line) in place of the pop from the
+  // button, and the laptop's one wine mark, which starts at the press (fix round 3 took 77 back out: its line no longer travels)
+  const CAPS = { "index.html": 93942, "privacy.html": 89342, "support.html": 85842, "terms.html": 82692, "thanks.html": 81442, "checks.html": 82842, "cases.html": 82592, "code-signing.html": 82192 };
   for (const p of PAGES) {
     const files = [p, ...new Set([...html[p].matchAll(/\s(?:src|href)="([a-z-]+\.(?:css|js))"/g)].map((m) => m[1]))];
     const sizes = files.map((f) => [f, zlib.gzipSync(fs.readFileSync(path.join(SITE, f)), { level: 9 }).length]);
@@ -3057,24 +3060,22 @@ for (const file of PAGES.filter((f) => /<header[\s\S]*aria-current="page"[\s\S]*
     }
     await done(t, label, [API]);
   }
-  // (d) the phone's menu: a dropdown from the Menu button, in over --pop-in from .95 and see-through, out over 0.8 of
-  // that back to .95, drawn and out of reach while it leaves, then gone
+  // (d) the phone's menu: since AH-283 it grows out of the bar, not from the Menu button: its surface (the nav's ::before)
+  // slides in over --pop-in (a dropdown's 150 to 250 ms) and back over 0.8 of that, drawn and out of reach while it leaves,
+  // then gone (AH-283's own block checks the rest: the links, the clip, the stagger)
   {
     const t = await open("index.html", { width: 375, height: 667 });
     const p = t.page, k = await tok(p);
     await p.waitForTimeout(ENTERED);
-    const read = () => p.evaluate(() => { const n = document.getElementById("main-nav"), b = document.querySelector(".menu-btn"), a = n.getAnimations()[0], nr = n.getBoundingClientRect(), br = b.getBoundingClientRect();
-      const kf = a ? a.effect.getKeyframes() : [], o = getComputedStyle(n).transformOrigin.split(" ").map(parseFloat);
-      return { name: a ? a.animationName : "", dur: a ? a.effect.getComputedTiming().duration : 0, first: kf[0] ? [kf[0].opacity, kf[0].transform] : [], last: kf.length ? [kf.at(-1).opacity, kf.at(-1).transform] : [],
-        x: nr.left + o[0], btn: [br.left, br.right], drawn: n.getClientRects().length > 0, closing: n.hasAttribute("data-closing"), inert: n.inert, expanded: b.getAttribute("aria-expanded") }; });
+    const read = () => p.evaluate(() => { const n = document.getElementById("main-nav"), b = document.querySelector(".menu-btn"), a = n.getAnimations({ subtree: true }).find((x) => x.effect.pseudoElement === "::before");
+      return { name: a ? a.transitionProperty : "", dur: a ? a.effect.getComputedTiming().duration : 0, drawn: n.getClientRects().length > 0, closing: n.hasAttribute("data-closing"), inert: n.inert, expanded: b.getAttribute("aria-expanded") }; });
     await p.click(".menu-btn");
     const o = await read();
     await settle(p, "#main-nav");
-    const x = await read(); // the origin read where it sits once the links are at rest (scaled, their box is not)
-    want(o.expanded === "true" && o.name === "pop-in" && o.first[0] === "0" && o.first[1] === "scale(0.95)" && o.dur >= 150 && o.dur <= 250 && x.x >= x.btn[0] && x.x <= x.btn[1], `AH-138 menu opening: ${JSON.stringify({ ...o, x: x.x, btn: x.btn })}`);
+    want(o.expanded === "true" && o.name === "transform" && o.dur === k.popIn && o.dur >= 150 && o.dur <= 250, `AH-138 menu opening: ${JSON.stringify(o)}`);
     await p.click(".menu-btn");
     const c = await read();
-    want(c.expanded === "false" && c.closing && c.drawn && c.inert && Math.abs(c.dur - 0.8 * o.dur) <= 10 && c.last[0] === "0" && c.last[1] === "scale(0.95)", `AH-138 menu closing: ${JSON.stringify(c)}`);
+    want(c.expanded === "false" && c.closing && c.drawn && c.inert && c.name === "transform" && Math.abs(c.dur - 0.8 * o.dur) <= 10, `AH-138 menu closing: ${JSON.stringify(c)}`);
     await p.waitForFunction(() => !document.getElementById("main-nav").hasAttribute("data-closing"), null, { timeout: 1000 }).catch(() => {});
     const g = await read();
     want(!g.drawn && !g.closing && !g.inert, `AH-138 menu closed: ${JSON.stringify(g)}`);
@@ -3721,30 +3722,30 @@ console.log(`page transitions: ${measured.moving} ms of motion on screen (${meas
     else want(r.later[0] === "Copied" && r.later[1], `${label}: ${JSON.stringify(r)}`);
     await done(t, label, [API]);
   }
-  // (g) cut short, a popover goes on from where it is: the phone's menu opened, closed at 60 ms and opened again at 100 ms
-  // never grows or brightens while it leaves, nor shrinks or fades while it comes back (it jumped back to .95 and see-through
-  // and restarted); a row's detail box closed at 80 ms leaves from the pose it had, never from full
+  // (g) cut short, a popover goes on from where it is: the phone's menu opened, closed at 100 ms and opened again 15 ms later (a reversed transition runs only as long as it had gone, so a later press found it shut; its surface goes by --ease-in-out since AH-283, so 60 ms in it had hardly moved)
+  // never slides out further while it leaves, nor back in while it comes back (AH-283: its surface is the nav's ::before, its
+  // progress 1 + the translateY over the nav's height); a row's detail box closed at 80 ms leaves from the pose it had, never from full
   {
     const t = await open("index.html", { width: 375, height: 667 });
     const p = t.page;
     await p.waitForTimeout(ENTERED);
     const r = await p.evaluate(async () => {
       const b = document.querySelector(".menu-btn"), n = document.getElementById("main-nav"), wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
-      const pose = () => { const c = getComputedStyle(n); return [performance.now(), c.transform === "none" ? 1 : new DOMMatrix(c.transform).a, +c.opacity]; };
+      const pose = () => [performance.now(), 1 + new DOMMatrix(getComputedStyle(n, "::before").transform).f / n.getBoundingClientRect().height];
       const log = [], ev = {};
       let on = true;
       const look = () => { if (n.getClientRects().length) log.push(pose()); if (on) requestAnimationFrame(look); };
       b.click(); requestAnimationFrame(look);
-      await wait(60); ev.close = pose(); b.click();
-      await wait(40); ev.open = pose(); b.click();
-      await wait(400); on = false;
-      return { log, ev, expanded: b.getAttribute("aria-expanded"), rest: pose().slice(1) };
+      await wait(100); ev.close = pose(); b.click();
+      await wait(15); ev.open = pose(); b.click();
+      await Promise.all(n.getAnimations({ subtree: true }).map((x) => x.finished.catch(() => {}))); on = false;
+      return { log, ev, expanded: b.getAttribute("aria-expanded"), rest: [pose()[1], ...[...n.querySelectorAll("a")].map((a) => getComputedStyle(a).opacity)] };
     });
     const leaving = r.log.filter(([at]) => at > r.ev.close[0] && at < r.ev.open[0]), back = r.log.filter(([at]) => at > r.ev.open[0]);
-    want(r.ev.close[2] > 0 && r.ev.close[2] < 1 && r.ev.open[2] > 0 && r.ev.open[2] < 1, `AH-148 menu: not cut mid-way (${JSON.stringify(r.ev)})`);
-    want(leaving.every(([, s, o]) => s <= r.ev.close[1] + 0.005 && o <= r.ev.close[2] + 0.01), `AH-148 menu closed at 60 ms grew or brightened from ${r.ev.close.slice(1)}: ${leaving.map((x) => x.slice(1).map((v) => v.toFixed(3)).join("/")).join(" ")}`);
-    want(back.length > 3 && back.every(([, s, o]) => s >= r.ev.open[1] - 0.005 && o >= r.ev.open[2] - 0.01), `AH-148 menu opened again at 100 ms shrank or faded from ${r.ev.open.slice(1)}: ${back.map((x) => x.slice(1).map((v) => v.toFixed(3)).join("/")).join(" ")}`);
-    want(r.expanded === "true" && r.rest.join() === "1,1", `AH-148 menu: at rest ${JSON.stringify(r)}`);
+    want(r.ev.close[1] > 0 && r.ev.close[1] < 1 && r.ev.open[1] > 0 && r.ev.open[1] < 1, `AH-148 menu: not cut mid-way (${JSON.stringify(r.ev)})`);
+    want(leaving.every(([, s]) => s <= r.ev.close[1] + 0.005), `AH-148 menu closed at 100 ms slid back out from ${r.ev.close[1]}: ${leaving.map((x) => x[1].toFixed(3)).join(" ")}`);
+    want(back.length > 3 && back.every(([, s]) => s >= r.ev.open[1] - 0.005), `AH-148 menu opened again 15 ms later slid up from ${r.ev.open[1]}: ${back.map((x) => x[1].toFixed(3)).join(" ")}`);
+    want(r.expanded === "true" && r.rest.join() === "1,1,1,1,1,1", `AH-148 menu: at rest ${JSON.stringify(r)}`);
     await done(t, "AH-148 menu cut short", [API]);
   }
   {
@@ -4493,6 +4494,340 @@ console.log(`page transitions: ${measured.moving} ms of motion on screen (${meas
   }
   assert.deepEqual(miss, [], `AH-227:\n${miss.join("\n")}`);
   console.log("AH-227: focus rings on Download and Accept, a box's focus on its title, headings whole at 320 px and 200%, the notice line and Menu there, a box's cell in view on a phone, the phone's download and bar, reading text at body size, the pane's picture 1:1 on a phone, first screens of cases and code signing, a Row link that lands still, the phone's key on one line");
+}
+// ---- AH-283 (John, 2026-12-03): on a phone the bar stays in reach and the menu grows out of it (one surface sliding down
+// from behind the bar, its links arriving 30 ms apart, the reverse a fifth shorter, the button saying Close); on a laptop
+// one wine mark slides from the old page's link to the new one's ----
+{
+  const miss = [];
+  const want = (ok, what) => { if (!ok) miss.push(what); };
+  const WINE = "rgb(107, 30, 46)";
+  const MOVES = new Set(["transform", "translate", "opacity", "offset", "computedOffset", "easing", "composite"]);
+  const r1 = (v) => Math.round(v * 10) / 10;
+  const MENU = "AH-283 phone menu";
+  // waits are on state, never on a clock: the entrance's own animations (the page's script-made ones; the CSS scroll-driven rules never end), the page's scroll, a held request the test lets go itself
+  const entered = (p) => p.waitForFunction(() => !document.getAnimations().some((a) => a.constructor === Animation && (a.playState === "running" || a.playState === "pending") && a.effect.getComputedTiming().endTime !== Infinity), null, { timeout: 8000 });
+  const rest = (p) => p.evaluate(() => new Promise((ok, no) => { let y = scrollY, n = 0, f = 0;
+    const look = () => { n = scrollY === y ? n + 1 : 0; y = scrollY; if (n >= 20) ok(); else if (++f > 600) no(new Error("the page never stopped scrolling")); else requestAnimationFrame(look); };
+    requestAnimationFrame(look); }));
+  const frames = (p, n = 2) => p.evaluate((n) => new Promise((ok) => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : ok()); f(); }), n);
+  const hold = async (p, file) => { let free; const gate = new Promise((ok) => { free = ok; }); await p.route(`**/${file}`, async (r) => { await gate; await r.continue(); }); return free; };
+  const pressed = (p, ms) => p.waitForFunction((ms) => window.__log.some((s) => s.t >= ms), ms, { timeout: 5000 });
+  const landed = (p, tail) => p.waitForFunction((tail) => new RegExp(tail).test(location.pathname) && !document.documentElement.hasAttribute("data-moving")
+    && ![...document.querySelectorAll("#main-nav .nav-mark")].some((m) => m.getAnimations().some((a) => a.playState === "running" || a.playState === "pending")), tail, { timeout: 5000 });
+  // 1. on a phone the bar stays at the top, one row of at most 60 px, with Menu in reach after 2000 px of scrolling
+  {
+    const t = await open("index.html", { width: 390, height: 844, motion: "reduce" });
+    const p = t.page;
+    await p.evaluate(() => scrollTo(0, 2000)); await p.waitForFunction(() => scrollY >= 1900);
+    const r = await p.evaluate(() => { const b = document.querySelector(".menu-btn").getBoundingClientRect(), bar = document.querySelector(".bar").getBoundingClientRect();
+      return { y: Math.round(scrollY), btnTop: r1(b.top), btnBottom: r1(b.bottom), btnH: r1(b.height), vh: innerHeight, bar: r1(bar.height) };
+      function r1(v) { return Math.round(v * 10) / 10; } });
+    want(r.y >= 1900 && r.btnTop >= 0 && r.btnBottom <= r.vh && r.btnH >= 44 && r.bar <= 60, `${MENU}, the bar after 2000 px: ${JSON.stringify(r)} (the Menu button inside the screen, 44 px tall, the bar at most 60 px)`);
+    await done(t, "AH-283 sticky bar", [API]);
+  }
+  // 2. open, the menu is the bar grown taller: flush under it, one link a row, rows 48 px and as wide as the content, Download
+  // last; the button says Close and back to Menu, as wide in both
+  {
+    const t = await open("index.html", { width: 390, height: 844, motion: "reduce" });
+    const p = t.page;
+    const btn = () => p.evaluate(() => { const b = document.querySelector(".menu-btn"); return { text: b.textContent, w: Math.round(b.getBoundingClientRect().width * 10) / 10, expanded: b.getAttribute("aria-expanded"), controls: b.getAttribute("aria-controls") }; });
+    const m0 = await btn();
+    await p.click(".menu-btn");
+    const m1 = await btn();
+    const r = await p.evaluate(() => {
+      const bar = document.querySelector(".bar").getBoundingClientRect(), nav = document.getElementById("main-nav").getBoundingClientRect(), brand = document.querySelector(".brand").getBoundingClientRect(), b = document.querySelector(".menu-btn").getBoundingClientRect();
+      const probe = Object.assign(document.createElement("i"), { textContent: "x" }); probe.style.fontSize = "var(--fs-0)"; document.body.append(probe); const body = getComputedStyle(probe).fontSize; probe.remove();
+      const links = [...document.querySelectorAll("#main-nav a")].map((a) => { const x = a.getBoundingClientRect(), c = getComputedStyle(a);
+        return { text: a.textContent, top: x.top, bottom: x.bottom, left: x.left, right: x.right, h: x.height, size: c.fontSize, weight: c.fontWeight, align: c.textAlign, border: c.borderBottomWidth, line: c.textDecorationLine, thick: c.textDecorationThickness, lineColor: c.textDecorationColor, bg: c.backgroundColor, cur: a.getAttribute("aria-current") }; });
+      return { gap: nav.top - bar.bottom, links, left: brand.left, right: b.right, body, last: document.querySelector("#main-nav a:last-of-type").classList.contains("btn-trim") };
+    });
+    const rows = r.links.every((l, i) => i === 0 || l.top >= r.links[i - 1].bottom - 0.5);
+    want(Math.abs(r.gap) <= 0.5 && r.links.length === 5, `${MENU} open: the menu's top edge is ${r.gap} px from the bar's bottom edge, with ${r.links.length} links`);
+    want(rows && r.links.every((l) => l.h >= 47.5 && Math.abs(l.left - r.left) <= 1 && Math.abs(l.right - r.right) <= 1), `${MENU} open: a row each, 48 px tall, as wide as the content (${r.left} to ${r.right}): ${JSON.stringify(r.links.map((l) => [l.text, r1(l.h), r1(l.left), r1(l.right)]))}`);
+    want(r.last && r.links.at(-1).text === "Get Arcas" && r.links.at(-1).bg === "rgb(12, 25, 56)", `${MENU} open: Get Arcas is not the last row as a navy button: ${JSON.stringify(r.links.at(-1))}`);
+    want(r.links.every((l) => l.size === r.body && l.weight === "600" && l.align !== "center" && l.border === "0px"), `${MENU} open: the rows are not body size, 600, left, with no divider: ${JSON.stringify(r.links.map((l) => [l.size, l.weight, l.align, l.border]))} (body ${r.body})`);
+    const cur = r.links.filter((l) => l.cur === "page"), others = r.links.filter((l) => l.cur !== "page");
+    want(cur.length === 1 && /underline/.test(cur[0].line) && cur[0].thick === "2px" && cur[0].lineColor === WINE && others.every((l) => !/underline/.test(l.line)), `${MENU} open: the current page's 2 px wine line: ${JSON.stringify(cur)}`);
+    await p.click(".menu-btn");
+    const m2 = await btn();
+    want(m0.text === "Menu" && m1.text === "Close" && m2.text === "Menu" && m1.expanded === "true" && m2.expanded === "false" && m1.controls === "main-nav" && Math.abs(m0.w - m1.w) <= 0.5 && Math.abs(m1.w - m2.w) <= 0.5, `${MENU}: the button's words and width, closed, open, closed: ${JSON.stringify([m0, m1, m2])}`);
+    await done(t, "AH-283 menu layout", [API]);
+  }
+  // 3. motion on: only transform, translate and opacity move, one surface and five links 30 ms apart, at rest within 500 ms,
+  // the way back a fifth shorter; a second press while it opens ends closed with no link to focus
+  {
+    const t = await open("index.html", { width: 390, height: 844 });
+    const p = t.page;
+    await entered(p);
+    const r = await p.evaluate(async () => {
+      const b = document.querySelector(".menu-btn"), n = document.getElementById("main-nav"), frame = () => new Promise((ok) => requestAnimationFrame(ok));
+      const keys = (a) => (a.effect ? a.effect.getKeyframes().flatMap((k) => Object.keys(k)) : []);
+      const surface = () => 1 + new DOMMatrix(getComputedStyle(n, "::before").transform).f / n.getBoundingClientRect().height, opaque = () => [...n.querySelectorAll("a")].map((a) => +getComputedStyle(a).opacity);
+      const run = async () => { const seen = new Set(), t0 = performance.now(); let first = null, blank = 0, firstOpaque = 0;
+        for (;;) { await frame();
+          const o = opaque(); if (surface() > 0.5 && o.every((v) => v < 0.5)) blank++; if (!firstOpaque && o[0] >= 0.99) firstOpaque = Math.round(performance.now() - t0); const live = n.getAnimations({ subtree: true }).filter((a) => a.playState === "running" || a.playState === "pending");
+          for (const a of n.getAnimations({ subtree: true })) for (const k of keys(a)) seen.add(k);
+          if (!first) first = n.getAnimations({ subtree: true }).map((a) => ({ on: a.effect.target === n ? a.effect.pseudoElement || "nav" : a.effect.target.tagName, delay: a.effect.getComputedTiming().delay, dur: a.effect.getComputedTiming().duration, keys: [...new Set(keys(a))] }));
+          if (!live.length && performance.now() - t0 > 40) return { ms: Math.round(performance.now() - t0), seen: [...seen], first, blank, firstOpaque }; if (performance.now() - t0 > 2000) return { ms: 2000, seen: [...seen], first, blank, firstOpaque }; } };
+      b.click(); const open = await run();
+      const over = getComputedStyle(n).overflowX + " " + getComputedStyle(n).overflowY;
+      b.click(); const close = await run();
+      const until = async (f) => { const t0 = performance.now(); while (!f()) { if (performance.now() - t0 > 3000) return false; await frame(); } return true; };
+      b.click(); await until(() => surface() > 0.2); b.click();
+      await until(() => !n.hasAttribute("data-closing") && !n.getClientRects().length);
+      const as = [...n.querySelectorAll("a")];
+      as[0].focus();
+      return { open, close, over, ended: { expanded: b.getAttribute("aria-expanded"), text: b.textContent, drawn: n.getClientRects().length, focusable: as.filter((a) => a.getClientRects().length > 0).length, focused: n.contains(document.activeElement), closing: n.hasAttribute("data-closing") } };
+    });
+    const bad = [...r.open.seen, ...r.close.seen].filter((k) => !["transform", "translate", "opacity", "offset", "computedOffset", "easing", "composite"].includes(k));
+    const links = r.open.first.filter((a) => a.on === "A" && a.keys.includes("opacity"));
+    want(!bad.length && r.open.seen.some((k) => k === "transform") && r.open.seen.some((k) => k === "opacity"), `${MENU} opening: animates ${JSON.stringify(r.open.seen)} (only transform, translate, opacity; the surface slides by transform, the links arrive by opacity)`);
+    want(r.open.first.some((a) => a.on === "::before" && a.keys.includes("transform")) && links.length === 5 && links.every((a, i) => i === 0 || Math.abs(a.delay - links[i - 1].delay - 30) <= 3), `${MENU} opening: one surface and five links 30 ms apart: ${JSON.stringify(r.open.first)}`);
+    want(r.over === "hidden auto", `${MENU} opening: the nav's overflow is ${r.over} (hidden and scrolling, so a browser with no overflow: clip still hides the sliding surface behind the bar)`);
+    want(r.open.ms <= 320 && !r.open.blank && r.open.firstOpaque > 0 && r.open.firstOpaque <= 170, `${MENU} opening: at rest after ${r.open.ms} ms (320 at most), ${r.open.blank} frames with the surface over half down and every link under half shown, the first link whole at ${r.open.firstOpaque} ms (170 at most)`);
+    want(r.close.ms > 0 && r.close.ms <= 0.85 * r.open.ms, `${MENU} closing: ${r.close.ms} ms against ${r.open.ms} ms to open (a fifth shorter)`);
+    want(r.ended.expanded === "false" && r.ended.text === "Menu" && r.ended.drawn === 0 && r.ended.focusable === 0 && !r.ended.focused && !r.ended.closing, `${MENU}: a second press while it opens: ${JSON.stringify(r.ended)}`);
+    await done(t, "AH-283 menu motion", [API]);
+  }
+  // ... and with reduced motion nothing runs and the menu is open at once
+  {
+    const t = await open("index.html", { width: 390, height: 844, motion: "reduce" });
+    const p = t.page;
+    await p.click(".menu-btn");
+    const r = await p.evaluate(() => ({ anims: document.getAnimations().length, drawn: document.getElementById("main-nav").getClientRects().length, links: [...document.querySelectorAll("#main-nav a")].map((a) => getComputedStyle(a).opacity), surface: getComputedStyle(document.getElementById("main-nav"), "::before").transform }));
+    want(r.anims === 0 && r.drawn > 0 && r.links.every((o) => o === "1") && (r.surface === "none" || r.surface === "matrix(1, 0, 0, 1, 0, 0)"), `${MENU} with reduced motion: ${JSON.stringify(r)}`);
+    await done(t, "AH-283 menu reduced", [API]);
+  }
+  // 4. anchors and glides land below the bar that now stays: Download's own link, and a checks' "Row 22" link
+  for (const motion of ["reduce", "no-preference"]) {
+    const t = await open("index.html", { width: 390, height: 844, motion });
+    const p = t.page;
+    if (motion !== "reduce") await entered(p);
+    const below = (sel) => p.evaluate((sel) => ({ top: document.querySelector(sel).getBoundingClientRect().top, bar: document.querySelector(".bar").getBoundingClientRect().bottom }), sel);
+    await p.click(".menu-btn");
+    if (motion !== "reduce") await p.evaluate(() => Promise.all(document.getElementById("main-nav").getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));
+    await p.click('#main-nav a[href="#download"]'); await rest(p);
+    const d = await below("#download :is(h2, h3)");
+    want(d.bar > 0 && d.bar <= 61 && d.top >= d.bar - 0.5 && d.top <= d.bar + 120, `AH-283 #download from the phone's menu (${motion}): its first heading's top ${r1(d.top)}, the bar's bottom ${r1(d.bar)}`);
+    await p.evaluate(() => { const a = document.querySelector('#checks a.to-row[href="#r22"]'); scrollTo(0, a.getBoundingClientRect().top + scrollY - 400); }); await rest(p);
+    await p.click('#checks a.to-row[href="#r22"]'); await rest(p);
+    const w = await below("#r22");
+    want(w.bar > 0 && w.bar <= 61 && w.top >= w.bar - 0.5 && w.top < 844, `AH-283 Row 22 on a phone (${motion}): the row's top ${r1(w.top)}, the bar's bottom ${r1(w.bar)}`);
+    await done(t, `AH-283 anchors (${motion})`, [API]);
+  }
+  // 5. 320 px wide with text at 200%: no sideways scroll, no link's text cut, the whole menu inside the screen
+  {
+    const t = await open("index.html", { width: 320, height: 640, motion: "reduce" });
+    const p = t.page;
+    await p.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+    await p.click(".menu-btn");
+    const r = await p.evaluate(() => ({ over: document.documentElement.scrollWidth - document.documentElement.clientWidth, cut: [...document.querySelectorAll("#main-nav a")].filter((a) => a.scrollWidth > a.clientWidth).map((a) => a.textContent),
+      bottom: document.getElementById("main-nav").getBoundingClientRect().bottom, vh: innerHeight, open: document.querySelector(".menu-btn").getAttribute("aria-expanded"), btn: document.querySelector(".menu-btn").getBoundingClientRect().right }));
+    want(r.open === "true" && r.over <= 0 && !r.cut.length && r.bottom <= r.vh && r.btn <= 320, `AH-283 the open menu at 320 px, text at 200%: ${JSON.stringify(r)}`);
+    await done(t, "AH-283 menu at 200%", [API]);
+  }
+  // ... and on a short screen every link can be reached: a phone held sideways (568 x 320), and 667 x 375 with text at 200%;
+  // the nav scrolls inside itself and that scroll never closes the menu
+  {
+    const t = await open("index.html", { width: 568, height: 320, motion: "reduce" });
+    const p = t.page;
+    await p.click(".menu-btn");
+    const r = await p.evaluate(async () => { const n = document.getElementById("main-nav"), b = document.querySelector(".menu-btn"), y = scrollY, h = n.getBoundingClientRect();
+      n.scrollTop = n.scrollHeight; await new Promise((ok) => requestAnimationFrame(ok));
+      const d = document.querySelector("#main-nav a:last-of-type").getBoundingClientRect(), after = n.getBoundingClientRect();
+      return { bottom: h.bottom, vh: innerHeight, scrolls: n.scrollHeight > n.clientHeight, top: n.scrollTop, open: b.getAttribute("aria-expanded"), page: scrollY - y, last: d.bottom, navBottom: after.bottom, surface: document.getElementById("main-nav").scrollHeight - n.clientHeight }; });
+    want(r.bottom <= r.vh && r.scrolls && r.top > 0 && r.open === "true" && r.page === 0 && r.last <= r.navBottom + 0.5, `AH-283 the open menu at 568 x 320: ${JSON.stringify(r)} (inside the screen, scrolling inside itself, still open, the page not moved, Download in view)`);
+    await p.click('#main-nav a[href="#download"]');
+    await rest(p); await p.waitForFunction(() => !document.getElementById("main-nav").getClientRects().length);
+    const d = await p.evaluate(() => ({ top: document.querySelector("#download :is(h2, h3)").getBoundingClientRect().top, bar: document.querySelector(".bar").getBoundingClientRect().bottom, open: document.querySelector(".menu-btn").getAttribute("aria-expanded") }));
+    want(d.top >= d.bar - 0.5 && d.top < 320 && d.open === "false", `AH-283 Get Arcas from the menu at 568 x 320, its first heading: ${JSON.stringify(d)}`);
+    await done(t, "AH-283 menu on a short screen", [API]);
+  }
+  // an open menu that is capped by the screen ends exactly at its bottom edge (a 1 px sliver of the page's glyphs showed under it),
+  // and its 1 px ink line is at its visible bottom at every inner scroll position, not at the end of the content
+  for (const [w, h] of [[568, 320], [640, 360], [390, 844]]) {
+    const t = await open("index.html", { width: w, height: h, motion: "reduce" });
+    const p = t.page;
+    await p.click(".menu-btn");
+    const r = await p.evaluate(() => { const n = document.getElementById("main-nav"), b = n.getBoundingClientRect(); return { top: b.top, bottom: b.bottom, h: b.height, vh: innerHeight, capped: n.scrollHeight > n.clientHeight }; });
+    if (h < 500) want(r.capped && Math.abs(r.bottom - r.vh) <= 0.5, `AH-283 the capped menu at ${w} x ${h} ends at ${r.bottom} on a ${r.vh} px screen (it must end at the edge: no page pixel under it)`);
+    else want(!r.capped && Math.abs(r.h - 268) <= 0.5, `AH-283 the menu at ${w} x ${h}, not capped, is ${r.h} px tall (268)`);
+    if (h < 500) {
+      const ink = async (y) => { const { px } = png(await p.screenshot({ clip: { x: 0, y, width: w, height: 1 } })); let n = 0; for (let i = 0; i < px.length; i += 4) if (Math.hypot(px[i] - 12, px[i + 1] - 25, px[i + 2] - 56) < 40) n++; return n / (px.length / 4); };
+      for (const where of ["the top", "8 px short of the end", "the end"]) {
+        const at = await p.evaluate((where) => { const n = document.getElementById("main-nav"), room = n.scrollHeight - n.clientHeight; n.scrollTop = where === "the top" ? 0 : where === "the end" ? room : Math.max(0, room - 8);
+          return { margin: n.scrollTop + n.clientHeight >= n.scrollHeight - 10 }; }, where); // margin: the last two rows are the page's paper under Download, so a line there is the line alone
+        await frames(p);
+        const y = Math.round((await p.evaluate(() => document.getElementById("main-nav").getBoundingClientRect().bottom))) - 1;
+        const line = await ink(y), above = await ink(y - 1);
+        want(line >= 0.9 && (!at.margin || above < 0.5), `AH-283 the menu at ${w} x ${h} scrolled to ${where}: its last row ${y} is ${Math.round(line * 100)}% ink and the row above ${Math.round(above * 100)}% (a line at the visible bottom${at.margin ? ", one row thick" : ""})`);
+      }
+    }
+    await done(t, `AH-283 the capped menu's bottom at ${w} x ${h}`, [API]);
+  }
+  // while it opens and closes the line is exactly at the paper's moving bottom edge or not shown, and no link shows over the page
+  // where the paper has not reached (read each frame from the transforms; no fixed waits)
+  for (const [w, h] of [[390, 844], [568, 320]]) {
+    const t = await open("index.html", { width: w, height: h });
+    const p = t.page;
+    const r = await p.evaluate(async () => { const n = document.getElementById("main-nav"), b = document.querySelector(".menu-btn"), f = (ps) => new DOMMatrix(getComputedStyle(n, ps).transform).f;
+      const out = { lineBad: [], linkBad: [], shown: 0, frames: 0 };
+      const run = async (ms) => { const t0 = performance.now(); b.click();
+        while (performance.now() - t0 < ms) { await new Promise((ok) => requestAnimationFrame(ok)); out.frames++;
+          const top = n.getBoundingClientRect().top, H = n.scrollHeight, V = n.clientHeight, st = n.scrollTop, paper = Math.min(H + f("::before") - st, V);
+          if (+getComputedStyle(n, "::after").opacity > 0.05) { out.shown++; const line = Math.min(H - st, V) + f("::after"); if (Math.abs(line - paper) > 1) out.lineBad.push([Math.round(performance.now() - t0), Math.round(line), Math.round(paper)]); }
+          [...n.querySelectorAll("a")].forEach((a, i) => { if (+getComputedStyle(a).opacity > 0.05 && a.getBoundingClientRect().top - top > paper + 0.5) out.linkBad.push([Math.round(performance.now() - t0), i, Math.round(a.getBoundingClientRect().top - top), Math.round(paper)]); }); } };
+      await run(450); await run(450); return out; });
+    want(r.frames > 20 && r.shown > 0 && !r.lineBad.length, `AH-283 the menu's bottom line while it opens and closes at ${w} x ${h}: ${JSON.stringify({ shown: r.shown, frames: r.frames, off: r.lineBad.slice(0, 4) })} (at the paper's edge, or not shown)`);
+    want(!r.linkBad.length, `AH-283 a link showed over the page below the paper at ${w} x ${h}: [time ms, link, its top, the paper's bottom] ${JSON.stringify(r.linkBad.slice(0, 4))} (${r.linkBad.length} frames)`);
+    await done(t, `AH-283 paper, line and links in step at ${w} x ${h}`, [API]);
+  }
+  // following a link from the open phone menu keeps the exit: the swap must not strip data-closing or inert, so the menu leaves over
+  // its own --pop-out with nothing in it to focus, and ends closed on the new page
+  {
+    const t = await open("index.html", { width: 390, height: 844 });
+    const p = t.page;
+    const r = await p.evaluate(async () => { const n = document.getElementById("main-nav"), b = document.querySelector(".menu-btn"), frame = () => new Promise((ok) => requestAnimationFrame(ok));
+      b.click(); await Promise.all(n.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {})));
+      const link = n.querySelector('a[href$="checks.html"]'), t0 = performance.now(); let first = 0, last = 0, focused = 0, onNew = false, timedOut = false;
+      link.click();
+      for (;;) { await frame(); const now = performance.now() - t0;
+        if (n.hasAttribute("data-closing")) { first = first || now; last = now; link.focus(); if (n.contains(document.activeElement)) focused++; }
+        if (!n.hasAttribute("data-closing") && now > 60) { onNew = location.pathname.endsWith("checks.html"); break; }
+        if (now > 3000) { timedOut = true; break; } }
+      return { first: Math.round(first), last: Math.round(last), focused, onNew, timedOut, expanded: b.getAttribute("aria-expanded"), drawn: n.getClientRects().length, inert: n.inert, pop: parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--pop-out")) }; });
+    want(!r.timedOut && r.last - r.first >= r.pop * 0.8 && r.focused === 0 && r.onNew && r.expanded === "false" && r.drawn === 0 && !r.inert, `AH-283 Checks from the open phone menu: ${JSON.stringify(r)} (the exit runs about ${160} ms from its first frame to its last, nothing focusable, closed on the new page)`);
+    await done(t, "AH-283 menu exit after a link", [API]);
+  }
+  {
+    const t = await open("index.html", { width: 667, height: 375, motion: "reduce" });
+    const p = t.page;
+    await p.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+    await p.click(".menu-btn");
+    const r = await p.evaluate(() => { const n = document.getElementById("main-nav"), box = n.getBoundingClientRect();
+      const seen = [...n.querySelectorAll("a")].map((a) => { a.scrollIntoView({ block: "nearest" }); const x = a.getBoundingClientRect(); return x.top >= box.top - 0.5 && x.bottom <= box.bottom + 0.5 && x.bottom <= innerHeight; });
+      return { seen, open: document.querySelector(".menu-btn").getAttribute("aria-expanded"), bottom: box.bottom, vh: innerHeight }; });
+    want(r.open === "true" && r.seen.length === 5 && r.seen.every(Boolean) && r.bottom <= r.vh, `AH-283 the open menu at 667 x 375, text at 200%: ${JSON.stringify(r)}`);
+    await done(t, "AH-283 menu on a short screen at 200%", [API]);
+  }
+  // the sliding surface never covers the bar's own Menu button: asked of the browser each frame while it opens, and with the
+  // nav's clip taken away the same question says the button is covered (so the question can tell)
+  for (const bare of [true, false]) {
+    const t = await open("index.html", { width: 390, height: 844 });
+    const p = t.page;
+    await entered(p);
+    if (bare) await p.evaluate(() => { document.getElementById("main-nav").style.setProperty("overflow", "visible", "important"); });
+    const hit = await p.evaluate(async () => { const b = document.querySelector(".menu-btn"), r = b.getBoundingClientRect(); let n = 0, bad = 0;
+      b.click(); const t0 = performance.now();
+      while (performance.now() - t0 < 300) { await new Promise((ok) => requestAnimationFrame(ok)); n++; if (document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) !== b) bad++; }
+      return { n, bad }; });
+    if (bare) want(hit.bad > 0, `AH-283 the probe cannot tell: with the nav's clip removed the surface never covered the Menu button (${JSON.stringify(hit)})`);
+    else want(hit.n > 5 && hit.bad === 0, `AH-283 the sliding surface covered the Menu button in ${hit.bad} of ${hit.n} frames`);
+    await done(t, `AH-283 surface under the bar (${bare ? "unclipped" : "clipped"})`, [API]);
+  }
+  // 6. a laptop: pressing Checks slides the one wine mark from Product's link to Checks', and the link's own line is off
+  const link = (href) => `#main-nav a[href="${href}"]`;
+  const marks = (p) => p.evaluate(() => [...document.querySelectorAll("#main-nav .nav-mark")].map((m) => { const r = m.getBoundingClientRect(), c = getComputedStyle(m); return { left: r.left, top: r.top, w: r.width, h: r.height, bg: c.backgroundColor, op: +c.opacity, hidden: m.getAttribute("aria-hidden") }; }));
+  const box = (p, sel) => p.$eval(sel, (a) => { const r = a.getBoundingClientRect(); return { left: r.left, w: r.width, bottom: r.bottom, border: getComputedStyle(a).borderBottomColor }; });
+  const record = (p, ms) => p.evaluate((ms) => { window.__log = []; const t0 = performance.now(); let click = 0;
+    addEventListener("click", () => { click = performance.now(); }, { capture: true, once: true });
+    const look = () => { const m = document.querySelector("#main-nav .nav-mark"), r = m && m.getBoundingClientRect(), c = m && getComputedStyle(m);
+      window.__log.push({ t: click ? performance.now() - click : -1, cur: (document.querySelector('#main-nav a[aria-current="page"]') || { getAttribute: () => null }).getAttribute("href"), n: document.querySelectorAll("#main-nav .nav-mark").length, left: r ? r.left : null, w: r ? r.width : null, op: c ? +c.opacity : null, anims: m ? m.getAnimations().length : 0,
+        keys: m ? [...new Set(m.getAnimations().flatMap((a) => a.effect.getKeyframes().flatMap((k) => Object.keys(k))))] : [] });
+      if (performance.now() - t0 < ms) requestAnimationFrame(look); };
+    requestAnimationFrame(look); }, ms);
+  const first = async (p) => { await p.waitForFunction(() => document.querySelector("#main-nav .nav-mark"), null, { timeout: 2500 }).catch(() => {}); };
+  for (const motion of ["no-preference", "reduce"]) {
+    const t = await open("index.html", { width: 1280, height: 800, motion });
+    const p = t.page, label = `AH-283 the mark on index.html (${motion})`;
+    if (motion !== "reduce") await p.waitForFunction(() => document.getElementById("main-nav").hasAttribute("data-marked"), null, { timeout: 8000 });
+    await first(p);
+    const a0 = await box(p, link("index.html")), c0 = await box(p, link("checks.html")), m0 = await marks(p);
+    want(m0.length === 1 && m0[0].hidden === "true" && m0[0].bg === WINE && Math.abs(m0[0].left - a0.left) <= 1 && Math.abs(m0[0].w - a0.w) <= 1 && Math.abs(m0[0].top + m0[0].h - a0.bottom) <= 1 && m0[0].h === 2 && a0.border !== WINE, `${label}, at rest on Product: marks ${JSON.stringify(m0)}, link ${JSON.stringify(a0)}`);
+    const free = await hold(p, "checks.html"); // the page is held until the press has been sampled for 300 ms, then lands
+    await record(p, 1600);
+    await p.click(link("checks.html"));
+    await pressed(p, 300); free();
+    await landed(p, "/checks\\.html$");
+    const log = await p.evaluate(() => window.__log), end = await marks(p), c1 = await box(p, link("checks.html"));
+    want(end.length === 1 && Math.abs(end[0].left - c1.left) <= 1 && Math.abs(end[0].w - c1.w) <= 1 && Math.abs(end[0].top + end[0].h - c1.bottom) <= 1 && c1.border !== WINE, `${label}, settled under Checks: marks ${JSON.stringify(end)}, link ${JSON.stringify(c1)}`);
+    want(log.every((s) => s.n <= 1), `${label}: more than one mark at once`);
+    const keys = [...new Set(log.flatMap((s) => s.keys))];
+    const early = log.filter((s) => s.t >= 5 && s.t <= 80 && s.cur === "index.html");
+    if (motion === "reduce") want(log.every((s) => s.anims === 0) && early.some((s) => Math.abs(s.left - c0.left) <= 1), `${label}: the mark animated, or did not jump at the press while the page was held`);
+    else {
+      want(early.some((s) => s.left !== null && Math.abs(s.left - a0.left) > 1), `${label}: 80 ms after the press, the page still held, the mark has not left Product's link: ${JSON.stringify(log.filter((s) => s.t >= 0 && s.t <= 120).map((s) => [Math.round(s.t), s.left && r1(s.left), s.cur]))}`);
+      const mid = log.filter((s) => s.t >= 40 && s.t <= 260 && s.left !== null && s.left > a0.left + 1 && s.left < c0.left - 1);
+      want(mid.length > 0, `${label}: at about 100 ms the mark is not between Product's link (${r1(a0.left)}) and Checks' (${r1(c0.left)}): ${JSON.stringify(log.filter((s) => s.t >= 0 && s.t <= 400).map((s) => [Math.round(s.t), s.left && r1(s.left)]))}`);
+      want(keys.length > 0 && keys.every((k) => ["transform", "translate", "opacity", "offset", "computedOffset", "easing", "composite"].includes(k)), `${label}: the mark animates ${JSON.stringify(keys)}`);
+    }
+    await done(t, `AH-283 mark (${motion})`, [API]);
+  }
+  // 7. no current link, no mark (terms), and one draws in from the link's left edge and fades out again; with no JavaScript
+  // the link's own wine line shows as it always did
+  {
+    const t = await open("terms.html", { width: 1280, height: 800 });
+    const p = t.page;
+    await entered(p);
+    const shown = async () => (await marks(p)).filter((m) => m.op > 0 && m.w > 0);
+    want((await shown()).length === 0, `AH-283 terms.html shows a mark`);
+    const a = await box(p, link("index.html"));
+    await record(p, 1200);
+    await p.click(link("index.html"));
+    await landed(p, "(/|/index\\.html)$");
+    const log = await p.evaluate(() => window.__log), end = await shown();
+    const a1 = await box(p, link("index.html"));
+    want(end.length === 1 && Math.abs(end[0].left - a1.left) <= 1 && Math.abs(end[0].w - a1.w) <= 1, `AH-283 terms to Product, settled: ${JSON.stringify(end)} ${JSON.stringify(a1)}`);
+    want(log.some((s) => s.w !== null && s.w > 0 && s.w < a1.w - 2 && s.left !== null && Math.abs(s.left - a1.left) <= 1), `AH-283 terms to Product: the mark does not grow from the link's left edge`);
+    const free = await hold(p, "terms.html"); // the page is held until the fade has been sampled: built at once, terms took the whole 160 ms fade into one frame on a busy box
+    await record(p, 1200);
+    const going = p.goBack();
+    await p.waitForFunction(() => window.__log.some((s) => s.op !== null && s.op < 0.02), null, { timeout: 5000 }).catch(() => {}); free(); await going;
+    await landed(p, "/terms\\.html$");
+    const back = await p.evaluate(() => window.__log), gone = await shown();
+    want(gone.length === 0 && back.some((s) => s.op !== null && s.op > 0.02 && s.op < 0.98), `AH-283 Product back to terms: the mark is still shown, or does not fade (${JSON.stringify(gone)})`);
+    await done(t, "AH-283 mark draws and fades", [API]);
+  }
+  {
+    const t = await open("index.html", { width: 1280, height: 800 });
+    const p = t.page;
+    await p.waitForFunction(() => document.getElementById("main-nav").hasAttribute("data-marked"), null, { timeout: 8000 });
+    await first(p);
+    const free = await hold(p, "terms.html");
+    await record(p, 1600);
+    await p.click('footer a[href="terms.html"]');
+    await pressed(p, 300); free();
+    await landed(p, "/terms\\.html$");
+    const log = await p.evaluate(() => window.__log), end = (await marks(p)).filter((m) => m.op > 0 && m.w > 0);
+    want(log.some((s) => s.t >= 5 && s.t <= 80 && s.cur === "index.html" && s.op !== null && s.op < 0.9) && !end.length, `AH-283 index.html to terms.html, the page held 600 ms: no fade at the press, or a mark left (${JSON.stringify(log.filter((s) => s.t >= 0 && s.t <= 120).map((s) => [Math.round(s.t), s.op, s.cur]))}, ${JSON.stringify(end)})`);
+    await done(t, "AH-283 mark fades at the press", [API]);
+  }
+  // no stray wine speck before the mark is placed: the mark waits, undrawn, at the nav's corner until it is posed (pixels read
+  // at about 300 ms and 1200 ms after load, while the first load's entrance still holds the mark back)
+  {
+    const t = await open("index.html", { width: 1280, height: 800, until: "domcontentloaded" });
+    const p = t.page;
+    await p.waitForFunction(() => document.querySelector("#main-nav .nav-mark"), null, { timeout: 4000 }).catch(() => {});
+    const probe = async (at) => {
+      if (at) await p.waitForFunction((at) => performance.now() >= at, at);
+      const r = await p.evaluate(() => { const m = document.querySelector("#main-nav .nav-mark"), b = m && m.getBoundingClientRect(); return b && { x: b.left, y: b.top, placed: document.getElementById("main-nav").hasAttribute("data-marked"), at: Math.round(performance.now()) }; });
+      if (!r) return "no mark";
+      const { px } = png(await p.screenshot({ clip: { x: Math.max(0, Math.floor(r.x) - 2), y: Math.max(0, Math.floor(r.y) - 2), width: 6, height: 6 } }));
+      let wine = 0; for (let i = 0; i < px.length; i += 4) if (Math.hypot(px[i] - 107, px[i + 1] - 30, px[i + 2] - 46) < 40) wine++;
+      return r.placed ? "placed too early" : wine ? `${wine} wine pixels at the nav's corner (${Math.round(r.x)}, ${Math.round(r.y)}) at ${r.at} ms` : "";
+    };
+    for (const at of [0, 1200]) { const said = await probe(at); want(said === "", `AH-283 a stray wine speck before the mark is placed: ${said}`); }
+    await done(t, "AH-283 no stray speck", [API]);
+  }
+  {
+    const t = await open("index.html", { width: 1280, height: 800, js: false, until: "load" });
+    const a = await box(t.page, link("index.html")), m = await marks(t.page);
+    want(a.border === WINE && !m.length, `AH-283 index.html with JavaScript off: Product's own line ${a.border}, ${m.length} marks`);
+    await done(t, "AH-283 no JavaScript", []);
+  }
+  assert.deepEqual(miss, [], `AH-283:\n${miss.join("\n")}`);
+  console.log("AH-283: the phone's bar stays at the top (one row, 60 px), the menu grows out of it (surface and links by transform and opacity, links 30 ms apart, the way back shorter, Close and Menu the same width), anchors land under the bar, 320 px at 200% fits; on a laptop one wine mark slides, draws in and fades out");
 }
 await browser.close();
 server.close();
