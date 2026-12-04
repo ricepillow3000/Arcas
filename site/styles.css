@@ -45,12 +45,7 @@
   --s1: 8px; --s2: 16px; --s3: 24px; --s4: 32px; --s5: 48px; --s6: 64px; --s7: 96px; --s8: 128px;
   /* the grid: 12 columns, fixed gutters, a fixed margin; 4 columns on a phone */
   --cols: 12; --gutter: 24px; --margin: 32px; --wrap: 1280px;
-  /* motion (AH-83): the one source of every timing; motion.js, home.js and transition.js read these with
-     getComputedStyle. --ease-out starts fast and lands slowly. --stagger is the gap between items of a group that rise
-     together (raise it for a slower cascade); --stagger-cap the step after which later items start together;
-     --reveal-rise how far an item slides up into place. John, 2026-11-02: "when loading into the website, the transition
-     feels very fast, which seems like I'm rushing the user": the entrance went from 900 to 1400 ms, its steps from 90 to
-     160 ms, the reveal from 700 to 1100 ms and the stagger from 50 to 90 ms (AH-90) */
+  /* motion (AH-83, AH-90): the one source of every timing, read by the scripts with getComputedStyle; why each value: docs/design/motion.md */
   --ease-out: cubic-bezier(.16, 1, .3, 1);
   --ease-in-out: cubic-bezier(.65, 0, .35, 1); /* a glide: soft at both ends, since they start from rest */
   --enter-dur: 1400ms; --enter-step: 160ms; --enter-shift: 120px; /* the hero's entrance */
@@ -61,10 +56,7 @@
   --skeleton-dur: 1300ms; --land-step: 30ms; --land-fade: 280ms; /* the sample sheet loading (AH-89); its rows land on the
      list rows' 30 ms rhythm (AH-138, was 32) */
   --fill-dur: 350ms; --podium-dur: 250ms; /* button fill, raised cell (AH-92) */
-  /* AH-138 (John, 2026-11-06): list rows stagger 30 ms (headings, ledes and blocks keep --stagger); a press settles to
-     .97; a popover (the phone's menu, a row's detail box) grows from .95 at its trigger in 200 ms and goes back to it in
-     160 ms, an exit 20% shorter than its entrance; the tabs' one mark slides in 300 ms and stretches 12% on the way; the
-     page catches up with a wheel on a 150 ms time constant; a success pulses once over 600 ms */
+  /* AH-138 (John, 2026-11-06): list rows, press, popover, tab mark, wheel and pulse; docs/design/motion.md */
   --stagger-row: 30ms; --press: .97; --press-dur: 120ms; --pop-in: 200ms; --pop-out: 160ms; --pop-from: .95;
   --slide-dur: 300ms; --stretch: 1.12; --scroll-weight: 150ms; --pulse-dur: 600ms;
 
@@ -847,11 +839,8 @@ details.form-card h2 { padding-right: 0; border-bottom: 0; }
   .grid td:is(.flag, .q)::before { transition: opacity var(--podium-dur) var(--ease-out); }
   .sheet-map i::before { transition: opacity var(--fill-dur) var(--ease-out); }
 
-  /* the skeleton (AH-89, home.js). John, 2026-11-02: "a skeleton loader... perfectly aligns with the geometric shapes in
-     design placements of our website... very noticeable". It is the real sheet: while #preview[data-loading] every value
-     keeps its place but no colour, and a bar the size of its text (home.js measures it into --sk-x/y/w/h) sits exactly
-     where it will land, so nothing moves when the data arrives (CLS 0). One band of light sweeps across, once; then the
-     rows land one by one: each row's bars fade off its values as the row settles the last few pixels */
+  /* the skeleton (AH-89, home.js; John, 2026-11-02): the real sheet with a bar the size of each text (measured into --sk-x/y/w/h) where it will land, so
+     nothing moves (CLS 0); one band of light sweeps across, once, then the rows land one by one. docs/design/motion.md */
   html[data-js] #preview[data-loading] :is(tbody tr:not([data-in]) :is(td, th, td *, th *), .n:not([data-in]), .key span:not([data-in])) { color: transparent; text-decoration-color: transparent; }
   html[data-js] #preview[data-loading] tbody tr:not([data-in]) td.flag { background: transparent; }
   html[data-js] #preview[data-loading] tbody tr:not([data-in]) td.q { box-shadow: none; }
@@ -884,9 +873,24 @@ details.form-card h2 { padding-right: 0; border-bottom: 0; }
     html[data-js] .menu-btn[aria-expanded="true"] + .links a { opacity: 0; translate: 0 -6px; }
   }
 }
+@media (prefers-reduced-motion: no-preference) {
+  #loading { position: fixed; inset: 0; z-index: 30; display: grid; grid-template-columns: min(280px, 100vw - 2 * var(--margin)); place-content: center; gap: 14px; background: var(--grain), var(--grid), var(--paper);
+    animation: hold 600ms, out var(--land-fade) var(--ease-out) 1200ms both; }
+  #loading[data-lift] { animation: out var(--land-fade) var(--ease-out) both; pointer-events: none; }
+  #loading img, #loading b { justify-self: center; }
+  #loading img { margin-bottom: var(--s2); }
+  #loading i { height: 10px; background: var(--tint-bar); transform-origin: 0 0; animation: draw 360ms var(--ease-out) both; }
+  #loading i:nth-child(3) { width: 72%; animation-delay: 80ms; }
+  #loading i:nth-child(4) { width: 90%; animation-delay: 160ms; }
+  #loading i:nth-child(5) { width: 60%; animation-delay: 240ms; background: linear-gradient(90deg, var(--tint-bar) 70%, var(--wine) 70%); }
+  #loading i:nth-child(6) { width: 82%; animation-delay: 320ms; }
+  #loading b { margin-top: var(--s1); color: var(--muted); font: 600 var(--fs--1)/1 var(--sans); }
+}
+@keyframes hold { from, to { opacity: 1; } }
+@keyframes out { to { opacity: 0; } }
 @keyframes sweep { from { transform: translate3d(-100%, 0, 0); } to { transform: translate3d(100%, 0, 0); } }
 @keyframes land { from { transform: translate3d(0, 5px, 0); } to { transform: translate3d(0, 0, 0); } }
-@media print { .reveal-item, [data-enter] { opacity: 1 !important; transform: none !important; } }
+@media print { .reveal-item, [data-enter] { opacity: 1 !important; transform: none !important; } #loading { display: none; } }
 /* a hairline item rule, drawn across by the scroll; without JS it is simply the item's top rule. --col staggers a row's
    hairlines left to right, like a sentence */
 .rule { position: absolute; top: 0; left: 0; right: 0; height: 1px; background: var(--gold); transform-origin: 0 50%; } /* B3, gold is for lines (AH-193): navy is kept for frames */

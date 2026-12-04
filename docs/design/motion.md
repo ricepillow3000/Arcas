@@ -1,4 +1,4 @@
-# Motion on the website (AH-83, AH-84, AH-85, AH-89 to AH-93, AH-138, AH-148, AH-183, AH-283)
+# Motion on the website (AH-83, AH-84, AH-85, AH-89 to AH-93, AH-138, AH-148, AH-183, AH-283, AH-300)
 
 How the site moves, and how to change it. The real code is in `site/styles.css` (tokens and states), `site/boot.js`
 (the first mark), `site/motion.js` (entrance, reveal, glide, the wheel's catch-up, scroll fallback), `site/home.js` (the
@@ -650,3 +650,14 @@ Forward, or a change dropped for the page already shown), the bar link for that 
 on `--ease-in-out`, 12% wider (`--stretch`) at the half way, as the tab mark does. From a page with no current link (terms,
 cases, code signing, thanks) it draws in from the new link's left edge by `scaleX`; to one, it fades out over `--pop-out`. A
 resize or the fonts arriving re-place it at once; under reduced motion it jumps; at 760 px and below there is none.
+
+## The loading screen (AH-300)
+
+John, 2026-12-04: "give the entire thing a loading screen so it looks like it's loading data, not just the sample chart."
+The first page of a visit opens behind a paper screen: the crest, five ledger rows that fill in (`draw`, 360 ms, 80 ms
+apart) and the word "Loading". `boot.js` builds it before the first paint, on every page that loads it, and sets
+`sessionStorage["ah-loaded"]` so no later page of the visit shows it. It is held 600 ms at the soonest (once the page has
+loaded) and lifted by 1200 ms whether the page has loaded or not, then fades over `--land-fade`. It is `aria-hidden`, takes
+no focus, and never exists under reduced motion, with no script, in print, or when the store is blocked (no flag can be kept,
+so it would show on every page). A visit's tests set the flag first (`open()` in `tools/test_site.mjs`); only the AH-300 checks
+ask for the screen.
