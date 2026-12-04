@@ -70,9 +70,9 @@ def last_of(columns, rows):
     return r.get_json()["rows"][-1]
 
 
-def test_shares_of_33_point_3_with_a_total_of_100_say_nothing():
+def test_shares_of_33_point_3_with_a_total_of_100_are_flagged_for_the_person_to_dismiss():
     out = last_of(["Region", "Share"], [["North", 33.3], ["South", 33.3], ["East", 33.3], ["Total", 100]])
-    assert SAID not in out["reason"] and out["severity"] not in SURE
+    assert SAID in out["reason"] and out["severity"] in SURE
 
 
 def test_whole_rows_with_a_total_one_over_their_sum_stay_flagged_as_on_main_until_john_decides():
@@ -80,10 +80,10 @@ def test_whole_rows_with_a_total_one_over_their_sum_stay_flagged_as_on_main_unti
     assert out["severity"] in ("Noted",) + SURE and out["reason"] != "Totals/summary row - not checked"
 
 
-def test_rows_in_cents_with_a_total_rounded_to_whole_dollars_say_nothing():
+def test_rows_in_cents_with_a_total_rounded_to_whole_dollars_are_flagged_for_the_person_to_dismiss():
     rows = [[f"Item {i}", round(100 + i * 13.37, 2)] for i in range(8)]
     out = last_of(["Item", "Amount"], rows + [["Total", round(sum(r[1] for r in rows))]])
-    assert SAID not in out["reason"] and out["severity"] not in SURE
+    assert SAID in out["reason"] and out["severity"] in SURE
 
 
 def test_two_sections_each_with_a_total_typed_40_over_are_both_flagged():
@@ -125,7 +125,15 @@ def test_a_total_typed_90_or_450_over_five_hundred_whole_rows_is_flagged_sure():
         assert out["severity"] in SURE and SAID in plain(out["reason"])
 
 
-def test_the_rounding_band_is_half_a_row_unit_a_row_plus_half_the_total_s_unit():
-    rows = [["A", 33.3], ["B", 33.3], ["C", 33.3]]
-    assert SAID not in last_of(["Region", "Share"], rows + [["Total", 100]])["reason"]
-    assert SAID in last_of(["Region", "Share"], rows + [["Total", 101]])["reason"]
+def test_forty_half_hour_rows_summing_to_305_under_a_total_of_307_are_flagged_sure():
+    rows = [[f"D{i}", [6.5, 7.0, 7.5, 8.0, 8.5][i % 5] + (0.5 if i < 10 else 0)] for i in range(40)]
+    assert sum(r[1] for r in rows) == 305
+    out = last_of(["Day", "Hours"], rows + [["Total", 307]])
+    assert SAID in out["reason"] and out["severity"] in SURE
+
+
+def test_five_hundred_one_decimal_rows_summing_to_5020_6_under_a_total_of_5041_are_flagged_sure():
+    rows = [[f"I{i}", 10.1 if i < 206 else 10.0] for i in range(500)]
+    assert round(sum(r[1] for r in rows), 6) == 5020.6
+    out = last_of(["Item", "Kg"], rows + [["Total", 5041]])
+    assert SAID in out["reason"] and out["severity"] in SURE

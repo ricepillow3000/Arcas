@@ -11616,50 +11616,5 @@
   "tests": [
    "backend/tests/test_typed_totals.py::test_two_sections_each_with_a_total_typed_40_over_are_both_flagged"
   ]
- },
- {
-  "id": "typed-total-band-loosen",
-  "guard": "A Total written to a coarser unit than its rows is honest rounding when it is off their sum by at most half the rows' unit a row plus half its own: a summary row, said nothing of; whole rows under a whole Total are not (AH-307)",
-  "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "return own > unit and",
-  "new": "return own >= unit and",
-  "kind": "loosen",
-  "tests": [
-   "backend/tests/test_typed_totals.py::test_a_total_typed_over_whole_number_rows_is_never_a_summary_row"
-  ]
- },
- {
-  "id": "typed-total-band-loosen-own",
-  "guard": "A Total written to a coarser unit than its rows is honest rounding when it is off their sum by at most half the rows' unit a row plus half its own: a summary row, said nothing of; whole rows under a whole Total are not (AH-307)",
-  "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "+ own / 2 + 1e-9",
-  "new": "+ own + 1e-9",
-  "kind": "loosen",
-  "tests": [
-   "backend/tests/test_typed_totals.py::test_the_rounding_band_is_half_a_row_unit_a_row_plus_half_the_total_s_unit"
-  ]
- },
- {
-  "id": "typed-total-band-tighten",
-  "guard": "A Total written to a coarser unit than its rows is honest rounding when it is off their sum by at most half the rows' unit a row plus half its own: a summary row, said nothing of; whole rows under a whole Total are not (AH-307)",
-  "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "+ own / 2 + 1e-9",
-  "new": "+ 1e-9",
-  "kind": "tighten",
-  "tests": [
-   "backend/tests/test_typed_totals.py::test_rows_in_cents_with_a_total_rounded_to_whole_dollars_say_nothing",
-   "backend/tests/test_typed_totals.py::test_shares_of_33_point_3_with_a_total_of_100_say_nothing"
-  ]
- },
- {
-  "id": "typed-total-band-summary-tighten",
-  "guard": "A Total written to a coarser unit than its rows is honest rounding when it is off their sum by at most half the rows' unit a row plus half its own: a summary row, said nothing of; whole rows under a whole Total are not (AH-307)",
-  "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "exact or total[i] and all(rounded_total(",
-  "new": "exact or False and all(rounded_total(",
-  "kind": "tighten",
-  "tests": [
-   "backend/tests/test_typed_totals.py::test_rows_in_cents_with_a_total_rounded_to_whole_dollars_say_nothing"
-  ]
  }
 ]
