@@ -364,8 +364,9 @@ export function fairnessTests(fair) {
 
 // Pure: the engine's reason in plain words, for the list and the fix view (names: tableFromGrid's, a repeated header).
 // Each reason on its own line (AH-149: joined by " · " they read as one long sentence); sep "; " inside a sentence
-export function plainReason(reason, names = state.lastScan?.names, sep = "\n") {
+export function plainReason(reason, names = state.lastScan?.names, sep = "\n", shift = 0) {
   return shownAs(joinTwins(String(reason || "")
+    .replace(/Duplicate of row (\d+)/g, (_, r) => `Duplicate of row ${+r + shift}`)
     .replace(/^Flagged by \d+ of \d+: /, "")
     .replace(/(\S[^;]*?) weird limit is ([^;\s]+); this is ([^;\s]+)/g, (_, c, lim, v) => `${c} is ${v}, ${+v < +lim ? "below" : "above"} its usual limit of ${lim}`)
     .replace(/Unusual combination of values, mainly (.+?)(?=;|$)/g, "Unusual mix of values, mostly in $1")

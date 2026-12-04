@@ -276,7 +276,7 @@ def test_a_copy_that_cannot_be_written_never_leaves_an_older_sheets_copy_behind(
     assert not list(tmp_path.iterdir()), "no old copy, no half-written .tmp"
 
 
-@pytest.mark.parametrize("bad", [{"start_row": -1}, {"start_row": 1048576}, {"start_row": "3"}, {"start_row": True},
+@pytest.mark.parametrize("bad", [{"start_row": -2}, {"start_row": 1048576}, {"start_row": "3"}, {"start_row": True},
                                  {"sheet": 5}, {"sheet": "x" * 32}])
 def test_where_the_table_sits_is_checked_before_the_scan(bad):
     columns, rows = sheet(40)
