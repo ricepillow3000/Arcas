@@ -1476,6 +1476,8 @@ def _half(x):
 
 
 RATES = 64
+PAIR_HOLDS = 7
+RATE_HOLDS = 20
 RATE_SPREAD = 0.05
 
 
@@ -1499,7 +1501,7 @@ def _rates(a, vary):
 
 
 def pairs(df, column_types, skip, limits=None, held=None, grid=None):
-    """A column that is two others multiplied or added in >= 95% of rows (Line Total = Qty x Unit Price, Net New =
+    """A column that is two others multiplied or added in >= 95% of rows, or all but one on 8-19 (Line Total = Qty x Unit Price, Net New =
     New + Churned), or two multiplied after a 0-1 discount (Units x Unit Price x (1 - Discount)): the other rows don't
     add up. Tried pair by pair, so a x10 typo elsewhere can't bend it the way it
     bends sums' least squares, and small sheets (48 months) are checked too. To the cent, like sums; both columns must
@@ -1514,7 +1516,7 @@ def pairs(df, column_types, skip, limits=None, held=None, grid=None):
     a = df[cols][~skip].to_numpy(dtype=float)
     index = df.index[~skip]
     restated = _restated(grid, list(df.columns), cols, ~skip)
-    if len(cols) < 2 or len(a) < 20:
+    if len(cols) < 2 or len(a) <= PAIR_HOLDS:
         return out, fix, fits, picks
     bounds = lambda j: (limits or {}).get(cols[j]) or (None, None, None, None)
     usual = lambda j, v: (bounds(j)[0] is None or v >= bounds(j)[0]) and (bounds(j)[1] is None or v <= bounds(j)[1])
@@ -1571,7 +1573,7 @@ def pairs(df, column_types, skip, limits=None, held=None, grid=None):
             full = ok & np.all([a[:, c] != 0 for c in cs], axis=0) if op is np.add else live
             rated = cs[-1] >= real
             alike = (np.abs(y[ok] - np.median(y[ok])) <= cent[t]).mean() if rated and ok.any() else 0
-            holds = lambda good: (alike < 0.95 and (good & (y != 0)).sum() >= 20 and (good & live).sum() >= 0.95 * live.sum()
+            holds = lambda good: (alike < 0.95 and (good & (y != 0)).sum() >= (RATE_HOLDS if rated else PAIR_HOLDS) and (good & live).sum() >= live.sum() - max(1, 0.05 * live.sum())
                                   and (good & full).sum() >= 5 and (full & ~good).sum() <= max(1, 0.05 * full.sum()))
             good, loose = ok & near(y, got, cent[t]), False
             r = rounded(y, cs, op, slice(None))
