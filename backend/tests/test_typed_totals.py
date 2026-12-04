@@ -103,3 +103,8 @@ def test_two_sections_each_with_a_total_typed_40_over_are_both_flagged():
     rows += more + [["Total", sum(r[1] for r in more) + 40]]
     out = APP.post("/scan", json={"columns": cols, "rows": rows, "strength": 5}).get_json()["rows"]
     assert SAID in out[first]["reason"] and SAID in out[-1]["reason"]
+
+
+def test_a_sparse_total_row_with_a_blank_cell_is_a_summary_row_never_judged():
+    rows = [["N", "Ann", 100], ["S", "Bob", 200], ["E", "Cy", 300], ["W", "Di", 400], ["Total", "", 1003]]
+    assert last_of(["Region", "Rep", "Q1"], rows)["reason"] == "Totals/summary row - not checked"
