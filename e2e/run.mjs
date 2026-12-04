@@ -2626,6 +2626,18 @@ if (mode === "apply") {
     return { shown: !b.hidden && b.checkVisibility(), title: document.getElementById("ready-title").textContent, note: document.getElementById("ready-note").textContent,
       lines: [...document.querySelectorAll("#ready-list li")].map((l) => l.textContent), apply: !document.getElementById("ready-apply").hidden, undo: !document.getElementById("ready-undo").hidden,
       high: [...b.querySelectorAll("button")].filter((x) => x.checkVisibility()).every((x) => x.getBoundingClientRect().height >= 44), side: document.documentElement.scrollWidth <= innerWidth }; });
+  // AH-297: on the PC's engine too, an empty tab offers the practice sheet, a tab with data does not, and a tap fills it and scans
+  const practice = page.locator("#practice");
+  await page.evaluate(() => __activate("Sales"));
+  await practice.waitFor({ state: "hidden" });
+  await page.evaluate(() => { __load("Blank", []); __activate("Blank"); });
+  await practice.waitFor({ state: "visible" });
+  ok((await practice.textContent()) === "Try it on a practice sheet", "AH-297: the PC's pane offers the practice sheet on an empty tab");
+  await practice.click(); await idle();
+  await page.waitForSelector("#results", { state: "visible" });
+  const practiced = await page.evaluate(() => ({ head: __cell("Blank", "C1").v, last: __cell("Blank", "A13").v ?? "", rows: document.querySelectorAll("#flagged-list li").length }));
+  ok(practiced.head === "Credit" && practiced.last === "" && practiced.rows === 2 && !(await practice.isVisible()), "AH-297: a tap fills the empty tab and lists what the scan flagged - " + JSON.stringify(practiced));
+  await page.evaluate(() => __activate("Sales"));
   // the sales sheet's one x10 and one minus sign sit in rows that do not add up: their fixes are the row's own arithmetic, cards to read
   await find();
   const none = await bar();

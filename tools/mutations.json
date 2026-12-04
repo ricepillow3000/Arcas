@@ -10840,5 +10840,122 @@
   "tests": [
    "backend/tests/test_ledger_checks.py::test_a_trial_balance_whose_debit_total_is_250_over_its_credit_total_is_flagged_on_the_total_row"
   ]
+ },
+ {
+  "id": "practice-write-loosen",
+  "guard": "the practice table is written only on a tab with no data",
+  "file": "frontend/services/excel.js",
+  "old": "if (active.id !== id || !used.isNullObject) return false;",
+  "new": "if (active.id !== id) return false;",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js",
+   "e2e"
+  ],
+  "modes": "web2 apply"
+ },
+ {
+  "id": "practice-write-tighten",
+  "guard": "the practice table is written on an empty tab",
+  "file": "frontend/services/excel.js",
+  "old": "if (active.id !== id || !used.isNullObject) return false;",
+  "new": "if (true) return false;",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js",
+   "e2e"
+  ],
+  "modes": "web2 apply"
+ },
+ {
+  "id": "practice-tab-loosen",
+  "guard": "the practice table is written only to the tab the button was shown for, still in front",
+  "file": "frontend/services/excel.js",
+  "old": "if (active.id !== id || !used.isNullObject) return false;",
+  "new": "if (!used.isNullObject) return false;",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js",
+   "e2e"
+  ],
+  "modes": "web2 apply"
+ },
+ {
+  "id": "practice-tab-tighten",
+  "guard": "the practice table is written when that tab is still in front",
+  "file": "frontend/services/excel.js",
+  "old": "if (active.id !== id || !used.isNullObject) return false;",
+  "new": "if (active.id === id || !used.isNullObject) return false;",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js",
+   "e2e"
+  ],
+  "modes": "web2 apply"
+ },
+ {
+  "id": "practice-show-loosen",
+  "guard": "the practice button shows only on an empty tab",
+  "file": "frontend/features/practice.js",
+  "old": "show(\"practice\", !!id);",
+  "new": "show(\"practice\", true);",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js",
+   "e2e"
+  ],
+  "modes": "web2 apply"
+ },
+ {
+  "id": "practice-show-tighten",
+  "guard": "the practice button shows on an empty tab",
+  "file": "frontend/features/practice.js",
+  "old": "show(\"practice\", !!id);",
+  "new": "show(\"practice\", false);",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js",
+   "e2e"
+  ],
+  "modes": "web2 apply"
+ },
+ {
+  "id": "practice-used-loosen",
+  "guard": "a tab with only formatting or validation is not empty",
+  "file": "frontend/services/excel.js",
+  "old": "const used = sheet.getUsedRangeOrNullObject().load(\"isNullObject\");\n    await ctx.sync();\n    return used.isNullObject ? sheet.id : null;",
+  "new": "const used = sheet.getUsedRangeOrNullObject(true).load(\"isNullObject\");\n    await ctx.sync();\n    return used.isNullObject ? sheet.id : null;",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js",
+   "e2e"
+  ],
+  "modes": "web2 apply"
+ },
+ {
+  "id": "practice-late-loosen",
+  "guard": "only the latest look at the tab changes the button",
+  "file": "frontend/features/practice.js",
+  "old": "if (me !== latest) return;",
+  "new": "if (false) return;",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js",
+   "e2e"
+  ],
+  "modes": "web2 apply"
+ },
+ {
+  "id": "practice-late-tighten",
+  "guard": "the latest look at the tab changes the button",
+  "file": "frontend/features/practice.js",
+  "old": "if (me !== latest) return;",
+  "new": "if (true) return;",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js",
+   "e2e"
+  ],
+  "modes": "web2 apply"
  }
 ]
