@@ -19,6 +19,7 @@ import { rulesFor } from "./rules.js";
 import { undosFor } from "./undo-store.js";
 import { hideProfile } from "./profile.js";
 import { bookNotes } from "./tabs.js";
+import { showPractice } from "./practice.js";
 
 // Keep each scan for Power BI (a plain-text copy of the sheet on this PC): off unless turned on, like auto-fix
 export const powerBiOn = () => { try { return !inPage && localStorage.getItem(POWER_BI_KEY) === "1"; } catch { return false; } };
@@ -67,6 +68,7 @@ async function scan(auto, held, t0, stop) {
   if (stop.aborted) throw stopped();
   if (!s) {
     only("empty-state");
+    showPractice();
     return notice("Not enough data here. Put a row of column names on top, with at least one row of data below it.");
   }
   if (!engineUp()) { // AH-268: in a page the engine may still be loading; the seconds are counted, never promised
