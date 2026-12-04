@@ -12441,5 +12441,345 @@
   "tests": [
    "backend/tests/test_ledger_checks.py::test_in_a_balanced_homework_journal_two_other_number_columns_that_agree_in_all_but_one_entry_are_not_a_pair_to_read"
   ]
+ },
+ {
+  "id": "bare-top-row-loosen",
+  "guard": "a top row of only numbers or dates is the first record, named Column A, B...; a text header is still the header (AH-298)",
+  "file": "frontend/utils/sheet.js",
+  "old": "if (looksLikeData(values[h], formats?.[h], formats?.[h + 1])) {",
+  "new": "if (false) {",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js",
+   "e2e"
+  ],
+  "modes": "flow2"
+ },
+ {
+  "id": "bare-top-row-tighten",
+  "guard": "a top row of only numbers or dates is the first record, named Column A, B...; a text header is still the header (AH-298)",
+  "file": "frontend/utils/sheet.js",
+  "old": "if (looksLikeData(values[h], formats?.[h], formats?.[h + 1])) {",
+  "new": "if (true) {",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "bare-start-row-scan-loosen",
+  "guard": "a table with no header row starts one row above the sheet (start_row -1) and no higher, on /scan and on /fix (AH-298)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "type(start_row) is int and -1 <= start_row < EXCEL_ROWS",
+  "new": "type(start_row) is int and -2 <= start_row < EXCEL_ROWS",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_hostile_input.py::test_a_table_with_no_header_row_in_row_1_starts_at_minus_1_and_one_row_higher_is_a_clear_400"
+  ]
+ },
+ {
+  "id": "bare-start-row-scan-tighten",
+  "guard": "a table with no header row starts one row above the sheet (start_row -1) and no higher, on /scan and on /fix (AH-298)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "type(start_row) is int and -1 <= start_row < EXCEL_ROWS",
+  "new": "type(start_row) is int and 0 <= start_row < EXCEL_ROWS",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_hostile_input.py::test_a_table_with_no_header_row_in_row_1_starts_at_minus_1_and_one_row_higher_is_a_clear_400"
+  ]
+ },
+ {
+  "id": "bare-start-row-fix-loosen",
+  "guard": "a table with no header row starts one row above the sheet (start_row -1) and no higher, on /scan and on /fix (AH-298)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "nat(\"start_row\", EXCEL_ROWS, -1)",
+  "new": "nat(\"start_row\", EXCEL_ROWS, -2)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_hostile_input.py::test_a_table_with_no_header_row_in_row_1_starts_at_minus_1_and_one_row_higher_is_a_clear_400"
+  ]
+ },
+ {
+  "id": "bare-start-row-fix-tighten",
+  "guard": "a table with no header row starts one row above the sheet (start_row -1) and no higher, on /scan and on /fix (AH-298)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "nat(\"start_row\", EXCEL_ROWS, -1)",
+  "new": "nat(\"start_row\", EXCEL_ROWS)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_hostile_input.py::test_a_table_with_no_header_row_in_row_1_starts_at_minus_1_and_one_row_higher_is_a_clear_400"
+  ]
+ },
+ {
+  "id": "bare-values-loosen",
+  "guard": "a top row that holds a value no label is (46028, 2.5), or only numbers, is the first record; years, weeks and months over numbers stay a header (AH-298)",
+  "file": "frontend/utils/sheet.js",
+  "old": "return row.some((v, j) => typeof v === \"number\" && !((Number.isInteger(v) && v >= 0 && v <= 2100)",
+  "new": "return row.some((v, j) => false && typeof v === \"number\" && !((Number.isInteger(v) && v >= 0 && v <= 2100)",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "bare-values-tighten",
+  "guard": "a top row that holds a value no label is (46028, 2.5), or only numbers, is the first record; years, weeks and months over numbers stay a header (AH-298)",
+  "file": "frontend/utils/sheet.js",
+  "old": "(Number.isInteger(v) && v >= 0 && v <= 2100)",
+  "new": "(Number.isInteger(v) && v >= 0 && v <= 20)",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "bare-month-header-tighten",
+  "guard": "a top row that holds a value no label is (46028, 2.5), or only numbers, is the first record; years, weeks and months over numbers stay a header (AH-298)",
+  "file": "frontend/utils/sheet.js",
+  "old": "(isDateFormat(fmts?.[j] ?? \"\") && !isDateFormat(below?.[j] ?? \"\"))",
+  "new": "false",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "bare-year-loosen",
+  "guard": "a whole number up to 2100 beside a label is a year, so the row is a header",
+  "file": "frontend/utils/sheet.js",
+  "old": "v <= 2100",
+  "new": "v <= 1e9",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "bare-year-tighten",
+  "guard": "a whole number up to 2100 beside a label is a year, so the row is a header",
+  "file": "frontend/utils/sheet.js",
+  "old": "v <= 2100",
+  "new": "v <= 2099",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "bare-zero-loosen",
+  "guard": "a whole number from 0 beside a label is a header, a negative one is a record",
+  "file": "frontend/utils/sheet.js",
+  "old": "v >= 0 &&",
+  "new": "v >= -1e9 &&",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "bare-zero-tighten",
+  "guard": "a whole number from 0 beside a label is a header, a negative one is a record",
+  "file": "frontend/utils/sheet.js",
+  "old": "v >= 0 &&",
+  "new": "v >= 1 &&",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "bare-date-below-loosen",
+  "guard": "a date over plain numbers is a header, a date over dates is a record",
+  "file": "frontend/utils/sheet.js",
+  "old": " && !isDateFormat(below?.[j] ?? \"\"))",
+  "new": ")",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "bare-rising-loosen",
+  "guard": "whole numbers going strictly up from left to right (periods, years, account codes) are a header",
+  "file": "frontend/utils/sheet.js",
+  "old": "v > nums[k - 1]",
+  "new": "v >= nums[k - 1]",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "bare-rising-tighten",
+  "guard": "whole numbers going strictly up from left to right (periods, years, account codes) are a header",
+  "file": "frontend/utils/sheet.js",
+  "old": "nums.length > 1 &&",
+  "new": "nums.length > 2 &&",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "bare-rising-whole-loosen",
+  "guard": "whole numbers going strictly up from left to right (periods, years, account codes) are a header",
+  "file": "frontend/utils/sheet.js",
+  "old": "Number.isInteger(v) && (k === 0",
+  "new": "(k === 0",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "bare-empty-row-loosen",
+  "guard": "an empty top row is no record",
+  "file": "frontend/utils/sheet.js",
+  "old": "  if (!filled.length) return false;\n",
+  "new": "",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "bare-twin-row-loosen",
+  "guard": "a duplicate's row number is said as the sheet counts it",
+  "file": "frontend/features/scan.js",
+  "old": "`Duplicate of row ${+r + shift}`",
+  "new": "`Duplicate of row ${+r}`",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "bare-twin-row-list-loosen",
+  "guard": "a duplicate's row number is said as the sheet counts it",
+  "file": "frontend/components/row-item.js",
+  "old": "startRow + (place(state.lastScan, r.i)?.o || 0)",
+  "new": "0",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "flow2"
+ },
+ {
+  "id": "practice-write-loosen",
+  "guard": "the practice table is written only on a tab with no data",
+  "file": "frontend/services/excel.js",
+  "old": "if (active.id !== id || !used.isNullObject) return false;",
+  "new": "if (active.id !== id) return false;",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js",
+   "e2e"
+  ],
+  "modes": "web2 apply"
+ },
+ {
+  "id": "practice-write-tighten",
+  "guard": "the practice table is written on an empty tab",
+  "file": "frontend/services/excel.js",
+  "old": "if (active.id !== id || !used.isNullObject) return false;",
+  "new": "if (true) return false;",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js",
+   "e2e"
+  ],
+  "modes": "web2 apply"
+ },
+ {
+  "id": "practice-tab-loosen",
+  "guard": "the practice table is written only to the tab the button was shown for, still in front",
+  "file": "frontend/services/excel.js",
+  "old": "if (active.id !== id || !used.isNullObject) return false;",
+  "new": "if (!used.isNullObject) return false;",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js",
+   "e2e"
+  ],
+  "modes": "web2 apply"
+ },
+ {
+  "id": "practice-tab-tighten",
+  "guard": "the practice table is written when that tab is still in front",
+  "file": "frontend/services/excel.js",
+  "old": "if (active.id !== id || !used.isNullObject) return false;",
+  "new": "if (active.id === id || !used.isNullObject) return false;",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js",
+   "e2e"
+  ],
+  "modes": "web2 apply"
+ },
+ {
+  "id": "practice-show-loosen",
+  "guard": "the practice button shows only on an empty tab",
+  "file": "frontend/features/practice.js",
+  "old": "show(\"practice\", !!id);",
+  "new": "show(\"practice\", true);",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js",
+   "e2e"
+  ],
+  "modes": "web2 apply"
+ },
+ {
+  "id": "practice-show-tighten",
+  "guard": "the practice button shows on an empty tab",
+  "file": "frontend/features/practice.js",
+  "old": "show(\"practice\", !!id);",
+  "new": "show(\"practice\", false);",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js",
+   "e2e"
+  ],
+  "modes": "web2 apply"
+ },
+ {
+  "id": "practice-used-loosen",
+  "guard": "a tab with only formatting or validation is not empty",
+  "file": "frontend/services/excel.js",
+  "old": "const used = sheet.getUsedRangeOrNullObject().load(\"isNullObject\");\n    await ctx.sync();\n    return used.isNullObject ? sheet.id : null;",
+  "new": "const used = sheet.getUsedRangeOrNullObject(true).load(\"isNullObject\");\n    await ctx.sync();\n    return used.isNullObject ? sheet.id : null;",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js",
+   "e2e"
+  ],
+  "modes": "web2 apply"
+ },
+ {
+  "id": "practice-late-loosen",
+  "guard": "only the latest look at the tab changes the button",
+  "file": "frontend/features/practice.js",
+  "old": "if (me !== latest) return;",
+  "new": "if (false) return;",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js",
+   "e2e"
+  ],
+  "modes": "web2 apply"
+ },
+ {
+  "id": "practice-late-tighten",
+  "guard": "the latest look at the tab changes the button",
+  "file": "frontend/features/practice.js",
+  "old": "if (me !== latest) return;",
+  "new": "if (true) return;",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js",
+   "e2e"
+  ],
+  "modes": "web2 apply"
  }
 ]
