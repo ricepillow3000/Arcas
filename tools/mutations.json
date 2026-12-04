@@ -11616,5 +11616,149 @@
   "tests": [
    "backend/tests/test_typed_totals.py::test_two_sections_each_with_a_total_typed_40_over_are_both_flagged"
   ]
+ },
+ {
+  "id": "balance-sheet-gap-loosen",
+  "guard": "A balance sheet's Total Assets must equal Total Liabilities + Total Equity, judged only with every row it needs, once each (AH-290)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "abs(d) >= 0.005:",
+  "new": "abs(d) >= 0.004:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_balance_sheet.py::test_a_sheet_off_by_exactly_half_a_cent_is_flagged_and_one_just_under_is_not"
+  ]
+ },
+ {
+  "id": "balance-sheet-gap-tighten",
+  "guard": "A balance sheet's Total Assets must equal Total Liabilities + Total Equity, judged only with every row it needs, once each (AH-290)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "abs(d) >= 0.005:",
+  "new": "abs(d) > 0.005:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_balance_sheet.py::test_a_sheet_off_by_exactly_half_a_cent_is_flagged_and_one_just_under_is_not"
+  ]
+ },
+ {
+  "id": "balance-sheet-once-loosen",
+  "guard": "A balance sheet's Total Assets must equal Total Liabilities + Total Equity, judged only with every row it needs, once each (AH-290)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "one = {k: len(v) == 1 for k, v in at.items()}",
+  "new": "one = {k: len(v) >= 1 for k, v in at.items()}",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_balance_sheet.py::test_a_sheet_with_two_total_equity_rows_says_nothing"
+  ]
+ },
+ {
+  "id": "balance-sheet-once-tighten",
+  "guard": "A balance sheet's Total Assets must equal Total Liabilities + Total Equity, judged only with every row it needs, once each (AH-290)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "one = {k: len(v) == 1 for k, v in at.items()}",
+  "new": "one = {k: len(v) == 2 for k, v in at.items()}",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_balance_sheet.py::test_total_assets_that_is_not_liabilities_plus_equity_is_flagged_on_the_total_assets_row"
+  ]
+ },
+ {
+  "id": "balance-sheet-assets-needed-loosen",
+  "guard": "A balance sheet's Total Assets must equal Total Liabilities + Total Equity, judged only with every row it needs, once each (AH-290)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if not one[\"assets\"] or",
+  "new": "if False or",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_balance_sheet.py::test_a_sheet_with_no_total_assets_says_nothing"
+  ]
+ },
+ {
+  "id": "balance-sheet-assets-needed-tighten",
+  "guard": "A balance sheet's Total Assets must equal Total Liabilities + Total Equity, judged only with every row it needs, once each (AH-290)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if not one[\"assets\"] or",
+  "new": "if True or",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_balance_sheet.py::test_total_assets_that_is_not_liabilities_plus_equity_is_flagged_on_the_total_assets_row"
+  ]
+ },
+ {
+  "id": "balance-sheet-both-sides-needed-loosen",
+  "guard": "A balance sheet's Total Assets must equal Total Liabilities + Total Equity, judged only with every row it needs, once each (AH-290)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "one[\"liabilities\"] and one[\"equity\"]):",
+  "new": "one[\"liabilities\"] or one[\"equity\"]):",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_balance_sheet.py::test_a_sheet_with_no_total_equity_says_nothing"
+  ]
+ },
+ {
+  "id": "balance-sheet-both-sides-needed-tighten",
+  "guard": "A balance sheet's Total Assets must equal Total Liabilities + Total Equity, judged only with every row it needs, once each (AH-290)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "one[\"liabilities\"] and one[\"equity\"]):",
+  "new": "one[\"liabilities\"] and one[\"equity\"] and one[\"both\"]):",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_balance_sheet.py::test_total_assets_that_is_not_liabilities_plus_equity_is_flagged_on_the_total_assets_row"
+  ]
+ },
+ {
+  "id": "balance-sheet-combined-row-loosen",
+  "guard": "A balance sheet's Total Assets must equal Total Liabilities + Total Equity, judged only with every row it needs, once each (AH-290)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "parts = at[\"both\"] if one[\"both\"] else",
+  "new": "parts = at[\"both\"] if False else",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_balance_sheet.py::test_a_total_liabilities_and_equity_row_wins_over_the_two_totals_it_sits_below",
+   "backend/tests/test_balance_sheet.py::test_a_total_liabilities_and_equity_row_is_what_total_assets_is_held_against"
+  ]
+ },
+ {
+  "id": "balance-sheet-combined-row-tighten",
+  "guard": "A balance sheet's Total Assets must equal Total Liabilities + Total Equity, judged only with every row it needs, once each (AH-290)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "parts = at[\"both\"] if one[\"both\"] else",
+  "new": "parts = at[\"both\"] if one[\"both\"] and not one[\"liabilities\"] else",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_balance_sheet.py::test_a_total_liabilities_and_equity_row_wins_over_the_two_totals_it_sits_below"
+  ]
+ },
+ {
+  "id": "balance-sheet-blank-cell-loosen",
+  "guard": "A balance sheet's Total Assets must equal Total Liabilities + Total Equity, judged only with every row it needs, once each (AH-290)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if x.iloc[[a, *parts]].isna().any():",
+  "new": "if False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_balance_sheet.py::test_a_year_where_total_equity_is_blank_is_not_judged_but_the_other_year_is"
+  ]
+ },
+ {
+  "id": "balance-sheet-blank-cell-tighten",
+  "guard": "A balance sheet's Total Assets must equal Total Liabilities + Total Equity, judged only with every row it needs, once each (AH-290)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if x.iloc[[a, *parts]].isna().any():",
+  "new": "if True:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_balance_sheet.py::test_a_two_year_sheet_flags_only_the_year_that_is_off"
+  ]
+ },
+ {
+  "id": "balance-sheet-total-row-loosen",
+  "guard": "A totals row the engine skips still says a balance sheet does not balance (AH-290)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "and not jump[i] and not bal[i] and not ledger[i]:",
+  "new": "and not jump[i] and not ledger[i]:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_balance_sheet.py::test_total_assets_that_is_not_liabilities_plus_equity_is_flagged_on_the_total_assets_row"
+  ]
  }
 ]
