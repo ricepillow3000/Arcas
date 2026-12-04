@@ -2468,17 +2468,6 @@
   ]
  },
  {
-  "id": "formula-cells-loosen",
-  "guard": "A formula's cell is never judged or named by the limits; a typed cell among formulas still is (AH-198)",
-  "file": "backend/anomaly_hunter/engine/detectors.py",
-  "old": "if np.isnan(v) or formula[i] or meant[i]:",
-  "new": "if np.isnan(v) or meant[i]:",
-  "kind": "loosen",
-  "tests": [
-   "backend/tests/test_formula_cells.py::test_a_slip_in_an_input_is_named_on_the_input_never_on_the_formula_it_feeds"
-  ]
- },
- {
   "id": "formula-cells-tighten",
   "guard": "A formula's cell is never judged or named by the limits; a typed cell among formulas still is (AH-198)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
@@ -5353,8 +5342,8 @@
   "id": "invalid-sent-loosen",
   "guard": "The cells Excel says break their drop-down list go to the engine as each table's own [row, column], cut to the table, at most INVALID (1,000) a table (AH-213)",
   "file": "frontend/features/scan.js",
-  "old": "learned: learnedFor(t), off_list: invalid.length ? invalid : null, rules:",
-  "new": "learned: learnedFor(t), off_list: null, rules:",
+  "old": "learned: learnedFor(t), off_list: invalid.length ? invalid : null, formats:",
+  "new": "learned: learnedFor(t), off_list: null, formats:",
   "kind": "loosen",
   "tests": [
    "e2e"
@@ -5731,8 +5720,8 @@
   "id": "kept-rules-mute-tighten",
   "guard": "A rule the sheet kept is judged again on each scan's rows with /rules' own code, no AI: a row against one that still holds is flagged, Medium; one that no longer holds flags nothing (AH-217)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "\"validation\", \"group\", \"rule\", \"ledger\", \"number_gap\")",
-  "new": "\"validation\", \"group\", \"ledger\", \"number_gap\")",
+  "old": "\"validation\", \"group\", \"format\", \"rule\", \"ledger\", \"number_gap\")",
+  "new": "\"validation\", \"group\", \"format\", \"ledger\", \"number_gap\")",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_kept_rules.py::test_stop_checking_mutes_a_kept_rule_in_its_column_and_an_accepted_value_never_does"
@@ -10178,8 +10167,8 @@
   "id": "ledger-skipped-totals-row-loosen",
   "guard": "A totals row the engine skips still says a trial balance's Debit and Credit differ (AH-286)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "and not bal[i] and not ledger[i]:",
-  "new": "and not bal[i]:",
+  "old": "and not bal[i] and not ledger[i] and not line[i]:",
+  "new": "and not bal[i] and not line[i]:",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_student_ledger.py::test_a_trial_balance_whose_debit_total_is_not_its_credit_total_names_both_totals"
@@ -10842,6 +10831,793 @@
   ]
  },
  {
+  "id": "subtotal-lone-loosen",
+  "guard": "A subtotal that stops short of the rows right above it is judged alone: only rows below its range, never the first row (AH-293)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "r > agg[i][1] and not any(",
+  "new": "r > agg[i][1] + 1 and not any(",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_lone_total.py::test_a_lone_total_that_leaves_out_the_row_right_above_it_is_flagged"
+  ]
+ },
+ {
+  "id": "subtotal-lone-tighten",
+  "guard": "A subtotal that stops short of the rows right above it is judged alone: only rows below its range, never the first row (AH-293)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "r > agg[i][1] and not any(",
+  "new": "r >= 0 and not any(",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_lone_total.py::test_a_lone_total_that_leaves_out_the_first_row_says_nothing_because_that_is_an_opening_balance_layout"
+  ]
+ },
+ {
+  "id": "subtotal-alone-loosen",
+  "guard": "Only a column's one and only subtotal is judged alone; where every subtotal of a column stops short, that is the column's way (AH-293)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if len(left) == 1 else []",
+  "new": "if len(left) == 0 else []",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_lone_total.py::test_a_lone_total_that_leaves_out_the_row_right_above_it_is_flagged"
+  ]
+ },
+ {
+  "id": "subtotal-alone-tighten",
+  "guard": "Only a column's one and only subtotal is judged alone; where every subtotal of a column stops short, that is the column's way (AH-293)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if len(left) == 1 else []",
+  "new": "if len(left) >= 1 else []",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_subtotals.py::test_every_subtotal_of_a_column_stopping_one_row_short_of_a_memo_row_is_the_columns_own_way"
+  ]
+ },
+ {
+  "id": "subtotal-aside-loosen",
+  "guard": "A lone total never flags a Memo, Less, Budget, Note or \"of which\" line it leaves out, but does flag a word that only starts like one (AH-293)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "|note)\\b|",
+  "new": "|note)|",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_lone_total.py::test_a_word_that_only_starts_like_a_memo_word_is_still_a_row"
+  ]
+ },
+ {
+  "id": "subtotal-aside-tighten",
+  "guard": "A lone total never flags a Memo, Less, Budget, Note or \"of which\" line it leaves out, but does flag a word that only starts like one (AH-293)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "|budget|note)",
+  "new": "|budget)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_lone_total.py::test_a_lone_total_that_skips_a_memo_line_says_nothing_but_a_plain_line_is_flagged"
+  ]
+ },
+ {
+  "id": "subtotal-aside-memorandum-tighten",
+  "guard": "A lone total never flags a Memo, Less, Budget, Note or \"of which\" line it leaves out, but does flag a word that only starts like one (AH-293)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "memo(randum)?|",
+  "new": "memo|",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_lone_total.py::test_a_lone_total_that_skips_a_memo_line_says_nothing_but_a_plain_line_is_flagged"
+  ]
+ },
+ {
+  "id": "subtotal-aside-punctuation-tighten",
+  "guard": "A lone total never flags a Memo, Less, Budget, Note or \"of which\" line it leaves out, but does flag a word that only starts like one (AH-293)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "^\\W*(memo",
+  "new": "^(memo",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_lone_total.py::test_a_lone_total_that_skips_a_memo_line_says_nothing_but_a_plain_line_is_flagged"
+  ]
+ },
+ {
+  "id": "short-list-loosen",
+  "guard": "a list shorter than PROVE votes only on a slip of two zeros or more",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "filled < PROVE and not (v < 0 and rare_minus)",
+  "new": "False and not (v < 0 and rare_minus)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_short_lists.py"
+  ]
+ },
+ {
+  "id": "detector-formula-cells-loosen",
+  "guard": "A formula's cell is never judged or named by the limits, nor one of the values a slip is judged against (AH-198, AH-294)",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "x = np.where(formula, np.nan, df[col].to_numpy(dtype=float))",
+  "new": "x = df[col].to_numpy(dtype=float)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_short_lists.py",
+   "backend/tests/test_formula_cells.py"
+  ]
+ },
+ {
+  "id": "short-list-typo-tighten",
+  "guard": "a x10 slip 4x past every other line still votes in a short list",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "filled < PROVE and not (v < 0 and rare_minus) and fix is None",
+  "new": "filled < PROVE and not (v < 0 and rare_minus)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_short_lists.py"
+  ]
+ },
+ {
+  "id": "short-list-size-loosen",
+  "guard": "a column's size counts its formulas too",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "filled = int(df[col].notna().sum())",
+  "new": "filled = int(np.isfinite(x).sum())",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_short_lists.py"
+  ]
+ },
+ {
+  "id": "short-list-edge-tighten",
+  "guard": "a list of exactly PROVE values is no short list",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "filled < PROVE and not (v < 0 and rare_minus) and fix is None",
+  "new": "filled <= PROVE and not (v < 0 and rare_minus) and fix is None",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_short_lists.py"
+  ]
+ },
+ {
+  "id": "limits-formula-cells-loosen",
+  "guard": "a Total =SUM cell is not one of the lines the limits are worked from",
+  "file": "backend/anomaly_hunter/engine/limits.py",
+  "old": "keep & ~(calc & (2 * calc.sum() < len(df)))",
+  "new": "keep",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_short_lists.py"
+  ]
+ },
+ {
+  "id": "limits-formula-cells-tighten",
+  "guard": "a column of mostly formulas keeps them in its limits",
+  "file": "backend/anomaly_hunter/engine/limits.py",
+  "old": "keep & ~(calc & (2 * calc.sum() < len(df)))",
+  "new": "keep & ~calc",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_formula_cells.py",
+   "backend/tests/test_honest_patterns.py"
+  ]
+ },
+ {
+  "id": "format-share-loosen",
+  "guard": "A cell of a money column shown another way (General, a percent) is a Low note when 80%+ of the column's numbers share one currency sign; a ratio row wearing the same look in every other money column is its own (AH-295)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "MONEY_LOOK = 0.8  #",
+  "new": "MONEY_LOOK = 0.77  #",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_mixed_formats.py::test_a_column_with_no_clear_money_majority_says_nothing"
+  ]
+ },
+ {
+  "id": "format-share-tighten",
+  "guard": "A cell of a money column shown another way (General, a percent) is a Low note when 80%+ of the column's numbers share one currency sign; a ratio row wearing the same look in every other money column is its own (AH-295)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "hits >= MONEY_LOOK * len(filled)",
+  "new": "hits > MONEY_LOOK * len(filled)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_mixed_formats.py::test_a_column_where_money_is_just_80_percent_still_names_the_other_cells"
+  ]
+ },
+ {
+  "id": "format-row-loosen",
+  "guard": "A cell of a money column shown another way (General, a percent) is a Low note when 80%+ of the column's numbers share one currency sign; a ratio row wearing the same look in every other money column is its own (AH-295)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if peers and all(p == look[i] for p in peers):",
+  "new": "if not peers and all(p == look[i] for p in peers):",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_mixed_formats.py::test_a_ratio_row_shown_as_a_percent_in_every_money_column_says_nothing"
+  ]
+ },
+ {
+  "id": "format-row-any-loosen",
+  "guard": "A cell of a money column shown another way (General, a percent) is a Low note when 80%+ of the column's numbers share one currency sign; a ratio row wearing the same look in every other money column is its own (AH-295)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if peers and all(p == look[i] for p in peers):",
+  "new": "if peers and any(p == look[i] for p in peers):",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_mixed_formats.py::test_a_ratio_row_shown_as_a_percent_in_every_money_column_says_nothing"
+  ]
+ },
+ {
+  "id": "format-row-tighten",
+  "guard": "A cell of a money column shown another way (General, a percent) is a Low note when 80%+ of the column's numbers share one currency sign; a ratio row wearing the same look in every other money column is its own (AH-295)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if peers and all(p == look[i] for p in peers):",
+  "new": "if len(peers) > 1 and all(p == look[i] for p in peers):",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_mixed_formats.py::test_a_ratio_row_across_just_two_money_columns_says_nothing_and_a_lone_money_column_still_names_its_cell"
+  ]
+ },
+ {
+  "id": "format-sign-loosen",
+  "guard": "A cell of a money column shown another way (General, a percent) is a Low note when 80%+ of the column's numbers share one currency sign; a ratio row wearing the same look in every other money column is its own (AH-295)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "        for i in filled:\n            if currency_sign(look[i]) == sign:\n                continue",
+  "new": "        for i in filled:\n            if currency_sign(look[i]) is not None:\n                continue",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_mixed_formats.py::test_a_dollar_column_with_a_cell_of_another_currency_names_it"
+  ]
+ },
+ {
+  "id": "format-sign-tighten",
+  "guard": "A cell of a money column shown another way (General, a percent) is a Low note when 80%+ of the column's numbers share one currency sign; a ratio row wearing the same look in every other money column is its own (AH-295)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "        for i in filled:\n            if currency_sign(look[i]) == sign:\n                continue",
+  "new": "        for i in filled:\n            if look[i] == usual:\n                continue",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_mixed_formats.py::test_every_way_of_writing_a_dollar_amount_counts_as_the_same_money_look"
+  ]
+ },
+ {
+  "id": "format-runs-loosen",
+  "guard": "A table sends at most 5000 [format, rows] runs, each format at most 255 characters, each column's runs adding up to the rows (AH-295)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "FORMAT_RUNS = 5000  #",
+  "new": "FORMAT_RUNS = 5001  #",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_mixed_formats.py::test_a_table_may_send_5000_runs_and_not_one_more"
+  ]
+ },
+ {
+  "id": "format-runs-tighten",
+  "guard": "A table sends at most 5000 [format, rows] runs, each format at most 255 characters, each column's runs adding up to the rows (AH-295)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "FORMAT_RUNS = 5000  #",
+  "new": "FORMAT_RUNS = 4999  #",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_mixed_formats.py::test_a_table_may_send_5000_runs_and_not_one_more"
+  ]
+ },
+ {
+  "id": "format-length-loosen",
+  "guard": "A table sends at most 5000 [format, rows] runs, each format at most 255 characters, each column's runs adding up to the rows (AH-295)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "EXCEL_FORMAT = 255  #",
+  "new": "EXCEL_FORMAT = 256  #",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_mixed_formats.py::test_formats_are_checked_before_any_work_at_their_limit"
+  ]
+ },
+ {
+  "id": "format-length-tighten",
+  "guard": "A table sends at most 5000 [format, rows] runs, each format at most 255 characters, each column's runs adding up to the rows (AH-295)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "EXCEL_FORMAT = 255  #",
+  "new": "EXCEL_FORMAT = 254  #",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_mixed_formats.py::test_formats_are_checked_before_any_work_at_their_limit"
+  ]
+ },
+ {
+  "id": "format-rows-loosen",
+  "guard": "A table sends at most 5000 [format, rows] runs, each format at most 255 characters, each column's runs adding up to the rows (AH-295)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "and all(sum(p[1] for p in c) == len(rows) for c in shown)",
+  "new": "and all(sum(p[1] for p in c) <= len(rows) for c in shown)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_mixed_formats.py::test_formats_are_checked_before_any_work_at_their_limit"
+  ]
+ },
+ {
+  "id": "format-rows-tighten",
+  "guard": "A table sends at most 5000 [format, rows] runs, each format at most 255 characters, each column's runs adding up to the rows (AH-295)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "and type(p[1]) is int and p[1] > 0 for c in shown",
+  "new": "and type(p[1]) is int and p[1] > 1 for c in shown",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_mixed_formats.py::test_a_table_may_send_5000_runs_and_not_one_more"
+  ]
+ },
+ {
+  "id": "format-runs-pane-loosen",
+  "guard": "A table sends at most 5000 [format, rows] runs, each format at most 255 characters, each column's runs adding up to the rows (AH-295)",
+  "file": "frontend/utils/layout.js",
+  "old": "export const FORMAT_RUNS = 5000;",
+  "new": "export const FORMAT_RUNS = 5001;",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "format-runs-pane-tighten",
+  "guard": "A table sends at most 5000 [format, rows] runs, each format at most 255 characters, each column's runs adding up to the rows (AH-295)",
+  "file": "frontend/utils/layout.js",
+  "old": "export const FORMAT_RUNS = 5000;",
+  "new": "export const FORMAT_RUNS = 4999;",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "format-unread-pane-loosen",
+  "guard": "A table sends at most 5000 [format, rows] runs, each format at most 255 characters, each column's runs adding up to the rows (AH-295)",
+  "file": "frontend/utils/layout.js",
+  "old": "if (!t.shown || t.shown.some((r) => !r)) return null;",
+  "new": "if (!t.shown) return null;",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "format-scan-sends-loosen",
+  "guard": "The pane sends each table's number formats with its /scan, so a money column's odd cell is named (AH-295)",
+  "file": "frontend/features/scan.js",
+  "old": "off_list: invalid.length ? invalid : null, formats: formatRuns(t), borders:",
+  "new": "off_list: invalid.length ? invalid : null, formats: null, borders:",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "flow3"
+ },
+ {
+  "id": "format-quoted-sign-loosen",
+  "guard": "A cell of a money column shown another way (General, a percent) is a Low note when 80%+ of the column's numbers share one currency sign; a ratio row wearing the same look in every other money column is its own (AH-295)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "rf'\"[^\"{CASH}]*\"|",
+  "new": "rf'\"[^\"]*\"|",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_mixed_formats.py::test_a_sign_written_in_quotes_or_after_a_backslash_is_still_the_money_look"
+  ]
+ },
+ {
+  "id": "format-escaped-sign-loosen",
+  "guard": "A cell of a money column shown another way (General, a percent) is a Low note when 80%+ of the column's numbers share one currency sign; a ratio row wearing the same look in every other money column is its own (AH-295)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "|\\\\(?![{CASH}]).|",
+  "new": "|\\\\.|",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_mixed_formats.py::test_a_sign_written_in_quotes_or_after_a_backslash_is_still_the_money_look"
+  ]
+ },
+ {
+  "id": "format-quote-wrap-loosen",
+  "guard": "A cell of a money column shown another way (General, a percent) is a Low note when 80%+ of the column's numbers share one currency sign; a ratio row wearing the same look in every other money column is its own (AH-295)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if '\"' in fmt else",
+  "new": "if False else",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_mixed_formats.py::test_a_format_that_holds_quotes_is_not_wrapped_in_quotes_again"
+  ]
+ },
+ {
+  "id": "format-peers-scan-tighten",
+  "guard": "A cell of a money column shown another way (General, a percent) is a Low note when 80%+ of the column's numbers share one currency sign; a ratio row wearing the same look in every other money column is its own (AH-295)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "            peers = [f for c, f in rows[i] if c != col]\n",
+  "new": "            peers = [o[0][i] for c, o in cols.items() if c != col and i in o[1]]\n",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_mixed_formats.py::test_ten_times_the_rows_of_money_columns_with_a_fifth_shown_as_percent_take_far_less_than_ten_squared_the_time"
+  ]
+ },
+ {
+  "id": "borders-cap-loosen",
+  "guard": "/scan's borders: {money: [column], double: [[row, column]]}, at most INVALID (1,000) double cells, all inside the table, checked before any work (AH-296)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "len(v[\"double\"]) <= INVALID and",
+  "new": "len(v[\"double\"]) <= INVALID + 1 and",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_double_underline.py::test_borders_are_checked_before_any_work_at_their_limit"
+  ]
+ },
+ {
+  "id": "borders-cap-tighten",
+  "guard": "/scan's borders: {money: [column], double: [[row, column]]}, at most INVALID (1,000) double cells, all inside the table, checked before any work (AH-296)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "len(v[\"double\"]) <= INVALID and",
+  "new": "len(v[\"double\"]) <= INVALID - 1 and",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_double_underline.py::test_borders_are_checked_before_any_work_at_their_limit"
+  ]
+ },
+ {
+  "id": "borders-cell-loosen",
+  "guard": "/scan's borders: {money: [column], double: [[row, column]]}, at most INVALID (1,000) double cells, all inside the table, checked before any work (AH-296)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "0 <= p[0] < rows and",
+  "new": "0 <= p[0] <= rows and",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_double_underline.py::test_borders_are_checked_before_any_work_at_their_limit"
+  ]
+ },
+ {
+  "id": "borders-cell-tighten",
+  "guard": "/scan's borders: {money: [column], double: [[row, column]]}, at most INVALID (1,000) double cells, all inside the table, checked before any work (AH-296)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "0 <= p[1] < cols",
+  "new": "0 <= p[1] < cols - 1",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_double_underline.py::test_borders_are_checked_before_any_work_at_their_limit"
+  ]
+ },
+ {
+  "id": "borders-money-loosen",
+  "guard": "/scan's borders: {money: [column], double: [[row, column]]}, at most INVALID (1,000) double cells, all inside the table, checked before any work (AH-296)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "type(c) is int and 0 <= c < cols",
+  "new": "type(c) is int and 0 <= c <= cols",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_double_underline.py::test_borders_are_checked_before_any_work_at_their_limit"
+  ]
+ },
+ {
+  "id": "borders-money-tighten",
+  "guard": "/scan's borders: {money: [column], double: [[row, column]]}, at most INVALID (1,000) double cells, all inside the table, checked before any work (AH-296)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "type(c) is int and 0 <= c < cols",
+  "new": "type(c) is int and 0 <= c < cols - 1",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_double_underline.py::test_borders_are_checked_before_any_work_at_their_limit"
+  ]
+ },
+ {
+  "id": "underline-final-loosen",
+  "guard": "The final total of a money column (the last SUM or SUBTOTAL 9/109 of the rows above, only totals rows under it) wears a double underline, and no other number does (AH-296)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if not skip[last + 1:].all():",
+  "new": "if False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_double_underline.py::test_a_total_with_rows_of_data_under_it_is_no_final_total"
+  ]
+ },
+ {
+  "id": "underline-final-tighten",
+  "guard": "The final total of a money column (the last SUM or SUBTOTAL 9/109 of the rows above, only totals rows under it) wears a double underline, and no other number does (AH-296)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if not skip[last + 1:].all():",
+  "new": "if not skip[last + 1:].any():",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_double_underline.py::test_a_final_total_with_no_double_underline_is_said_low_on_its_own_cell_with_no_fix"
+  ]
+ },
+ {
+  "id": "underline-adds-loosen",
+  "guard": "The final total of a money column (the last SUM or SUBTOTAL 9/109 of the rows above, only totals rows under it) wears a double underline, and no other number does (AH-296)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "(m[1] == \"SUM\" or m[2] in (\"9\", \"109\"))",
+  "new": "m",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_double_underline.py::test_an_average_row_is_no_total_to_underline"
+  ]
+ },
+ {
+  "id": "underline-adds-tighten",
+  "guard": "The final total of a money column (the last SUM or SUBTOTAL 9/109 of the rows above, only totals rows under it) wears a double underline, and no other number does (AH-296)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "m[2] in (\"9\", \"109\"))",
+  "new": "m[2] == \"109\")",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_double_underline.py::test_the_last_of_several_totals_is_the_final_one"
+  ]
+ },
+ {
+  "id": "underline-money-loosen",
+  "guard": "The final total of a money column (the last SUM or SUBTOTAL 9/109 of the rows above, only totals rows under it) wears a double underline, and no other number does (AH-296)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "for j in sorted(set(borders[\"money\"])):",
+  "new": "for j in range(len(df.columns)):",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_double_underline.py::test_a_column_with_no_money_format_says_nothing"
+  ]
+ },
+ {
+  "id": "underline-subtotal-loosen",
+  "guard": "The final total of a money column (the last SUM or SUBTOTAL 9/109 of the rows above, only totals rows under it) wears a double underline, and no other number does (AH-296)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "and not skip[i] and pd.notna",
+  "new": "and pd.notna",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_double_underline.py::test_a_double_underline_under_a_typed_subtotal_row_is_left_alone"
+  ]
+ },
+ {
+  "id": "underline-missing-tighten",
+  "guard": "The final total of a money column (the last SUM or SUBTOTAL 9/109 of the rows above, only totals rows under it) wears a double underline, and no other number does (AH-296)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if (last, j) not in double and",
+  "new": "if (last, j) in double and",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_double_underline.py::test_a_final_total_with_no_double_underline_is_said_low_on_its_own_cell_with_no_fix"
+  ]
+ },
+ {
+  "id": "borders-money-sign-loosen",
+  "guard": "The pane reads the bottom borders of each money column that holds a total (a currency sign or accounting padding on its last total's format) and sends each Double one as [row, column] of the table, at most INVALID, with every /scan (AH-296)",
+  "file": "frontend/utils/layout.js",
+  "old": "const MONEY = /[$€£¥]|_\\(/;",
+  "new": "const MONEY = /./;",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "borders-money-pad-tighten",
+  "guard": "The pane reads the bottom borders of each money column that holds a total (a currency sign or accounting padding on its last total's format) and sends each Double one as [row, column] of the table, at most INVALID, with every /scan (AH-296)",
+  "file": "frontend/utils/layout.js",
+  "old": "const MONEY = /[$€£¥]|_\\(/;",
+  "new": "const MONEY = /[$€£¥]/;",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "borders-double-loosen",
+  "guard": "The pane reads the bottom borders of each money column that holds a total (a currency sign or accounting padding on its last total's format) and sends each Double one as [row, column] of the table, at most INVALID, with every /scan (AH-296)",
+  "file": "frontend/utils/layout.js",
+  "old": "(x === \"Double\" ||",
+  "new": "(true ||",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "borders-double-cap-loosen",
+  "guard": "The pane reads the bottom borders of each money column that holds a total (a currency sign or accounting padding on its last total's format) and sends each Double one as [row, column] of the table, at most INVALID, with every /scan (AH-296)",
+  "file": "frontend/utils/layout.js",
+  "old": "double.length < INVALID",
+  "new": "double.length <= INVALID",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "borders-double-cap-tighten",
+  "guard": "The pane reads the bottom borders of each money column that holds a total (a currency sign or accounting padding on its last total's format) and sends each Double one as [row, column] of the table, at most INVALID, with every /scan (AH-296)",
+  "file": "frontend/utils/layout.js",
+  "old": "double.length < INVALID",
+  "new": "double.length < INVALID - 1",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "borders-sent-loosen",
+  "guard": "The pane reads the bottom borders of each money column that holds a total (a currency sign or accounting padding on its last total's format) and sends each Double one as [row, column] of the table, at most INVALID, with every /scan (AH-296)",
+  "file": "frontend/features/scan.js",
+  "old": "borders: t.borders || null,",
+  "new": "borders: null,",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "flow3"
+ },
+ {
+  "id": "underline-last-formula-tighten",
+  "guard": "The final total of a money column (the last SUM or SUBTOTAL 9/109 of the rows above, only totals rows under it) wears a double underline, and no other number does (AH-296)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if row[j] and ABOVE.search(row[j]))",
+  "new": "if i in adds)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_double_underline.py::test_a_net_income_line_under_the_totals_is_the_final_one"
+  ]
+ },
+ {
+  "id": "borders-font-loosen",
+  "guard": "The pane reads the bottom borders of each money column that holds a total (a currency sign or accounting padding on its last total's format) and sends each Double one as [row, column] of the table, at most INVALID, with every /scan (AH-296)",
+  "file": "frontend/utils/layout.js",
+  "old": "DOUBLE = new Set([\"Double\", \"DoubleAccounting\"])",
+  "new": "DOUBLE = new Set([\"Double\", \"DoubleAccounting\", \"Single\"])",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "borders-font-tighten",
+  "guard": "The pane reads the bottom borders of each money column that holds a total (a currency sign or accounting padding on its last total's format) and sends each Double one as [row, column] of the table, at most INVALID, with every /scan (AH-296)",
+  "file": "frontend/utils/layout.js",
+  "old": "DOUBLE = new Set([\"Double\", \"DoubleAccounting\"])",
+  "new": "DOUBLE = new Set([\"Double\"])",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "borders-table-loosen",
+  "guard": "The pane reads the bottom borders of each money column that holds a total (a currency sign or accounting padding on its last total's format) and sends each Double one as [row, column] of the table, at most INVALID, with every /scan (AH-296)",
+  "file": "frontend/utils/layout.js",
+  "old": "if (table || !MONEY",
+  "new": "if (!MONEY",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "borders-final-row-tighten",
+  "guard": "The pane reads the bottom borders of each money column that holds a total (a currency sign or accounting padding on its last total's format) and sends each Double one as [row, column] of the table, at most INVALID, with every /scan (AH-296)",
+  "file": "frontend/utils/layout.js",
+  "old": "x && /R\\[-\\d+\\]/.test(x)",
+  "new": "x && SUMMED.test(x)",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "borders-read-catch-loosen",
+  "guard": "The pane reads the bottom borders of each money column that holds a total (a currency sign or accounting padding on its last total's format) and sends each Double one as [row, column] of the table, at most INVALID, with every /scan (AH-296)",
+  "file": "frontend/services/excel.js",
+  "old": "  } catch {\n    for (const t of tables) t.borders = null;\n  }",
+  "new": "  } finally {\n  }",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "flow3"
+ },
+ {
+  "id": "underline-later-double-loosen",
+  "guard": "The final total of a money column (the last SUM or SUBTOTAL 9/109 of the rows above, only totals rows under it) wears a double underline, and no other number does (AH-296)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "and not any((i, j) in double for i in later)",
+  "new": "",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_double_underline.py::test_a_balance_sheet_with_a_check_row_under_its_two_double_lines_says_nothing"
+  ]
+ },
+ {
+  "id": "underline-later-double-tighten",
+  "guard": "The final total of a money column (the last SUM or SUBTOTAL 9/109 of the rows above, only totals rows under it) wears a double underline, and no other number does (AH-296)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "and not any((i, j) in double for i in later)",
+  "new": "and not all((i, j) in double for i in later)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_double_underline.py::test_a_balance_sheet_with_a_check_row_under_its_two_double_lines_says_nothing"
+  ]
+ },
+ {
+  "id": "underline-formula-row-loosen",
+  "guard": "The final total of a money column (the last SUM or SUBTOTAL 9/109 of the rows above, only totals rows under it) wears a double underline, and no other number does (AH-296)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "c == j and not (grid[i][j] and ABOVE.search(grid[i][j]))",
+  "new": "c == j and False",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_double_underline.py::test_a_double_underline_under_a_row_that_is_no_total_is_said_low_with_no_fix"
+  ]
+ },
+ {
+  "id": "underline-formula-row-tighten",
+  "guard": "The final total of a money column (the last SUM or SUBTOTAL 9/109 of the rows above, only totals rows under it) wears a double underline, and no other number does (AH-296)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "c == j and not (grid[i][j] and ABOVE.search(grid[i][j]))",
+  "new": "c == j",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_double_underline.py::test_a_balance_sheet_with_a_check_row_under_its_two_double_lines_says_nothing",
+   "backend/tests/test_double_underline.py::test_an_income_statement_stacked_over_a_schedule_with_its_own_final_total_says_nothing"
+  ]
+ },
+ {
+  "id": "typed-total-bound-loosen",
+  "guard": "A row labelled Total typed within 5% of the sum of the rows above it (3+ rows, a cell with no formula) but not equal is flagged naming the real sum (AH-307)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "<= TYPED_TOTAL * abs(real)",
+  "new": "<= 10 * TYPED_TOTAL * abs(real)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_typed_totals.py::test_a_total_a_tenth_off_is_not_called_a_slip_of_the_sum"
+  ]
+ },
+ {
+  "id": "typed-total-bound-tighten",
+  "guard": "A row labelled Total typed within 5% of the sum of the rows above it (3+ rows, a cell with no formula) but not equal is flagged naming the real sum (AH-307)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "<= TYPED_TOTAL * abs(real)",
+  "new": "<= 0.5 * TYPED_TOTAL * abs(real)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_typed_totals.py::test_the_limit_is_five_percent_of_the_sum"
+  ]
+ },
+ {
+  "id": "typed-total-rows-loosen",
+  "guard": "A row labelled Total typed within 5% of the sum of the rows above it (3+ rows, a cell with no formula) but not equal is flagged naming the real sum (AH-307)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if above.notna().sum() >= 3 and",
+  "new": "if above.notna().sum() >= 1 and",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_typed_totals.py::test_a_total_over_two_rows_is_not_judged_as_a_sum"
+  ]
+ },
+ {
+  "id": "typed-total-formula-loosen",
+  "guard": "A row labelled Total typed within 5% of the sum of the rows above it (3+ rows, a cell with no formula) but not equal is flagged naming the real sum (AH-307)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if grid and grid[i][df.columns.get_loc(c)]:",
+  "new": "if False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_lone_total.py::test_a_lone_total_that_adds_every_row_says_nothing"
+  ]
+ },
+ {
+  "id": "typed-total-ledger-loosen",
+  "guard": "A student trial balance's Totals cells are named once, by its own check, never again as a typed Total off its rows (AH-307)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if not totals.any() or trial_balance_amounts(df, column_types, skip):",
+  "new": "if not totals.any() or False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_student_ledger.py::test_a_totals_cell_typed_off_the_accounts_it_adds_is_flagged_naming_the_cell_and_the_real_sum"
+  ]
+ },
+ {
+  "id": "typed-total-section-loosen",
+  "guard": "A typed Total is judged against the rows of its own section only: the next section's Total is not summed with the rows of the one before (AH-307)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "        start = i + 1\n    return out\n\n\ndef trial_balance(",
+  "new": "        pass\n    return out\n\n\ndef trial_balance(",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_typed_totals.py::test_two_sections_each_with_a_total_typed_40_over_are_both_flagged"
+  ]
+ },
+ {
   "id": "balance-sheet-gap-loosen",
   "guard": "A balance sheet's Total Assets must equal Total Liabilities + Total Equity, judged only with every row it needs, once each (AH-290)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
@@ -10978,8 +11754,8 @@
   "id": "balance-sheet-total-row-loosen",
   "guard": "A totals row the engine skips still says a balance sheet does not balance (AH-290)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "and not jump[i] and not bal[i] and not ledger[i]:",
-  "new": "and not jump[i] and not ledger[i]:",
+  "old": "and not jump[i] and not bal[i] and not ledger[i] and not line[i]:",
+  "new": "and not jump[i] and not ledger[i] and not line[i]:",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_balance_sheet.py::test_total_assets_that_is_not_liabilities_plus_equity_is_flagged_on_the_total_assets_row"

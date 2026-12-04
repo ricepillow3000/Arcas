@@ -312,6 +312,7 @@ def test_a_totals_cell_typed_off_the_accounts_it_adds_is_flagged_naming_the_cell
     hit = sure(scan(TB_COLS, rows))
     assert len(rows) - 1 in hit
     assert "25400" in plain(hit[len(rows) - 1]) and "25350" in plain(hit[len(rows) - 1])
+    assert hit[len(rows) - 1].count("is not the sum of the rows above") == 0
 
 
 def test_a_total_typed_to_the_cent_over_cents_amounts_is_still_a_summary_row():

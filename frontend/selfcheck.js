@@ -22,7 +22,7 @@ import * as K from "./constants/index.js";
 import { remember, forget, recall, clearAll, pastFix, SAME_SLIP, MAX_KEPT, OFFERED } from "./features/memory.js";
 import { historyOf, cellsSaid } from "./features/history.js";
 import { measures, copiedTabs, copiedSaid, lastRowSaid } from "./features/tabs.js";
-import { tablesFromGrid, sentOf, unreadSaid, errorsSaid, formatRows, asSheet, place, local, biggest, rowAt, areaOf, invalidIn, INVALID } from "./utils/layout.js";
+import { tablesFromGrid, sentOf, unreadSaid, errorsSaid, formatRuns, FORMAT_RUNS, asSheet, place, local, biggest, rowAt, areaOf, invalidIn, INVALID, bordersOf, totalColumns, finalRow } from "./utils/layout.js";
 import { findingsAt, inRange, ignored, liveable, liveOn, soundOn, noteSaid, wrongAt, inList, checkedSaid, LIVE_ROWS, onRow, heldBack, ROW_KINDS, HOLD, reopens, leftAlone, NOT_AGAIN } from "./features/live.js";
 import { stopWords, taughtSaid, stoppedOf } from "./features/learned.js";
 import { kindsOf, kindLabel, listed, shownCount, MORE, SHOWN_MAX, KIND_MIN } from "./features/scan.js";
@@ -1477,9 +1477,6 @@ for (const [f, src] of paneSrc) assert.ok(!src.includes("setStartupBehavior"), `
   assert.equal(place(one, 1), one, "a sheet of one table is that table");
   assert.equal(local(one), one);
   assert.equal(rowAt(one, "B4"), 1);
-  assert.deepEqual(formatRows(tables.slice(0, 3), 0, 30), [], "every table's first rows inside the top 30 read");
-  assert.deepEqual(formatRows(tables, 0, 30), [[30, 12]], "a table whose first rows run past the top 30: the rest of them");
-  assert.deepEqual(formatRows([{ startRow: 88 }], 3, 30), [[84, 22]], "a table lower down: its header's two rows and its first 20");
   assert.deepEqual(areaOf("Sheet1!$C$6:$E$6"), { r1: 5, c1: 2, r2: 5, c2: 4 });
   assert.equal(areaOf("'a,b"), null);
   assert.equal(unreadSaid([]), "");
@@ -1528,6 +1525,53 @@ for (const [f, src] of paneSrc) assert.ok(!src.includes("setStartupBehavior"), `
   assert.equal(invalidIn(big, [areaOf("A2:A1002")]).length, INVALID, "AH-213: past it, the first INVALID");
   assert.ok(KIND_WORDS.subtotal && KIND_WORDS.validation && ONE_CELL.has("validation") && !ONE_CELL.has("subtotal"),
     "AH-213: a value outside its list is a check of one cell, a subtotal never");
+}
+// AH-295: a money column's cell shown another way: the pane reads every cell's number format and sends each column's as
+// [format, rows] runs (formatRuns), through a sheet of several tables too, null where a row's formats were not read or
+// the runs outgrow what the engine takes
+{
+  const g = [["Item", "Amount"], ["a", 5], ["b", 6], ["c", 7], ["d", 8]], f = [["@", "$#,##0.00"], ["@", "$#,##0.00"], ["@", "General"], ["@", "General"], ["@", "0%"]];
+  const t = tablesFromGrid(g, f, 0, 0, null).tables[0];
+  assert.deepEqual(formatRuns(t), [[["@", 4]], [["$#,##0.00", 1], ["General", 2], ["0%", 1]]], "AH-295: each column's formats as runs, top to bottom");
+  assert.equal(formatRuns(tablesFromGrid(g, f.slice(0, 3), 0, 0, null).tables[0]), null, "AH-295: rows whose formats were not read: none sent");
+  assert.equal(formatRuns(tablesFromGrid(g, null, 0, 0, null).tables[0]), null);
+  const sheet = asSheet([t, { ...t, startRow: 20, shown: [["@", "0%"], ["@", "0%"], ["@", "0%"], ["@", "0%"]] }], { sheet: "S" });
+  assert.deepEqual(formatRuns(local(sheet.tables[1])), [[["@", 4]], [["0%", 4]]], "AH-295: a table of a sheet of several keeps its own rows' formats");
+  assert.deepEqual(formatRuns(local(sheet.tables[0])), formatRuns(t));
+  const mixed = asSheet([t, { ...t, startRow: 20, shown: null }], { sheet: "S" });
+  assert.equal(formatRuns(local(mixed.tables[1])), null, "AH-295: a table of the sheet whose formats were not read sends none");
+  assert.ok(formatRuns(local(mixed.tables[0])), "AH-295: and its neighbour's are still sent");
+  const many = (n) => ({ columns: ["A"], rows: Array.from({ length: n }, () => [1]), shown: Array.from({ length: n }, (_, k) => [k % 2 ? "General" : "0.00"]) });
+  assert.equal(FORMAT_RUNS, 5000);
+  assert.equal(formatRuns(many(5000)).length, 1, "AH-295: at the cap, every run");
+  assert.equal(formatRuns(many(5001)), null, "AH-295: past it, none");
+  assert.ok(KIND_WORDS.format && !ONE_CELL.has("format"));
+}
+
+// AH-296: an accountant's final total wears a double underline: only a money column that holds a total is read, and each of
+// its cells with a Double bottom goes to the engine as [row, column] of the table (at most INVALID); no money column, none sent
+{
+  const calc = [[null, null, null], [null, null, null], [null, "=SUM(R[-2]C:R[-1]C)", null]];
+  const t = { columns: ["Item", "Amount", "Qty"], rows: [["a", 5, 1], ["b", 7, 2], ["Total", 12, 3]], calc };
+  assert.deepEqual(totalColumns(t), [1], "AH-296: the columns that hold a total are the ones read");
+  const read = (format, styles, fonts = [], table = false) => ({ 1: { formats: ["General", "General", format], styles, fonts, table } });
+  assert.deepEqual(bordersOf(t, read("$#,##0.00", ["None", "Double", "Double"])), { money: [1], double: [[1, 1], [2, 1]] }, "AH-296: a dollar format");
+  assert.deepEqual(bordersOf(t, read("_(* #,##0.00_);_(* (#,##0.00)", [])), { money: [1], double: [] }, "AH-296: accounting padding is money");
+  assert.equal(bordersOf(t, read("0.00", ["Double"])), null, "AH-296: a plain number format is no money column");
+  assert.equal(bordersOf(t, {}), null, "AH-296: nothing read, nothing sent");
+  assert.deepEqual(bordersOf(t, read("$0", ["None", "None", "None"], ["None", "Double", "DoubleAccounting"])), { money: [1], double: [[1, 1], [2, 1]] },
+    "AH-296: a Double or Double Accounting font underline is the line too");
+  assert.deepEqual(bordersOf(t, read("$0", ["None", "None"], ["Single", "SingleAccounting"])), { money: [1], double: [] }, "AH-296: a single underline is not");
+  assert.equal(bordersOf(t, read("$0", ["Double"], [], true)), null, "AH-296: a total in an Excel table, whose style draws the line, sends nothing");
+  const net = { columns: ["Line", "Amount"], rows: [["a", 5], ["Total", 5], ["Net income", 5]],
+    calc: [[null, null], [null, "=SUM(R[-1]C:R[-1]C)"], [null, "=R[-1]C-R[-2]C"]] };
+  assert.equal(finalRow(net, 1), 2, "AH-296: the final line is the last formula reading rows above, at or after the last total");
+  assert.equal(finalRow(t, 0), -1, "AH-296: a column with no total has none");
+  assert.deepEqual(bordersOf(net, { 1: { formats: ["", "0.00", "$0"], styles: ["None", "None", "Double"], fonts: [], table: false } }), { money: [1], double: [[2, 1]] },
+    "AH-296: the money format is the final line's, a net income under the totals");
+  const many = { columns: ["A"], rows: Array.from({ length: 1002 }, () => [1]), calc: [...Array.from({ length: 1001 }, () => [null]), ["=SUM(R[-9]C:R[-1]C)"]] };
+  const cut = bordersOf(many, { 0: { formats: Array(1002).fill("$0"), styles: Array(1002).fill("Double"), fonts: [], table: false } });
+  assert.equal(cut.double.length, INVALID, "AH-296: at most INVALID double cells");
 }
 // AH-218: an Excel error in a cell no table holds was only "not checked" (when it sat beside a number) or not said at all
 // (alone on its row): each is named with what it means, inside a table never (the scan says those), at most 3 named

@@ -1,8 +1,7 @@
 """AH-212 scanner: every sheet of every complex workbook, scanned as Find problems scans it with that tab active.
 usage: python -I scan.py <repo> <epdir> <outdir>
 The adversarial bench hands the engine clean tables. A user's sheet first goes through the pane's own reading
-(grid.mjs: the used range, the layout reader utils/layout.js tablesFromGrid, formats for the top 30 rows and each
-lower table's first rows), so its title rows, two-row headers, stacked tables and subtotal rows reach the engine as
+(grid.mjs: the used range, the layout reader utils/layout.js tablesFromGrid, every cell's number formats), so its title rows, two-row headers, stacked tables and subtotal rows reach the engine as
 they would: one /scan per table (AH-212), as scan.scanRequest sends them, never two tables' columns in one. The same
 in-process /scan as adversarial/scan.py, at the default strength, with the table's rows and formulas as the engine
 gets them (`sent`: merged labels filled down, subtotal and notes rows blank, their formulas kept; formulas only if
@@ -37,7 +36,7 @@ for f in sorted(eps.glob("*.json")):
                 body = {"columns": tab["columns"], "rows": tab["sent"]["rows"], "limits": None, "order_by": None,
                         "strength": 5, "power_bi": False, "start_row": tab["startRow"], "sheet": s["name"][:31],
                         "decisions": None, "formulas": calc if any(any(r) for r in calc or []) else None,
-                        "off_list": tab["invalid"] or None}
+                        "off_list": tab["invalid"] or None, "formats": tab["formats"]}
                 r = client.post("/scan", json=body, headers={"Origin": "https://127.0.0.1:5055"})
                 one = r.get_json() if r.status_code == 200 else {"error": r.status_code, "body": r.get_json()}
                 if "error" in one:
