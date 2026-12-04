@@ -62,10 +62,12 @@ def test_digits_swapped_in_one_line_put_its_entry_off_and_name_that_line():
     assert "two digits swapped" in out[31]["reason"] and out[31]["likely"] == {"Credit": good}
 
 
-def test_an_entry_off_by_an_amount_no_swap_explains_names_no_line():
+def test_an_entry_off_by_an_amount_no_swap_explains_names_no_line_and_offers_no_fix():
+    # AH-287: the entry is said off on its first line (row 30), whichever of its lines is wrong stays unknown
     rows = journal()
     rows[31][4] = round(rows[31][4] + 1, 2)
-    assert flagged(scan(rows)) == {}
+    out = scan(rows)
+    assert flagged(out) == {30: ("Medium", ["Debit", "Credit"])} and not out[30].get("likely") and "off by 1" in out[30]["reason"]
 
 
 def test_two_entries_off_are_how_the_sheet_is_never_one_slip():
