@@ -11594,5 +11594,16 @@
   "tests": [
    "backend/tests/test_lone_total.py::test_a_lone_total_that_adds_every_row_says_nothing"
   ]
+ },
+ {
+  "id": "typed-total-ledger-loosen",
+  "guard": "A student trial balance's Totals cells are named once, by its own check, never again as a typed Total off its rows (AH-307)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if not totals.any() or trial_balance_amounts(df, column_types, skip):",
+  "new": "if not totals.any() or False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_student_ledger.py::test_a_totals_cell_typed_off_the_accounts_it_adds_is_flagged_naming_the_cell_and_the_real_sum"
+  ]
  }
 ]
