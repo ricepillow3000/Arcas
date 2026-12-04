@@ -3159,7 +3159,7 @@
   "new": "found = found[:1]",
   "kind": "loosen",
   "tests": [
-   "backend/tests/test_balanced_records.py::test_of_two_cells_a_swap_could_mend_neither_is_named_when_neither_is_written_elsewhere"
+   "backend/tests/test_balanced_records.py::test_of_two_cells_a_swap_could_mend_neither_gets_a_fix_when_neither_is_written_elsewhere"
   ]
  },
  {
@@ -10178,8 +10178,8 @@
   "id": "ledger-skipped-totals-row-loosen",
   "guard": "A totals row the engine skips still says a trial balance's Debit and Credit differ (AH-286)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "and not jump[i] and not ledger[i]:",
-  "new": "and not jump[i]:",
+  "old": "and not bal[i] and not ledger[i]:",
+  "new": "and not bal[i]:",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_student_ledger.py::test_a_trial_balance_whose_debit_total_is_not_its_credit_total_names_both_totals"
@@ -10551,6 +10551,294 @@
   "kind": "loosen",
   "tests": [
    "backend/tests/test_tax_and_gaps.py::test_ids_written_as_text_with_leading_zeros_have_no_gap_note"
+  ]
+ },
+ {
+  "id": "doc-repeats-cap-loosen",
+  "guard": "A document number is a code used once on almost every row, 20+ rows, a few repeats, never a whole-row copy (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "0 < extra <= max(1, DOC_OFF * len(known))",
+  "new": "0 < extra <= max(1, 99 * len(known))",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_number_used_by_three_rows_in_forty_is_how_the_sheet_is_but_two_is_a_slip"
+  ]
+ },
+ {
+  "id": "doc-repeats-cap-tighten",
+  "guard": "A document number is a code used once on almost every row, 20+ rows, a few repeats, never a whole-row copy (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "0 < extra <= max(1, DOC_OFF * len(known))",
+  "new": "0 < extra <= 0",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_number_used_by_three_rows_in_forty_is_how_the_sheet_is_but_two_is_a_slip",
+   "backend/tests/test_ledger_checks.py::test_two_different_invoices_with_one_invoice_number_are_a_double_payment_to_check"
+  ]
+ },
+ {
+  "id": "doc-min-rows-loosen",
+  "guard": "A document number is a code used once on almost every row, 20+ rows, a few repeats, never a whole-row copy (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "len(known) < MANY or not 0",
+  "new": "len(known) < 1 or not 0",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_twenty_invoices_are_enough_to_tell_and_nineteen_are_not"
+  ]
+ },
+ {
+  "id": "doc-min-rows-tighten",
+  "guard": "A document number is a code used once on almost every row, 20+ rows, a few repeats, never a whole-row copy (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "len(known) < MANY or not 0",
+  "new": "len(known) < MANY + 1 or not 0",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_twenty_invoices_are_enough_to_tell_and_nineteen_are_not"
+  ]
+ },
+ {
+  "id": "doc-digits-loosen",
+  "guard": "A document number is a code used once on almost every row, 20+ rows, a few repeats, never a whole-row copy (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "known.str.contains(r\"\\d\").mean() < 0.9",
+  "new": "known.str.contains(r\"\\d\").mean() < 0.0",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_column_of_words_with_no_digits_that_repeats_is_no_document_number"
+  ]
+ },
+ {
+  "id": "doc-digits-tighten",
+  "guard": "A document number is a code used once on almost every row, 20+ rows, a few repeats, never a whole-row copy (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "known.str.contains(r\"\\d\").mean() < 0.9",
+  "new": "known.str.contains(r\"\\d\").mean() < 1.1",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_two_different_invoices_with_one_invoice_number_are_a_double_payment_to_check"
+  ]
+ },
+ {
+  "id": "doc-spaces-loosen",
+  "guard": "A document number is a code used once on almost every row, 20+ rows, a few repeats, never a whole-row copy (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "known.str.contains(r\"\\s\").mean() > 0.1",
+  "new": "known.str.contains(r\"\\s\").mean() > 1.1",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_name_or_an_address_that_repeats_is_no_document_number"
+  ]
+ },
+ {
+  "id": "doc-spaces-tighten",
+  "guard": "A document number is a code used once on almost every row, 20+ rows, a few repeats, never a whole-row copy (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "known.str.contains(r\"\\s\").mean() > 0.1",
+  "new": "known.str.contains(r\"\\s\").mean() > -1",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_two_different_invoices_with_one_invoice_number_are_a_double_payment_to_check"
+  ]
+ },
+ {
+  "id": "doc-whole-row-copy-loosen",
+  "guard": "A document number is a code used once on almost every row, 20+ rows, a few repeats, never a whole-row copy (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "dup = [d or n for d, n in",
+  "new": "dup = [d + n for d, n in",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_whole_row_typed_twice_is_the_duplicate_rows_and_not_a_second_sentence"
+  ]
+ },
+ {
+  "id": "doc-whole-row-copy-tighten",
+  "guard": "A document number is a code used once on almost every row, 20+ rows, a few repeats, never a whole-row copy (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "dup = [d or n for d, n in",
+  "new": "dup = [d for d, n in",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_two_different_invoices_with_one_invoice_number_are_a_double_payment_to_check"
+  ]
+ },
+ {
+  "id": "gap-nines-loosen",
+  "guard": "A gap that is a whole number of cents dividing by 9 says two digits may be swapped (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "round(cents) % 9 == 0",
+  "new": "True",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_an_entry_off_by_250_is_flagged_with_both_totals_and_the_gap_and_no_fix"
+  ]
+ },
+ {
+  "id": "gap-nines-tighten",
+  "guard": "A gap that is a whole number of cents dividing by 9 says two digits may be swapped (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "round(cents) % 9 == 0",
+  "new": "False",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_an_entry_off_by_a_gap_that_divides_by_9_says_two_digits_may_be_swapped"
+  ]
+ },
+ {
+  "id": "gap-whole-cents-loosen",
+  "guard": "A gap that is a whole number of cents dividing by 9 says two digits may be swapped (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "abs(cents - round(cents)) < 1e-6",
+  "new": "True",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_gap_that_is_not_a_whole_number_of_cents_has_no_swap_hint"
+  ]
+ },
+ {
+  "id": "gap-whole-cents-tighten",
+  "guard": "A gap that is a whole number of cents dividing by 9 says two digits may be swapped (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "abs(cents - round(cents)) < 1e-6",
+  "new": "False",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_gap_of_a_few_cents_that_divides_by_9_in_cents_says_it_too"
+  ]
+ },
+ {
+  "id": "entry-off-by-any-amount-tighten",
+  "guard": "An entry whose debits and credits differ is said off by its gap even where no swap mends it (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "            else:\n                out[rows[0]].append",
+  "new": "            elif False:\n                out[rows[0]].append",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_an_entry_off_by_250_is_flagged_with_both_totals_and_the_gap_and_no_fix"
+  ]
+ },
+ {
+  "id": "sides-one-each-loosen",
+  "guard": "A trial balance's Debit and Credit sums must agree: one of each, no date column, the gap at least half a cent (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "any(len(s) != 1 for s in sides)",
+  "new": "any(len(s) < 1 for s in sides)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_two_debit_columns_are_no_pair_to_balance"
+  ]
+ },
+ {
+  "id": "sides-one-each-tighten",
+  "guard": "A trial balance's Debit and Credit sums must agree: one of each, no date column, the gap at least half a cent (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "any(len(s) != 1 for s in sides)",
+  "new": "any(len(s) != 2 for s in sides)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_trial_balance_whose_debit_total_is_250_over_its_credit_total_is_flagged_on_the_total_row"
+  ]
+ },
+ {
+  "id": "sides-no-date-loosen",
+  "guard": "A trial balance's Debit and Credit sums must agree: one of each, no date column, the gap at least half a cent (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "\"date\" in column_types.values()",
+  "new": "False",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_dated_statement_whose_debits_and_credits_differ_is_a_ledger_not_a_trial_balance"
+  ]
+ },
+ {
+  "id": "sides-no-date-tighten",
+  "guard": "A trial balance's Debit and Credit sums must agree: one of each, no date column, the gap at least half a cent (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "\"date\" in column_types.values()",
+  "new": "True",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_trial_balance_whose_debit_total_is_250_over_its_credit_total_is_flagged_on_the_total_row"
+  ]
+ },
+ {
+  "id": "sides-half-cent-loosen",
+  "guard": "A trial balance's Debit and Credit sums must agree: one of each, no date column, the gap at least half a cent (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if abs(d) >= 0.005 and len(held)",
+  "new": "if abs(d) >= 0 and len(held)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_balanced_trial_balance_is_not_flagged",
+   "backend/tests/test_ledger_checks.py::test_a_trial_balance_off_by_less_than_half_a_cent_is_balanced"
+  ]
+ },
+ {
+  "id": "sides-half-cent-tighten",
+  "guard": "A trial balance's Debit and Credit sums must agree: one of each, no date column, the gap at least half a cent (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if abs(d) >= 0.005 and len(held)",
+  "new": "if abs(d) >= 1e9 and len(held)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_trial_balance_whose_debit_total_is_250_over_its_credit_total_is_flagged_on_the_total_row"
+  ]
+ },
+ {
+  "id": "sides-total-row-tighten",
+  "guard": "A trial balance's Debit and Credit sums must agree: one of each, no date column, the gap at least half a cent (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "and not jump[i] and not bal[i] and",
+  "new": "and not jump[i] and",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_total_row_the_scan_leaves_out_of_every_check_still_says_the_sides_differ"
+  ]
+ },
+ {
+  "id": "tb-steps-aside-loosen",
+  "guard": "A trial balance the account check reads (AH-286) has its gap said once, by that check; any other Debit/Credit sheet with a Total row is still checked (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": " or trial_balance_amounts(df, column_types, skip):\n        return out\n    (a,), (b,) = sides",
+  "new": ":\n        return out\n    (a,), (b,) = sides",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_student_trial_balance_the_account_check_reads_says_its_gap_once"
+  ]
+ },
+ {
+  "id": "tb-steps-aside-tighten",
+  "guard": "A trial balance the account check reads (AH-286) has its gap said once, by that check; any other Debit/Credit sheet with a Total row is still checked (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": " or trial_balance_amounts(df, column_types, skip):\n        return out\n    (a,), (b,) = sides",
+  "new": " or True:\n        return out\n    (a,), (b,) = sides",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_trial_balance_whose_debit_total_is_250_over_its_credit_total_is_flagged_on_the_total_row"
+  ]
+ },
+ {
+  "id": "tb-both-sides-loosen",
+  "guard": "A sheet is judged as a trial balance only with amounts on both sides above its Total row (Total Wine is a vendor, AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": " and len(held) and x[a][rows].notna().any() and x[b][rows].notna().any():",
+  "new": " and len(held):",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_vendor_list_with_no_credits_above_a_total_named_row_is_not_judged_as_a_trial_balance"
+  ]
+ },
+ {
+  "id": "tb-both-sides-tighten",
+  "guard": "A sheet is judged as a trial balance only with amounts on both sides above its Total row (Total Wine is a vendor, AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "x[a][rows].notna().any() and x[b][rows].notna().any():",
+  "new": "x[a][rows].notna().all() and x[b][rows].notna().all():",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_trial_balance_whose_debit_total_is_250_over_its_credit_total_is_flagged_on_the_total_row"
   ]
  }
 ]

@@ -87,6 +87,60 @@ def parameter_rows(df, column_types, grid, start_row):
     return params, out
 
 
+DOC_OFF = 0.05  # a document number's repeats may be at most max(1, this share) of its rows: a slip, not how the column is
+SWAPPED = " (a gap that divides by 9 is often two digits swapped)"
+LEDGER_SIDES = (re.compile(r"(?i)(?<![a-z])(debits?|dr)(?![a-z])"), re.compile(r"(?i)(?<![a-z])(credits?|cr)(?![a-z])"))
+
+
+def document_numbers(df, column_types, skip):
+    """AH-287: a code column (90% of its values with a digit, 90% with no space: an Invoice No, a Check No, never a name or
+    an address) used once on almost every row, MANY+ rows, with at most max(1, DOC_OFF) of them repeating: each repeat
+    is a different row with the same number, a double payment to check. Never a repeat of a whole row (`duplicates`'s),
+    and a column used on purpose by many rows (a journal's Entry No) is far from unique."""
+    out = [[] for _ in range(len(df))]
+    for c in [c for c, t in column_types.items() if t in ("text", "id")][:64]:
+        v = df[c].astype(str).str.strip().where(~skip & ~_blank(df[c]))
+        v = v.where(~v.fillna("").str.fullmatch(NO_VALUE_WORD)).to_numpy(object)
+        known = pd.Series(v).dropna()
+        extra = len(known) - known.nunique()
+        if len(known) < MANY or not 0 < extra <= max(1, DOC_OFF * len(known)) \
+                or known.str.contains(r"\d").mean() < 0.9 or known.str.contains(r"\s").mean() > 0.1:
+            continue
+        first, uses = {}, known.value_counts()
+        for i, x in enumerate(v):
+            if isinstance(x, str) and first.setdefault(x, i) != i:
+                said = f"is used twice: here and on row {first[x] + 2}" if uses[x] == 2 else f"is used {uses[x]} times, first on row {first[x] + 2}"
+                out[i].append(Why(f"{c} {_shown(df[c].iat[i])} {said}", c))
+    return out
+
+
+def trial_balance(df, column_types, skip):
+    """AH-287: a sheet with one Debit and one Credit number column (a header word, the first check to read one: Dr, Debits),
+    no date column (a dated ledger or a bank statement never balances), amounts on both sides (a vendor list's Total Wine is
+    no total) and a row labelled Total: the two columns' sums over the other rows must agree, to the half cent. Said on the last Total row holding an amount."""
+    out = [[] for _ in range(len(df))]
+    sides = [[c for c in numbers(column_types) if rx.search(str(c))] for rx in LEDGER_SIDES]
+    totals = df.index.isin(df.attrs.get("total_rows", ()))
+    if any(len(s) != 1 for s in sides) or "date" in column_types.values() or trial_balance_amounts(df, column_types, skip):
+        return out
+    (a,), (b,) = sides
+    x = {c: pd.to_numeric(df[c], errors="coerce") for c in (a, b)}
+    rows = ~skip & ~totals
+    d = round(x[a][rows].sum() - x[b][rows].sum(), 6)
+    held = np.flatnonzero(totals & (x[a].notna() | x[b].notna()).to_numpy())
+    if abs(d) >= 0.005 and len(held) and x[a][rows].notna().any() and x[b][rows].notna().any():
+        out[held[-1]].append(Why(f"{a} adds up to {say(x[a][rows].sum())} and {b} to {say(x[b][rows].sum())} over the rows "
+                                 f"above, {_gap(d)}", a, b))
+    return out
+
+
+def _gap(d):
+    """A difference said as "off by N", and where it is a whole number of cents that divides by 9, that it often means two
+    digits swapped (AH-287: 6,320 typed 3,620 is off by 2,700)."""
+    cents = abs(d) * 100
+    return f"off by {say(round(abs(d), 6))}" + (SWAPPED if abs(cents - round(cents)) < 1e-6 and round(cents) % 9 == 0 else "")
+
+
 PASTED = 5  # copies of this many consecutive rows in a row: a range pasted again
 
 
@@ -2270,6 +2324,9 @@ def balances(df, column_types, skip, records, computed=None):
                                   f"{ta[r]:.10g}, {b} {tb[r]:.10g}), where every other {g} agrees: two digits "
                                   f"swapped (likely {say(w)})", c))
                 likely[i][c] = w
+            else:
+                out[rows[0]].append(Why(f"The lines of {g} {_short(df[g].iat[rows[0]])} add to {a} {say(ta[r])} and {b} "
+                                        f"{say(tb[r])}, {_gap(d)}", a, b))
     return out, likely
 
 
@@ -2846,6 +2903,7 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
     start_row (AH-222): the header's 0-based sheet row, so a row the formulas read by its fixed number is found."""
     n, skip = len(df), summary_rows(df)
     empty = df[[c for c in df.columns if c != "source_file"]].apply(_blank).all(axis=1).to_numpy()  # before totals are blanked
+    ledger = trial_balance(df, column_types, skip)  # AH-287: before the totals rows' numbers are blanked
     tot = subtotals(df, skip, grid)  # AH-213: the totals rows themselves, judged by their formulas, before they are blanked
     params, jumps = parameter_rows(df, column_types, grid, start_row)  # AH-222: left out of every column check, as a total
     skip = skip | params
@@ -2907,6 +2965,8 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
     before = date_order(df, column_types, skip, far, records)  # AH-198: delivered before it shipped
     same = same_in_record(df, column_types, skip, records, computed)
     owed, owed_fix = balances(df, column_types, skip, records, computed)
+    owed = [o + t for o, t in zip(owed, ledger, strict=True)]
+    dup = [d or n for d, n in zip(dup, document_numbers(df, column_types, skip), strict=True)]  # AH-287
     # ...never a cell the limits named, nor one its row's arithmetic or its record's balance confirms (`held`): a real
     # entry 100x its account's usual size, its debits equal to its credits, was "a slip of zeros" (AH-223)
     named = [{c for r in said for c in r.cols} for said in lim["reasons"]]
@@ -3026,9 +3086,9 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
         return bool(limits.get(col)) and unexplained(float(df[col].iat[i]), *limits[col][:4],
                                                      middle=tuple(np.nanquantile(df[col].to_numpy(dtype=float), [0.1, 0.9])))
 
-    tot, fml, jump, ledger = dict(hyg)["subtotal"], dict(hyg)["formula"], dict(hyg)["series"], dict(hyg)["ledger"]  # as learned left them
+    tot, fml, jump, bal, ledger = (dict(hyg)[k] for k in ("subtotal", "formula", "series", "balance", "ledger"))  # as learned left them
     for i in range(n):
-        if skip[i] and not tot[i] and not fml[i] and not jump[i] and not ledger[i]:  # a totals row is said only where its own formula is wrong (AH-213, AH-214)
+        if skip[i] and not tot[i] and not fml[i] and not jump[i] and not bal[i] and not ledger[i]:  # a totals row is said only where its own formula is wrong (AH-213, AH-214) or its sheet's two sides differ (AH-287, AH-286)
             rows.append({"severity": None, "bucket": None, "magnitude": 0.0, "reason": "" if empty[i] else
                          "Parameter row (the table's formulas read it) - not checked" if params[i] else "Totals/summary row - not checked"})
             continue
