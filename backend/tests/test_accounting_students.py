@@ -31,7 +31,7 @@ def sure_rows(out):
 def posting(slip):
     rows = [[f"2026-09-{k + 1:02d}", ACCOUNTS[k % 6], 100 + 50 * k, 100 + 50 * k] for k in range(10)]
     if slip:
-        rows[5][2], rows[5][3] = 450, 540
+        rows[5][3] = 530
     return ["Date", "Account", "Journal Amount", "Ledger Amount"], rows, 5, "Ledger Amount"
 
 
@@ -69,7 +69,7 @@ def total_off(slip):
 
 
 def twice(slip):
-    rows = [[f"2026-09-{k + 1:02d}", ACCOUNTS[k % 6], 120 + 45 * k, None] for k in range(10)]
+    rows = [[f"2026-09-{k + 1:02d}", ["Cash", "Accounts Receivable"][k % 2], 120 + 45 * k, None] for k in range(10)]
     rows += [[r[0], "Service Revenue", None, r[2]] for r in rows[:10]]
     if slip:
         rows.insert(5, list(rows[4]))
