@@ -52,7 +52,7 @@
      feels very fast, which seems like I'm rushing the user": the entrance went from 900 to 1400 ms, its steps from 90 to
      160 ms, the reveal from 700 to 1100 ms and the stagger from 50 to 90 ms (AH-90) */
   --ease-out: cubic-bezier(.16, 1, .3, 1);
-  --ease-in-out: cubic-bezier(.65, 0, .35, 1); /* a glide and a page turn: soft at both ends, since they start from rest */
+  --ease-in-out: cubic-bezier(.65, 0, .35, 1); /* a glide: soft at both ends, since they start from rest */
   --enter-dur: 1400ms; --enter-step: 160ms; --enter-shift: 120px; /* the hero's entrance */
   --enter-bar-step: 75ms; --enter-lead: 120ms; /* the bar's blocks start this far apart, the hero this long after them:
      350 ms put a slow phone's headline (4x CPU, slow 4G) past AH-87's 2.5 s budget; 120 ms keeps the bar first */
@@ -60,7 +60,7 @@
   --lift-dur: 1200ms; --ease-lift: cubic-bezier(.33, 1, .68, 1); /* the checks' heading turned face up (AH-91) */
   --skeleton-dur: 1300ms; --land-step: 30ms; --land-fade: 280ms; /* the sample sheet loading (AH-89); its rows land on the
      list rows' 30 ms rhythm (AH-138, was 32) */
-  --turn-dur: 700ms; --fill-dur: 350ms; --podium-dur: 250ms; /* the sample sheet's page turn, button fill, raised cell (AH-92) */
+  --fill-dur: 350ms; --podium-dur: 250ms; /* button fill, raised cell (AH-92) */
   /* AH-138 (John, 2026-11-06): list rows stagger 30 ms (headings, ledes and blocks keep --stagger); a press settles to
      .97; a popover (the phone's menu, a row's detail box) grows from .95 at its trigger in 200 ms and goes back to it in
      160 ms, an exit 20% shorter than its entrance; the tabs' one mark slides in 300 ms and stretches 12% on the way; the
@@ -79,7 +79,6 @@
   --tint-hover: #F3EDE1;       /* a hovered finding's row: the paper warmed a tenth toward the light gold */
   --tint-flag-hover: #551623;  /* ... and its flagged cells: the wine 15% darker, its hue kept (white on it 14:1) */
   --tint-bar: #DED5C2;         /* a skeleton bar: the panel a fifth of the way to the dark gold */
-  --shade-from: rgba(12, 25, 56, .08); --shade-to: rgba(12, 25, 56, .45); /* the turning page's shade, the navy */
   --tint-select: #DFD6C2;     /* a text selection: the paper a quarter of the way to the dark gold, under navy text (AH-193) */
   /* the measure of running text (AH-148, John: "line length"): this font's zero is 0.732 em wide and its average letter
      0.464 em (fontTools, over the pages' own text), so 1ch holds 1.58 letters: 68ch would be ~107 letters a line. 40ch is
@@ -89,7 +88,6 @@
 @supports (color: color-mix(in oklch, red, blue)) {
   :root { --tint-hover: color-mix(in oklch, var(--paper) 90%, var(--gold-hi)); --tint-flag-hover: color-mix(in oklch, var(--wine) 85%, black);
     --tint-bar: color-mix(in oklch, var(--paper-2) 80%, var(--gold));
-    --shade-from: color-mix(in oklch, var(--ink) 8%, transparent); --shade-to: color-mix(in oklch, var(--ink) 45%, transparent);
     --tint-select: color-mix(in oklch, var(--gold) 25%, var(--paper)); }
 }
 * { box-sizing: border-box; }
@@ -392,14 +390,6 @@ table.grid { width: 100%; border-collapse: collapse; font: 400 var(--fs--1)/1.3 
 :is(.ws[data-filter="recon"] .grid tbody tr:not([data-kind~="recon"]), .ws[data-filter="keying"] .grid tbody tr:not([data-kind~="keying"]),
   .ws[data-filter="label"] .grid tbody tr:not([data-kind~="label"]), .ws[data-filter="time"] .grid tbody tr:not([data-kind~="time"])) td.why i { visibility: hidden; }
 /* the detail box under its row */
-/* the page turn (AH-92, home.js): a copy of the panel as it was, over the real one, turning away from its left edge while
-   the real panel already shows the new state underneath. The copy is clipped to the sheet */
-.ws-main:has(> [data-turn]) { overflow: clip; }
-[data-turn] { position: absolute; z-index: 3; margin: 0; background: var(--grain), var(--paper-2); transform-origin: 0 50%; backface-visibility: hidden; pointer-events: none; }
-/* the copy is a still picture of the panel: a CSS animation in it (the scan meter's fill) restarted from its first frame
-   (AH-138 review: the bar refilled from 20% under "100%"); turn() writes each meter's pose onto the copy */
-[data-turn] * { animation: none !important; }
-[data-turn-shade] { position: absolute; inset: 0; background: linear-gradient(90deg, var(--shade-from), var(--shade-to)); opacity: 0; }
 /* a box's closing copy (home.js, AH-138) wears the box's looks without its class, so nothing that counts the open boxes
    ever counts it */
 /* raised off the sheet: a still shadow under it, never animated (AH-138 review: flat on the table it did not read as a popover) */

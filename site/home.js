@@ -19,7 +19,7 @@
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const tokens = getComputedStyle(html);
   const ms = (n, d) => { const v = tokens.getPropertyValue(n).trim(); return v ? (parseFloat(v) || 0) * (/[^m]s$/.test(v) ? 1000 : 1) : d; };
-  const SHIMMER = ms("--skeleton-dur", 1300), STEP = ms("--land-step", 30), FADE = ms("--land-fade", 280), TURN = ms("--turn-dur", 700);
+  const SHIMMER = ms("--skeleton-dur", 1300), STEP = ms("--land-step", 30), FADE = ms("--land-fade", 280);
   const INOUT = tokens.getPropertyValue("--ease-in-out").trim() || "cubic-bezier(.65, 0, .35, 1)";
   const EASE = tokens.getPropertyValue("--ease-out").trim() || "cubic-bezier(.16, 1, .3, 1)";
   const POP_IN = ms("--pop-in", 200), POP_OUT = ms("--pop-out", 160), ROW = ms("--stagger-row", 30), SLIDE = ms("--slide-dur", 300);
@@ -193,53 +193,6 @@
     ws.querySelector(".tabs").hidden = false;
     const unload = skeleton(ws);
 
-    // John, 2026-11-02: "when I click it... on the right side of the sample sheet... it is being turned like a page"
-    // (AH-92). A copy of the panel as it stands (ids stripped, hidden from readers and the keyboard, each row's opacity
-    // frozen as it was) is laid over it; the real panel takes the new state at once (the filters' dimming is read
-    // straight after a click, and openMatrix measures the real rows, so the real panel never moves); the copy turns away
-    // from its left edge, a shade deepening on it, and is removed when it is gone, at the next click, or when the page
-    // leaves
-    let turning = null;
-    function turn(apply) {
-      if (turning) turning();
-      const panel = ws.querySelector(".ws-main > .panel:not([hidden])");
-      if (!moving() || !panel || !panel.animate) return apply();
-      const copy = panel.cloneNode(true), real = [...panel.querySelectorAll("tr")], fake = [...copy.querySelectorAll("tr")];
-      real.forEach((tr, i) => { fake[i].style.opacity = getComputedStyle(tr).opacity; });
-      // a still picture: each mark as the old filter drew it (the new one applies to the real rows at once) and each scan
-      // meter where it was (styles.css stops every animation inside the copy, AH-138 review)
-      const sel = "td.flag, td.q, td.mended, td.why i, .meter span", marked = [...panel.querySelectorAll(sel)], faked = [...copy.querySelectorAll(sel)];
-      marked.forEach((el, i) => { const c = getComputedStyle(el), f = faked[i].style;
-        for (const k of ["backgroundColor", "color", "fontWeight", "boxShadow", "visibility", "transform"]) f[k] = c[k]; });
-      for (const el of [copy, ...copy.querySelectorAll("[id]")]) el.removeAttribute("id");
-      for (const el of [copy, ...copy.querySelectorAll("[data-in]")]) el.removeAttribute("data-in");
-      copy.removeAttribute("role"); copy.removeAttribute("aria-labelledby");
-      copy.setAttribute("aria-hidden", "true"); copy.inert = true; copy.setAttribute("data-turn", "");
-      const s = copy.style;
-      s.top = panel.offsetTop + "px"; s.left = panel.offsetLeft + "px"; s.width = panel.offsetWidth + "px"; s.height = panel.offsetHeight + "px";
-      const shade = document.createElement("div");
-      shade.setAttribute("data-turn-shade", "");
-      copy.append(shade);
-      panel.parentElement.append(copy);
-      const from = panel.querySelector(".scroll"), to = copy.querySelector(".scroll"); // a clone starts unscrolled
-      if (from && to) to.scrollLeft = from.scrollLeft;
-      apply();
-      // a taller new panel (After fixes after Scanning) showed its lower rows under the copy before the turn reached them
-      // (AH-138 review): the copy, the panel's own paper, grows to cover it; the sheet still clips it
-      const now = ws.querySelector(".ws-main > .panel:not([hidden]):not([data-turn])");
-      if (now && now.offsetHeight > panel.offsetHeight) s.height = now.offsetHeight + "px";
-      // ... and a new panel that starts higher (on a phone the swipe hint above the findings goes with them, AH-148 final
-      // pass) is covered from its own top, the old picture held where it was
-      const up = now ? panel.offsetTop - now.offsetTop : 0;
-      if (up > 0) { s.top = now.offsetTop + "px"; s.paddingTop = up + "px"; s.height = Math.max(now.offsetHeight, panel.offsetHeight + up) + "px"; }
-      const timing = { duration: TURN, easing: INOUT, fill: "forwards" };
-      const anims = [copy.animate([{ transform: "perspective(2400px) rotateY(0deg)" }, { transform: "perspective(2400px) rotateY(-100deg)" }], timing),
-        shade.animate([{ opacity: 0 }, { opacity: 1 }], timing)];
-      const gone = () => { for (const a of anims) a.cancel(); copy.remove(); if (turning === gone) turning = null; };
-      turning = gone;
-      anims[0].finished.then(gone, () => {});
-    }
-
     // One gold mark for the chosen tab (AH-138, John 2026-11-06: "one shared element (layout id) reused across shared
     // objects", "a moving knob stretches 12%", "arcs for object movement"): the same <span class="tab-mark"
     // aria-hidden="true"> moves to every tab, posed as translate(x, y) scaleX(width) from a 1 px line, where the chosen
@@ -299,7 +252,7 @@
         step(1);
         later(() => step(2), 400);
         later(() => step(3), 1000);
-        later(() => { const from = document.activeElement === byId("t-busy"); stop(); pick(tabs[0]); if (from) tabs[0].focus(); }, 1600);
+        later(() => { const from = document.activeElement === byId("t-busy"); stop(); show(tabs[0]); if (from) tabs[0].focus(); }, 1600);
       };
       run = stop;
       bar.style.transform = "scaleX(0)";
@@ -374,12 +327,11 @@
       if (run) run();
       if (state === "busy") scan();
     }
-    const pick = (tab) => { if (tab.getAttribute("aria-selected") === "true") show(tab); else turn(() => show(tab)); };
     // a tab pressed on a phone changes what lies below the filters, often below the fold, where Scanning's one run played
     // unseen (AH-148 final pass): the page moves by the least that shows its panel's top and half a screen of it (all of
     // Scanning), and not at all when that is already in view
     const press = (tab) => {
-      pick(tab);
+      show(tab);
       if (!narrow.matches) return;
       const r = byId(tab.getAttribute("aria-controls")).getBoundingClientRect();
       bring({ top: r.top, bottom: r.top + Math.min(r.height, html.clientHeight / 2) });
@@ -388,7 +340,7 @@
     // AH-170 F1: a "Row 22" link pressed while the sheet showed After fixes, or while Scanning played, left its row in the
     // hidden findings, whose offsets read 0: the glide went to the page's top, and with reduced motion nothing moved. The
     // findings come back at the press, before motion.js (on the document) or the browser reads where the row is
-    for (const a of root.querySelectorAll("a.to-row")) a.addEventListener("click", () => { if (ws.dataset.state !== "found") pick(tabs[0]); }, on);
+    for (const a of root.querySelectorAll("a.to-row")) a.addEventListener("click", () => { if (ws.dataset.state !== "found") show(tabs[0]); }, on);
     // the arrows, Home and End move between tabs, as in any tab list (WAI-ARIA tabs; Home and End since AH-132, and End
     // no longer scrolls the page to its bottom)
     ws.querySelector(".tabs").addEventListener("keydown", (e) => {
@@ -403,13 +355,10 @@
       b.addEventListener("click", () => {
         // on After fixes a filter filters the corrected sheet's rows, by the counts shown there: it jumped back to the
         // findings, so "Temporal outliers 4" lit 5 rows (AH-129); only Scanning, which has no rows, goes to the findings
-        const change = () => {
-          if (ws.dataset.state === "busy") show(tabs[0]);
-          for (const o of ws.querySelectorAll(".typology button")) o.setAttribute("aria-pressed", o === b);
-          ws.dataset.filter = b.dataset.kind;
-          closeMatrix();
-        };
-        if (ws.dataset.state !== "busy" && ws.dataset.filter === b.dataset.kind) change(); else turn(change);
+        if (ws.dataset.state === "busy") show(tabs[0]);
+        for (const o of ws.querySelectorAll(".typology button")) o.setAttribute("aria-pressed", o === b);
+        ws.dataset.filter = b.dataset.kind;
+        closeMatrix();
       });
     }
 
@@ -587,7 +536,7 @@
 
     const unask = checksum(root), undock = dock(root), unproof = proof(root, on), unmark = rowMark(root, ws, on);
     copier(root, on);
-    mounted = { root, off: () => { if (run) run(); bye.abort(); unload(); unask(); undock(); unproof(); unmark(); for (const stop of ticks.values()) stop(); if (turning) turning(); unleave(); if (sized) sized.disconnect(); if (held) held.disconnect(); if (slide) slide.cancel(); mounted = null; } };
+    mounted = { root, off: () => { if (run) run(); bye.abort(); unload(); unask(); undock(); unproof(); unmark(); for (const stop of ticks.values()) stop(); unleave(); if (sized) sized.disconnect(); if (held) held.disconnect(); if (slide) slide.cancel(); mounted = null; } };
   }
 
   // The proof strip's figures count up once, as each rises into view (AH-148, John: "alive", "fun to scroll"): "199 of

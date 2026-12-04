@@ -676,12 +676,12 @@ function woff2(file) {
   const mixed = /@supports \(color: color-mix\(in oklch, red, blue\)\)\s*\{\s*:root\s*\{([^}]*)\}/.exec(css);
   assert.ok(mixed, "styles.css: no @supports block that mixes the tints in OKLCH");
   const mixes = Object.fromEntries([...mixed[1].matchAll(/(--[a-z-]+):\s*(color-mix\(in oklch,[^;]*);/g)].map((m) => [m[1], m[2]]));
-  for (const k of ["--tint-hover", "--tint-flag-hover", "--tint-bar", "--shade-from", "--shade-to"]) {
+  for (const k of ["--tint-hover", "--tint-flag-hover", "--tint-bar"]) {
     assert.ok(/^(#[0-9A-F]{6}|rgba\([^)]*\))$/.test(plain[k] || ""), `styles.css: ${k} has no plain colour for a browser without color-mix (${plain[k]})`);
     assert.ok(mixes[k], `styles.css: ${k} is not mixed in OKLCH`);
     assert.ok(css.includes(`var(${k})`), `styles.css: ${k} is never used`);
   }
-  assert.ok(!/#D9D3C4|rgba\(12, 25, 56, \.08\), rgba\(12, 25, 56, \.45\)\)/.test(css.replace(/--shade-from:[^;]*;\s*--shade-to:[^;]*;/, "")), "styles.css: a derived tint is still written by hand where it is used");
+  assert.ok(!/#D9D3C4|rgba\(12, 25, 56, \.08\), rgba\(12, 25, 56, \.45\)\)/.test(css), "styles.css: a derived tint is still written by hand where it is used");
   // the safe area on every edge a phone's notch or home bar can cover
   has(".notice-bar p", /padding:[^;]*max\(var\(--margin\), env\(safe-area-inset-right, 0px\)\)[^;]*max\(var\(--margin\), env\(safe-area-inset-left, 0px\)\)/, "padding inside the safe area");
   has(".skip-link", /left:\s*max\(var\(--margin\), env\(safe-area-inset-left, 0px\)\)/, "left inside the safe area");
@@ -990,6 +990,8 @@ function woff2(file) {
   // the add-in file (AH-269) sits at the site's top for the Microsoft Store package and a manual upload; the download offers it for Excel on the web (AH-281)
   assert.ok(fs.existsSync(path.join(SITE, "arcas.xml")) && !PAGES.includes("arcas.xml"), "site/arcas.xml is missing");
 }
+// AH-301: the sample's tabs never turn like a page (John, 2026-12-04); the browser check below watches every frame
+assert.ok(!/rotateY|perspective\(2400/.test(read("home.js")), "home.js still turns the sample like a page");
 console.log(`website static check passed (${PAGES.length} pages, ${SCRIPTS.length} scripts)`);
 if (!process.argv.includes("--browser")) process.exit(0);
 
@@ -1838,7 +1840,6 @@ for (const [from, motion] of [["t-clean", "no-preference"], ["t-busy", "no-prefe
   const p = t.page, label = `AH-170 F1 Row 22 pressed on ${from} (${motion})`;
   if (motion !== "reduce") await p.waitForTimeout(ENTERED);
   await p.click(`#${from}`);
-  if (from === "t-clean" && motion !== "reduce") await p.waitForTimeout(900); // the page turn is over
   await p.evaluate(() => { const a = document.querySelector('#checks a.to-row[href="#r22"]'); scrollTo(0, a.getBoundingClientRect().top + scrollY - 300);
     window.__landed = null; document.addEventListener("ah:glide-end", () => setTimeout(() => { const m = document.querySelector(".row-mark"); window.__landed = m ? +getComputedStyle(m).opacity : null; }, 150)); });
   const busy = await p.evaluate(() => document.getElementById("preview").dataset.state);
@@ -2093,7 +2094,7 @@ for (const width of [1440, 1280]) {
   assert.deepEqual(await p.evaluate(() => [location.hash, Math.round(document.getElementById("preview").getBoundingClientRect().top)]), ["#preview", 88], "reduced motion: See what it finds does not jump");
   await done(t, "glide with reduced motion", [API]);
 }
-// the filters' navy fill, the page turn and the raised cell (AH-92)
+// the filters' navy fill and the raised cell (AH-92)
 {
   const t = await open("index.html", { width: 1440 });
   const p = t.page;
@@ -2109,21 +2110,42 @@ for (const width of [1440, 1280]) {
   await p.waitForTimeout(400);
   sweep.push(await fill("keying"));
   assert.ok(sweep.some((v) => v > 0.02 && v < 0.98) && sweep.at(-1) === 1, `the navy fill does not sweep in: ${sweep.map((v) => v.toFixed(2)).join(" ")}`);
-  // a click turns the old view away: one copy, hidden from readers, no ids, gone within a second, while the real rows
-  // already show the new filter
+  // a click applies the filter at once: the real rows show it, and nothing is laid over the sheet
   await p.mouse.click(k.x + 30, k.y + k.height / 2);
-  const turn = await p.evaluate(() => { const c = [...document.querySelectorAll("[data-turn]")];
-    return { n: c.length, hidden: c.map((x) => x.getAttribute("aria-hidden")).join(), inert: c.every((x) => x.inert), ids: c.reduce((s, x) => s + x.querySelectorAll("[id]").length + (x.id ? 1 : 0), 0),
-      lit: [...document.querySelectorAll("#p-found .grid tbody tr:not(.skip)")].filter((r) => getComputedStyle(r).opacity === "1").map((r) => r.querySelector("th").textContent).join(),
-      real: getComputedStyle(document.getElementById("p-found")).transform }; });
-  assert.deepEqual(turn, { n: 1, hidden: "true", inert: true, ids: 0, lit: "11,22", real: "none" }, "the page turn's copy");
-  await p.waitForTimeout(300);
-  const mid = await p.evaluate(() => { const c = document.querySelector("[data-turn]"); return c ? new DOMMatrix(getComputedStyle(c).transform).m11 : null; });
-  assert.ok(mid !== null && mid < 0.99, `the copy is not turning at 300 ms (${mid})`);
-  await p.waitForFunction(() => !document.querySelector("[data-turn]"), null, { timeout: 1000 });
+  const lit = await p.evaluate(() => ({ copies: document.querySelectorAll("[data-turn]").length,
+    rows: [...document.querySelectorAll("#p-found .grid tbody tr:not(.skip)")].filter((r) => getComputedStyle(r).opacity === "1").map((r) => r.querySelector("th").textContent).join() }));
+  assert.deepEqual(lit, { copies: 0, rows: "11,22" }, "the filter's rows");
   await p.click('.typology button[data-kind="all"]'); await p.waitForTimeout(800);
-  await done(t, "filters and page turn", [API]);
+  await done(t, "filters", [API]);
 }
+// AH-301 (John, 2026-12-04: "remove the book flipping thing when flipping tabs"): no element of the sample turns while a
+// tab changes. Every frame for 1.5 s after each click, no element under #preview wears a rotation (a matrix3d, or a 2D
+// matrix with a skew) and no animation's keyframes name rotate or perspective; the new panel is the one shown
+for (const width of [1440, 390]) {
+  const t = await open("index.html", { width, height: width === 390 ? 844 : 900 });
+  const p = t.page;
+  await p.evaluate((y) => scrollTo(0, y), await frameAt(p));
+  await p.waitForFunction(() => !document.getElementById("preview").hasAttribute("data-loading"), null, { timeout: 4000 });
+  for (const [tab, panel] of [["t-busy", "p-busy"], ["t-clean", "p-clean"], ["t-found", "p-found"]]) {
+    await p.evaluate(() => { window.__seen = { frames: 0, turned: [] };
+      const end = performance.now() + 1500, rotated = (m) => (m.is2D ? Math.abs(m.b) > 1e-6 || Math.abs(m.c) > 1e-6 : [m.m12, m.m13, m.m21, m.m23, m.m31, m.m32].some((v) => Math.abs(v) > 1e-6));
+      const look = () => { window.__seen.frames++;
+        for (const el of document.querySelectorAll("#preview, #preview *")) { const tf = getComputedStyle(el).transform;
+          if (tf !== "none" && rotated(new DOMMatrix(tf))) window.__seen.turned.push(`${el.tagName}.${el.className} ${tf}`); }
+        for (const a of document.getAnimations()) for (const k of a.effect && a.effect.getKeyframes ? a.effect.getKeyframes() : []) if (/rotate|perspective/.test(String(k.transform))) window.__seen.turned.push(`animation ${k.transform}`);
+        if (document.querySelector("[data-turn]")) window.__seen.turned.push("a [data-turn] copy");
+        if (performance.now() < end) requestAnimationFrame(look); else window.__watched(); };
+      window.__over = new Promise((ok) => { window.__watched = ok; });
+      requestAnimationFrame(look); });
+    await p.click("#" + tab);
+    await p.evaluate(() => window.__over);
+    const seen = await p.evaluate((panel) => ({ ...window.__seen, shown: !document.getElementById(panel).hidden }), panel);
+    assert.ok(seen.frames > 20 && seen.shown, `${width}px, ${tab}: ${seen.frames} frames watched, new panel shown: ${seen.shown}`);
+    assert.deepEqual([...new Set(seen.turned)].slice(0, 3), [], `${width}px: the sample turns like a page when ${tab} is pressed`);
+  }
+  await done(t, `no page flip at ${width}px`, [API]);
+}
+console.log("AH-301: no element of the sample turns while its tabs change (every frame, every tab, at 1440 and 390 px)");
 for (const width of [1440, 390]) { // a coloured cell steps up when hovered, and nothing clips it
   const t = await open("index.html", { width });
   const p = t.page;
@@ -2160,7 +2182,7 @@ for (const width of [1440, 390]) { // a coloured cell steps up when hovered, and
     assert.ok(atRest(await poses(t.page, hooked)), `an element moves at scroll ${y} under reduced motion`);
     assert.ok((await fieldShot(t.page)).equals(still), `the field moves at scroll ${y} under reduced motion`);
   }
-  // no skeleton (AH-89) and no page turn (AH-92): the data shows at once and a filter simply applies
+  // no skeleton (AH-89): the data shows at once and a filter simply applies
   assert.deepEqual(await t.page.evaluate(() => [document.getElementById("preview").hasAttribute("data-loading"), document.querySelector("dl.anchor").hasAttribute("data-loading")]), [false, false], "a skeleton under reduced motion");
   await t.page.evaluate(() => document.getElementById("preview").scrollIntoView()); await t.page.waitForTimeout(300);
   await t.page.click('.typology button[data-kind="recon"]');
@@ -3196,7 +3218,7 @@ for (const file of PAGES.filter((f) => /<header[\s\S]*aria-current="page"[\s\S]*
   assert.deepEqual(miss, [], `John's motion list (AH-138):\n${miss.join("\n")}`);
   console.log("AH-138: the heavy wheel (on its way at 50 ms, steady, never past its target, there within 1.5 s, then idle; a key ends it; none under reduced motion or for a finger; a full text box keeps its wheel), the press to 0.97 and the main button's mask fill (none under reduced motion), the menu and a row's detail box as popovers from their trigger (exits 0.8 of their entrances), one tab mark that slides and stretches, the Copy button's crossfade, pulse and Ctrl+C fallback, blocks still 90 ms apart");
 }
-// ---- AH-138 fix round 1 (a blind design review, 2026-11-06): the turning page's scan meter frozen where it was, the
+// ---- AH-138 fix round 1 (a blind design review, 2026-11-06): the
 // phone's menu over the page (never pushing it down, so "Checks" lands on the checks), no tap flash, the release link's
 // words whole, a filter that clears the other rows' marks, the main button's fill to its edge, a Copy button that keeps
 // its size, a wider feather under the text, a phone's hint that the sample scrolls sideways, short pages that fill the
@@ -3207,22 +3229,6 @@ for (const file of PAGES.filter((f) => /<header[\s\S]*aria-current="page"[\s\S]*
   const settle = (p, sel) => p.$eval(sel, (el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));
   const still = async (p) => { let y = await p.evaluate(() => scrollY), t = Date.now(), since = Date.now();
     while (Date.now() - t < 4000) { await p.waitForTimeout(50); const z = await p.evaluate(() => scrollY); if (z !== y) { y = z; since = Date.now(); } else if (Date.now() - since >= 300) break; } };
-  // 1. Scanning, then After fixes: the turning copy's meter holds the pose the real meter had at the click
-  {
-    const t = await open("index.html", { width: 1440, height: 900 });
-    const p = t.page;
-    await p.waitForTimeout(ENTERED);
-    await p.evaluate((y) => scrollTo(0, y), await frameAt(p));
-    await p.waitForFunction(() => !document.getElementById("preview").hasAttribute("data-loading"), null, { timeout: 4000 }).catch(() => {});
-    await p.click("#t-busy"); await p.waitForTimeout(1200);
-    await p.evaluate(() => document.getElementById("t-clean").addEventListener("click", () => { window.__meter = new DOMMatrix(getComputedStyle(document.querySelector("#p-busy .meter span")).transform).a; }, { capture: true, once: true }));
-    await p.click("#t-clean");
-    const look = () => p.evaluate(() => { const s = document.querySelector("[data-turn] .meter span");
-      return s ? { at: window.__meter, a: new DOMMatrix(getComputedStyle(s).transform).a, running: s.getAnimations().filter((x) => x.playState === "running").length } : null; });
-    const r0 = await look(); await p.waitForTimeout(150); const r1 = await look();
-    want(r0 && r1 && !r0.running && !r1.running && Math.abs(r0.a - r0.at) <= 0.01 && Math.abs(r1.a - r0.at) <= 0.01, `R1 the turning page's meter: ${JSON.stringify([r0, r1])}`);
-    await done(t, "R1 turning meter", [API]);
-  }
   // 2. the phone's menu lies over the page: opening it moves nothing below, and its "Checks" lands at the top of the
   // checks' own page (AH-159: they left the home page)
   {
@@ -3341,11 +3347,11 @@ for (const file of PAGES.filter((f) => /<header[\s\S]*aria-current="page"[\s\S]*
     await done(t, "R12 detail box shadow", [API]);
   }
   assert.deepEqual(miss, [], `AH-138 fix round 1:\n${miss.join("\n")}`);
-  console.log("AH-138 fix round 1: the turning page's meter frozen, the phone's menu over the page and its Checks landing at the top of checks.html, the release link's words whole at 390 and 320 px (200%), a filter clearing the other rows' marks, the button fills to their edge, the Copy button's width kept, the phone's swipe hint, short pages to the screen's bottom, answers settling 30 ms apart, the detail box's shadow");
+  console.log("AH-138 fix round 1: the phone's menu over the page and its Checks landing at the top of checks.html, the release link's words whole at 390 and 320 px (200%), a filter clearing the other rows' marks, the button fills to their edge, the Copy button's width kept, the phone's swipe hint, short pages to the screen's bottom, answers settling 30 ms apart, the detail box's shadow");
 }
 // ---- AH-138 fix round 2 (a second blind design review, 2026-11-06): the phone's menu closes like a popover (a press
 // outside it, or a scroll) and its links are 44 px targets; the phone's download bar never covers the contact form; the
-// turning copy covers the taller After fixes panel until it passes; a page change by a link lands at the top; the hero's
+// a page change by a link lands at the top; the hero's
 // buttons and note fit a 1280 x 720 screen; the notice line never leaves "Download" alone ----
 {
   const miss = [];
@@ -3389,28 +3395,6 @@ for (const file of PAGES.filter((f) => /<header[\s\S]*aria-current="page"[\s\S]*
     }
     await done(t, "S2 dock and the contact form", [API]);
   }
-  // 3. Scanning, then After fixes: the turning copy covers the taller new panel's lower rows until it passes them
-  {
-    const t = await open("index.html", { width: 1440, height: 900 });
-    const p = t.page;
-    await p.waitForTimeout(ENTERED);
-    await p.evaluate((y) => scrollTo(0, y), await frameAt(p));
-    await p.waitForFunction(() => !document.getElementById("preview").hasAttribute("data-loading"), null, { timeout: 4000 }).catch(() => {});
-    await p.click("#t-busy"); await p.waitForTimeout(1200);
-    await p.evaluate(() => { window.__cover = [];
-      const look = (ms) => { const cell = document.querySelector("#p-clean tbody tr:last-child td:nth-child(6)"), c = document.querySelector("[data-turn]");
-        cell.scrollIntoView({ block: "center" });
-        const r = cell.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, b = c && c.getBoundingClientRect();
-        window.__cover.push({ ms, row: cell.parentElement.querySelector("th").textContent, covered: !!b && x >= b.left && x <= b.right && y >= b.top && y <= b.bottom && getComputedStyle(c).opacity === "1" }); };
-      document.getElementById("t-clean").addEventListener("click", () => { for (const ms of [0, 60, 150]) setTimeout(() => look(ms), ms); }, { capture: true, once: true }); });
-    await p.click("#t-clean");
-    await p.waitForTimeout(300);
-    await p.waitForFunction(() => !document.querySelector("[data-turn]"), null, { timeout: 2000 }).catch(() => {});
-    const r = await p.evaluate(() => { const cell = document.querySelector("#p-clean tbody tr:last-child td:nth-child(6)"); cell.scrollIntoView({ block: "center" }); const x = cell.getBoundingClientRect(), at = document.elementFromPoint(x.left + x.width / 2, x.top + x.height / 2);
-      return { cover: window.__cover, reach: at === cell || cell.contains(at) }; });
-    want(r.cover.length === 3 && r.cover.every((c) => c.row === "57" && c.covered) && r.reach, `S3 After fixes' row 57 during the turn: ${JSON.stringify(r)}`);
-    await done(t, "S3 turning copy covers the new panel", [API]);
-  }
   // 4. a page change by a link keeps the header where it was: it stays mounted over the curtain, and opening the new page
   // at its very top dropped it 36 px at the swap (tried in fix round 2, kept out): from the bottom by the footer, from
   // 400 px by the header, and from 10 px, where the notice line is still part shown, the bar's top is the same after
@@ -3453,7 +3437,7 @@ for (const file of PAGES.filter((f) => /<header[\s\S]*aria-current="page"[\s\S]*
     await done(t, `S6 notice line on ${file}`, file === MISSING ? [] : [API]);
   }
   assert.deepEqual(miss, [], `AH-138 fix round 2:\n${miss.join("\n")}`);
-  console.log("AH-138 fix round 2: the phone menu's 44 px links, closed by a press outside or a scroll; the download bar off the contact form; the turning copy over the taller After fixes panel; page changes landing at the top; the hero at 1280 x 720 with 8 px to spare; the notice line never leaving Download alone");
+  console.log("AH-138 fix round 2: the phone menu's 44 px links, closed by a press outside or a scroll; the download bar off the contact form; page changes landing at the top; the hero at 1280 x 720 with 8 px to spare; the notice line never leaving Download alone");
 }
 // ---- AH-146 and AH-147 (John, 2026-11-07, two iPhone recordings). AH-146: on iPhone Safari the phone's menu showed its
 // links only while it popped in, then lost them under the bar's overflow clip while the button stayed dark (Chromium never
