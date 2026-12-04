@@ -10105,7 +10105,8 @@
   "new": "return []",
   "kind": "loosen",
   "tests": [
-   "backend/tests/test_student_ledger.py::test_a_correct_trial_balance_has_no_row_flagged_not_even_its_totals_row"
+   "backend/tests/test_student_ledger.py::test_a_correct_trial_balance_has_no_row_flagged_not_even_its_totals_row",
+   "backend/tests/test_student_ledger.py::test_a_trial_balance_with_25_small_credit_lines_does_not_call_its_honest_big_credits_wrong"
   ]
  },
  {
@@ -10982,7 +10983,8 @@
   "new": "keep",
   "kind": "loosen",
   "tests": [
-   "backend/tests/test_short_lists.py"
+   "backend/tests/test_short_lists.py",
+   "backend/tests/test_short_lists.py::test_a_ten_times_slip_in_a_short_list_is_still_probably_wrong_beside_weekly_sums_that_are_formulas"
   ]
  },
  {

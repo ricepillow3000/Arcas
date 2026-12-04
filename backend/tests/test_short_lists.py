@@ -107,3 +107,16 @@ def test_a_19_line_list_with_one_big_honest_line_is_quiet_but_20_lines_judge_it_
     full = [[f"L{k}", v] for k, v in enumerate(HONEST_20)]
     full[0][1] = 4100
     assert sure(scan(full, False)) == [0]
+
+
+WEEKS = [[297, 94, 103, 101], [172, 293, 123, 268], [287, 251, 298, 158]]
+
+
+def test_a_ten_times_slip_in_a_short_list_is_still_probably_wrong_beside_weekly_sums_that_are_formulas():
+    rows, formulas = [], []
+    for w, lines in enumerate(WEEKS):
+        lines = [lines[0] * 10 if w == 0 else lines[0], *lines[1:]]
+        rows += [[f"W{w + 1} line {k + 1}", v] for k, v in enumerate(lines)] + [[f"Week {w + 1} cost", sum(lines)]]
+        formulas += [[None, None]] * 4 + [[None, "=SUM(R[-4]C:R[-1]C)"]]
+    r = APP.post("/scan", json={"columns": ["Account", "Amount"], "rows": rows, "formulas": formulas, "strength": 5})
+    assert 0 in sure(r.get_json()["rows"]), r.get_json()["rows"][0]
