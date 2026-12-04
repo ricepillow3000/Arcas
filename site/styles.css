@@ -459,6 +459,23 @@ td.why i.ok { display: inline-block; width: 10px; height: 10px; margin-right: 8p
   .clean-sum .after-note { padding: 0 var(--s2) 14px; }
 }
 .swipe { display: none; } /* a phone only (below): the sample scrolls sideways there */
+/* AH-302 (John, 2026-12-04: "try to really simplify this down"): one plain line over the findings, the filters and the swipe
+   note folded behind "Filter by kind" (home.js closes it; with no script it stays open), the rows worth a check behind one
+   button, and the first probably wrong row outlined where the eye lands. Nothing here moves */
+.sum { margin: 0; padding: 10px var(--s3); border-bottom: 1px solid var(--ink); font: 700 var(--fs-0)/1.4 var(--sans); color: var(--ink); }
+.typology details > summary { list-style: none; cursor: pointer; display: flex; align-items: center; min-height: 44px; padding: 0 var(--s2); font: 700 var(--fs--1)/1.3 var(--sans); color: var(--ink); background: var(--grain), var(--paper-2); }
+.typology details > summary::-webkit-details-marker { display: none; }
+.typology details > summary::after { content: ""; display: inline-block; width: 7px; height: 7px; margin-left: 10px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(-3px) rotate(45deg); }
+.typology details[open] > summary::after { transform: translateY(1px) rotate(-135deg); }
+.typology details > summary:hover { background: var(--paper); }
+.typology details .label { display: block; }
+html[data-js] .filters[open]:not([data-ready]) > :not(summary) { display: none; }
+.more { display: block; width: 100%; padding: 13px var(--s3); border: 0; border-top: 1px solid var(--ink); border-radius: 0; background: var(--grain), var(--paper-2); color: var(--ink); font: 700 var(--fs--1)/1.3 var(--sans); text-align: left; cursor: pointer; }
+.more:hover { background: var(--paper); }
+.grid tbody tr[data-fold] { display: none; }
+.grid tbody tr[data-lead] > * { box-shadow: inset 0 3px 0 var(--ink), inset 0 -3px 0 var(--ink); }
+.grid tbody tr[data-lead] > :first-child { box-shadow: inset 3px 0 0 var(--ink), inset 0 3px 0 var(--ink), inset 0 -3px 0 var(--ink); }
+.grid tbody tr[data-lead] > :last-child { box-shadow: inset -3px 0 0 var(--ink), inset 0 3px 0 var(--ink), inset 0 -3px 0 var(--ink); }
 .ws-foot { padding: 12px var(--s3); border-top: 1px solid var(--ink); font-size: var(--fs--1); color: var(--ink-2); }
 /* the way on to the checks, right under the sheet (AH-91) */
 .next-up { grid-column: 1 / -1; margin-top: var(--s3); display: flex; justify-content: center; }

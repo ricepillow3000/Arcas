@@ -191,7 +191,6 @@
     const tabs = [...ws.querySelectorAll('[role="tab"]')];
     const counts = [...ws.querySelectorAll(".typology .n, .key .kcount")], ticks = new Map();
     ws.querySelector(".tabs").hidden = false;
-    const unload = skeleton(ws);
 
     // One gold mark for the chosen tab (AH-138, John 2026-11-06: "one shared element (layout id) reused across shared
     // objects", "a moving knob stretches 12%", "arcs for object movement"): the same <span class="tab-mark"
@@ -252,7 +251,7 @@
         step(1);
         later(() => step(2), 400);
         later(() => step(3), 1000);
-        later(() => { const from = document.activeElement === byId("t-busy"); stop(); show(tabs[0]); if (from) tabs[0].focus(); }, 1600);
+        later(() => { const from = document.activeElement === byId("t-busy"); stop(); show(tabs[0]); if (from) tabs[0].focus(); if (onScreen()) point(); }, 1600);
       };
       run = stop;
       bar.style.transform = "scaleX(0)";
@@ -301,6 +300,7 @@
       if (dy) scrollBy({ top: dy, behavior: moving() ? "smooth" : "instant" });
     }
 
+    const onScreen = () => { const b = ws.getBoundingClientRect(); return b.bottom > 0 && b.top < html.clientHeight; };
     const setCount = (n, to) => {
       const from = n.getAttribute("data-tick") || n.textContent;
       if (ticks.has(n)) { ticks.get(n)(); ticks.delete(n); }
@@ -340,7 +340,7 @@
     // AH-170 F1: a "Row 22" link pressed while the sheet showed After fixes, or while Scanning played, left its row in the
     // hidden findings, whose offsets read 0: the glide went to the page's top, and with reduced motion nothing moved. The
     // findings come back at the press, before motion.js (on the document) or the browser reads where the row is
-    for (const a of root.querySelectorAll("a.to-row")) a.addEventListener("click", () => { if (ws.dataset.state !== "found") show(tabs[0]); }, on);
+    for (const a of root.querySelectorAll("a.to-row")) a.addEventListener("click", () => { if (ws.dataset.state !== "found") show(tabs[0]); unfold(); }, on);
     // the arrows, Home and End move between tabs, as in any tab list (WAI-ARIA tabs; Home and End since AH-132, and End
     // no longer scrolls the page to its bottom)
     ws.querySelector(".tabs").addEventListener("keydown", (e) => {
@@ -358,6 +358,7 @@
         if (ws.dataset.state === "busy") show(tabs[0]);
         for (const o of ws.querySelectorAll(".typology button")) o.setAttribute("aria-pressed", o === b);
         ws.dataset.filter = b.dataset.kind;
+        unfold();
         closeMatrix();
       });
     }
@@ -480,6 +481,53 @@
     // sheet: no value is made up here. The row keeps its id (a "Row 22" link still lands on it) but is flagged no more,
     // the box closes onto the row's number, and each count is the rows still flagged, counted as a tab's change counts
     // (set at once without motion); a tab chosen later shows the same. Nothing is stored: a reload is the sample again
+    // AH-302 (John, 2026-12-04: "when I click it and the scan is done, they can see instantly where the finding is ... try to
+    // really simplify this down"): the first probably wrong row is outlined (data-lead, styles.css) and brought into view
+    // when Scanning ends and when the hero's link lands; one line over the table says how many, from the key's own counts
+    // (kcount's data-n, test_site.mjs ties them); the filters and the swipe note sit behind "Filter by kind", and the rows
+    // worth a check wait behind one button. All of it is read from the table (a row with a flagged cell is probably wrong,
+    // one with only an outlined cell is worth a check), and with no script nothing is folded or hidden
+    const sum = main.querySelector(".sum"), more = main.querySelector(".more"), filters = ws.querySelector("details.filters"), keys = () => [...ws.querySelectorAll(".key .kcount")].map((n) => +n.dataset.n);
+    const body = () => [...main.querySelectorAll(".grid tbody tr")];
+    function folded(on) {
+      const rows = body();
+      for (const tr of rows) tr.toggleAttribute("data-fold", on && tr.hasAttribute("data-kind") && !tr.querySelector("td.flag"));
+      if (!on) return;
+      let last = null;
+      for (const tr of rows) {
+        if (tr.hasAttribute("data-fold")) continue;
+        if (tr.classList.contains("skip") && (!last || last.classList.contains("skip"))) tr.setAttribute("data-fold", ""); else last = tr;
+      }
+      for (let i = rows.length - 1; i >= 0 && (rows[i].classList.contains("skip") || rows[i].hasAttribute("data-fold")); i--) rows[i].setAttribute("data-fold", "");
+    }
+    function unfold() {
+      if (!more || more.hidden) return;
+      more.hidden = true;
+      folded(false);
+      hold(true);
+    }
+    function lead() {
+      const [wrong, worth] = keys();
+      main.querySelectorAll("tr[data-lead]").forEach((tr) => tr.removeAttribute("data-lead"));
+      const first = body().find((tr) => tr.querySelector("td.flag"));
+      if (first) first.setAttribute("data-lead", "");
+      sum.textContent = wrong ? `Arcas found ${wrong} ${wrong === 1 ? "row that is" : "rows that are"} probably wrong. ${wrong === 1 ? "It is" : "The first one is"} marked below.` : "No rows are probably wrong now.";
+      more.textContent = `Show ${worth} more worth a check`;
+    }
+    function point() {
+      const tr = main.querySelector("tr[data-lead]");
+      if (tr && tr.getClientRects().length) bring(tr.getBoundingClientRect());
+    }
+    lead();
+    const target = location.hash.length > 1 ? byId(location.hash.slice(1)) : null;
+    if (keys()[1] && !(target && target.closest("#p-found"))) { more.hidden = false; folded(true); hold(true); }
+    more.addEventListener("click", () => { const next = main.querySelector("tr[data-fold] .rowbtn"); unfold(); if (next) next.focus({ preventScroll: true }); }, on);
+    filters.open = false;
+    filters.setAttribute("data-ready", "");
+    const unload = skeleton(ws); // after the fold: its first screen test reads where row 11 lies in the folded sheet
+    document.addEventListener("ah:glide-end", (e) => { if (e.detail && e.detail.arrived && e.detail.target === ws) point(); }, on);
+    addEventListener("hashchange", () => { if (location.hash === "#" + ws.id) point(); }, on);
+
     const NUM = ["no", "one", "two", "three", "four", "five", "six", "seven"];
     function recount() {
       const left = [...main.querySelectorAll(".grid tbody tr[data-kind]")];
@@ -490,6 +538,7 @@
         setCount(n, to);
       }
       main.querySelector(".grid").setAttribute("aria-label", `Sample sales sheet with ${NUM[left.length]} flagged rows`);
+      lead();
     }
     // AH-183 (John: "the fun stuff"): with motion the fix lands in its cell. The DOM is the new row at once (the tests
     // and readers meet it); a picture of the old cell, <span class="roll" aria-hidden="true">, lies over the new one, its

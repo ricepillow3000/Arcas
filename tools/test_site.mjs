@@ -935,7 +935,9 @@ function woff2(file) {
   // AH-283 raised each cap by 1842 (styles.css 925, transition.js 917, gzipped, shared by every page): the phone's menu that grows
   // out of the bar (surface, links, Close, a nav that scrolls on a short screen with its own bottom line) in place of the pop from the
   // button, and the laptop's one wine mark, which starts at the press (fix round 3 took 77 back out: its line no longer travels)
-  const CAPS = { "index.html": 93942, "privacy.html": 89342, "support.html": 85842, "terms.html": 82692, "thanks.html": 81442, "checks.html": 82842, "cases.html": 82592, "code-signing.html": 82192 };
+  // AH-302 raised each cap by 300 (styles.css and home.js, shared by every page, 255 gzipped): the line over the findings, the filters
+  // and the swipe note behind "Filter by kind", the rows worth a check behind one button, and the first probably wrong row's outline
+  const CAPS = { "index.html": 94242, "privacy.html": 89642, "support.html": 86142, "terms.html": 82992, "thanks.html": 81742, "checks.html": 83142, "cases.html": 82892, "code-signing.html": 82492 };
   for (const p of PAGES) {
     const files = [p, ...new Set([...html[p].matchAll(/\s(?:src|href)="([a-z-]+\.(?:css|js))"/g)].map((m) => m[1]))];
     const sizes = files.map((f) => [f, zlib.gzipSync(fs.readFileSync(path.join(SITE, f)), { level: 9 }).length]);
@@ -1039,7 +1041,10 @@ const json = (body, status = 200) => (r) => r.fulfill({ status, contentType: "ap
 // field's own motion (its pointer bend, its scroll-linked shape, its inversion on the band) name a GPU instead
 const GPU = () => { const get = WebGL2RenderingContext.prototype.getParameter;
   WebGL2RenderingContext.prototype.getParameter = function (k) { return k === 0x1F01 || k === 0x9246 ? "ANGLE (a test GPU)" : get.call(this, k); }; };
-async function open(file, { width = 1280, height = 900, api = json(release), motion = "no-preference", until = "networkidle", init = null, gpu = false, js = true, setup = null, colors = "none", url = null, touch = false } = {}) {
+// AH-302: the sample opens folded; this opens it, as a visitor would, before the older checks of its rows and filters
+const unfolded = (page) => page.evaluate(() => { const d = document.querySelector("details.filters"), m = document.querySelector("#p-found .more"); if (d) d.open = true; if (m && !m.hidden) { m.click(); document.activeElement.blur(); document.body.tabIndex = -1; document.body.focus(); document.body.blur(); document.body.removeAttribute("tabindex"); }
+    return new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(ok)))); });
+async function open(file, { width = 1280, height = 900, api = json(release), motion = "no-preference", until = "networkidle", init = null, gpu = false, js = true, setup = null, colors = "none", url = null, touch = false, folded = false } = {}) {
   // touch: a phone a finger drives (a coarse pointer that cannot hover), for AH-138's wheel that must leave it alone
   const ctx = await browser.newContext({ viewport: { width, height }, reducedMotion: motion, javaScriptEnabled: js, forcedColors: colors, hasTouch: touch, isMobile: touch });
   const page = await ctx.newPage();
@@ -1054,6 +1059,10 @@ async function open(file, { width = 1280, height = 900, api = json(release), mot
   await page.route(/^https:\/\/(?!api\.github\.com)/, (r) => r.abort()); // a page must never reach anywhere else
   if (setup) await setup(page);
   await page.goto(url || BASE + file, { waitUntil: until });
+  // AH-302: the home page's sample opens folded (its filters shut, its rows worth a check behind a button); the checks of
+  // its rows, filters and layout were written for the whole sample, so each starts with it open, and only the AH-302 checks
+  // ask for it as a visitor first sees it (folded: true)
+  if (js && !folded && /^index\.html/.test(file) && !url) await unfolded(page);
   return { ctx, page, problems, outside };
 }
 const done = async ({ ctx, problems, outside }, label, allowed = []) => {
@@ -1332,8 +1341,10 @@ const done = async ({ ctx, problems, outside }, label, allowed = []) => {
   // phone, inside the 3,000 px past the screen at which Chromium fetches a lazy image at once, which says nothing of
   // whether it waits; its box there is a third of the width at the picture's own 4:5. The shift counted is the one its
   // arrival makes: a phone's first screen now holds the sample, whose load is held elsewhere)
+  // AH-302: the folded sample put the photo 3,195 px down on the phone (3,683 before), inside the 3,000 px past a 400 px
+  // screen; a 150 px window keeps it outside the same band, so the check still says it waits
   for (const dpr of [1, 2]) {
-    const ctx = await browser.newContext({ viewport: { width: 390, height: 400 }, deviceScaleFactor: dpr, reducedMotion: "reduce" });
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 150 }, deviceScaleFactor: dpr, reducedMotion: "reduce" });
     const p = await ctx.newPage();
     await p.route("https://api.github.com/**", json(release)); await p.route(/^https:\/\/(?!api\.github\.com)/, (r) => r.abort());
     await p.addInitScript(() => { window.__cls = 0; new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__cls += e.value; }).observe({ type: "layout-shift", buffered: true }); });
@@ -1895,7 +1906,7 @@ console.log("AH-171: the pane's picture drawn 1:1 at 1280 and on a phone, its bo
 // once the sheet is 30% on screen (never before where row 11 starts below the fold: 1440 x 600 since AH-171), one band of light crosses
 // it, then the rows land; the layout never moves (CLS 0), and a press on the sheet ends it at once
 const bars = (p) => p.evaluate(() => {
-  const sel = ["#p-found tbody tr:nth-child(5) td:nth-child(4)", "#p-found tbody tr:nth-child(5) td.why", "#p-found tbody tr:nth-child(2) th", "#preview .typology .n", "#preview .key span"];
+  const sel = ["#p-found tbody tr:nth-child(5) td:nth-child(4)", "#p-found tbody tr:nth-child(5) td.why", "#p-found tbody tr:nth-child(5) th", "#preview .typology .n", "#preview .key span"];
   return sel.map((s) => { const el = document.querySelector(s), r = el.getBoundingClientRect(), a = getComputedStyle(el, "::after"), c = getComputedStyle(el);
     const box = { left: r.left + el.clientLeft + parseFloat(a.left), top: r.top + el.clientTop + parseFloat(a.top), width: parseFloat(a.width), height: parseFloat(a.height) };
     return { s, content: a.content, color: c.color, inside: box.width > 2 && box.height > 2 && box.left >= r.left - 0.5 && box.left + box.width <= r.right + 0.5 && box.top >= r.top - 0.5 && box.top + box.height <= r.bottom + 0.5 }; });
@@ -1930,7 +1941,7 @@ for (const [width, height] of [[1280, 800], [1440, 900], [390, 844]]) {
 console.log("AH-171: the sample plays on the first screen at 1280 x 800 and 1440 x 900 (one sweep, CLS 0), and waits on a phone");
 // below, 1440 x 600: row 11 starts below the fold there, as it did at 1440 x 900 before AH-171
 {
-  const t = await open("index.html", { width: 1440, height: 600, init: () => {
+  const t = await open("index.html", { width: 1440, height: 600, folded: true, init: () => {
     const m = window.__sk = { cls: 0, play: 0, gone: 0, sweeps: 0 };
     new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) m.cls += e.value; }).observe({ type: "layout-shift", buffered: true });
     addEventListener("DOMContentLoaded", () => new MutationObserver(() => { const v = document.getElementById("preview").getAttribute("data-loading");
@@ -2051,7 +2062,7 @@ const glideTo = async (p, sel, until) => {
   return { mid, ms: Date.now() - t0 };
 };
 for (const width of [1440, 1280]) {
-  const t = await open("index.html", { width });
+  const t = await open("index.html", { width, folded: true });
   const p = t.page;
   await p.waitForTimeout(ENTERED);
   const y0 = await p.evaluate(() => scrollY);
@@ -2890,6 +2901,7 @@ const press = async (p, sel) => { const b = await p.locator(sel).boundingBox(); 
   // GitHub's answer is kept for the visit: no skeleton on the facts the second time (AH-89), nor on the sheet
   assert.deepEqual(await p.evaluate(() => [document.querySelector("dl.anchor").hasAttribute("data-loading"), document.getElementById("preview").hasAttribute("data-loading")]), [false, false], "a skeleton on a visit back");
   await p.waitForTimeout(1400);
+  await unfolded(p);
   await p.click('.rowbtn[aria-controls="m11"]');
   assert.deepEqual(await p.evaluate(() => [document.getElementById("m11").hidden, document.activeElement.matches("#m11 .m-head b")]), [false, true], "the workspace's detail box after Back");
   await p.keyboard.press("Escape");
@@ -4122,7 +4134,7 @@ console.log(`page transitions: ${measured.moving} ms of motion on screen (${meas
   const miss = [];
   const want = (ok, what) => { if (!ok) miss.push(what); };
   for (const [width, height] of [[1280, 800], [390, 844]]) {
-    const t = await open("index.html", { width, height, motion: "reduce" });
+    const t = await open("index.html", { width, height, motion: "reduce", folded: true });
     await t.page.evaluate(() => document.fonts.ready);
     const h = await t.page.evaluate(() => document.documentElement.scrollHeight);
     want(h <= (width > 760 ? 4700 : 8400), `AH-159 the home page at ${width} x ${height} is ${h} px tall, ${(h / height).toFixed(1)} screens (at most ${width > 760 ? 4700 : 8400} px; AH-281 raised them to 6670 and 11050 for the Excel on the web box, AH-303 slimmed the download and took them down to 4,624 and 8,266 measured)`);
@@ -4822,6 +4834,71 @@ console.log(`page transitions: ${measured.moving} ms of motion on screen (${meas
   }
   assert.deepEqual(miss, [], `AH-283:\n${miss.join("\n")}`);
   console.log("AH-283: the phone's bar stays at the top (one row, 60 px), the menu grows out of it (surface and links by transform and opacity, links 30 ms apart, the way back shorter, Close and Menu the same width), anchors land under the bar, 320 px at 200% fits; on a laptop one wine mark slides, draws in and fades out");
+}
+// ---- AH-302, John 2026-12-04: "when I click it and the scan is done, they can see instantly where the finding is ... try
+// to really simplify this down". When Scanning ends (or the hero's "See what it finds" lands) the first probably wrong row
+// is in view and outlined; one plain line over the table counts what the key counts; the filters and the swipe note fold
+// behind "Filter by kind"; the rows worth a check wait behind one button; with no script all of it shows ----
+{
+  const miss = [];
+  const want = (ok, what) => { if (!ok) miss.push(what); };
+  const still = (p) => p.evaluate(() => new Promise((ok) => { let y = -1, n = 0; const f = () => { if (scrollY === y) n++; else { n = 0; y = scrollY; } if (n >= 12) ok(); else requestAnimationFrame(f); }; f(); }));
+  const look = (p) => p.evaluate(() => {
+    const ws = document.getElementById("preview"), shown = (e) => !!e && e.getClientRects().length > 0 && e.checkVisibility();
+    const rows = [...ws.querySelectorAll("#p-found tbody tr[id]")], first = rows.find((tr) => tr.querySelector("td.flag")), worth = rows.filter((tr) => !tr.querySelector("td.flag"));
+    const k = [...ws.querySelectorAll(".key .kcount")].map((n) => n.dataset.n), sum = ws.querySelector("#p-found .sum"), more = ws.querySelector("#p-found .more"), box = ws.querySelector("details.filters");
+    const b = first.getBoundingClientRect(), pad = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0, led = ws.querySelector("#p-found tr[data-lead]");
+    const sb = sum && sum.getBoundingClientRect(), tb = ws.querySelector("#p-found .grid").getBoundingClientRect();
+    return {
+      row: { id: first.id, inView: shown(first) && b.top >= pad - 1 && b.bottom <= innerHeight + 1, top: Math.round(b.top), bottom: Math.round(b.bottom), led: !!led && led === first, line: getComputedStyle(first.firstElementChild).boxShadow !== "none" },
+      sum: sum ? { text: sum.textContent.trim(), n: (/(\d+) rows?/.exec(sum.textContent) || [])[1], key: k[0], shown: shown(sum), above: sb.bottom <= tb.top + 1 && tb.top - sb.bottom < 60 } : null,
+      worth: { count: worth.length, hidden: worth.filter((tr) => !shown(tr)).length, button: more ? { text: more.textContent.trim(), shown: shown(more), key: k[1] } : null },
+      fold: box ? { open: box.open, summary: (box.querySelector("summary") || {}).textContent, buttons: [...ws.querySelectorAll(".typology button")].filter(shown).length, swipe: shown(ws.querySelector(".swipe")) } : null,
+    };
+  });
+  const scan = async (p, width) => {
+    await p.evaluate(() => document.fonts.ready);
+    await p.evaluate(() => document.getElementById("preview").scrollIntoView({ behavior: "instant" }));
+    await p.waitForFunction(() => !document.getElementById("preview").hasAttribute("data-loading"), null, { timeout: 15000 });
+    await p.click("#t-busy");
+    await p.waitForFunction(() => document.getElementById("preview").dataset.state === "found", null, { timeout: 8000 });
+    await still(p);
+  };
+  for (const [width, height, motion] of [[1440, 900, "no-preference"], [390, 844, "no-preference"], [390, 560, "no-preference"], [390, 844, "reduce"]]) {
+    const t = await open("index.html", { width, height, motion, folded: true });
+    const p = t.page, label = `${width} px (${motion})`;
+    await scan(p, width);
+    const r = await look(p);
+    want(r.row.inView && r.row.led && r.row.line, `${label}: after Scanning the first probably wrong row is not in view and outlined: ${JSON.stringify(r.row)}`);
+    want(r.sum && r.sum.shown && r.sum.above && /^Arcas found \d+ rows? that (are|is) probably wrong\. /.test(r.sum.text) && r.sum.n === r.sum.key, `${label}: the summary line is missing, not over the table or disagrees with the key: ${JSON.stringify(r.sum)}`);
+    want(r.worth.hidden === r.worth.count && r.worth.count === 4 && r.worth.button && r.worth.button.shown && r.worth.button.text === `Show ${r.worth.button.key} more worth a check`, `${label}: the worth a check rows are not folded behind one button: ${JSON.stringify(r.worth)}`);
+    want(r.fold && !r.fold.open && r.fold.summary === "Filter by kind" && r.fold.buttons === 0 && !r.fold.swipe, `${label}: the filters and the swipe note are not folded away: ${JSON.stringify(r.fold)}`);
+    if (r.worth.button) await p.click("#p-found .more");
+    const after = await look(p);
+    want(after.worth.hidden === 0 && after.worth.button && !after.worth.button.shown, `${label}: the button did not show the worth a check rows: ${JSON.stringify(after.worth)}`);
+    if (r.fold) await p.click("details.filters > summary");
+    want((await look(p)).fold && (await look(p)).fold.buttons === 5, `${label}: Filter by kind did not open the filters`);
+    await done(t, `AH-302 scan ${label}`, [API]);
+  }
+  for (const [width, height, motion] of [[1440, 900, "no-preference"], [390, 844, "no-preference"], [390, 844, "reduce"]]) {
+    const t = await open("index.html", { width, height, motion, folded: true });
+    const p = t.page, label = `the hero's link at ${width} px`;
+    await p.evaluate(() => { window.__end = false; document.addEventListener("ah:glide-end", () => { window.__end = true; }); });
+    await p.click(".hero-cta a[href='#preview']");
+    await p.waitForFunction(() => location.hash === "#preview", null, { timeout: 8000 });
+    await still(p);
+    const r = await look(p);
+    want(r.row.inView && r.row.led && r.row.line, `${label}: the first probably wrong row is not in view and outlined: ${JSON.stringify(r.row)}`);
+    await done(t, `AH-302 ${label}`, [API]);
+  }
+  {
+    const t = await open("index.html", { width: 1440, height: 900, js: false, until: "load" });
+    const r = await look(t.page);
+    want(r.worth.hidden === 0 && r.fold && r.fold.open && r.fold.buttons === 5 && r.sum && r.sum.shown && r.sum.n === r.sum.key && r.worth.button && !r.worth.button.shown, `with no script everything shows and the line agrees with the key: ${JSON.stringify([r.worth, r.fold, r.sum])}`);
+    await done(t, "AH-302 no JavaScript", []);
+  }
+  assert.deepEqual(miss, [], `AH-302:\n${miss.join("\n")}`);
+  console.log("AH-302: after Scanning or the hero's link the first probably wrong row is in view and outlined, one line over the table counts what the key counts, the filters and swipe note fold behind Filter by kind, the worth a check rows wait behind one button, and with no script all of it shows (1440 and 390, motion and reduced)");
 }
 await browser.close();
 server.close();

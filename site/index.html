@@ -71,19 +71,24 @@
         </div>
         <div class="ws-body">
           <nav class="typology" aria-label="Filter findings by check">
-            <span class="label">Show findings by type</span>
-            <button type="button" data-kind="all" aria-pressed="true">All findings<span class="n" data-n="7" data-after="4">7</span></button>
-            <button type="button" data-kind="recon" aria-pressed="false">Totals that don't add up<span class="n" data-n="2" data-after="0">2</span></button>
-            <button type="button" data-kind="keying" aria-pressed="false">Typing slips<span class="n" data-n="2" data-after="0">2</span></button>
-            <button type="button" data-kind="label" aria-pressed="false">Spelling<span class="n" data-n="1" data-after="0">1</span></button>
-            <button type="button" data-kind="time" aria-pressed="false">Dates<span class="n" data-n="5" data-after="4">5</span></button>
-            <p class="overlap">A row can be flagged by more than one type.</p>
+            <!-- AH-302: the filters and the swipe note fold behind one control; home.js closes it, with no script it stays open -->
+            <details class="filters" open>
+              <summary>Filter by kind</summary>
+              <span class="label">Show findings by type</span>
+              <button type="button" data-kind="all" aria-pressed="true">All findings<span class="n" data-n="7" data-after="4">7</span></button>
+              <button type="button" data-kind="recon" aria-pressed="false">Totals that don't add up<span class="n" data-n="2" data-after="0">2</span></button>
+              <button type="button" data-kind="keying" aria-pressed="false">Typing slips<span class="n" data-n="2" data-after="0">2</span></button>
+              <button type="button" data-kind="label" aria-pressed="false">Spelling<span class="n" data-n="1" data-after="0">1</span></button>
+              <button type="button" data-kind="time" aria-pressed="false">Dates<span class="n" data-n="5" data-after="4">5</span></button>
+              <p class="overlap">A row can be flagged by more than one type.</p>
+              <p class="swipe">Swipe the table sideways to see each order's date and region.</p>
+            </details>
             <p class="key"><span><i aria-hidden="true"></i>Probably wrong: <b class="kcount" data-n="3" data-after="0">3</b></span><span><i class="q" aria-hidden="true"></i>Worth a check: <b class="kcount" data-n="4" data-after="4">4</b></span></p>
           </nav>
 
           <div class="ws-main">
-            <p class="swipe">Swipe the table sideways to see each order's date and region.</p>
             <div class="panel" id="p-found" role="tabpanel" aria-labelledby="t-found">
+              <p class="sum">Arcas found 3 rows that are probably wrong. The first one is marked below.</p>
               <div class="scroll" tabindex="0" role="region" aria-label="Findings, scrolls sideways">
                 <table class="grid" aria-label="Sample sales sheet with seven flagged rows">
                   <thead><tr><th scope="col">Row</th><th scope="col">OrderDate</th><th scope="col">Region</th><th scope="col">Units</th><th scope="col">UnitCost</th><th scope="col">Total</th><th scope="col">Finding</th></tr></thead>
@@ -92,7 +97,7 @@
                     <tr id="r5" data-kind="time"><th scope="row"><button type="button" class="rowbtn" aria-expanded="false" aria-controls="m5">5</button></th><td>2026-01-09</td><td class="t">East</td><td>61</td><td>4.99</td><td class="q">304.39</td><td class="why"><i class="q" aria-hidden="true"></i>Total jumped sharply near <span class="nb">2026-01-09</span></td></tr>
                     <tr class="skip"><td></td><td colspan="6">⋯</td></tr>
                     <tr><th scope="row">10</th><td>2026-01-14</td><td class="t">Central</td><td>50</td><td>1.99</td><td>99.50</td><td class="why"></td></tr>
-                    <tr id="r11" data-kind="recon keying"><th scope="row"><button type="button" class="rowbtn" aria-expanded="false" aria-controls="m11">11</button></th><td>2026-01-15</td><td class="t">East</td><td class="flag">-5</td><td class="flag">2.99</td><td class="flag">170.43</td><td class="why"><i aria-hidden="true"></i>Total doesn't equal Units × UnitCost · <b>Fix: Units 57</b></td></tr>
+                    <tr id="r11" data-kind="recon keying" data-lead><th scope="row"><button type="button" class="rowbtn" aria-expanded="false" aria-controls="m11">11</button></th><td>2026-01-15</td><td class="t">East</td><td class="flag">-5</td><td class="flag">2.99</td><td class="flag">170.43</td><td class="why"><i aria-hidden="true"></i>Total doesn't equal Units × UnitCost · <b>Fix: Units 57</b></td></tr>
                     <tr><th scope="row">12</th><td>2026-01-16</td><td class="t">West</td><td>41</td><td>3.99</td><td>163.59</td><td class="why"></td></tr>
                     <tr class="skip"><td></td><td colspan="6">⋯</td></tr>
                     <tr><th scope="row">20</th><td>2026-01-24</td><td class="t">East</td><td>51</td><td>3.99</td><td>203.49</td><td class="why"></td></tr>
@@ -109,6 +114,7 @@
                   </tbody>
                 </table>
               </div>
+              <button type="button" class="more" hidden>Show 4 more worth a check</button>
 
               <!-- AH-183: the sample's 60 Totals, rows 2 to 61, one line (test_site_sample.py reads the points back); the
                    boxes of the jumps in Total draw it with their own row as a dot -->
