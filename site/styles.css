@@ -603,6 +603,7 @@ table.card { grid-column: 1 / -1; margin-top: var(--s7); width: 100%; border-col
   #faq :is(.sec-title, .sec-lede) { grid-column: 1 / span 7; }
   #faq .form-card { grid-row: 1 / span 3; margin-top: 0; }
 }
+.form-region { display: contents; }
 .form-card { grid-column: 8 / -1; min-width: 0; border: 1px solid var(--ink); background: var(--grain), var(--grid), var(--paper-2); }
 .form-card > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: var(--s1); padding-right: var(--s2); background: var(--paper); min-height: 44px; }
 .form-card > summary:hover { background: var(--paper-2); }

@@ -430,6 +430,7 @@ for (const f of SCRIPTS) {
   assert.ok(/<div class="hero-cta">[\s\S]*?<a class="btn [^"]+" href="#contact" data-glide="top">Contact John<\/a>[\s\S]*?<\/div>/.test(home), "the hero has no Contact John button that glides to the form");
   const card = (/<details class="form-card[^"]*" id="contact"[\s\S]*?<\/details>/.exec(home) || [""])[0];
   assert.ok(card, "the home page has no contact form card");
+  assert.ok(/<section class="form-region" aria-labelledby="note-title">\s*<details class="form-card/.test(home) && home.includes('<h2 id="note-title">Contact John</h2>'), "the contact card is not inside a region named by its heading (note-title): a screen reader's landmark list lost it when AH-304 made the card a details");
   for (const [id, tag] of [["c-name", "input"], ["c-topic", "select"], ["c-message", "textarea"]]) assert.ok(card.includes(`<${tag} id="${id}"`), `the contact form has no ${tag}#${id}`);
   assert.deepEqual([...card.matchAll(/<option>([^<]+)<\/option>/g)].map((m) => m[1]), ["A question", "A problem", "An idea"], "the contact form's choices");
   for (const p of ["index.html", "support.html"]) assert.ok(html[p].includes('<p class="reply">John usually replies within 2 business days.</p>'), `${p}: no "John usually replies within 2 business days." beside the form`);
@@ -1360,6 +1361,13 @@ const done = async ({ ctx, problems, outside }, label, allowed = []) => {
     want(JSON.stringify(await got()) === JSON.stringify([dpr === 1 ? "john-240.webp" : "john-480.webp"]) && r.w === 240 && JSON.stringify(box0) === JSON.stringify(r.box) && Math.abs(r.box[0] / r.box[1] - 0.8) < 0.02 && cls === 0,
       `AH-133 photo at ${dpr}x: ${JSON.stringify({ files: await got(), ...r, before: box0, cls })}`);
     await ctx.close();
+  }
+  // the contact card is a landmark a screen reader lists by its heading, and that heading is one heading navigation reaches
+  {
+    const t = await open("index.html", { width: 390, motion: "reduce" });
+    const [region, heading] = await Promise.all([t.page.getByRole("region", { name: "Contact John" }).count(), t.page.getByRole("heading", { name: "Contact John", level: 2 }).count()]);
+    want(region === 1 && heading === 1, `AH-304 the contact card: ${region} regions and ${heading} headings named Contact John (want 1 each)`);
+    await done(t, "AH-304 the contact card's landmark", [API]);
   }
   // structured data: the browser parses each block, runs none of them (no CSP report), and the FAQ block's words are the
   // ones the page shows, each answer opening from the keyboard; the profile links are links a finger can hit
