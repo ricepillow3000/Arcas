@@ -92,3 +92,14 @@ def test_a_total_off_by_more_than_its_last_digit_over_each_row_is_still_flagged(
     assert SAID in plain(last_of(["Region", "Q1"], rows)["reason"])
     rows[-1][1] -= 1
     assert SAID not in last_of(["Region", "Q1"], rows)["reason"]
+
+
+def test_two_sections_each_with_a_total_typed_40_over_are_both_flagged():
+    cols = ["Region", "Q1"]
+    rows = [[f"A{i}", 1000 + 7 * i] for i in range(6)]
+    rows.append(["Total", sum(r[1] for r in rows) + 40])
+    first = len(rows) - 1
+    more = [[f"B{i}", 2000 + 11 * i] for i in range(6)]
+    rows += more + [["Total", sum(r[1] for r in more) + 40]]
+    out = APP.post("/scan", json={"columns": cols, "rows": rows, "strength": 5}).get_json()["rows"]
+    assert SAID in out[first]["reason"] and SAID in out[-1]["reason"]

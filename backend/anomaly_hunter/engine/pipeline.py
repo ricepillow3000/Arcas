@@ -152,6 +152,7 @@ def typed_totals(df, column_types, skip, grid=None):
             real = above.sum()
             if above.notna().sum() >= 3 and pd.notna(typed) and real != 0 and 1e-9 * abs(real) < abs(typed - real) <= TYPED_TOTAL * abs(real):
                 out[i].append(Why(f"{c} {df[label].iat[i] if label else 'Total'} {say(typed)} is not the sum of the rows above ({say(real)})", c))
+        start = i + 1
     return out
 
 

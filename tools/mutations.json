@@ -11605,5 +11605,16 @@
   "tests": [
    "backend/tests/test_student_ledger.py::test_a_totals_cell_typed_off_the_accounts_it_adds_is_flagged_naming_the_cell_and_the_real_sum"
   ]
+ },
+ {
+  "id": "typed-total-section-loosen",
+  "guard": "A typed Total is judged against the rows of its own section only: the next section's Total is not summed with the rows of the one before (AH-307)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "        start = i + 1\n    return out\n\n\ndef trial_balance(",
+  "new": "        pass\n    return out\n\n\ndef trial_balance(",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_typed_totals.py::test_two_sections_each_with_a_total_typed_40_over_are_both_flagged"
+  ]
  }
 ]
