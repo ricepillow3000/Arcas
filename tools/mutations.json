@@ -10840,5 +10840,106 @@
   "tests": [
    "backend/tests/test_ledger_checks.py::test_a_trial_balance_whose_debit_total_is_250_over_its_credit_total_is_flagged_on_the_total_row"
   ]
+ },
+ {
+  "id": "bare-top-row-loosen",
+  "guard": "a top row of only numbers or dates is the first record, named Column A, B...; a text header is still the header (AH-298)",
+  "file": "frontend/utils/sheet.js",
+  "old": "if (looksLikeData(values[h], formats?.[h], formats?.[h + 1])) {",
+  "new": "if (false) {",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js",
+   "e2e"
+  ],
+  "modes": "flow2"
+ },
+ {
+  "id": "bare-top-row-tighten",
+  "guard": "a top row of only numbers or dates is the first record, named Column A, B...; a text header is still the header (AH-298)",
+  "file": "frontend/utils/sheet.js",
+  "old": "if (looksLikeData(values[h], formats?.[h], formats?.[h + 1])) {",
+  "new": "if (true) {",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "bare-start-row-scan-loosen",
+  "guard": "a table with no header row starts one row above the sheet (start_row -1) and no higher, on /scan and on /fix (AH-298)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "type(start_row) is int and -1 <= start_row < EXCEL_ROWS",
+  "new": "type(start_row) is int and -2 <= start_row < EXCEL_ROWS",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_hostile_input.py::test_a_table_with_no_header_row_in_row_1_starts_at_minus_1_and_one_row_higher_is_a_clear_400"
+  ]
+ },
+ {
+  "id": "bare-start-row-scan-tighten",
+  "guard": "a table with no header row starts one row above the sheet (start_row -1) and no higher, on /scan and on /fix (AH-298)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "type(start_row) is int and -1 <= start_row < EXCEL_ROWS",
+  "new": "type(start_row) is int and 0 <= start_row < EXCEL_ROWS",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_hostile_input.py::test_a_table_with_no_header_row_in_row_1_starts_at_minus_1_and_one_row_higher_is_a_clear_400"
+  ]
+ },
+ {
+  "id": "bare-start-row-fix-loosen",
+  "guard": "a table with no header row starts one row above the sheet (start_row -1) and no higher, on /scan and on /fix (AH-298)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "nat(\"start_row\", EXCEL_ROWS, -1)",
+  "new": "nat(\"start_row\", EXCEL_ROWS, -2)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_hostile_input.py::test_a_table_with_no_header_row_in_row_1_starts_at_minus_1_and_one_row_higher_is_a_clear_400"
+  ]
+ },
+ {
+  "id": "bare-start-row-fix-tighten",
+  "guard": "a table with no header row starts one row above the sheet (start_row -1) and no higher, on /scan and on /fix (AH-298)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "nat(\"start_row\", EXCEL_ROWS, -1)",
+  "new": "nat(\"start_row\", EXCEL_ROWS)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_hostile_input.py::test_a_table_with_no_header_row_in_row_1_starts_at_minus_1_and_one_row_higher_is_a_clear_400"
+  ]
+ },
+ {
+  "id": "bare-values-loosen",
+  "guard": "a top row that holds a value no label is (46028, 2.5), or only numbers, is the first record; years, weeks and months over numbers stay a header (AH-298)",
+  "file": "frontend/utils/sheet.js",
+  "old": "return row.some((v, j) => typeof v === \"number\" && !((Number.isInteger(v) && v >= 0 && v <= 2100)",
+  "new": "return row.some((v, j) => false && typeof v === \"number\" && !((Number.isInteger(v) && v >= 0 && v <= 2100)",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "bare-values-tighten",
+  "guard": "a top row that holds a value no label is (46028, 2.5), or only numbers, is the first record; years, weeks and months over numbers stay a header (AH-298)",
+  "file": "frontend/utils/sheet.js",
+  "old": "(Number.isInteger(v) && v >= 0 && v <= 2100)",
+  "new": "(Number.isInteger(v) && v >= 0 && v <= 20)",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "bare-month-header-tighten",
+  "guard": "a top row that holds a value no label is (46028, 2.5), or only numbers, is the first record; years, weeks and months over numbers stay a header (AH-298)",
+  "file": "frontend/utils/sheet.js",
+  "old": "(isDateFormat(fmts?.[j] ?? \"\") && !isDateFormat(below?.[j] ?? \"\"))",
+  "new": "false",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
  }
 ]

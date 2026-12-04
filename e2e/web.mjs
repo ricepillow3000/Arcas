@@ -317,6 +317,13 @@ await openRow(13);
 await page.click("#fix-pick-1"); await waitFix("fix-undo");
 ok((await cell("Shop", "D13")).v === 79.9 && (await cell("Shop", "B13")).v === 10, "AH-268: one tap on a question writes only its answer");
 
+await back();
+await page.evaluate(() => __load("Bare", [[10], [11], [12], [110]]));
+await find();
+const bare = await page.evaluate(() => { const l = __w.log.filter((e) => e.path === "/scan" && e.body.startsWith("{")).at(-1); return { sent: JSON.parse(l.body), notice: document.getElementById("notice").textContent, summary: document.getElementById("summary").textContent }; });
+ok(!/Something went wrong/.test(bare.notice) && bare.sent.columns.join() === "Column A" && bare.sent.rows.length === 4 && bare.sent.start_row === -1 && bare.summary.startsWith("1 of 4 rows look wrong"),
+  "AH-298: a sheet of numbers with no header row scans on the page's engine and flags 110 - " + JSON.stringify([bare.sent.columns, bare.sent.rows.length, bare.sent.start_row, bare.notice, bare.summary]));
+
 // ---- F4: what the page stored, read before its tab is closed (one engine in memory at a time) ----
 const stored = await page.evaluate(async () => ({ keys: Object.keys(localStorage), cookie: document.cookie, idb: (await indexedDB.databases()).map((d) => d.name), caches: await caches.keys() }));
 const known = await page.evaluate(async () => { const K = await import("./constants/index.js"); return [K.AUTO_KEY, K.POWER_BI_KEY, K.MEMORY_KEY, K.LIVE_KEY, K.SOUND_KEY]; });

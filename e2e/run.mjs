@@ -1130,6 +1130,25 @@ if (mode === "flow2") {
   await page.click("#scan"); await idle();
   ok((await text("#notice")).startsWith("Not enough data here."), "empty sheet explained");
 
+  await page.evaluate(() => __load("Bare", [[10], [11], [12], [110]]));
+  await find();
+  { const sent = scans.at(-1), rowsShown = await page.$$eval("#flagged-list li > button", (bs) => bs.map((b) => b.innerText.split("\n")[0]));
+    ok(sent.columns.join() === "Column A" && sent.rows.length === 4 && sent.start_row === -1, "AH-298: a sheet of numbers with no header row is sent as Column A, all 4 rows, from row 1 - " + JSON.stringify([sent.columns, sent.rows.length, sent.start_row]));
+    ok(!/Something went wrong/.test(await text("#notice")) && rowsShown.join() === "Row 4" && (await text("#summary")).startsWith("1 of 4 rows look wrong"),
+      "AH-298: that sheet scans and flags 110 on Row 4 - " + JSON.stringify([await text("#notice"), rowsShown, await text("#summary")])); }
+  { const bare = Array.from({ length: 30 }, (_, i) => { const u = 20 + ((i * 7) % 13), p = 2.5 + (i % 4) * 0.5; return [46028 + i, ["East", "West", "Central", "North"][i % 4], u, p, +(u * p).toFixed(2)]; });
+    bare[7][2] *= 100;
+    await page.evaluate((g) => __load("Bare sales", g, [0]), bare);
+    await find();
+    const sent = scans.at(-1), rowsShown = await page.$$eval("#flagged-list li > button", (bs) => bs.map((b) => b.innerText.split("\n")[0]));
+    ok(sent.columns.join() === "Column A,Column B,Column C,Column D,Column E" && sent.rows.length === 30 && sent.rows[0][0] === "2026-01-06" && sent.start_row === -1,
+      "AH-298: a sales table with no header row is sent from row 1 with letters for names - " + JSON.stringify([sent.columns, sent.rows.length, sent.rows[0], sent.start_row]));
+    ok(rowsShown.includes("Row 8") && !/Something went wrong/.test(await text("#notice")), "AH-298: its x100 Units is flagged on Row 8 - " + JSON.stringify(rowsShown));
+    await page.evaluate(() => __activate("Bare")); await find(); }
+  await openRow(4);
+  ok((await text("#fix-explanation")).includes("Column A") && (await text("#fix-changes")).includes("A4: 110"), "AH-298: its card names Column A and cell A4 - " + (await text("#fix-explanation")) + " | " + (await text("#fix-changes")));
+  await back();
+
   // 8a) AH-150: a column holds dates when most of its first cells say so: a sort that put a text in row 2 sent the whole
   // OrderDate column as serial numbers
   await page.evaluate((rows) => { __load("Sorted", [rows[0], ["unknown", ...rows[1].slice(1)], ...rows.slice(2, 60)], [0]);
