@@ -51,9 +51,10 @@ def _phrase(kind, role, n, V, i, p, x, sign, mine=True):
 
 
 def _sign(v):
-    """-1 for a column typed all negative (a contra account, an expense as a credit): read by its size."""
+    """-1 for a column most of whose cells are negative (a contra account, an expense as a credit): read by its size,
+    and the odd cell of the other sign is the slip."""
     v = v[~np.isnan(v)]
-    return -1 if len(v) and (v <= 0).all() and (v < 0).any() else 1
+    return -1 if (v < 0).sum() * 2 > len(v) else 1
 
 
 def _as_typed(v):
@@ -74,9 +75,13 @@ def check(df, column_types, skip):
     skipped = np.asarray(skip, dtype=bool).copy()
     for c in texts:
         skipped |= df[c].astype(str).str.match(TOTAL).to_numpy()
-    rows = [i for i in range(len(df)) if not skipped[i] and not np.isnan(num["e"][i]) and not np.isnan(num["a"][i])]
     year = next((c for c in df.columns if YEAR.fullmatch(_name(c))), None)
     years = pd.to_numeric(df[year], errors="coerce").to_numpy(dtype=float) if year is not None else None
+    if year is not None:  # a row with no year whose expense is the sum of the expenses above it is a totals row
+        unnamed = (df[year].isna() | (df[year].astype(str).str.strip() == "")).to_numpy()
+        above = np.concatenate([[0], np.nancumsum(num["e"])[:-1]])
+        skipped |= unnamed & (np.abs(num["e"] - above) <= tol)
+    rows = [i for i in range(len(df)) if not skipped[i] and not np.isnan(num["e"][i]) and not np.isnan(num["a"][i])]
     if years is not None and len(rows) > 1 and all(years[q] < years[p] for p, q in zip(rows, rows[1:])):
         rows.reverse()  # newest year first: read from the bottom
     asset = next((df[c].astype(str).str.strip().to_numpy() for c in texts if ASSET.fullmatch(_name(c))), None)
@@ -86,6 +91,7 @@ def check(df, column_types, skip):
     for i in rows:
         p = runs[-1][-1] if runs else None
         starts = num["a"][i] < num["a"][p] - tol and abs(num["a"][i] - num["e"][i]) <= tol if runs else False
+        starts = starts or (years is not None and years[i] <= years[p] if runs else False)  # the year starts over: another asset
         joined = p is not None and abs(i - p) == 1 and (asset is None or asset[i] == asset[p]) and not starts
         runs[-1].append(i) if joined else runs.append([i])
     vals = {(i, r): num[r][i] for r in num for run in runs for i in run if not np.isnan(num[r][i])}
@@ -126,7 +132,8 @@ def check(df, column_types, skip):
     for j in sorted(broken - covered):  # else the cell the equation computes (a wrong value carried on, every later year agreeing with it), or the expense when both totals are backed
         kind, _, _, i = eqs[j]
         p = next((q for q in (c[0] for c in eqs[j][1]) if q != i), None)
-        year_one = [(p, "a")] if kind == "A" and p in first and abs(vals[p, "a"] - vals[p, "e"]) > tol else []  # a first year's total that is not its own expense
+        mid_life = years is not None and years[p] > 1  # a table that starts part-way through the asset's life has no first year to blame
+        year_one = [(p, "a")] if kind == "A" and p in first and abs(vals[p, "a"] - vals[p, "e"]) > tol and not mid_life else []
         c = next((c for c in year_one + {"A": [(i, "a"), (i, "e")], "B": [(i, "n")], "C": [(i, "b")], "S": [(i, "n")]}[kind] if c not in culprits and not backed(c)), None)
         if c:
             culprits[c] = j

@@ -203,8 +203,8 @@ def test_two_assets_stacked_under_the_same_headers_are_judged_each_on_its_own():
 
 def test_an_asset_column_that_changes_starts_a_new_schedule_even_when_the_accumulated_depreciation_keeps_rising():
     first, second = schedule(50000, [9000] * 5), schedule(90000, [18000] * 5)
-    rows = [["Truck"] + r for r in first] + [["Plant"] + [r[0], r[1], r[2], r[3] + 45000, r[4]] for r in second]
-    assert flagged(["Asset"] + FIVE, rows) == {}
+    rows = [["Truck"] + r[1:] for r in first] + [["Plant"] + [r[1], r[2], r[3] + 45000, r[4]] for r in second]
+    assert flagged(["Asset"] + FIVE[1:], rows) == {}
 
 
 def test_a_contra_accumulated_depreciation_typed_negative_or_both_depreciation_columns_negative_are_read_by_their_size():
@@ -339,3 +339,60 @@ def test_the_arithmetic_a_sentence_spells_out_is_true_as_written_in_every_layout
             seen += 1
             assert holds(text), text
     assert seen >= len(cases)
+
+
+def lifetime(cost, expenses, first_year=1, accumulated=0):
+    """Rows of a schedule that may start part-way through the asset's life (first_year above 1)."""
+    rows, begin, total = [], cost, accumulated
+    for year, expense in enumerate(expenses, first_year):
+        total += expense
+        rows.append([year, begin, expense, total, begin - expense])
+        begin -= expense
+    return rows
+
+
+def test_a_schedule_that_starts_part_way_through_the_assets_life_never_blames_its_honest_first_row():
+    mid = lifetime(23000, [4000] * 4, 4, 27000)
+    assert flagged(FIVE, mid) == {}
+    slipped = [list(r) for r in mid]
+    for k in range(1, 4):
+        slipped[k][3] -= 1000
+    got = flagged(FIVE, slipped)
+    assert list(got) == [1] and "in year 5" in got[1]
+    one = flagged(ONE_BOOK, without_beginning(slipped))  # three years agree on a cost 1000 low: one cell explains it, said as arithmetic that holds
+    assert len(one) == 1 and all(holds(t) for t in one.values())
+
+
+def test_two_assets_stacked_with_no_label_are_split_where_the_year_starts_over():
+    small, big = lifetime(8000, [2000] * 4), lifetime(60000, [10000] * 4)
+    for columns, rows in ((FIVE, small + big), (ONE_BOOK, without_beginning(small + big))):
+        assert flagged(columns, rows) == {}
+    assert flagged(FIVE, schedule(50000, [9000] * 5) + lifetime(23000, [4000] * 4, 4, 27000)) == {}
+    assert flagged(FIVE, schedule(50000, [9000] * 4) + schedule(50000, [9000] * 4)) == {}
+    slip = [list(r) for r in small + big]
+    slip[6][3] = 25000
+    assert list(flagged(FIVE, slip)) == [6]
+
+
+def test_a_contra_column_with_one_cell_of_the_other_sign_flags_that_cell_alone():
+    rows = [[r[0], r[1], r[2], -r[3], r[4]] for r in FIVE_YEARS]
+    rows[3][3] = 36000
+    got = flagged(FIVE, rows)
+    assert list(got) == [3] and holds(got[3])
+
+
+def test_a_totals_row_with_no_year_whose_expense_is_the_sum_above_it_is_not_judged():
+    assert flagged(FIVE, [list(r) for r in FIVE_YEARS] + [[None, None, 45000, 45000, None]]) == {}
+    one = without_beginning([list(r) for r in FIVE_YEARS]) + [[None, 45000, 45000, None]]
+    assert flagged(ONE_BOOK, one) == {}
+    other = [list(r) for r in FIVE_YEARS] + [[None, None, 44000, 45000, None]]
+    assert list(flagged(FIVE, other)) == [5]
+
+
+def test_two_assets_stacked_with_no_year_and_no_label_are_split_where_the_total_falls_back_to_the_new_assets_expense():
+    first, second = schedule(50000, [9000] * 5), schedule(20000, [4000] * 4)
+    stacked = [r[1:] for r in first + second]
+    assert flagged(FIVE[1:], stacked) == {}
+    slip = [list(r) for r in stacked]
+    slip[7][2] = 11000
+    assert list(flagged(FIVE[1:], slip)) == [7]

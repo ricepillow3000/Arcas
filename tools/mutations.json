@@ -10753,28 +10753,6 @@
   ]
  },
  {
-  "id": "depreciation-sign-loosen",
-  "guard": "A column typed all negative is read by its size (AH-299 fix round 1)",
-  "file": "backend/anomaly_hunter/engine/depreciation.py",
-  "old": "return -1 if len(v)",
-  "new": "return 1 if len(v)",
-  "kind": "loosen",
-  "tests": [
-   "backend/tests/test_depreciation_schedule.py::test_a_contra_accumulated_depreciation_typed_negative_or_both_depreciation_columns_negative_are_read_by_their_size"
-  ]
- },
- {
-  "id": "depreciation-sign-zero-tighten",
-  "guard": "A negative column with a zero in it is still read by its size (AH-299 fix round 1)",
-  "file": "backend/anomaly_hunter/engine/depreciation.py",
-  "old": "(v <= 0).all()",
-  "new": "(v < 0).all()",
-  "kind": "tighten",
-  "tests": [
-   "backend/tests/test_depreciation_schedule.py::test_a_negative_column_with_a_zero_in_it_is_still_read_by_its_size"
-  ]
- },
- {
   "id": "depreciation-newest-first-loosen",
   "guard": "A schedule sorted newest year first is read from the bottom (AH-299 fix round 1)",
   "file": "backend/anomaly_hunter/engine/depreciation.py",
@@ -10926,7 +10904,7 @@
   "new": "starts = False and",
   "kind": "loosen",
   "tests": [
-   "backend/tests/test_depreciation_schedule.py::test_two_assets_stacked_under_the_same_headers_are_judged_each_on_its_own"
+   "backend/tests/test_depreciation_schedule.py::test_two_assets_stacked_with_no_year_and_no_label_are_split_where_the_total_falls_back_to_the_new_assets_expense"
   ]
  },
  {
@@ -10948,7 +10926,7 @@
   "new": "and False if runs",
   "kind": "tighten",
   "tests": [
-   "backend/tests/test_depreciation_schedule.py::test_two_assets_stacked_under_the_same_headers_are_judged_each_on_its_own"
+   "backend/tests/test_depreciation_schedule.py::test_two_assets_stacked_with_no_year_and_no_label_are_split_where_the_total_falls_back_to_the_new_assets_expense"
   ]
  },
  {
@@ -11048,6 +11026,94 @@
   "kind": "loosen",
   "tests": [
    "backend/tests/test_depreciation_schedule.py::test_a_blank_year_cell_says_this_row_and_not_an_empty_year"
+  ]
+ },
+ {
+  "id": "depreciation-sign-loosen",
+  "guard": "A column most of whose cells are negative is read by its size (AH-299 fix round 3)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "return -1 if (v < 0).sum() * 2 > len(v) else 1",
+  "new": "return 1",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_a_contra_accumulated_depreciation_typed_negative_or_both_depreciation_columns_negative_are_read_by_their_size"
+  ]
+ },
+ {
+  "id": "depreciation-sign-majority-tighten",
+  "guard": "A contra column with one cell of the other sign is still read by its size (AH-299 fix round 3)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "(v < 0).sum() * 2 > len(v)",
+  "new": "(v < 0).sum() == len(v)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_a_contra_column_with_one_cell_of_the_other_sign_flags_that_cell_alone"
+  ]
+ },
+ {
+  "id": "depreciation-mid-life-loosen",
+  "guard": "A table starting part-way through the asset's life has no first year to blame (AH-299 fix round 3)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "and not mid_life else []",
+  "new": "else []",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_a_schedule_that_starts_part_way_through_the_assets_life_never_blames_its_honest_first_row"
+  ]
+ },
+ {
+  "id": "depreciation-mid-life-tighten",
+  "guard": "A table starting at year 1 blames its first year (AH-299 fix round 3)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "years[p] > 1  # a table",
+  "new": "years[p] > 0  # a table",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_a_slip_in_the_first_year_is_blamed_on_the_first_year_and_not_on_the_correct_second"
+  ]
+ },
+ {
+  "id": "depreciation-year-starts-over-loosen",
+  "guard": "A Year that starts over is another asset (AH-299 fix round 3)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "years[i] <= years[p] if runs else False",
+  "new": "False if runs else False",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_two_assets_stacked_with_no_label_are_split_where_the_year_starts_over"
+  ]
+ },
+ {
+  "id": "depreciation-year-starts-over-tighten",
+  "guard": "A Year that rises stays one asset (AH-299 fix round 3)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "years[i] <= years[p] if runs",
+  "new": "years[i] <= years[p] + 1 if runs",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_an_accumulated_depreciation_that_forgot_a_year_is_flagged_in_that_year_only"
+  ]
+ },
+ {
+  "id": "depreciation-unnamed-total-loosen",
+  "guard": "A row with no year whose expense is the sum above is a totals row (AH-299 fix round 3)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "skipped |= unnamed & (np.abs(num[\"e\"] - above) <= tol)",
+  "new": "skipped |= unnamed & False",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_a_totals_row_with_no_year_whose_expense_is_the_sum_above_it_is_not_judged"
+  ]
+ },
+ {
+  "id": "depreciation-unnamed-total-tighten",
+  "guard": "A row with no year whose expense is not the sum above is judged (AH-299 fix round 3)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "skipped |= unnamed & (np.abs(num[\"e\"] - above) <= tol)",
+  "new": "skipped |= unnamed & (np.abs(num[\"e\"] - above) <= tol + 10**6)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_a_totals_row_with_no_year_whose_expense_is_the_sum_above_it_is_not_judged"
   ]
  }
 ]
