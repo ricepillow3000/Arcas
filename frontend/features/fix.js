@@ -212,6 +212,11 @@ const HINTS = [
     "stays the same when its inputs change; Accept puts the column's formula back in this cell"],
   [/ uses a different formula from the other rows of its column$/, "a formula that differs from its neighbours often points " +
     "at the wrong row or cell; Accept puts the column's own formula in its place"],
+  [/ adds up to a (?:debit|credit) balance of \S+ but an account like it normally has a (?:debit|credit) balance$/,
+    "an amount typed in the wrong column (Debit for Credit) is the usual cause"],
+  [/^\S.* \S+ on the .+ row, but the accounts above add up to \S+$/, "a total typed by hand, or a SUM that misses a row, is the usual cause"],
+  [/^\S.* adds up to \S+ but .+ adds up to \S+ \(off by \S+\): a trial balance needs both the same$/,
+    "an amount in the wrong column or one mistyped amount is the usual cause"],
   // AH-55: a Birth month of 13 and a share of 200 got "the values are just unusual together", the cross-column check's words
   [/ is outside what .+ can be \(-?[\d.]+ to -?[\d.]+\)$/, "its column's name allows no such value, so a typing slip is the usual cause"],
   [/ is over 100, and every other .+ is a share between 0 and 100$/, "a share of a whole over 100 is usually a slip (an extra digit, " +

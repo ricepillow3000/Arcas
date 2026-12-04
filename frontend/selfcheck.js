@@ -3,7 +3,7 @@ import assert from "node:assert";
 import { esc, asNumber, versionSaid } from "./utils/text.js";
 import { cutNote, r1c1ToA1, tableFromGrid, isDateFormat, excelDate, rowFromAddress, colLetter, cellAt, sameRow, readAs, spots } from "./utils/sheet.js";
 import * as fixFeature from "./features/fix.js";
-import { guessesOf, formatOf, issuesOf, numberOf, recommendFix, typoKind, afterFix, withPast } from "./features/fix.js";
+import { guessesOf, formatOf, issuesOf, numberOf, recommendFix, typoKind, UNCLEAR, afterFix, withPast } from "./features/fix.js";
 import { plainReason, summaryOf, legendOf, flaggedRows, fairnessNote, fairnessTests, listOrder, levelChange, asLastScan, lastScanSaid, doneOf, allClear, shareOf, checkedIn, otherTabSaid } from "./features/scan.js";
 import { MEASURED, COLOR, OLD_COLOR } from "./constants/index.js";
 import { oddLines, rulesLines } from "./features/ai.js";
@@ -435,6 +435,19 @@ assert.equal(levelChange(null, at(10, sev("Low"))), "");
 assert.deepEqual([0, 10, 7, undefined, null, "3", 11, -1, 2.5].map(asStrength), [0, 10, 7, 5, 5, 5, 5, 5, 5]);
 // pointer anywhere on (or past) a 200px track starting at x=100 -> the nearest level
 assert.deepEqual([100, 110, 109, 200, 300, 0, 999, 141].map((x) => levelAt(x, 100, 200)), [0, 1, 0, 5, 10, 0, 10, 2]);
+{
+  const cols = ["Account", "Debit", "Credit"];
+  const ledger = (reason) => recommendFix(cols, [["Cash", 22250, null]], 0, {}, reason, 0, 0, {}, null, {}).explanation;
+  const sides = ledger("Cash adds up to a credit balance of 500 but an account like it normally has a debit balance");
+  const totals = ledger("Debit 22250 on the Totals row, but the accounts above add up to 23450");
+  const gap = ledger("Debit adds up to 23450 but Credit adds up to 22850 (off by 600): a trial balance needs both the same");
+  assert.ok(sides.includes("an amount typed in the wrong column (Debit for Credit) is the usual cause. Check it against the source."), sides);
+  assert.ok(totals.includes("a total typed by hand, or a SUM that misses a row, is the usual cause. Check it against the source."), totals);
+  assert.ok(gap.includes("an amount in the wrong column or one mistyped amount is the usual cause. Check it against the source."), gap);
+  for (const n of [sides, totals, gap]) assert.ok(!n.includes(UNCLEAR), "a probably-wrong ledger flag is never 'nothing is clearly broken'");
+  assert.ok(ledger("Debit 22250 on the Totals row, but the accounts above add up to 23450; Debit adds up to 23450 but Credit adds up to 22850 (off by 600): a trial balance needs both the same").split("is the usual cause").length === 3, "both ledger reasons on one row each get their line");
+  assert.ok(ledger("Debit-note adds up to 5 but Cash adds up to 6").includes(UNCLEAR), "a reason that only looks alike gets no ledger hint");
+}
 // AH-16: a number the engine did not offer is never guessed. A "maybe 1 with an extra 0" for a 10 among 1-5 answers was
 // dropped (John, 2026-10-22): real counts (household size, nights stayed) were offered a tenth
 {
