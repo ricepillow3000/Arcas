@@ -12,9 +12,7 @@
   }
   addEventListener("load", () => { if (!window.AH) html.removeAttribute("data-js"); });
   // AH-300: the loading screen's clock is CSS (held 600 ms, gone by 1200 ms); here it fades once it is held and loaded
-  let seen = 1;
-  try { seen = sessionStorage.getItem("ah-loaded"); sessionStorage.setItem("ah-loaded", "1"); } catch {}
-  if (!seen && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  if (!document.referrer.startsWith(location.origin + "/") && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
     const box = document.createElement("div"), crest = new Image(64, 64), word = document.createElement("b");
     let held = false, loaded = false;
     const lift = () => held && loaded && box.setAttribute("data-lift", "");

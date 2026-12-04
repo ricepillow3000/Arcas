@@ -993,10 +993,13 @@ function woff2(file) {
 }
 // AH-301: the sample's tabs never turn like a page (John, 2026-12-04); the browser check below watches every frame
 assert.ok(!/rotateY|perspective\(2400/.test(read("home.js")), "home.js still turns the sample like a page");
+// AH-300 round 1: privacy.html promises "it saves nothing in your browser: no cookie, no local storage, no session storage, no
+// database in the page", so no script of the site may touch any of them
+for (const f of SCRIPTS) assert.ok(!/sessionStorage|localStorage|indexedDB|document\.cookie/.test(read(f)), `${f} stores something in the browser, which privacy.html promises the site never does`);
 // AH-300: the loading screen is drawn by boot.js (every page's first script) and styled by styles.css; neither may round a corner
 {
   const boot = read("boot.js"), css = read("styles.css"), rule = (/#loading[^{]*\{[^}]*\}/g.exec(css) || [""])[0];
-  assert.ok(/sessionStorage/.test(boot) && /"loading"/.test(boot) && /Loading/.test(boot), "boot.js does not draw the loading screen");
+  assert.ok(/document\.referrer/.test(boot) && /"loading"/.test(boot) && /Loading/.test(boot), "boot.js does not draw the loading screen");
   assert.ok(/animation: hold 600ms, out [^;]*1200ms/.test(css), "styles.css does not hold the loading screen 600 ms and fade it out by 1200 ms");
   assert.ok(/#loading\b/.test(css) && !/border-radius/.test(css.slice(css.indexOf("#loading"), css.indexOf("#loading") + 1500).split("\n\n")[0]), "styles.css does not style the loading screen with square corners");
 }
@@ -1047,7 +1050,6 @@ const json = (body, status = 200) => (r) => r.fulfill({ status, contentType: "ap
 // field's own motion (its pointer bend, its scroll-linked shape, its inversion on the band) name a GPU instead
 const GPU = () => { const get = WebGL2RenderingContext.prototype.getParameter;
   WebGL2RenderingContext.prototype.getParameter = function (k) { return k === 0x1F01 || k === 0x9246 ? "ANGLE (a test GPU)" : get.call(this, k); }; };
-const SEEN = () => { try { sessionStorage.setItem("ah-loaded", "1"); } catch {} };
 const openedContact = (page) => page.evaluate(() => { const d = document.getElementById("contact"); if (d && d.tagName === "DETAILS") d.open = true; });
 // AH-302: the sample opens folded; this opens it, as a visitor would, before the older checks of its rows and filters
 const unfolded = (page) => page.evaluate(() => { const d = document.querySelector("details.filters"), m = document.querySelector("#p-found .more"); if (d) d.open = true; if (m && !m.hidden) { m.click(); document.activeElement.blur(); document.body.tabIndex = -1; document.body.focus(); document.body.blur(); document.body.removeAttribute("tabindex"); }
@@ -1056,10 +1058,9 @@ async function open(file, { width = 1280, height = 900, api = json(release), mot
   // touch: a phone a finger drives (a coarse pointer that cannot hover), for AH-138's wheel that must leave it alone
   const ctx = await browser.newContext({ viewport: { width, height }, reducedMotion: motion, javaScriptEnabled: js, forcedColors: colors, hasTouch: touch, isMobile: touch });
   const page = await ctx.newPage();
-  // AH-300: the loading screen covers a visit's first page for 0.6 to 1.2 s; a visit that has seen it (boot.js's sessionStorage
-  // flag, set here before any script runs) skips it, so the older checks, which open many pages and click at once, never wait on
-  // it; only the AH-300 checks ask for it (loading: true)
-  if (!loading) await page.addInitScript(SEEN);
+  // AH-300: the loading screen covers a visit's first page for 0.6 to 1.2 s; a page reached from a page of the site (boot.js reads
+  // document.referrer) skips it, so the older checks, which open many pages and click at once, arrive with that referrer and
+  // never wait on it; only the AH-300 checks ask for it (loading: true)
   if (gpu) await page.addInitScript(GPU);
   if (init) await page.addInitScript(init);
   const problems = [], outside = [];
@@ -1070,7 +1071,7 @@ async function open(file, { width = 1280, height = 900, api = json(release), mot
   await page.route("https://api.github.com/**", api);
   await page.route(/^https:\/\/(?!api\.github\.com)/, (r) => r.abort()); // a page must never reach anywhere else
   if (setup) await setup(page);
-  await page.goto(url || BASE + file, { waitUntil: until });
+  await page.goto(url || BASE + file, { waitUntil: until, referer: loading ? undefined : BASE });
   // AH-302: the home page's sample opens folded (its filters shut, its rows worth a check behind a button); the checks of
   // its rows, filters and layout were written for the whole sample, so each starts with it open, and only the AH-302 checks
   // ask for it as a visitor first sees it (folded: true)
@@ -1354,12 +1355,11 @@ const done = async ({ ctx, problems, outside }, label, allowed = []) => {
   };
   for (const dpr of [1, 2]) {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 400 }, deviceScaleFactor: dpr, reducedMotion: "reduce" });
-    await ctx.addInitScript(SEEN);
     const p = await ctx.newPage();
     await p.addInitScript(photoSpacer);
     await p.route("https://api.github.com/**", json(release)); await p.route(/^https:\/\/(?!api\.github\.com)/, (r) => r.abort());
     await p.addInitScript(() => { window.__cls = 0; new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__cls += e.value; }).observe({ type: "layout-shift", buffered: true }); });
-    await p.goto(BASE + "index.html", { waitUntil: "networkidle" });
+    await p.goto(BASE + "index.html", { waitUntil: "networkidle", referer: BASE });
     const got = () => p.evaluate(() => performance.getEntriesByType("resource").map((e) => e.name).filter((n) => /john-\d+\.webp/.test(n)).map((n) => n.split("/").pop()));
     want((await got()).length === 0, `AH-133 photo at ${dpr}x: fetched at the top of the page ${await got()}`);
     const attrs = await p.$eval("#maker img", (i) => [i.getAttribute("loading"), i.getAttribute("decoding"), i.getAttribute("width"), i.getAttribute("height")].join());
@@ -1646,7 +1646,7 @@ for (const width of [1280, 390]) {
     const links = await p.$$eval("header a, footer a, .notice-bar a", (as) => as.map((a) => a.getAttribute("href")));
     for (const [i, href] of links.entries()) {
       if (/^https?:/.test(href)) continue;
-      await p.goto(BASE + file);
+      await p.goto(BASE + file, { referer: BASE });
       const a = p.locator("header a, footer a, .notice-bar a").nth(i);
       // on a phone the header's links wait behind the Menu button (AH-126): opened first, as a visitor would
       // ...and clicked once its 200 ms opening has ended, as a finger lands on a link that has stopped. AH-209: clicked
@@ -1839,7 +1839,7 @@ for (const [width, motion] of [[1280, "no-preference"], [390, "reduce"]]) {
       const cells = (row) => [...row.querySelectorAll("td")].map((td) => `${td.className}|${td.innerHTML}`).join("~");
       return { inFound: !!tr.closest("#p-found"), same: cells(tr) === cells(clean), kind: tr.getAttribute("data-kind"), btn: !!tr.querySelector(".rowbtn"), th: tr.querySelector("th").textContent,
         box: document.getElementById(`m${n}`).hidden, focus: document.activeElement === tr.querySelector("th"), ticking: document.querySelectorAll("#preview [data-tick]").length,
-        stored: [localStorage.length, Object.keys(sessionStorage).filter((k) => k !== "ah-loaded").length] };
+        stored: [localStorage.length, sessionStorage.length] };
     }, n);
     if (!(r.inFound && r.same && r.kind === null && !r.btn && r.th === String(n) && r.box && r.focus && r.stored.join() === "0,0") || (motion === "reduce" && r.ticking) || (motion !== "reduce" && !r.ticking))
       assert.fail(`${label}, row ${n}: ${JSON.stringify(r)}`);
@@ -3493,13 +3493,12 @@ for (const file of PAGES.filter((f) => /<header[\s\S]*aria-current="page"[\s\S]*
   for (const [width, size] of [[320, "100%"], [390, "100%"], [320, "200%"]]) {
     // open() takes no argument for its init script, so this context is made here, the same way
     const ctx = await browser.newContext({ viewport: { width, height: 800 } });
-    await ctx.addInitScript(SEEN);
     const p = await ctx.newPage();
     await p.route("https://api.github.com/**", json(release)); await p.route(/^https:\/\/(?!api\.github\.com)/, (r) => r.abort());
     await p.addInitScript((size) => { window.__wide = 0; const look = () => { const d = document.documentElement;
       if (d) { if (size !== "100%") d.style.fontSize = size; window.__wide = Math.max(window.__wide, d.scrollWidth - d.clientWidth); }
       if (performance.now() < 3000) requestAnimationFrame(look); }; requestAnimationFrame(look); }, size);
-    await p.goto(BASE + "index.html", { waitUntil: "load" });
+    await p.goto(BASE + "index.html", { waitUntil: "load", referer: BASE });
     await p.waitForFunction(() => performance.now() >= 3000, null, { timeout: 10000 });
     const wide = await p.evaluate(() => window.__wide);
     want(wide <= 0, `AH-146 a fresh load at ${width} px, text ${size}, scrolled ${wide} px sideways in its first 3 s`);
@@ -4989,7 +4988,7 @@ console.log(`page transitions: ${measured.moving} ms of motion on screen (${meas
     assert.equal(await t.page.evaluate(() => document.activeElement.className), "skip-link", "after the loading screen lifts the first Tab does not reach the skip link");
     await t.page.keyboard.press("Enter");
     assert.equal(await t.page.evaluate(() => document.activeElement.id), "page", "after the loading screen lifts the skip link does not put focus on the page");
-    await t.page.goto(BASE + "privacy.html", { waitUntil: "load" });
+    await t.page.goto(BASE + "privacy.html", { waitUntil: "load", referer: BASE + "index.html" });
     const again = await t.page.evaluate(() => window.__load);
     assert.deepEqual([again.shown, again.opened], [null, 0], "a second page of the same visit shows the loading screen again");
     await done(t, "AH-300 a second page and the skip link", [API]);
@@ -5019,11 +5018,13 @@ console.log(`page transitions: ${measured.moving} ms of motion on screen (${meas
     await done(t, "AH-300 the page loads late", [API]);
   }
   {
-    const t = await visit("index.html", { width: 390, height: 844, until: "load", init: () => { Object.defineProperty(window, "sessionStorage", { get() { throw new DOMException("blocked", "SecurityError"); } }); } });
-    assert.equal(await t.page.$("#loading"), null, "with the store blocked the loading screen shows on every page");
-    await done(t, "AH-300 a blocked store", [API]);
+    const t = await visit("index.html", { width: 390, height: 844, until: "load" });
+    await over(t.page);
+    await t.page.reload({ waitUntil: "load" });
+    assert.equal((await state(t.page)).opened, 1, "a reload of a page reached from elsewhere does not show the loading screen");
+    await done(t, "AH-300 a reload", [API]);
   }
-  console.log("AH-300: every page's first visit opens behind the loading screen (crest, ledger rows, Loading), lifted 0.6 to 1.2 s after it showed with no focus taken and no layout shift; not again in the visit, not with reduced motion, no script or a blocked store");
+  console.log("AH-300: every page's first visit opens behind the loading screen (crest, ledger rows, Loading), lifted 0.6 to 1.2 s after it showed with no focus taken and no layout shift; not when the visit comes from a page of the site, not with reduced motion or no script");
 }
 await browser.close();
 server.close();

@@ -655,9 +655,10 @@ resize or the fonts arriving re-place it at once; under reduced motion it jumps;
 
 John, 2026-12-04: "give the entire thing a loading screen so it looks like it's loading data, not just the sample chart."
 The first page of a visit opens behind a paper screen: the crest, five ledger rows that fill in (`draw`, 360 ms, 80 ms
-apart) and the word "Loading". `boot.js` builds it before the first paint, on every page that loads it, and sets
-`sessionStorage["ah-loaded"]` so no later page of the visit shows it. It is held 600 ms at the soonest (once the page has
+apart) and the word "Loading". `boot.js` builds it before the first paint, on every page that loads it, unless the visitor came from a page of this site
+(`document.referrer` starts with `location.origin`), so only a fresh arrival or a reload from elsewhere sees it. Nothing is
+stored: privacy.html promises no cookie, no local storage and no session storage, and a static check keeps every script
+of the site off them. It is held 600 ms at the soonest (once the page has
 loaded) and lifted by 1200 ms whether the page has loaded or not, then fades over `--land-fade`. It is `aria-hidden`, takes
-no focus, and never exists under reduced motion, with no script, in print, or when the store is blocked (no flag can be kept,
-so it would show on every page). A visit's tests set the flag first (`open()` in `tools/test_site.mjs`); only the AH-300 checks
-ask for the screen.
+no focus, and never exists under reduced motion, with no script or in print. The older checks of `tools/test_site.mjs` arrive
+with a same-site referrer (`open()`), so only the AH-300 checks ask for the screen.
