@@ -3762,6 +3762,13 @@ console.log(`page transitions: ${measured.moving} ms of motion on screen (${meas
     }
     await done(t, `AH-148 fix round 2 detail boxes at ${width}`, [API]);
   }
+  {
+    const t = await open("index.html", { width: 1280, height: 800, motion: "reduce" });
+    const off = await t.page.evaluate(() => { const g = document.querySelector("#p-found table.grid"), first = g.tBodies[0].rows[0].cells;
+      return [...g.tHead.rows[0].cells].map((h, i) => [h.textContent, getComputedStyle(h).textAlign, getComputedStyle(first[i]).textAlign]).filter(([, a, b]) => a !== b); });
+    assert.deepEqual(off, [], `AH-308: a column's head sits apart from its cells (John: ACCOUNT on the right, the names on the left): ${JSON.stringify(off)}`);
+    await done(t, "AH-308: every column head of the sample lines up like its cells", [API]);
+  }
   // 3. the phone's sample at rest: (a) no cell's text cut by the screen, the box or a pinned cell, (b) row 3's Finding
   // whole, (c) row 3's flagged cells on screen, no swipe
   {
