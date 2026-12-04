@@ -260,7 +260,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 
 /* hero: a huge headline over ten columns, the text from column 7, then the sample sheet as the picture */
 .hero { padding-block: var(--s7) var(--s6); background: var(--grain), var(--grid), var(--paper); }
-.hero-head { grid-column: 1 / span 7; font-size: clamp(min(var(--fs-4), 12.5vw), 9.2vw, 8.5rem); line-height: 1.04; } /* AH-227 W-04 */
+.hero-head { grid-column: 1 / span 7; font-size: clamp(min(var(--fs-4), 12.5vw), 9.2vw, 5.5rem); line-height: 1.04; } /* AH-227 W-04 */
 /* its one word in the wine, in the headline's own font (AH-159, John: "remove the underline and fancy work on consistent,
    just keep it wine red") */
 .hero-head em { font-style: normal; color: var(--wine); }
@@ -268,8 +268,6 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .hero-copy p { font-size: var(--fs-1); line-height: 1.45; color: var(--ink-2); }
 .hero .note { font-size: var(--fs--1); color: var(--muted); }
 /* a phone can't install Arcas (AH-135): said under the hero's download on a narrow screen only (shown at 760 px, below) */
-.phone-only { display: none; }
-.hero .phone-only { font-size: var(--fs--1); color: var(--ink-2); }
 /* the hero's two buttons: the download first, in the first screen at 375 x 667 and 1280 x 720 (AH-126) */
 .hero-cta { display: flex; flex-wrap: wrap; gap: var(--s2); }
 /* AH-193: above a phone the download stands alone on its row and the two quieter buttons share the next (Contact John
@@ -301,6 +299,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .ws[data-state="clean"] .sheet-map i.w::before, html[data-js] #preview[data-loading] .sheet-map i::before,
 .ws[data-filter="recon"] .sheet-map i:not([data-kind~="recon"])::before, .ws[data-filter="keying"] .sheet-map i:not([data-kind~="keying"])::before,
 .ws[data-filter="label"] .sheet-map i:not([data-kind~="label"])::before, .ws[data-filter="time"] .sheet-map i:not([data-kind~="time"])::before { opacity: 0; }
+html:not([data-js]) .tabs { display: none; }
 .tabs { position: relative; display: flex; flex-wrap: wrap; margin-left: auto; align-self: stretch; } /* text at 200% wraps them, never past the screen (AH-112) */
 .tabs button { position: relative; font: 600 var(--fs--1)/1 var(--sans); color: var(--on-dark-2); background: none; border: 0; border-bottom: 3px solid transparent; border-radius: 0; padding: 3px 16px 0; cursor: pointer; }
 .tabs button:hover { color: var(--paper); }
@@ -521,10 +520,10 @@ td.why i.ok { display: inline-block; width: 10px; height: 10px; margin-right: 8p
 
 /* the download, on a panel: the logo and the button over five columns, the facts from column 7, then the steps */
 .band-panel { background: var(--grain), var(--grid), var(--paper-2); }
-#download .sec-lede { grid-column: 1 / span 5; grid-row: 2; }
-#download .wrap { grid-template-rows: auto auto 1fr; } /* AH-227: steps taller than the lede and the download take their extra height under the download, never between them */
+#download .sec-lede { grid-column: 1 / span 5; grid-row: 3; }
+#download .wrap { grid-template-rows: auto auto auto 1fr; } /* AH-227: steps taller than the lede and the download take their extra height under the download, never between them */
 /* the logo rises beside the lede and the facts, not under them */
-.stage { grid-column: 1 / span 5; grid-row: 3; margin-top: var(--s4); display: grid; gap: var(--s3); justify-items: start; }
+.stage { grid-column: 1 / span 5; grid-row: 4; margin-top: var(--s4); display: grid; gap: var(--s3); justify-items: start; }
 .logo-lg { width: auto; height: 157px; aspect-ratio: 1; margin-block-end: 3px; color: var(--ink); } /* coin-157.svg, 1 unit a pixel */
 .stage .btn { min-height: 64px; width: min(100%, 22rem); font-size: var(--fs-0); }
 /* the MIT License, right under the download it covers (AH-159, John: "the MIT License is under the wrong spot") */
@@ -568,12 +567,17 @@ dl.anchor { position: relative; margin: 0; display: grid; grid-template-columns:
 #rel { font-variant-numeric: tabular-nums; }
 /* the steps beside the download, from column 7 under the lede (AH-159: they were a row of four under it), two by two,
    then the file's details for IT, closed, and the code signing line */
-.steps { grid-column: 7 / -1; grid-row: 2 / span 2; margin-top: var(--s4); display: grid; grid-template-columns: minmax(0, 1fr); row-gap: var(--s4); }
+.steps { grid-column: 7 / -1; grid-row: 3 / span 2; margin-top: var(--s4); display: grid; grid-template-columns: minmax(0, 1fr); row-gap: var(--s4); }
 .steps > * { grid-column: 1 / -1; }
-.steps ol { margin: 0; padding: 0; list-style: none; counter-reset: step; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s4) var(--gutter); }
-.steps li { position: relative; counter-increment: step; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--s2); padding-top: var(--s2); font-size: var(--fs-0); color: var(--ink-2); } /* AH-227 W-12 */
-.steps li::before { content: counter(step, decimal-leading-zero); font: 800 var(--fs-5)/.9 var(--sans); letter-spacing: normal; color: var(--wine); font-variant-numeric: tabular-nums; }
-.steps li b { color: var(--ink); }
+.web-install { grid-column: 1 / -1; grid-row: 1; margin-bottom: var(--s5); display: grid; gap: var(--s3); padding-bottom: var(--s5); border-bottom: 1px solid var(--rule); }
+.web-btns { display: flex; flex-wrap: wrap; gap: var(--s2); margin: 0; }
+.web-install ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.web-install img { display: block; width: 100%; max-width: 420px; height: auto; border: 1px solid var(--rule); }
+.web-install small { font-size: var(--fs--1); }
+.steps ol, .web-install ol { margin: 0; padding: 0; list-style: none; counter-reset: step; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s4) var(--gutter); }
+.steps li, .web-install li { position: relative; counter-increment: step; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--s2); padding-top: var(--s2); font-size: var(--fs-0); color: var(--ink-2); } /* AH-227 W-12 */
+.steps li::before, .web-install li::before { content: counter(step, decimal-leading-zero); font: 800 var(--fs-5)/.9 var(--sans); letter-spacing: normal; color: var(--wine); font-variant-numeric: tabular-nums; }
+.steps li b, .web-install li b { color: var(--ink); }
 .steps .line { display: block; margin-top: 12px; font-size: var(--fs--1); word-break: normal; overflow-x: auto; white-space: nowrap; }
 /* the PowerShell line's Copy button (AH-138): home.js shows it (hidden with no script). Copied, its two icons trade places
    (the copy icon shrinks, blurs and fades as the check comes in from the same) and a gold ring pulses out once */
@@ -1017,13 +1021,12 @@ html[data-moving] #field { z-index: 2; }
   /* a phone's map has under 2 px a row: no gaps, and a row worth a check as a half-height mark (an outline needs 3 px) */
   .sheet-map { gap: 0; }
   .sheet-map i.q::before { background: var(--wine); box-shadow: none; inset: 25% 0; }
-  .it-ledger, .steps ol { grid-template-columns: minmax(0, 1fr); gap: var(--s4); margin-top: var(--s5); }
+  .it-ledger, .steps ol, .web-install ol { grid-template-columns: minmax(0, 1fr); gap: var(--s4); margin-top: var(--s5); }
   .proof { grid-template-columns: minmax(0, 1fr); gap: var(--s4); margin-top: var(--s5); }
   .maker { grid-template-columns: minmax(0, 1fr); margin-top: var(--s5); }
   /* on a phone his photo stays a third of the width, so his phone and email come up with it (AH-135); the box keeps
      the picture's own 4:5 from the start (CLS 0) */
   .maker img { width: min(33%, 240px); height: auto; aspect-ratio: 4 / 5; }
-  .phone-only { display: block; }
   .phone-dl { display: inline-flex; }
   #download .stage > a.btn-primary:not(.phone-dl) { display: none; }
   .hero .note { display: none; } /* AH-193: the notice bar and the phone line already say Windows; a third time was noise */
@@ -1031,14 +1034,14 @@ html[data-moving] #field { z-index: 2; }
   /* the home form's gaps on a phone (AH-192: its public-post box and every footer's trademark line put the page 51 px past
      ten screens; John chose tightening over a bigger budget). Its two buttons stay stacked: at 390 px they need 428 of 308 */
   #contact form { gap: 10px; padding-block: var(--s2); }
-  .stage, .steps, #download .sec-lede, .shot, .hero-copy, #checks .sec-title, .check-list, .all-checks { grid-row: auto; }
+  .stage, .steps, .web-install, #download .sec-lede, .shot, .hero-copy, #checks .sec-title, .check-list, .all-checks { grid-row: auto; }
   /* each step's number beside its words (AH-159: the home page in ten phone screens); the pane over its caption, 300 px
      wide in one set column (AH-171: the phone's home page within its 8,397 px) */
   .shot { grid-template-columns: minmax(0, 1fr); }
   /* AH-227 W-35: a window of the pane at 1:1, its left edge kept (at 300 px wide it was drawn at 83%) */
   .shot img { width: calc(100% - 2px); max-width: 360px; height: 364px; aspect-ratio: auto; object-fit: none; object-position: 0 45%; }
   .steps li { grid-template-columns: auto minmax(0, 1fr); column-gap: var(--s2); }
-  .steps ol { margin-top: 0; gap: var(--s2); } /* AH-227 W-12 */
+  .steps ol, .web-install ol { margin-top: 0; gap: var(--s2); } /* AH-227 W-12 */
   .stage { margin-top: var(--s5); }
   .shot { margin-top: var(--s5); }
   .check-list { grid-template-columns: minmax(0, 1fr); gap: var(--s2); }

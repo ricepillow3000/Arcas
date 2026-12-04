@@ -12,8 +12,9 @@ import numpy as np
 import pandas as pd
 
 from anomaly_hunter.engine import fairness
+from anomaly_hunter.engine.ledger import accounts, trial_balance_amounts
 from anomaly_hunter.engine.detectors import Why, _result, ecod_detector, far_off, limits_detector, say, sequence_detector, unexplained
-from anomaly_hunter.engine.load import EXCEL_ERROR, NO_VALUE_WORD, PLACEHOLDER, _blank, _dates, _orders, numbers
+from anomaly_hunter.engine.load import EXCEL_ERROR, NO_VALUE_WORD, PLACEHOLDER, _blank, _dates, _in_sequence, _orders, numbers
 from anomaly_hunter.powerbi import FORMULA_START
 
 def summary_rows(df):
@@ -35,13 +36,14 @@ def summary_rows(df):
     x = df[nums].to_numpy(dtype=float)
     run = np.vstack([np.zeros(len(nums)), np.nancumsum(x, axis=0)])  # run[i] = sum of rows before i
     start = 0
-    for i in np.flatnonzero(mask | sparse):  # only sparse rows can be unlabelled totals
+    total = rows_with("total_rows")
+    for i in np.flatnonzero(mask | sparse | total):  # only sparse rows can be unlabelled totals, a labelled one adds up whatever its width
         if mask[i]:
             start = i + 1
             continue
         above = run[i] - run[start]
         have = ~np.isnan(x[i]) & (above != 0)
-        if i - start >= 2 and sparse[i] and unlabelled[i] and have.any() and (np.abs(x[i][have] - above[have]) <= 0.005 * np.abs(above[have])).all():
+        if i - start >= 2 and have.any() and (np.abs(x[i][have] - above[have]) <= (0.005 if sparse[i] and unlabelled[i] else 1e-9 if total[i] else -1) * np.abs(above[have])).all():
             mask[i], start = True, i + 1
     return mask
 
@@ -84,6 +86,60 @@ def parameter_rows(df, column_types, grid, start_row):
                 out[r].append(Why(f"{c} {say(v)} is {k} times the values beside it in this row the table's formulas read "
                                   f"({a} {say(x)}, {b} {say(y)})", c))
     return params, out
+
+
+DOC_OFF = 0.05  # a document number's repeats may be at most max(1, this share) of its rows: a slip, not how the column is
+SWAPPED = " (a gap that divides by 9 is often two digits swapped)"
+LEDGER_SIDES = (re.compile(r"(?i)(?<![a-z])(debits?|dr)(?![a-z])"), re.compile(r"(?i)(?<![a-z])(credits?|cr)(?![a-z])"))
+
+
+def document_numbers(df, column_types, skip):
+    """AH-287: a code column (90% of its values with a digit, 90% with no space: an Invoice No, a Check No, never a name or
+    an address) used once on almost every row, MANY+ rows, with at most max(1, DOC_OFF) of them repeating: each repeat
+    is a different row with the same number, a double payment to check. Never a repeat of a whole row (`duplicates`'s),
+    and a column used on purpose by many rows (a journal's Entry No) is far from unique."""
+    out = [[] for _ in range(len(df))]
+    for c in [c for c, t in column_types.items() if t in ("text", "id")][:64]:
+        v = df[c].astype(str).str.strip().where(~skip & ~_blank(df[c]))
+        v = v.where(~v.fillna("").str.fullmatch(NO_VALUE_WORD)).to_numpy(object)
+        known = pd.Series(v).dropna()
+        extra = len(known) - known.nunique()
+        if len(known) < MANY or not 0 < extra <= max(1, DOC_OFF * len(known)) \
+                or known.str.contains(r"\d").mean() < 0.9 or known.str.contains(r"\s").mean() > 0.1:
+            continue
+        first, uses = {}, known.value_counts()
+        for i, x in enumerate(v):
+            if isinstance(x, str) and first.setdefault(x, i) != i:
+                said = f"is used twice: here and on row {first[x] + 2}" if uses[x] == 2 else f"is used {uses[x]} times, first on row {first[x] + 2}"
+                out[i].append(Why(f"{c} {_shown(df[c].iat[i])} {said}", c))
+    return out
+
+
+def trial_balance(df, column_types, skip):
+    """AH-287: a sheet with one Debit and one Credit number column (a header word, the first check to read one: Dr, Debits),
+    no date column (a dated ledger or a bank statement never balances), amounts on both sides (a vendor list's Total Wine is
+    no total) and a row labelled Total: the two columns' sums over the other rows must agree, to the half cent. Said on the last Total row holding an amount."""
+    out = [[] for _ in range(len(df))]
+    sides = [[c for c in numbers(column_types) if rx.search(str(c))] for rx in LEDGER_SIDES]
+    totals = df.index.isin(df.attrs.get("total_rows", ()))
+    if any(len(s) != 1 for s in sides) or "date" in column_types.values() or trial_balance_amounts(df, column_types, skip):
+        return out
+    (a,), (b,) = sides
+    x = {c: pd.to_numeric(df[c], errors="coerce") for c in (a, b)}
+    rows = ~skip & ~totals
+    d = round(x[a][rows].sum() - x[b][rows].sum(), 6)
+    held = np.flatnonzero(totals & (x[a].notna() | x[b].notna()).to_numpy())
+    if abs(d) >= 0.005 and len(held) and x[a][rows].notna().any() and x[b][rows].notna().any():
+        out[held[-1]].append(Why(f"{a} adds up to {say(x[a][rows].sum())} and {b} to {say(x[b][rows].sum())} over the rows "
+                                 f"above, {_gap(d)}", a, b))
+    return out
+
+
+def _gap(d):
+    """A difference said as "off by N", and where it is a whole number of cents that divides by 9, that it often means two
+    digits swapped (AH-287: 6,320 typed 3,620 is off by 2,700)."""
+    cents = abs(d) * 100
+    return f"off by {say(round(abs(d), 6))}" + (SWAPPED if abs(cents - round(cents)) < 1e-6 and round(cents) % 9 == 0 else "")
 
 
 PASTED = 5  # copies of this many consecutive rows in a row: a range pasted again
@@ -1381,6 +1437,29 @@ def _half(x):
     return 0.0 if d == 0 else 0.5 * 10.0 ** -d
 
 
+RATES = 64
+RATE_SPREAD = 0.05
+
+
+def _rates(a, vary):
+    """AH-288: the fixed rates some number column is of another (Tax = 8.25% x Net, VAT 20%, a 10% Commission): [(x, rate)]
+    with the rate a share under 1, found from the first 64 rows like pairs' own sample and refined on the rows near it, written
+    to 5 decimals. Only a guess where to look: `pairs` holds the rate to its own bar (the cent, on 95% of the rows)."""
+    found = {}
+    with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
+        for x in vary:
+            ratio = a[:64, vary] / a[:64, [x]]
+            for k, t in enumerate(vary):
+                r = ratio[:, k][np.isfinite(ratio[:, k]) & (a[:64, t] != 0)]
+                if t == x or not len(r) or not 0 < (m := float(np.median(r))) < 1 or (np.abs(r - m) <= RATE_SPREAD * m).mean() < 0.8:
+                    continue
+                near = (a[:, x] != 0) & (np.abs(a[:, t] - m * a[:, x]) <= RATE_SPREAD * m * np.abs(a[:, x]))
+                if near.any():
+                    big = near & (np.abs(a[:, x]) >= np.median(np.abs(a[near, x])))
+                    found.setdefault((x, round(float(np.median(a[big, t] / a[big, x])), 5)), None)
+    return list(found)[:RATES]
+
+
 def pairs(df, column_types, skip, limits=None, held=None, grid=None):
     """A column that is two others multiplied or added in >= 95% of rows (Line Total = Qty x Unit Price, Net New =
     New + Churned), or two multiplied after a 0-1 discount (Units x Unit Price x (1 - Discount)): the other rows don't
@@ -1397,18 +1476,21 @@ def pairs(df, column_types, skip, limits=None, held=None, grid=None):
     a = df[cols][~skip].to_numpy(dtype=float)
     index = df.index[~skip]
     restated = _restated(grid, list(df.columns), cols, ~skip)
-    if len(cols) < 3 or len(a) < 20:
+    if len(cols) < 2 or len(a) < 20:
         return out, fix, fits, picks
     bounds = lambda j: (limits or {}).get(cols[j]) or (None, None, None, None)
     usual = lambda j, v: (bounds(j)[0] is None or v >= bounds(j)[0]) and (bounds(j)[1] is None or v <= bounds(j)[1])
     # the first 64 varying columns: pairs x fractions grows with the cube of the width (160 columns took 20 s, 2026-10-16)
     vary = [j for j in range(len(cols)) if len(np.unique(a[:, j][~np.isnan(a[:, j])])) >= 3][:64]
+    real, rates = len(cols), _rates(a, vary)
+    cols += [f"{r * 100:.10g}%" for _, r in rates]
+    a = np.column_stack([a, *[np.full(len(a), r) for _, r in rates]])
     cent = np.array([_cent(a[:, j]) for j in range(len(cols))])  # 1 cent, or the column's own last digit (AH-54)
     near = lambda y, got, c: np.abs(y - got) <= np.maximum(c, 1e-6 * np.abs(y))  # + float slack
     # ...or within what rounding can explain, where the exact rule does not hold: a race time = laps x an average lap time
     # written to the cent, so 16 laps carry 16 x 0.005 s (marbles, blind round 23: never learnt, a 26.1 typed 261 passed).
     # A column of whole numbers is exact (laps, units); one written to d decimals is off by up to half its last digit
-    half = np.array([_half(a[:, j]) for j in range(len(cols))])
+    half = np.array([_half(a[:, j]) if j < real else 0.0 for j in range(len(cols))])
     # ...and where rounding explains it, the total is rounded too: a gross written to the dollar from one with cents. Its
     # own half unit, whole numbers included: Broadway's gross missed avg ticket price (to the cent) x seats by 1.0004-1.009
     # times the half cent per seat, 62 Medium rows in blind round 37 (AH-54)
@@ -1428,6 +1510,7 @@ def pairs(df, column_types, skip, limits=None, held=None, grid=None):
     fracs = [j for j in vary if np.nanmin(a[:, j]) >= 0 and np.nanquantile(a[:, j], 0.99) < 1]
     rules += [((p, q, f), f"{cols[p]} × {cols[q]} × (1 - {cols[f]})", lambda x, y, z: x * y * (1 - z))
               for p, q in itertools.combinations([j for j in vary if j not in fracs], 2) for f in fracs]
+    rules += [((x, real + k), f"{cols[x]} × {cols[real + k]}", np.multiply) for k, (x, _) in enumerate(rates)]
     for cs, said, op in rules:
         got_s = op(*(sample[:, c] for c in cs))
         hits = near(sample, got_s[:, None], cent[None, :]).mean(axis=0)
@@ -1435,7 +1518,7 @@ def pairs(df, column_types, skip, limits=None, held=None, grid=None):
             tol = r[0][:, None] + own[None, :] + r[1]
             hits = np.maximum(hits, (np.abs(sample - got_s[:, None]) <= tol).mean(axis=0))
         for t in np.flatnonzero(hits >= 0.8):
-            if t in cs:
+            if t in cs or t >= real:
                 continue
             y, got = a[:, t], op(*(a[:, c] for c in cs))
             ok = ~np.isnan(y) & ~np.isnan(got)
@@ -1448,7 +1531,9 @@ def pairs(df, column_types, skip, limits=None, held=None, grid=None):
             # The tornado rule breaks on nearly all of f3's own rows; an honest New + Reactivated = Net adds, Reactivated
             # 0 in 80-90% of 60 months, holds on its 6-12 (a 20-row minimum there lost the rule and its slip, AH-54 review)
             full = ok & np.all([a[:, c] != 0 for c in cs], axis=0) if op is np.add else live
-            holds = lambda good: ((good & (y != 0)).sum() >= 20 and (good & live).sum() >= 0.95 * live.sum()
+            rated = cs[-1] >= real
+            alike = (np.abs(y[ok] - np.median(y[ok])) <= cent[t]).mean() if rated and ok.any() else 0
+            holds = lambda good: (alike < 0.95 and (good & (y != 0)).sum() >= 20 and (good & live).sum() >= 0.95 * live.sum()
                                   and (good & full).sum() >= 5 and (full & ~good).sum() <= max(1, 0.05 * full.sum()))
             good, loose = ok & near(y, got, cent[t]), False
             r = rounded(y, cs, op, slice(None))
@@ -1471,8 +1556,9 @@ def pairs(df, column_types, skip, limits=None, held=None, grid=None):
                 if op is not np.add:  # the factors of Units x Price x (1 - Discount): Units, Price, 1 - Discount
                     f = [a[:, c] if k < 2 else 1 - a[:, c] for k, c in enumerate(cs)]
                     for k, c in enumerate(cs):
-                        others = np.all([g != 0 for m, g in enumerate(f) if m != k], axis=0)
-                        confirm(held, len(df), index[np.flatnonzero(good & live & others)], rule, [cols[c]])
+                        if c < real:
+                            others = np.all([g != 0 for m, g in enumerate(f) if m != k], axis=0)
+                            confirm(held, len(df), index[np.flatnonzero(good & live & others)], rule, [cols[c]])
             def answer(i, j):  # what cell j of row i must be for the rule to hold
                 with np.errstate(divide="ignore", invalid="ignore"):
                     if j == t:
@@ -1498,7 +1584,7 @@ def pairs(df, column_types, skip, limits=None, held=None, grid=None):
             def exactly(i, j):  # an answer that is a usual value written exactly like its column
                 v, d = answer(i, j), _decimals(a[:, j])
                 w = np.round(v, d)
-                return bool(np.isfinite(v) and usual(j, w) and abs(v - w) < 0.01 * 10.0 ** -d + 1e-9 * abs(v))
+                return bool(np.isfinite(v) and usual(j, w) and (rated and j == t or abs(v - w) < 0.01 * 10.0 ** -d + 1e-9 * abs(v)))
 
             def written(i, j):
                 """Cell j of row i has an answer that is a usual value written like its column and makes the row add up: exactly,
@@ -1506,13 +1592,15 @@ def pairs(df, column_types, skip, limits=None, held=None, grid=None):
                 v = answer(i, j)
                 return exactly(i, j) or bool(loose and np.isfinite(v) and usual(j, np.round(v, _decimals(a[:, j]))) and fits_with(i, j, np.round(v, _decimals(a[:, j]))))
 
-            for i in np.flatnonzero(ok & ~good & ~_left_out(a, y - got, [t, *cs]) & ~restated((t, *cs))):
-                out[index[i]].append(Why(f"{cols[t]} {say(y[i])} does not add up: {said} = {got[i]:.10g}", cols[t], *(cols[c] for c in cs)))
-                odd = [j for j in (t, *cs) if not usual(j, a[i, j])]
+            for i in np.flatnonzero(ok & ~good & ~_left_out(a, y - got, [t, *cs]) & ~restated((t, *(c for c in cs if c < real)))):
+                shown = np.round(got[i], _decimals(y)) if rated else got[i]
+                out[index[i]].append(Why(f"{cols[t]} {say(y[i])} does not add up: {said} = {shown:.10g}", cols[t], *(cols[c] for c in cs if c < real)))
+                cells = [j for j in (t, *cs) if j < real and not (rated and (j == t and y[i] == 0 or any(m[index[i]] for m, _ in (held or {}).get(cols[j], ()))))]
+                odd = [j for j in cells if not usual(j, a[i, j])]
                 # no odd cell (row 42 of a shop sheet: Total 30.93 for 7 x 2.99, every cell inside its range) is still
                 # solved when exactly one cell has an answer written like its column that makes the row add up (AH-237)
                 if len(odd) != 1:
-                    odd = [j for j in (t, *cs) if written(i, j)]
+                    odd = [j for j in cells if written(i, j)]
                     # two or three cells that could each be the slip: every answer goes to the user, who picks (AH-238, AH-243)
                     if 2 <= len(odd) <= 3 and all(exactly(i, j) for j in odd):
                         picks[index[i]] = {cols[j]: float(f"{np.round(answer(i, j), _decimals(a[:, j])):.10g}") for j in odd}
@@ -1526,7 +1614,7 @@ def pairs(df, column_types, skip, limits=None, held=None, grid=None):
                 # the answer is the column's own rounding of the arithmetic where that holds the rule within its rounding:
                 # Clicks / Impressions = 0.04405 for a CTR written to 3 places, 0.044, never the /1000 a typo pattern guessed
                 if np.isfinite(v) and usual(j, np.round(v, d)) and (
-                        abs(v - np.round(v, d)) < 0.01 * 10.0 ** -d + 1e-9 * abs(v) or j != t and fit(np.round(v, d))):
+                        abs(v - np.round(v, d)) < 0.01 * 10.0 ** -d + 1e-9 * abs(v) or (j != t or rated) and fit(np.round(v, d))):
                     fix[index[i]][cols[j]] = float(f"{np.round(v, d):.10g}")
                     fits[index[i]][cols[j]] = fit
     return out, fix, fits, picks
@@ -2237,6 +2325,9 @@ def balances(df, column_types, skip, records, computed=None):
                                   f"{ta[r]:.10g}, {b} {tb[r]:.10g}), where every other {g} agrees: two digits "
                                   f"swapped (likely {say(w)})", c))
                 likely[i][c] = w
+            else:
+                out[rows[0]].append(Why(f"The lines of {g} {_short(df[g].iat[rows[0]])} add to {a} {say(ta[r])} and {b} "
+                                        f"{say(tb[r])}, {_gap(d)}", a, b))
     return out, likely
 
 
@@ -2796,6 +2887,31 @@ def repeated_columns(df, column_types, skip, grid=None):
     return out
 
 
+COUNTED = 0.95
+GAPS_SHOWN = 5
+
+
+def skipped_numbers(df, column_types, skip):
+    """AH-288: an ID column of numbers (not codes typed as text, "000101") that counts up by 1 with a few numbers missing (checks 1041, 1042, 1045): the numbers an auditor
+    asks about. `load._in_sequence` says the column is a sequence; 95%+ of the span present says it is nearly consecutive,
+    so a column of random IDs, or one counting by 10, never gets a note. One note (worth a check) on the first row after
+    the first gap, naming up to GAPS_SHOWN gaps: a missing number is a fact, not a slip, so no fix."""
+    out = [[] for _ in range(len(df))]
+    for col, t in column_types.items():
+        s = df[col][~skip].dropna() if t == "id" and pd.api.types.is_numeric_dtype(df[col]) else ()
+        if not len(s) or not _in_sequence(s):
+            continue
+        u = np.unique(s.to_numpy(dtype=float))
+        at = np.flatnonzero(np.diff(u) > 1)
+        if not len(at) or len(u) < COUNTED * (u[-1] - u[0] + 1):
+            continue
+        gaps = [say(u[k] + 1) if u[k + 1] - u[k] == 2 else f"{say(u[k] + 1)}-{say(u[k + 1] - 1)}" for k in at]
+        said = f"{', '.join(gaps[:-1])} and {gaps[-1]}" if 1 < len(gaps) <= GAPS_SHOWN else \
+            ", ".join(gaps[:GAPS_SHOWN]) + (f" and {len(gaps) - GAPS_SHOWN} more" if len(gaps) > GAPS_SHOWN else "")
+        out[s.index[s == u[at[0] + 1]][0]].append(Why(f"{col} skips {said}", col))
+    return out
+
+
 GENE = re.compile(r"[A-Za-z]+[A-Za-z0-9.-]*")  # TP53, BRCA1, Sept2, HLA-DRB1: letters, then letters, digits, - and .
 MONTH = r"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)"
 AS_DATE = re.compile(rf"\d{{1,2}}-{MONTH}(?:-\d{{2,4}})?|{MONTH}-\d{{1,4}}|\d{{4}}-\d\d-\d\d(?:[T ][\d:.]+)?", re.I)
@@ -2851,7 +2967,7 @@ ALONE = 7  # from this level, a value past its usual limit that few others pass 
 KINDS = ("duplicate", "type", "blank", "placeholder", "code", "far_date", "sum", "spelling", "lost_zero", "date_form",
          "formula", "order", "gene_date", "date_order", "record", "balance", "scale", "key", "own_scale", "shifted",
          "fraction", "whole_number", "named_bound", "repeated_column", "limits", "series", "combination", "subtotal",
-         "validation", "group", "format", "rule")
+         "validation", "group", "format", "rule", "ledger", "number_gap")
 ONE_CELL = frozenset(("limits", "spelling", "type", "code", "far_date", "date_form", "lost_zero", "placeholder",
                       "gene_date", "fraction", "whole_number", "named_bound", "shifted", "validation", "scale"))
 DETECTOR_KINDS = {"limits": "limits", "sequence": "series", "ecod": "combination"}
@@ -2876,6 +2992,7 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
     n, skip = len(df), summary_rows(df)
     empty = df[[c for c in df.columns if c != "source_file"]].apply(_blank).all(axis=1).to_numpy()  # before totals are blanked
     under = underlines(df, skip, grid, borders)  # before the totals are blanked
+    ledger = trial_balance(df, column_types, skip)  # AH-287: before the totals rows' numbers are blanked
     tot = subtotals(df, skip, grid)  # AH-213: the totals rows themselves, judged by their formulas, before they are blanked
     params, jumps = parameter_rows(df, column_types, grid, start_row)  # AH-222: left out of every column check, as a total
     skip = skip | params
@@ -2903,11 +3020,12 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
     in_step(df, column_types, skip, limits, reads, held)  # AH-208: a big row, not a slip
     # saved: the columns whose limits the user set - their limits win, so nothing is listed past the data's own band
     protected = fairness.protected(column_types)
-    lim = limits_detector(df, column_types, limits, typos_only=s < 1, listing=s >= ALONE,
+    pooled = {c: t for c, t in column_types.items() if c not in trial_balance_amounts(df, column_types, skip)}
+    lim = limits_detector(df, pooled, limits, typos_only=s < 1, listing=s >= ALONE,
                           quiet=set(protected) | set(saved), held=held, computed=computed)
     # protected columns (Age, Gender, Location...) are checked for slips like any column (limits, blanks, spellings), but
     # never used to judge whether a person is unusual: a 74-year-old is not an anomaly for being 74 (fairness blueprint)
-    judged = {c: t for c, t in column_types.items() if c not in protected
+    judged = {c: t for c, t in pooled.items() if c not in protected
               and not (c in computed and 2 * computed[c].sum() > n)}
     # the sentence and the card name one value. Where the row's arithmetic and a typo pattern disagree, the typo wins only
     # when the rule holds with it within its own rounding: "Spend -3314.28 (likely 3314.28)" had a card of 3314.7, worked
@@ -2936,6 +3054,8 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
     before = date_order(df, column_types, skip, far, records)  # AH-198: delivered before it shipped
     same = same_in_record(df, column_types, skip, records, computed)
     owed, owed_fix = balances(df, column_types, skip, records, computed)
+    owed = [o + t for o, t in zip(owed, ledger, strict=True)]
+    dup = [d or n for d, n in zip(dup, document_numbers(df, column_types, skip), strict=True)]  # AH-287
     # ...never a cell the limits named, nor one its row's arithmetic or its record's balance confirms (`held`): a real
     # entry 100x its account's usual size, its debits equal to its credits, was "a slip of zeros" (AH-223)
     named = [{c for r in said for c in r.cols} for said in lim["reasons"]]
@@ -2984,7 +3104,8 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
            ("gene_date", genes), ("date_order", before), ("record", same), ("balance", owed), ("scale", scaled),
            ("spelling", proven), ("spelling", look), ("key", keyed), ("own_scale", own), ("blank", gaps), ("subtotal", tot),
            ("validation", outside_list(df, skip, errors_log, invalid)), ("group", wrong_group(df, column_types, skip)),
-           ("series", jumps), ("type", text_numbers(df, column_types, skip))] + (
+           ("series", jumps), ("type", text_numbers(df, column_types, skip)),
+           ("ledger", accounts(df, column_types, skip))] + (
               [("rule", ruled)] if ruled else [])
     # all "worth a check" (Low): a lone top value (AH-29), one its row's arithmetic confirms (AH-74), a placeholder code
     # (AH-45), many repeats (AH-48), a date column of many forms (AH-76), a column pasted twice (AH-182)
@@ -2993,7 +3114,7 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
              ("blank", spread), ("limits", lim["top_reasons"]), ("limits", lim["held_reasons"]), ("placeholder", coded),
              ("type", typ_coded), ("duplicate", repeats), ("date_form", many_forms), ("code", coded_top),
              ("repeated_column", repeated_columns(df, column_types, skip, grid)), ("format", mixed_formats(df, column_types, shown)),
-             ("subtotal", under)]
+             ("subtotal", under), ("number_gap", skipped_numbers(df, column_types, skip))]
     if s >= ALONE:
         notes.append(("limits", lim["alone_reasons"]))
     touched = set()  # rows a learned rule took a reason from: their fixes are kept only for the cells still named
@@ -3054,10 +3175,10 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
         return bool(limits.get(col)) and unexplained(float(df[col].iat[i]), *limits[col][:4],
                                                      middle=tuple(np.nanquantile(df[col].to_numpy(dtype=float), [0.1, 0.9])))
 
-    tot, fml, jump = dict(hyg)["subtotal"], dict(hyg)["formula"], dict(hyg)["series"]  # as learned left them
+    tot, fml, jump, bal, ledger = (dict(hyg)[k] for k in ("subtotal", "formula", "series", "balance", "ledger"))  # as learned left them
     line = dict(notes)["subtotal"]
     for i in range(n):
-        if skip[i] and not tot[i] and not fml[i] and not jump[i] and not line[i]:  # a totals row is said only where its own formula is wrong (AH-213, AH-214)
+        if skip[i] and not tot[i] and not fml[i] and not jump[i] and not bal[i] and not ledger[i] and not line[i]:  # a totals row is said only where its own formula is wrong (AH-213, AH-214) or its sheet's two sides differ (AH-287, AH-286)
             rows.append({"severity": None, "bucket": None, "magnitude": 0.0, "reason": "" if empty[i] else
                          "Parameter row (the table's formulas read it) - not checked" if params[i] else "Totals/summary row - not checked"})
             continue

@@ -134,13 +134,65 @@ for (const [f, src] of paneSrc) {
 
 // every value written into HTML goes through esc() (a number through asNumber()), not only the ones that look like they
 // come from the sheet: a row's "done" word and its severity were the last two left bare (AH-87 audit)
-for (const [f, src] of paneSrc) {
-  if (!/\.innerHTML\s*=/.test(src)) continue;
-  for (const [tpl] of src.matchAll(/`[^`]*`/g)) {
-    if (!tpl.includes("<")) continue; // not markup
-    for (const [, v] of tpl.matchAll(/\$\{([^}]*)\}/g)) assert.match(v, /^\s*(?:esc|asNumber)\(/, `${f}: \${${v}} reaches innerHTML without esc()`);
+// "${esc(a) + cell}" started with esc( and still passed, and "<b>" + cell + "</b>" was never looked at (AH-284)
+const wholeCall = (v) => {
+  const m = /^\s*(?:esc|asNumber)\(/.exec(v);
+  if (!m) return false;
+  let depth = 1, i = m[0].length;
+  for (; i < v.length && depth; i++) depth += { "(": 1, ")": -1 }[v[i]] || 0;
+  return !depth && !v.slice(i).trim();
+};
+// a sink's value is read as pieces joined by +, each one a markup string, a template whose every ${} is one whole call,
+// one whole call, or a list's .map of such a template joined with "" (profile.js); a bare name or any other expression
+// is refused, so "${cell}", "<b>" + cell and innerHTML = cell all fail (AH-284 review)
+const split = (s, sep, end) => {
+  const out = [""];
+  let depth = 0, q = "";
+  for (const c of s) {
+    if (q) { if (c === q) q = ""; }
+    else if ("\"'`".includes(c)) q = c;
+    else if ("([{".includes(c)) depth++;
+    else if (")]}".includes(c) && !depth--) break;
+    else if (c === end && !depth) break;
+    else if (c === sep && !depth) { out.push(""); continue; }
+    out[out.length - 1] += c;
   }
-}
+  return out.map((x) => x.trim());
+};
+const markup = (p) => /^(?:"[^"\n]*"|'[^'\n]*')$/.test(p) ||
+  /^`[^`]*`$/.test(p) && [...p.matchAll(/\$\{([^}]*)\}/g)].every(([, v]) => wholeCall(v));
+const piece = (p) => markup(p) || wholeCall(p) || markup(/^[\w.]+\.map\(\(\w+\) => (`[^`]*`)\)\.join\(""\)$/.exec(p)?.[1] ?? "");
+const unescapedHtml = (src) => {
+  const bad = [];
+  for (const m of src.matchAll(/\.(?:inner|outer)HTML\s*\+?=(?!=)/g))
+    bad.push(...split(src.slice(m.index + m[0].length), "+", ";").filter((p) => !piece(p)));
+  for (const m of src.matchAll(/insertAdjacentHTML\(/g))
+    bad.push(...split(split(src.slice(m.index + m[0].length), ",")[1] ?? "?", "+").filter((p) => !piece(p)));
+  return bad;
+};
+for (const [f, src] of paneSrc) assert.deepEqual(unescapedHtml(src), [], `${f}: a value reaches HTML without esc()`);
+for (const bad of [
+  "el.innerHTML += `<b>${cell}</b>`;",
+  "el.outerHTML = `<b>${esc(cell)}</b>${cell}`;",
+  'el.insertAdjacentHTML("beforeend", `<b>${cell}</b>`);',
+  "el.innerHTML = `<b>${esc(a) + cell}</b>`;",
+  'el.innerHTML = "<b>" + cell;',
+  'el.innerHTML = cell + "<b>";',
+  "el.innerHTML = cell;",
+  "el.innerHTML = `${cell}`;",
+  "el.innerHTML = `<b>` + cell;",
+  'el.innerHTML = "<b>" + esc(a) + cell;',
+  'el.insertAdjacentHTML("beforeend", cell);',
+  "el.innerHTML = list.map((x) => `<p>${x}</p>`).join(\"\");",
+]) assert.ok(unescapedHtml(bad).length, `refused: ${bad}`);
+for (const good of [
+  "el.innerHTML = `<b>${esc(a)}</b>${asNumber(n)}`;",
+  'el.innerHTML = "<b>" + esc(cell) + "</b>" + `<i>${esc(f(a, (b)))}</i>`;',
+  'el.innerHTML = "";',
+  "el.innerHTML = '<div class=\"x\">a + b; c</div>';",
+  "el.innerHTML = list.map((x) => `<p>${esc(x)}</p>`).join(\"\");",
+  'el.insertAdjacentHTML("beforeend", esc(cell));',
+]) assert.deepEqual(unescapedHtml(good), [], `allowed: ${good}`);
 
 // every inline <svg> is either a picture with a name (role="img" and a label) or hidden from screen readers
 // (aria-hidden="true", focusable="false" for old Edge): unnamed, a screen reader reads out "image" or its path data (AH-87)
