@@ -1,4 +1,4 @@
-// The home page's sample workspace (three scan states, filters, a detail box per flagged row) and the live SHA-256.
+// The home page's sample workspace (two scan states, a detail box per flagged row) and the live SHA-256.
 // Without this script the page still shows the findings and links to the release page for the checksum.
 // Every page loads it once (AH-73): it sets up the workspace of the page it finds, again each time transition.js swaps
 // the home page in ("ah:page"), and lets go of it when that page leaves ("ah:leave"): its ticker and its listeners on
@@ -10,11 +10,11 @@
 // or a menu cut short goes on from where it is, and a checks-table "Row N" link and its row in the sample share one mark.
 (() => {
   const API = "https://api.github.com/repos/ricepillow3000/Arcas/releases/latest";
-  // the pane's own progress line for this 60-row sheet (frontend/features/scan.js; test_site_sample.py holds them to it):
+  // the pane's own progress line for this 16-row sheet (frontend/features/scan.js; test_site_sample.py holds them to it):
   // its 305 cells are one slice of READ_CELLS, so the pane goes from the first words straight to 100% (it never says 40%)
   // ... and its step 3 as it starts highlighting (frontend/features/highlight.js), up to its count (AH-227 W-26: "Step 2 of 3"
   // with no step 3 read as a step left out)
-  const STAGES = ["Step 1 of 3: reading your sheet…", "Step 1 of 3: reading your sheet… 100%", "Step 2 of 3: checking 60 rows…", "Step 3 of 3: highlighting rows to check…"];
+  const STAGES = ["Step 1 of 3: reading your sheet…", "Step 1 of 3: reading your sheet… 100%", "Step 2 of 3: checking 16 rows…", "Step 3 of 3: highlighting rows to check…"];
   const html = document.documentElement;
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const tokens = getComputedStyle(html);
@@ -70,7 +70,7 @@
   }
 
   // The sheet loads as a skeleton of itself (AH-89). It waits, bars where the values will be, until the sheet is 60%
-  // on screen, or covers 60% of a screen it is taller than (a phone), or its row 11 is on the first screen (AH-171), and its entrance, if it is coming in, is a third of
+  // on screen, or covers 60% of a screen it is taller than (a phone), or its first flagged row is on the first screen (AH-171), and its entrance, if it is coming in, is a third of
   // the way; then one band of light crosses it in --skeleton-dur and the rows land one by one, --land-step apart. While
   // a glide runs ("See what it finds", motion.js) it waits for the glide to end: at 30% it played on the way down and
   // had mostly finished by the time the visitor arrived (AH-99, John 2026-11-02). Never over values someone may already have seen
@@ -81,8 +81,8 @@
     const entrance = ws.getAnimations().find((a) => a.playState === "running" || a.playState === "pending");
     const r = ws.getBoundingClientRect();
     if (!entrance && r.top < html.clientHeight && r.bottom > 0) return () => {};
-    const rows = [...ws.querySelectorAll("#p-found .grid tbody tr")], marks = [...ws.querySelectorAll(".typology .n, .key span")];
-    const cells = [...ws.querySelectorAll("#p-found .grid tbody tr > *"), ...marks];
+    const rows = [...ws.querySelectorAll("#p-found .grid tbody tr")];
+    const cells = [...ws.querySelectorAll("#p-found .grid tbody tr > *")];
     let timers = [], io = null, done = false, armed = false;
     const later = (f, t) => timers.push(setTimeout(f, t));
     const end = () => {
@@ -92,14 +92,13 @@
       document.removeEventListener("ah:glide-end", check);
       timers.forEach(clearTimeout); timers = [];
       ws.removeAttribute("data-loading");
-      for (const el of [...rows, ...marks]) el.removeAttribute("data-in");
+      for (const el of rows) el.removeAttribute("data-in");
       ws.removeEventListener("pointerdown", end, true); ws.removeEventListener("keydown", end, true);
     };
-    // each row in turn, the counts and the key with the first rows; the attribute goes when the last bar has faded
+    // each row in turn; the attribute goes when the last bar has faded
     const land = () => {
       rows.forEach((tr, i) => later(() => tr.setAttribute("data-in", ""), i * STEP));
-      marks.forEach((el, i) => later(() => el.setAttribute("data-in", ""), i * STEP));
-      later(end, (Math.max(rows.length, marks.length) - 1) * STEP + Math.max(FADE, 360) + 40);
+      later(end, (rows.length - 1) * STEP + Math.max(FADE, 360) + 40);
     };
     const play = () => { landed = true; measure(cells); ws.setAttribute("data-loading", "play"); later(land, SHIMMER); };
     // read from the layout, so a glide's end (which crosses no threshold) can ask too
@@ -109,9 +108,9 @@
     };
     // AH-171: where the first flagged row is on the first screen at load, before any scroll, the sheet counts as seen:
     // read from the layout (offsets), not the entrance's transform, which still holds the sheet low. It waited grey for
-    // a scroll a visitor reading the headline never made (1280 x 800, 1440 x 900); on a phone row 11 is below the fold
+    // a scroll a visitor reading the headline never made (1280 x 800, 1440 x 900); on a phone the first flagged row is below the fold
     const first = () => {
-      const row = ws.querySelector("#r11");
+      const row = ws.querySelector("#p-found tr[data-lead]");
       if (!row || scrollY) return false;
       let top = 0;
       for (let e = row; e; e = e.offsetParent) top += e.offsetTop;
@@ -189,7 +188,6 @@
     const byId = (id) => root.querySelector("#" + CSS.escape(id));
     const bye = new AbortController(), on = { signal: bye.signal };
     const tabs = [...ws.querySelectorAll('[role="tab"]')];
-    const counts = [...ws.querySelectorAll(".typology .n, .key .kcount")], ticks = new Map();
     ws.querySelector(".tabs").hidden = false;
 
     // One gold mark for the chosen tab (AH-138, John 2026-11-06: "one shared element (layout id) reused across shared
@@ -229,14 +227,11 @@
     // after that the sheet turns to its findings (the engine's own answer), focus following only from the Scanning tab.
     // The list marks the step it is on and the ones done. Another tab, Scanning chosen again, or the page leaving ends
     // the run where it is; with reduced motion the bar jumps and the sheet does not turn
-    // ... and the sheet's map lights row by row as the bar fills (AH-183): each mark from dim, a fixed step apart over the
-    // bar's own time, a flagged one in its colour; once, with the run
     let run = null;
-    const marks = [...ws.querySelectorAll(".sheet-map i")];
     function scan() {
       const ticker = byId("ticker"), bar = ws.querySelector("#p-busy .meter span"), steps = [...ws.querySelectorAll("#p-busy .stages li")];
       const timers = [], later = (f, t) => timers.push(setTimeout(f, t));
-      let fill = null, lights = [];
+      let fill = null;
       const step = (k) => {
         ticker.textContent = STAGES[k];
         // reading is done the moment its bar is full and says 100%: the list marked it under way for that 0.4 s, checking
@@ -244,7 +239,7 @@
         const at = [0, 1, 1, 2][k];
         steps.forEach((li, i) => { if (i === at) li.setAttribute("aria-current", "step"); else li.removeAttribute("aria-current"); li.toggleAttribute("data-done", i < at); });
       };
-      const stop = () => { timers.forEach(clearTimeout); if (fill) fill.cancel(); lights.forEach((a) => a.cancel()); if (run === stop) run = null; };
+      const stop = () => { timers.forEach(clearTimeout); if (fill) fill.cancel(); if (run === stop) run = null; };
       const full = () => {
         bar.style.transform = "scaleX(1)";
         if (fill) { fill.cancel(); fill = null; }
@@ -259,7 +254,6 @@
       if (moving() && bar.animate) {
         fill = bar.animate([{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }], { duration: 1100, easing: INOUT, fill: "forwards" });
         fill.finished.then(full, () => {});
-        lights = marks.map((m, i) => m.animate([{ opacity: 0.25 }, { opacity: 1 }], { duration: POP_IN, delay: i * (1100 - POP_IN) / marks.length, easing: EASE, fill: "backwards" }));
       } else later(full, 1100);
     }
 
@@ -270,8 +264,7 @@
     toFlags();
     narrow.addEventListener("change", toFlags, on);
     // Every tab's panel as tall as the tallest on a wide screen (styles.css: not on a phone, AH-148 final pass), so the
-    // sheet keeps its height and "See every check" its place from tab to tab (AH-148 fix round 2: After fixes, with its
-    // verdict and note, was 110 px taller than the findings). Measured
+    // sheet keeps its height and "See every check" its place from tab to tab. Measured
     // with each panel shown in turn inside one task (nothing is drawn between), again when the sheet's width changes
     // or the font arrives
     const wsMain = ws.querySelector(".ws-main"), panels = [...wsMain.querySelectorAll(":scope > .panel")];
@@ -301,12 +294,6 @@
     }
 
     const onScreen = () => { const b = ws.getBoundingClientRect(); return b.bottom > 0 && b.top < html.clientHeight; };
-    const setCount = (n, to) => {
-      const from = n.getAttribute("data-tick") || n.textContent;
-      if (ticks.has(n)) { ticks.get(n)(); ticks.delete(n); }
-      n.textContent = to;
-      if (moving() && /^\d+$/.test(from) && /^\d+$/.test(to) && from !== to) ticks.set(n, count(n, (p) => String(Math.round(+from + (to - from) * p)), 250));
-    };
     function show(tab) {
       for (const t of tabs) {
         const sel = t === tab;
@@ -318,16 +305,11 @@
       markTo(tab, true);
       const state = tab.id.slice(2);
       ws.dataset.state = state;
-      // "clean" is the sheet with the three suggested fixes in: four rows are still worth a check there (AH-88), and the
-      // key under the filters says so too (it read "Probably wrong: 3" over the corrected sheet, AH-98)
-      // ... and with motion each count that changes from one number to another ticks there over 250 ms (AH-148), from the
-      // figure it shows, so a tab chosen mid-tick goes on from there
-      for (const n of counts) setCount(n, state === "found" ? n.dataset.n : state === "clean" ? n.dataset.after : "·");
       closeMatrix();
       if (run) run();
       if (state === "busy") scan();
     }
-    // a tab pressed on a phone changes what lies below the filters, often below the fold, where Scanning's one run played
+    // a tab pressed on a phone changes what lies below the tabs, often below the fold, where Scanning's one run played
     // unseen (AH-148 final pass): the page moves by the least that shows its panel's top and half a screen of it (all of
     // Scanning), and not at all when that is already in view
     const press = (tab) => {
@@ -337,10 +319,10 @@
       bring({ top: r.top, bottom: r.top + Math.min(r.height, html.clientHeight / 2) });
     };
     for (const t of tabs) t.addEventListener("click", () => press(t));
-    // AH-170 F1: a "Row 22" link pressed while the sheet showed After fixes, or while Scanning played, left its row in the
-    // hidden findings, whose offsets read 0: the glide went to the page's top, and with reduced motion nothing moved. The
-    // findings come back at the press, before motion.js (on the document) or the browser reads where the row is
-    for (const a of root.querySelectorAll("a.to-row")) a.addEventListener("click", () => { if (ws.dataset.state !== "found") show(tabs[0]); unfold(); }, on);
+    // AH-170 F1: a "Row 17" link pressed while Scanning played left its row in the hidden findings, whose offsets read 0:
+    // the glide went to the page's top, and with reduced motion nothing moved. The findings come back at the press, before
+    // motion.js (on the document) or the browser reads where the row is
+    for (const a of root.querySelectorAll("a.to-row")) a.addEventListener("click", () => { if (ws.dataset.state !== "found") show(tabs[0]); }, on);
     // the arrows, Home and End move between tabs, as in any tab list (WAI-ARIA tabs; Home and End since AH-132, and End
     // no longer scrolls the page to its bottom)
     ws.querySelector(".tabs").addEventListener("keydown", (e) => {
@@ -350,18 +332,6 @@
       const next = tabs[(to[e.key] + tabs.length) % tabs.length];
       next.focus(); press(next);
     });
-
-    for (const b of ws.querySelectorAll(".typology button")) {
-      b.addEventListener("click", () => {
-        // on After fixes a filter filters the corrected sheet's rows, by the counts shown there: it jumped back to the
-        // findings, so "Temporal outliers 4" lit 5 rows (AH-129); only Scanning, which has no rows, goes to the findings
-        if (ws.dataset.state === "busy") show(tabs[0]);
-        for (const o of ws.querySelectorAll(".typology button")) o.setAttribute("aria-pressed", o === b);
-        ws.dataset.filter = b.dataset.kind;
-        unfold();
-        closeMatrix();
-      });
-    }
 
     // A row's detail box is a popover from its row's button (AH-138, John 2026-11-06: "popovers start at scale 0.95, come
     // in from their trigger and go out to it", "stagger when details settle"): with motion it grows from --pop-from at
@@ -401,9 +371,6 @@
       rise([box.querySelector(".m-head")], 0);
       for (let i = 0; i < lines.length; i += 2) rise(lines.slice(i, i + 2), (i / 2) * ROW);
       rise([box.querySelector(".m-said")], (lines.length / 2) * ROW);
-      // a jump's chart of the sheet's Totals (AH-183): its paper mask slides off from the left, once, as the box opens
-      const chart = box.querySelector(".m-chart");
-      if (chart) chart.animate([{ transform: "scaleX(1)" }, { transform: "scaleX(0)" }], { duration: 600, easing: EASE, pseudoElement: "::after" });
     }
     function closeMatrix(swap) {
       if (!open) return;
@@ -422,7 +389,7 @@
       if (same) return;
       const back = leaving && leaving.box === box ? poseNow(leaving.copy) : null;
       unleave();
-      // Never over the row it explains (AH-148 fix round 2: row 22's box lay on its flagged cells at 1440 px, and on a
+      // Never over the row it explains (AH-148 fix round 2: a row's box lay on its flagged cells at 1440 px, and on a
       // phone it rose past the screen's top): under the row, or above it where it would pass the findings' bottom (under
       // them, rows 22 to 57 covered the caption and "See every check", whose clicks then did nothing, AH-132), or, with
       // room on neither side, beside the row's flagged cells, level with the row, in the widest stretch of the findings
@@ -431,7 +398,7 @@
       // AH-148 fix round 1)
       const tr = btn.closest("tr");
       // AH-227 W-08: its first flagged cell in the table's view, sideways only (a phone opens the table at its end, and
-      // row 31's Region lay 192 px off to the left, under the pinned Row number)
+      // a flagged cell lay 192 px off to the left, under the pinned Row number)
       const cell = tr.querySelector("td.flag, td.q"), sc = cell && cell.closest(".scroll");
       if (sc) {
         const c = cell.getBoundingClientRect(), v = sc.getBoundingClientRect(), left = Math.max(v.left, tr.querySelector("th").getBoundingClientRect().right);
@@ -465,8 +432,8 @@
       if (moving() && box.animate) settle(box, back && back.q < 1 ? back : null);
       // the box is a dialog that sits after the whole table in the page: without this a keyboard or screen-reader user
       // reached it only after every other row; Escape and Close bring focus back to the row (focus scrolls nothing: the
-      // line above has placed the page). AH-227 W-05: on its title, so Tab goes on to Accept, then Close (on Close, Tab
-      // left the box), and an Enter that opened the box never lands on Accept
+      // line above has placed the page). AH-227 W-05: on its title, so Tab goes on to Close, and an Enter that opened the
+      // box lands on no button
       const title = box.querySelector(".m-head b");
       title.tabIndex = -1;
       title.focus({ preventScroll: true });
@@ -476,116 +443,28 @@
       btn.closest("tr").addEventListener("click", () => openMatrix(btn));
     }
     for (const c of ws.querySelectorAll(".m-close")) c.addEventListener("click", () => { const b = open && open.btn; closeMatrix(); if (b) b.focus(); });
-    // Accept (AH-171, rows 11, 22 and 31: the rows the After fixes tab mends) writes that tab's own row into the
-    // findings, its mended cell and "Fixed: ...", which test_site_sample.py holds to the engine's scan of the fixed
-    // sheet: no value is made up here. The row keeps its id (a "Row 22" link still lands on it) but is flagged no more,
-    // the box closes onto the row's number, and each count is the rows still flagged, counted as a tab's change counts
-    // (set at once without motion); a tab chosen later shows the same. Nothing is stored: a reload is the sample again
-    // AH-302 (John, 2026-12-04: "when I click it and the scan is done, they can see instantly where the finding is ... try to
-    // really simplify this down"): the first probably wrong row is outlined (data-lead, styles.css) and brought into view
-    // when Scanning ends and when the hero's link lands; one line over the table says how many, from the key's own counts
-    // (kcount's data-n, test_site.mjs ties them); the filters and the swipe note sit behind "Filter by kind", and the rows
-    // worth a check wait behind one button. All of it is read from the table (a row with a flagged cell is probably wrong,
-    // one with only an outlined cell is worth a check), and with no script nothing is folded or hidden
-    const sum = main.querySelector(".sum"), more = main.querySelector(".more"), filters = ws.querySelector("details.filters"), keys = () => [...ws.querySelectorAll(".key .kcount")].map((n) => +n.dataset.n);
-    const body = () => [...main.querySelectorAll(".grid tbody tr")];
-    function folded(on) {
-      const rows = body();
-      for (const tr of rows) tr.toggleAttribute("data-fold", on && tr.hasAttribute("data-kind") && !tr.querySelector("td.flag"));
-      if (!on) return;
-      let last = null;
-      for (const tr of rows) {
-        if (tr.hasAttribute("data-fold")) continue;
-        if (tr.classList.contains("skip") && (!last || last.classList.contains("skip"))) tr.setAttribute("data-fold", ""); else last = tr;
-      }
-      for (let i = rows.length - 1; i >= 0 && (rows[i].classList.contains("skip") || rows[i].hasAttribute("data-fold")); i--) rows[i].setAttribute("data-fold", "");
-    }
-    function unfold() {
-      if (!more || more.hidden) return;
-      more.hidden = true;
-      folded(false);
-      hold(true);
-    }
-    function lead() {
-      const [wrong, worth] = keys();
-      main.querySelectorAll("tr[data-lead]").forEach((tr) => tr.removeAttribute("data-lead"));
-      const first = body().find((tr) => tr.querySelector("td.flag"));
-      if (first) first.setAttribute("data-lead", "");
-      sum.textContent = wrong ? `Arcas found ${wrong} ${wrong === 1 ? "row that is" : "rows that are"} probably wrong. ${wrong === 1 ? "It is" : "The first one is"} marked below.` : "No rows are probably wrong now.";
-      more.textContent = `Show ${worth} more worth a check`;
-    }
+    // AH-302 (John, 2026-12-04: "when I click it and the scan is done, they can see instantly where the finding is"): the
+    // first probably wrong row is outlined (data-lead, styles.css, set in the page and held by test_site_sample.py) and
+    // brought into view when Scanning ends and when the hero's link lands
     function point() {
       const tr = main.querySelector("tr[data-lead]");
       if (tr && tr.getClientRects().length) bring(tr.getBoundingClientRect());
     }
-    lead();
-    const target = location.hash.length > 1 ? byId(location.hash.slice(1)) : null;
-    if (keys()[1] && !(target && target.closest("#p-found"))) { more.hidden = false; folded(true); hold(true); }
-    more.addEventListener("click", () => { const next = main.querySelector("tr[data-fold] .rowbtn"); unfold(); if (next) next.focus({ preventScroll: true }); }, on);
-    filters.open = false;
-    filters.setAttribute("data-ready", "");
-    const unload = skeleton(ws); // after the fold: its first screen test reads where row 11 lies in the folded sheet
+    const unload = skeleton(ws);
     document.addEventListener("ah:glide-end", (e) => { if (e.detail && e.detail.arrived && e.detail.target === ws) point(); }, on);
     addEventListener("hashchange", () => { if (location.hash === "#" + ws.id) point(); }, on);
 
-    const NUM = ["no", "one", "two", "three", "four", "five", "six", "seven"];
-    function recount() {
-      const left = [...main.querySelectorAll(".grid tbody tr[data-kind]")];
-      for (const n of counts) {
-        const k = n.closest("button") && n.closest("button").dataset.kind, q = !k && !!n.parentElement.querySelector("i.q");
-        const to = String(left.filter((tr) => (k ? k === "all" || tr.dataset.kind.split(" ").includes(k) : !!tr.querySelector(q ? "td.q" : "td.flag"))).length);
-        n.dataset.n = to;
-        setCount(n, to);
-      }
-      main.querySelector(".grid").setAttribute("aria-label", `Sample sales sheet with ${NUM[left.length]} flagged rows`);
-      lead();
-    }
-    // AH-183 (John: "the fun stuff"): with motion the fix lands in its cell. The DOM is the new row at once (the tests
-    // and readers meet it); a picture of the old cell, <span class="roll" aria-hidden="true">, lies over the new one, its
-    // value lifting 0.6em as it fades while the new value rises 0.6em into place, then the cell's gold line draws from the
-    // left. Once a press; the row's mark on the sheet's map fades with it (styles.css)
-    function land(paint, cell) {
-      const scroll = cell.closest(".scroll"), r = cell.getBoundingClientRect(), s = scroll.getBoundingClientRect(), px = (v) => Math.round(v * 10) / 10 + "px";
-      const ghost = document.createElement("span"), was = document.createElement("span");
-      ghost.className = "roll"; ghost.setAttribute("aria-hidden", "true");
-      was.textContent = paint.text;
-      ghost.append(was);
-      Object.assign(ghost.style, paint.look, { left: px(r.left - s.left - scroll.clientLeft + scroll.scrollLeft), top: px(r.top - s.top - scroll.clientTop + scroll.scrollTop), width: px(r.width), height: px(r.height) });
-      scroll.append(ghost);
-      const t = { duration: 360, easing: EASE };
-      ghost.animate([{ opacity: 1 }, { opacity: 0 }], { ...t, fill: "forwards" }).finished.then(() => ghost.remove(), () => ghost.remove());
-      was.animate([{ transform: "none" }, { transform: "translate3d(0, -.6em, 0)" }], t);
-      cell.animate([{ opacity: 0, transform: "translate3d(0, .6em, 0)" }, { opacity: 1, transform: "none" }], t);
-      cell.animate([{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }], { duration: ms("--fill-dur", 350), delay: t.duration, easing: EASE, fill: "backwards", pseudoElement: "::after" });
-    }
-    for (const a of ws.querySelectorAll(".m-accept")) a.addEventListener("click", () => {
-      const tr = open && open.btn.closest("tr"), n = tr && tr.querySelector("th").textContent;
-      const clean = n && [...ws.querySelectorAll("#p-clean .grid tbody tr")].find((x) => (x.querySelector("th") || {}).textContent === n);
-      if (!clean) return;
-      closeMatrix();
-      const row = clean.cloneNode(true), th = row.querySelector("th"), at = [...row.children].findIndex((c) => c.matches("td.mended")), old = tr.children[at];
-      // the old cell's paint, read while it is still in the page
-      const c = moving() && old ? getComputedStyle(old) : null;
-      const paint = c && { text: old.textContent, look: Object.fromEntries(["backgroundColor", "color", "font", "fontVariantNumeric", "padding", "textAlign"].map((k) => [k, c[k]])) };
-      row.id = tr.id;
-      th.tabIndex = -1;
-      tr.replaceWith(row);
-      th.focus();
-      recount();
-      if (marks[n - 2]) marks[n - 2].removeAttribute("data-kind");
-      if (paint) land(paint, row.children[at]);
-    }, on);
     // Tab out of the box closes it and lets focus go where Tab took it: it stayed open, floating over the rows (AH-132). A
     // press on the box's own text moves focus to nothing (relatedTarget null) and a press on its row's button toggles
     // it: neither is leaving
     ws.addEventListener("focusout", (e) => { const to = e.relatedTarget; if (open && to && open.box.contains(e.target) && !open.box.contains(to) && to !== open.btn) closeMatrix(); }, on);
     document.addEventListener("keydown", (e) => { if (e.key === "Escape" && open) { const b = open.btn; closeMatrix(); b.focus(); } }, on);
-    document.addEventListener("click", (e) => { if (open && !open.box.contains(e.target) && !e.target.closest("tr[data-kind]")) closeMatrix(); }, on);
+    document.addEventListener("click", (e) => { if (open && !open.box.contains(e.target) && !e.target.closest("tr[id]")) closeMatrix(); }, on);
     window.addEventListener("resize", closeMatrix, on);
 
     const unask = checksum(root), undock = dock(root), unproof = proof(root, on), unmark = rowMark(root, ws, on);
     copier(root, on);
-    mounted = { root, off: () => { if (run) run(); bye.abort(); unload(); unask(); undock(); unproof(); unmark(); for (const stop of ticks.values()) stop(); unleave(); if (sized) sized.disconnect(); if (held) held.disconnect(); if (slide) slide.cancel(); mounted = null; } };
+    mounted = { root, off: () => { if (run) run(); bye.abort(); unload(); unask(); undock(); unproof(); unmark(); unleave(); if (sized) sized.disconnect(); if (held) held.disconnect(); if (slide) slide.cancel(); mounted = null; } };
   }
 
   // The proof strip's figures count up once, as each rises into view (AH-148, John: "alive", "fun to scroll"): "199 of
@@ -608,7 +487,7 @@
     return () => stops.forEach((stop) => stop());
   }
 
-  // A checks-table "Row 22" link and the sample's row 22 are one thing (AH-148, John: "shared element transition"): one
+  // A checks-table "Row 17" link and the sample's row 17 are one thing (AH-148, John: "shared element transition"): one
   // gold frame, <span class="row-mark" aria-hidden="true">, laid over the row in its scrolling table. While the link is
   // pointed at or focused and the row is on screen (a tall screen shows both), it shows there; when the link's glide
   // lands on the row (motion.js's ah:glide-end), it shows for 600 ms and fades, once, opacity only, so the eye follows
@@ -636,7 +515,7 @@
       a.addEventListener("pointerleave", unpoint, on); a.addEventListener("blur", unpoint, on);
     }
     // ... and the row's first flagged cell is brought into the table's view: on a phone the table starts scrolled to its
-    // end, so "Row 31" landed with its flagged Region a swipe away (AH-148 final pass). The least sideways scroll that
+    // end, so "Row 17" landed with its flagged cells a swipe away (AH-148 final pass). The least sideways scroll that
     // shows it beside the pinned Row number; it glides with the glide's landing, and jumps after a jump (reduced motion,
     // where the link is the browser's own)
     const toCell = (tr, smooth) => {

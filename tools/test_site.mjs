@@ -82,7 +82,7 @@ assert.ok(/<code class="line" tabindex="0">/.test(html["index.html"]), "the Powe
 // ... and so must the sample's tables, which scroll sideways on a phone: a named region a keyboard can reach (AH-126)
 {
   const boxes = html["index.html"].match(/<div class="scroll"[^>]*>/g) || [];
-  assert.ok(boxes.length === 2 && boxes.every((b) => /\stabindex="0"/.test(b) && /\srole="region"/.test(b) && /\saria-label="[^"]{8,}"/.test(b)), `a sample table's scroll box is not a named region with tabindex="0": ${boxes}`);
+  assert.ok(boxes.length === 1 && boxes.every((b) => /\stabindex="0"/.test(b) && /\srole="region"/.test(b) && /\saria-label="[^"]{8,}"/.test(b)), `a sample table's scroll box is not a named region with tabindex="0": ${boxes}`);
 }
 
 // ---- John's website lists (AH-126, 2026-11-04) ----
@@ -329,7 +329,7 @@ for (const m of css.matchAll(/letter-spacing\s*:\s*([^;}]+)/g)) assert.ok(!/^-/.
 {
   const selectors = [...css.matchAll(/([^{}]+)\{/g)].flatMap((m) => m[1].split(",").map((x) => x.trim().replace(/\s+/g, " ")));
   // AH-157: a text link too (its line thickens), the header's links (their line takes the wine colour) and the footer's
-  for (const sel of [".btn", ".links .btn-trim", ".typology button", ".tabs button", ".rowbtn", ".m-close", ".faq summary", ".menu-btn", ".copy-btn", "a", ".links a"])
+  for (const sel of [".btn", ".links .btn-trim", ".tabs button", ".rowbtn", ".m-close", ".faq summary", ".menu-btn", ".copy-btn", "a", ".links a"])
     assert.ok(selectors.includes(sel + ":active"), `styles.css: no pressed (:active) look for ${sel}`);
 }
 // AH-119: each page names itself to search engines and to a shared link: its own title (Arcas first, then what the page
@@ -604,9 +604,6 @@ for (const f of SCRIPTS) {
   assert.equal(text((/<h2\b[^>]*>([\s\S]*?)<\/h2>/.exec(it) || [])[1] || ""), "For your IT team", "the IT section's heading");
   assert.ok(text(it).includes("You don't need this part to use Arcas. Share it with whoever looks after your computers."), "the IT section does not say a person can skip it");
   assert.deepEqual([...it.matchAll(/<dt>([^<]+)<\/dt>/g)].map((m) => m[1]), ["Price", "Who can install it", "Internet use", "What leaves this PC"], "the IT section's items");
-  // the sample's filters and the checks table in plain names
-  assert.deepEqual([...home.matchAll(/<button type="button" data-kind="(\w+)"[^>]*>([^<]+)</g)].map((m) => [m[1], m[2]]),
-    [["all", "All findings"], ["recon", "Totals that don't add up"], ["keying", "Typing slips"], ["label", "Spelling"], ["time", "Dates"]], "the sample's filters"); // AH-227 W-07: the rulebook's W13 names
   for (const old of ["Reconciliation breaks", "Keying errors<span", "Label mismatches", "Temporal outliers"]) assert.ok(!home.includes(old), `the home page still says ${old}`);
   assert.ok(/@media \(max-width: 760px\)[\s\S]*\.maker img\s*\{[^}]*width:\s*88px;\s*height:\s*110px/.test(css), "the maker's photo is not a small fixed 88 x 110 box beside his heading on a phone");
 }
@@ -671,7 +668,7 @@ function woff2(file) {
   // where the browser can, with the same mixes in hex where it cannot
   const plain = Object.fromEntries([...(/:root\s*\{([^}]*)\}/.exec(css) || ["", ""])[1].matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]));
   for (const [k, v] of [["--paper", "#F7F5F0"], ["--paper-2", "#EFECE4"], ["--ink", "#0C1938"], ["--wine", "#6B1E2E"], ["--gold", "#997D3A"], ["--gold-hi", "#C9A85A"]]) assert.equal(plain[k], v, `styles.css: ${k}`);
-  assert.ok(css.includes("background: #E3D3AC; mix-blend-mode: difference") && css.includes("background: #EBDCB8; mix-blend-mode: difference"), "styles.css: the difference fills are not the exact hex");
+  assert.ok(css.includes("background: #EBDCB8; mix-blend-mode: difference"), "styles.css: the difference fills are not the exact hex");
   const mixed = /@supports \(color: color-mix\(in oklch, red, blue\)\)\s*\{\s*:root\s*\{([^}]*)\}/.exec(css);
   assert.ok(mixed, "styles.css: no @supports block that mixes the tints in OKLCH");
   const mixes = Object.fromEntries([...mixed[1].matchAll(/(--[a-z-]+):\s*(color-mix\(in oklch,[^;]*);/g)].map((m) => [m[1], m[2]]));
@@ -685,16 +682,11 @@ function woff2(file) {
   has(".notice-bar p", /padding:[^;]*max\(var\(--margin\), env\(safe-area-inset-right, 0px\)\)[^;]*max\(var\(--margin\), env\(safe-area-inset-left, 0px\)\)/, "padding inside the safe area");
   has(".skip-link", /left:\s*max\(var\(--margin\), env\(safe-area-inset-left, 0px\)\)/, "left inside the safe area");
   has(".foot", /padding-block:[^;]*env\(safe-area-inset-bottom, 0px\)/, "padding above the home bar");
-  // affordance: a link says it is one on hover and on keyboard focus; the filters say what they do
+  // affordance: a link says it is one on hover and on keyboard focus
   has(".toc a:is(:hover, :focus-visible)", /text-decoration:\s*underline/, "underline");
   has("a:is(:hover, :focus-visible)", /text-decoration-thickness:\s*2px/, "thicker underline");
   has(".links a:is(:hover, :focus-visible)", /border-bottom-color:\s*var\(--ink\)/, "bar");
   const home = html["index.html"];
-  assert.ok(home.includes('<span class="label">Show findings by type</span>'), "the filters' label does not say they filter");
-  // plain words in the site's own copy (the engine's and the pane's words stay theirs, held by test_site_sample.py): a
-  // detail box names its checks as the filters do
-  const said = [...home.matchAll(/<dt>Checks?<\/dt><dd>([^<]*)<\/dd>/g)].map((m) => m[1]);
-  assert.deepEqual(said, ["Totals that don't add up, typing slips", "Totals that don't add up, typing slips, dates", "Spelling", ...Array(4).fill("Dates")], "the detail boxes' checks are not the filters' plain names");
 }
 // ---- AH-148 fix round 1, a blind design review: the sample's caption read like a note to a developer, a "≠" asked a
 // reader to know the sign, "John's relay" named neither John nor a relay to a stranger, and the questions looked like
@@ -703,9 +695,9 @@ function woff2(file) {
   const home = html["index.html"], words = (s) => s.replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
   const cap = words((/<figcaption class="ws-foot" id="ws-cap">([\s\S]*?)<\/figcaption>/.exec(home) || ["", ""])[1]);
   assert.ok(cap.split(/[.:;] /).length <= 3 && cap.split(". ").length <= 2 && !/test|source/.test(cap), `the sample's caption is not two short plain sentences: "${cap}"`);
-  for (const fact of ["engine's own", "level 5 of 10", "recommended", "the row's own numbers", "the column's usual spelling"]) assert.ok(cap.includes(fact), `the sample's caption no longer says "${fact}"`);
+  for (const fact of ["engine's own", "level 5 of 10", "recommended"]) assert.ok(cap.includes(fact), `the sample's caption no longer says "${fact}"`);
   // AH-227 W-06: the how-to sat under the table, 1,165 px down; it is said over the sheet, before its tabs, and only there
-  const how = home.indexOf('<p class="ws-how">Click a flagged row, then Accept its fix.</p>');
+  const how = home.indexOf('<p class="ws-how">Click a flagged row to see why.</p>');
   assert.ok(how > home.indexOf('id="preview"') && how < home.indexOf('<div class="tabs"') && !/Click a flagged row/.test(cap), "the sample's how-to is not over the sheet, before its tabs");
   for (const p of PAGES) assert.ok(!html[p].includes("≠"), `${p}: a "≠" a reader must know the sign to read`);
   // the three places it was said on the home page are the download's facts, the IT list (support.html) and the Ask AI
@@ -835,7 +827,6 @@ function woff2(file) {
   const sectionOf = (src, id) => ([...src.matchAll(/<section\b[^>]*\sid="([\w-]+)"[\s\S]*?<\/section>/g)].find((m) => m[1] === id) || [""])[0];
   // W-01, W-02: a ring in currentColor was paper on the header's paper (Download) and navy on the box's navy head (Accept)
   want(css.includes(".links .btn-trim:focus-visible { outline-color: var(--ink); }"), "W-01 styles.css: the header's Download has no navy focus ring");
-  want(css.includes(".m-head .btn-primary:focus-visible { outline-color: var(--gold-hi); }"), "W-02 styles.css: a detail box's Accept has no gold ring on the navy head");
   // W-09: a phone cannot run Arcas.exe, so the download section's main button there emails the link, as the dock does
   const stage = (/<div class="stage[\s\S]*?<\/div>/.exec(sectionOf(home, "download")) || [""])[0];
   want(stage.includes(`<a class="btn btn-primary phone-dl" href="${SELF_MAIL}">Email yourself the link</a>`), "W-09 #download: no Email yourself the link for a phone");
@@ -870,8 +861,6 @@ function woff2(file) {
   // W-24, W-33: eight checks; Ask AI runs only when asked; the part that names the sample, as a phone shows it too
   const lede = words((/<section class="page-head">[\s\S]*?<p class="calm"[^>]*>([\s\S]*?)<\/p>/.exec(checks) || ["", ""])[1]);
   want(lede === 'Arcas reads every row of your sheet for eight kinds of mistake. Ask AI runs only when you ask. Each check\'s "In the sample" says where the sample on the home page has one.', `W-24 checks.html's lede: ${lede}`);
-  // W-28: on a phone the key is one line and the overlap note goes
-  want(/@media \(max-width: 760px\)[\s\S]*\.typology \.overlap \{ display: none; \}/.test(css), "W-28 styles.css: the overlap note still shows on a phone");
   // W-30: the support card names John's phone and email once, and its button says what it does, like the home form's
   const card = (/<section class="form-card"[\s\S]*?<\/section>/.exec(sup) || [""])[0];
   want(card.split('href="tel:').length === 2 && card.split(`href="mailto:${EMAIL}"`).length === 2 + 1, `W-30 support.html: the card gives the phone ${card.split('href="tel:').length - 1} times`);
@@ -880,7 +869,7 @@ function woff2(file) {
   want(!/§|counter\(sec\)/.test(css) && !/§/.test(html["privacy.html"] + html["terms.html"]), "W-31 a § number is still drawn");
   want(html["privacy.html"].includes('The parts listed under <a href="#use">What AI help sends</a>'), "W-31 privacy.html's card does not link What AI help sends");
   // W-32: the page states the contrast check reads, counted the way the browser half counts them
-  want(/on 51 page states/.test(sup) && !/47 page states/.test(sup), "W-32 support.html does not say 51 page states");
+  want(/on 39 page states/.test(sup) && !/51 page states/.test(sup), "W-32 support.html does not say 39 page states");
   // W-34: "the form below" is a link to it
   want(sectionOf(home, "maker").includes('or write with <a href="#contact">the form below</a>.'), "W-34 #maker: the form below is not a link");
   // W-12: the home page's reading text at body size, paid for by smaller section headings
@@ -912,9 +901,6 @@ function woff2(file) {
   // and no test capped a byte). What a first visit to each page downloads, gzipped as Pages serves it: the page, the
   // stylesheet and every script. The caps are the bytes of AH-193 plus about 1 KB: a change that adds more raises its cap
   // here and says why
-  // F3 (AH-193 fix round, the blind judge): the sheet's map had no words, so a visitor could not tell what its 60 marks
-  // were. A pointer that rests on it is told, at no height (a title); it stays aria-hidden, the table says it all
-  want(/<div class="sheet-map" aria-hidden="true" title="Each mark is one row of the sheet: filled is probably wrong, outlined is worth a check\.">/.test(html["index.html"]), "index.html: the sheet's map does not say what its marks are");
   // AH-203 raised each cap by its new mark's bytes (110 to 470): the coin in every page's header, its grain and its
   // ring's one-time sweep (John: "not just a static circle", "give it texture similar to our website"), and on the home
   // page the download's coin; cut first by leaving out the header copy's part names and rounding its edges to 0.1 px
@@ -1051,10 +1037,7 @@ const json = (body, status = 200) => (r) => r.fulfill({ status, contentType: "ap
 const GPU = () => { const get = WebGL2RenderingContext.prototype.getParameter;
   WebGL2RenderingContext.prototype.getParameter = function (k) { return k === 0x1F01 || k === 0x9246 ? "ANGLE (a test GPU)" : get.call(this, k); }; };
 const openedContact = (page) => page.evaluate(() => { const d = document.getElementById("contact"); if (d && d.tagName === "DETAILS") d.open = true; });
-// AH-302: the sample opens folded; this opens it, as a visitor would, before the older checks of its rows and filters
-const unfolded = (page) => page.evaluate(() => { const d = document.querySelector("details.filters"), m = document.querySelector("#p-found .more"); if (d) d.open = true; if (m && !m.hidden) { m.click(); document.activeElement.blur(); document.body.tabIndex = -1; document.body.focus(); document.body.blur(); document.body.removeAttribute("tabindex"); }
-    return new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(ok)))); });
-async function open(file, { width = 1280, height = 900, api = json(release), motion = "no-preference", until = "networkidle", init = null, gpu = false, js = true, setup = null, colors = "none", url = null, touch = false, folded = false, loading = false } = {}) {
+async function open(file, { width = 1280, height = 900, api = json(release), motion = "no-preference", until = "networkidle", init = null, gpu = false, js = true, setup = null, colors = "none", url = null, touch = false, loading = false } = {}) {
   // touch: a phone a finger drives (a coarse pointer that cannot hover), for AH-138's wheel that must leave it alone
   const ctx = await browser.newContext({ viewport: { width, height }, reducedMotion: motion, javaScriptEnabled: js, forcedColors: colors, hasTouch: touch, isMobile: touch });
   const page = await ctx.newPage();
@@ -1072,10 +1055,6 @@ async function open(file, { width = 1280, height = 900, api = json(release), mot
   await page.route(/^https:\/\/(?!api\.github\.com)/, (r) => r.abort()); // a page must never reach anywhere else
   if (setup) await setup(page);
   await page.goto(url || BASE + file, { waitUntil: until, referer: loading ? undefined : BASE });
-  // AH-302: the home page's sample opens folded (its filters shut, its rows worth a check behind a button); the checks of
-  // its rows, filters and layout were written for the whole sample, so each starts with it open, and only the AH-302 checks
-  // ask for it as a visitor first sees it (folded: true)
-  if (js && !folded && /^index\.html/.test(file) && !url) await unfolded(page);
   return { ctx, page, problems, outside };
 }
 const done = async ({ ctx, problems, outside }, label, allowed = []) => {
@@ -1454,7 +1433,7 @@ const done = async ({ ctx, problems, outside }, label, allowed = []) => {
   for (const file of PAGES) for (const width of [320, 390]) for (const size of ["100%", "200%"]) {
     const t = await open(file, { width, height: 800, motion: "reduce" });
     await t.page.evaluate((size) => { document.documentElement.style.fontSize = size; }, size);
-    for (const tab of file === "index.html" ? ["t-found", "t-busy", "t-clean"] : [""]) {
+    for (const tab of file === "index.html" ? ["t-found", "t-busy"] : [""]) {
       if (tab) await t.page.click("#" + tab);
       await t.page.waitForTimeout(100);
       const over = await t.page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -1518,13 +1497,11 @@ const done = async ({ ctx, problems, outside }, label, allowed = []) => {
       const mark = (sel) => { const e = document.querySelector(sel), c = getComputedStyle(e), bg = under(e), drawn = (style, width, color) => style !== "none" && parseFloat(width) > 0 && color !== bg;
         return [!/, 0\)$/.test(c.backgroundColor) && c.backgroundColor !== bg ? "fill " + c.backgroundColor : "",
           drawn(c.borderTopStyle, c.borderTopWidth, c.borderTopColor) ? `border ${c.borderTopStyle} ${c.borderTopWidth}` : "", drawn(c.borderBottomStyle, c.borderBottomWidth, c.borderBottomColor) ? `underline ${c.borderBottomStyle} ${c.borderBottomWidth}` : "", drawn(c.outlineStyle, c.outlineWidth, c.outlineColor) ? `outline ${c.outlineStyle}` : ""].filter(Boolean).join(", ") || "nothing"; };
-      return { flag: mark("#p-found td.flag"), check: mark("#p-found td.q"), plain: mark('#p-found tbody tr:not([data-kind]) td:not(.t):not(.why)'),
-        keyFlag: mark(".key i:not(.q)"), keyCheck: mark(".key i.q"), download: mark(".links .btn-trim"), mended: mark("#p-clean td.mended"), ok: mark("#p-clean td.why i.ok") };
+      return { flag: mark("#p-found td.flag"), plain: mark('#p-found tbody tr:not([id]) td:not(.t):not(.why)'), download: mark(".links .btn-trim") };
     });
     const m = await marks(t.page);
     for (const [k, v] of Object.entries(m)) if (k !== "plain" && v === "nothing") short.push(`AH-113 forced colours: ${k} shows no mark`);
-    if (new Set([m.flag, m.check, m.mended, m.plain]).size < 4) short.push(`AH-113 forced colours: a flagged cell (${m.flag}), one worth a check (${m.check}), a fixed one (${m.mended}) and a plain one (${m.plain}) cannot all be told apart`);
-    if (new Set([m.keyFlag, m.keyCheck, m.ok]).size < 3) short.push(`AH-113 forced colours: the squares for probably wrong (${m.keyFlag}), worth a check (${m.keyCheck}) and fixed (${m.ok}) are not all different`);
+    if (m.flag === m.plain) short.push(`AH-113 forced colours: a flagged cell (${m.flag}) and a plain one (${m.plain}) cannot be told apart`);
     if (!/border|outline/.test(m.download)) short.push(`AH-113 forced colours: the bar's Download has no box (${m.download})`);
     console.log(`forced colours: ${JSON.stringify(m)}`);
     await done(t, "forced colours", [API]);
@@ -1571,10 +1548,10 @@ const done = async ({ ctx, problems, outside }, label, allowed = []) => {
       return out;
     });
     for (const s of small) short.push(`AH-115 ${file} at ${width}px: a small target, ${s}`);
-    const states = file === "index.html" ? ["t-found", "t-busy", "t-clean", "m11", "contact"] : file === "support.html" ? ["", "submit"] : [""];
+    const states = file === "index.html" ? ["t-found", "t-busy", "m3", "contact"] : file === "support.html" ? ["", "submit"] : [""];
     for (const state of states) {
       if (state.startsWith("t-")) await p.click("#" + state);
-      if (state === "m11") { await p.click("#t-found"); await p.click('.rowbtn[aria-controls="m11"]'); }
+      if (state === "m3") { await p.click("#t-found"); await p.click('.rowbtn[aria-controls="m3"]'); }
       if (state === "submit") await p.click('button[type="submit"]');
       if (state === "contact") { await openedContact(p); await p.click('#note button[type="submit"]'); await p.$$eval("#faq details", (ds) => ds.forEach((d) => { d.open = true; })); }
       const tiny = await p.evaluate(() => {
@@ -1704,62 +1681,40 @@ const onTop = (page) => page.evaluate(async () => {
   return [at(t.left + t.width / 2, t.top + t.height / 2), at(o.left + o.width / 2, o.top + w / 2)].join();
 });
 
-// the sample workspace: tabs, arrow keys, filters, and a detail box per flagged row
+// the sample workspace: tabs, arrow keys, and a detail box per flagged row
 {
   const t = await open("index.html", { gpu: true });
   const p = t.page;
-  const state = () => p.evaluate(() => ({ state: document.getElementById("preview").dataset.state, counts: [...document.querySelectorAll(".typology .n")].map((n) => n.textContent).join(" "),
+  const state = () => p.evaluate(() => ({ state: document.getElementById("preview").dataset.state,
     open: [...document.querySelectorAll(".matrix")].filter((m) => !m.hidden).map((m) => m.id).join(), focus: document.activeElement.id || document.activeElement.className }));
-  assert.equal((await state()).counts, "7 2 2 1 5");
-  await p.click("#t-busy"); assert.equal((await state()).state, "busy");
-  // "After fixes": the sheet with the three suggested fixes in, where the engine still lists 4 jumps worth a check (AH-88,
-  // backend/tests/test_site_sample.py checks the numbers against the engine)
-  await p.click("#t-clean"); assert.deepEqual(await state(), { state: "clean", counts: "4 0 0 0 4", open: "", focus: "t-clean" });
-  // ... and the key under the filters with them: it read "Probably wrong: 3" over the corrected sheet (AH-98)
-  const key = () => p.$$eval("#preview .key span", (s) => s.map((x) => x.textContent).join(" | "));
-  assert.equal(await key(), "Probably wrong: 0 | Worth a check: 4", "the key after the fixes");
+  assert.equal((await state()).state, "found");
+  await p.click("#t-busy"); assert.deepEqual(await state(), { state: "busy", open: "", focus: "t-busy" });
   await p.keyboard.press("ArrowRight"); assert.equal((await state()).focus, "t-found");
-  await p.keyboard.press("ArrowLeft"); assert.equal((await state()).focus, "t-clean");
+  await p.keyboard.press("ArrowLeft"); assert.equal((await state()).focus, "t-busy");
   // ... and Home and End go to the first and the last tab, as the WAI-ARIA tabs pattern says; End no longer scrolls the
   // page to its bottom (AH-132: the list knew only the arrows)
   const y0 = await p.evaluate(() => scrollY);
   await p.keyboard.press("Home"); assert.deepEqual([(await state()).focus, (await state()).state], ["t-found", "found"], "Home in the tab list");
-  await p.keyboard.press("End"); assert.deepEqual([(await state()).focus, (await state()).state, await p.evaluate(() => scrollY)], ["t-clean", "clean", y0], "End in the tab list");
-  // a filter on After fixes filters the corrected sheet, with the counts it shows there: "Temporal outliers 4" jumped
-  // back to the findings and lit 5 rows, row 22 among them (AH-129)
-  const litIn = (id) => p.$$eval(`#${id} .grid tbody tr:not(.skip)`, (rs) => rs.filter((r) => getComputedStyle(r).opacity === "1").map((r) => r.querySelector("th").textContent).join());
-  await p.click('.typology button[data-kind="time"]');
-  assert.deepEqual([(await state()).state, (await state()).counts, await litIn("p-clean")], ["clean", "4 0 0 0 4", "5,21,41,57"], "a filter on After fixes");
-  await p.click('.typology button[data-kind="label"]'); assert.equal(await litIn("p-clean"), "", "the label filter on After fixes");
-  assert.equal(await key(), "Probably wrong: 0 | Worth a check: 4", "the key stays the corrected sheet's");
-  await p.click("#t-found"); // the filter carries over to the findings
-  assert.equal(await key(), "Probably wrong: 3 | Worth a check: 4", "the key back on the findings");
-  const lit = () => litIn("p-found");
-  assert.equal(await lit(), "31");
-  await p.click('.typology button[data-kind="time"]'); assert.equal(await lit(), "5,21,22,41,57");
-  await p.click('.typology button[data-kind="all"]');
+  await p.keyboard.press("End"); assert.deepEqual([(await state()).focus, (await state()).state, await p.evaluate(() => scrollY)], ["t-busy", "busy", y0], "End in the tab list");
+  await p.click("#t-found");
   // open moves focus into the box (it is a dialog); Escape and Close give it back to the row; a click outside closes it
-  await p.focus('.rowbtn[aria-controls="m11"]'); await p.keyboard.press("Enter");
+  await p.focus('.rowbtn[aria-controls="m3"]'); await p.keyboard.press("Enter");
   // ... on its title since AH-227 W-05 (on Close, Tab left the box), so focus's class is the title's, none
-  assert.deepEqual(await state(), { state: "found", counts: "7 2 2 1 5", open: "m11", focus: "" });
-  assert.ok(await p.evaluate(() => document.activeElement.matches("#m11 .m-head b")), "the box's title does not have focus");
-  await p.keyboard.press("Escape"); assert.deepEqual([(await state()).open, await p.evaluate(() => document.activeElement.textContent)], ["", "11"]);
+  assert.deepEqual(await state(), { state: "found", open: "m3", focus: "" });
+  assert.ok(await p.evaluate(() => document.activeElement.matches("#m3 .m-head b")), "the box's title does not have focus");
+  await p.keyboard.press("Escape"); assert.deepEqual([(await state()).open, await p.evaluate(() => document.activeElement.textContent)], ["", "3"]);
   // Tab out of the box closes it, and focus goes on where Tab took it: the box stayed open, floating over the rows,
-  // with focus already past it (AH-132)
-  await p.keyboard.press("Enter"); assert.equal((await state()).open, "m11");
-  // (AH-171: the box's Accept sits before its Close; AH-227 W-05: from the title Tab reaches Accept, then Close, inside
-  // the box, which stays open)
+  // with focus already past it (AH-132); from the title Tab reaches Close, inside the box, which stays open
+  await p.keyboard.press("Enter"); assert.equal((await state()).open, "m3");
   await p.keyboard.press("Tab");
-  assert.deepEqual([(await state()).open, await p.evaluate(() => document.activeElement.className)], ["m11", "btn btn-primary m-accept"], "Tab from the title to Accept");
-  await p.keyboard.press("Tab");
-  assert.deepEqual([(await state()).open, await p.evaluate(() => document.activeElement.className)], ["m11", "m-close"], "Tab from Accept to Close");
+  assert.deepEqual([(await state()).open, await p.evaluate(() => document.activeElement.className)], ["m3", "m-close"], "Tab from the title to Close");
   await p.keyboard.press("Tab");
   assert.deepEqual(await p.evaluate(() => [[...document.querySelectorAll(".matrix")].filter((m) => !m.hidden).length, !!document.activeElement.closest(".matrix"), document.activeElement !== document.body]), [0, false, true], "Tab out of a detail box");
-  await p.click('tr[data-kind="label"] td.why'); assert.equal((await state()).open, "m31");
-  await p.click("#m31 dl"); assert.equal((await state()).open, "m31");
-  await p.click("#m31 .m-close"); assert.deepEqual([(await state()).open, await p.evaluate(() => document.activeElement.textContent)], ["", "31"]);
-  await p.click('.rowbtn[aria-controls="m22"]'); await p.click("h1"); assert.equal((await state()).open, "");
-  await p.click('.rowbtn[aria-controls="m5"]'); await p.click('.rowbtn[aria-controls="m5"]'); assert.equal((await state()).open, "");
+  await p.click("#r17 td.why"); assert.equal((await state()).open, "m17");
+  await p.click("#m17 dl"); assert.equal((await state()).open, "m17");
+  await p.click("#m17 .m-close"); assert.deepEqual([(await state()).open, await p.evaluate(() => document.activeElement.textContent)], ["", "17"]);
+  await p.click('.rowbtn[aria-controls="m3"]'); await p.click("h1"); assert.equal((await state()).open, "");
+  await p.click('.rowbtn[aria-controls="m17"]'); await p.click('.rowbtn[aria-controls="m17"]'); assert.equal((await state()).open, "");
   // the Scanning ticker stops when its tab is left
   await p.click("#t-busy"); await p.click("#t-found");
   const ticker = await p.textContent("#ticker"); await p.waitForTimeout(1000); assert.equal(await p.textContent("#ticker"), ticker);
@@ -1809,7 +1764,7 @@ const onTop = (page) => page.evaluate(async () => {
 for (const width of [1280, 390]) {
   const t = await open("index.html", { width, motion: "reduce" });
   const p = t.page, out = [];
-  for (const m of ["m11", "m22", "m31", "m5", "m21", "m41", "m57"]) {
+  for (const m of ["m3", "m17"]) {
     await p.click(`.rowbtn[aria-controls="${m}"]`);
     const r = await p.evaluate((m) => { const b = document.getElementById(m).getBoundingClientRect(), s = document.getElementById("p-found").getBoundingClientRect(), n = document.querySelector(".next-up a").getBoundingClientRect();
       return { inside: b.top >= s.top - 0.5 && b.bottom <= s.bottom + 0.5 && b.left >= s.left - 0.5 && b.right <= s.right + 0.5, covers: b.bottom > n.top && b.top < n.bottom && b.right > n.left && b.left < n.right,
@@ -1821,57 +1776,22 @@ for (const width of [1280, 390]) {
   await done(t, `detail boxes at ${width}px`, [API]);
 }
 console.log("sample: every row's detail box opens inside the findings and off the button under them, at 1280 and 390 px");
-// AH-171: Accept in the sample. A press writes the After fixes tab's own row into the findings (its mended cell and
-// "Fixed: ..."), the row keeps its id but is no longer flagged (no kind, no row button), the box closes with focus on the
-// row's number, and every count is the rows still flagged: after the three, each is its data-after. Counted with
-// motion, set at once without; the counts hold when the tabs turn; nothing is stored
-for (const [width, motion] of [[1280, "no-preference"], [390, "reduce"]]) {
-  const t = await open("index.html", { width, motion });
-  const p = t.page, label = `AH-171 Accept at ${width}px (${motion})`;
-  if (motion !== "reduce") await p.waitForTimeout(ENTERED);
-  const counts = () => p.$$eval("#preview .typology .n, #preview .key .kcount", (ns) => ns.map((n) => n.textContent).join(" "));
-  for (const [n, after] of [[11, "6 1 1 1 5 2 4"], [22, "5 0 0 1 4 1 4"], [31, "4 0 0 0 4 0 4"]]) {
-    await p.click(`.rowbtn[aria-controls="m${n}"]`);
-    await p.waitForFunction((n) => !document.getElementById(`m${n}`).hidden, n);
-    await p.click(`#m${n} .m-accept`);
-    const r = await p.evaluate((n) => {
-      const tr = document.getElementById(`r${n}`), clean = [...document.querySelectorAll("#p-clean tbody tr")].find((x) => (x.querySelector("th") || {}).textContent === String(n));
-      const cells = (row) => [...row.querySelectorAll("td")].map((td) => `${td.className}|${td.innerHTML}`).join("~");
-      return { inFound: !!tr.closest("#p-found"), same: cells(tr) === cells(clean), kind: tr.getAttribute("data-kind"), btn: !!tr.querySelector(".rowbtn"), th: tr.querySelector("th").textContent,
-        box: document.getElementById(`m${n}`).hidden, focus: document.activeElement === tr.querySelector("th"), ticking: document.querySelectorAll("#preview [data-tick]").length,
-        stored: [localStorage.length, sessionStorage.length] };
-    }, n);
-    if (!(r.inFound && r.same && r.kind === null && !r.btn && r.th === String(n) && r.box && r.focus && r.stored.join() === "0,0") || (motion === "reduce" && r.ticking) || (motion !== "reduce" && !r.ticking))
-      assert.fail(`${label}, row ${n}: ${JSON.stringify(r)}`);
-    await p.waitForFunction(() => !document.querySelector("#preview [data-tick]"), null, { timeout: 2000 });
-    assert.equal(await counts(), after, `${label}: the counts after row ${n}'s Accept`);
-  }
-  const want = await p.$$eval("#preview .typology .n, #preview .key .kcount", (ns) => ns.map((n) => n.dataset.after).join(" "));
-  assert.equal(await counts(), want, `${label}: after the three, the counts are not the After fixes counts`);
-  assert.equal(await p.$$eval("#preview .key span", (s) => s.map((x) => x.textContent).join(" | ")), "Probably wrong: 0 | Worth a check: 4", `${label}: the key`);
-  await p.click("#t-clean"); await p.click("#t-found");
-  await p.waitForFunction(() => !document.querySelector("#preview [data-tick]"), null, { timeout: 2000 });
-  assert.equal(await counts(), want, `${label}: the counts after the tabs turn`);
-  assert.equal(await p.$$eval("#p-found tbody tr[data-kind]", (rs) => rs.map((r) => r.id).join()), "r5,r21,r41,r57", `${label}: the rows still flagged`);
-  await done(t, label, [API]);
-}
-console.log("AH-171: Accept in the sample writes the After fixes row, closes the box onto the row, and counts down to the After fixes counts");
-// AH-170 F1 (the website Tester, 2026-11-16): a "Row 22" link pressed while the sample showed After fixes, or while
+// AH-170 F1 (the website Tester, 2026-11-16): a "Row 17" link pressed while
 // Scanning played, glided to the page's very top: the row sat in the hidden findings, whose offsets read 0, and nothing
 // turned the sheet back first. Under reduced motion nothing moved at all. Now the sheet turns to its findings at the
-// press, and the page lands with row 22's flagged cell in view (its gold mark shown, with motion)
-for (const [from, motion] of [["t-clean", "no-preference"], ["t-busy", "no-preference"], ["t-clean", "reduce"], ["t-busy", "reduce"]]) {
+// press, and the page lands with row 17's flagged cell in view (its gold mark shown, with motion)
+for (const [from, motion] of [["t-busy", "no-preference"], ["t-busy", "reduce"]]) {
   const t = await open("index.html", { width: 1280, height: 800, motion });
-  const p = t.page, label = `AH-170 F1 Row 22 pressed on ${from} (${motion})`;
+  const p = t.page, label = `AH-170 F1 Row 17 pressed on ${from} (${motion})`;
   if (motion !== "reduce") await p.waitForTimeout(ENTERED);
   await p.click(`#${from}`);
-  await p.evaluate(() => { const a = document.querySelector('#checks a.to-row[href="#r22"]'); scrollTo(0, a.getBoundingClientRect().top + scrollY - 300);
+  await p.evaluate(() => { const a = document.querySelector('#checks a.to-row[href="#r17"]'); scrollTo(0, a.getBoundingClientRect().top + scrollY - 300);
     window.__landed = null; document.addEventListener("ah:glide-end", () => setTimeout(() => { const m = document.querySelector(".row-mark"); window.__landed = m ? +getComputedStyle(m).opacity : null; }, 150)); });
   const busy = await p.evaluate(() => document.getElementById("preview").dataset.state);
-  await p.click('#checks a.to-row[href="#r22"]');
-  await p.waitForFunction(() => location.hash === "#r22", null, { timeout: 5000 }).catch(() => {});
+  await p.click('#checks a.to-row[href="#r17"]');
+  await p.waitForFunction(() => location.hash === "#r17", null, { timeout: 5000 }).catch(() => {});
   await p.waitForTimeout(900);
-  const r = await p.evaluate(() => { const td = document.querySelector("#r22 td.flag"), b = td.getBoundingClientRect();
+  const r = await p.evaluate(() => { const td = document.querySelector("#r17 td.flag"), b = td.getBoundingClientRect();
     return { was: "", state: document.getElementById("preview").dataset.state, tab: document.getElementById("t-found").getAttribute("aria-selected"), y: Math.round(scrollY),
       cell: [b.top, b.bottom, b.left, b.right].map(Math.round), screen: [innerWidth, innerHeight], landed: window.__landed }; });
   r.was = busy;
@@ -1880,7 +1800,7 @@ for (const [from, motion] of [["t-clean", "no-preference"], ["t-busy", "no-prefe
     assert.fail(`${label}: ${JSON.stringify(r)}`);
   await done(t, label, [API]);
 }
-console.log("AH-170 F1: a Row N link pressed on After fixes or mid-Scanning turns the sheet to its findings and lands on the row, with motion and without");
+console.log("AH-170 F1: a Row N link pressed mid-Scanning turns the sheet to its findings and lands on the row, with motion and without");
 // AH-170 F2: Back, then Forward, came back to a page's top: transition.js kept a page's place only at a link's click,
 // so the place a reader scrolled to before Back was never written into its history entry
 for (const motion of ["no-preference", "reduce"]) {
@@ -1917,19 +1837,19 @@ for (const [width, height, min] of [[1280, 800, 340], [390, 844, 300]]) {
 console.log("AH-171: the pane's picture drawn 1:1 at 1280 and on a phone, its box kept (CLS 0)");
 // ---- the sample sheet's motion (AH-89, AH-91, AH-92; John 2026-11-02) ----
 // the skeleton: the real sheet waits with no colour on its values and a bar exactly where each value will land; it plays
-// once the sheet is 30% on screen (never before where row 11 starts below the fold: 1440 x 600 since AH-171), one band of light crosses
+// once the sheet is 30% on screen (never before where its first flagged row starts below the fold: 1440 x 600 since AH-171), one band of light crosses
 // it, then the rows land; the layout never moves (CLS 0), and a press on the sheet ends it at once
 const bars = (p) => p.evaluate(() => {
-  const sel = ["#p-found tbody tr:nth-child(5) td:nth-child(4)", "#p-found tbody tr:nth-child(5) td.why", "#p-found tbody tr:nth-child(5) th", "#preview .typology .n", "#preview .key span"];
+  const sel = ["#r3 td:nth-child(4)", "#r3 td.why", "#r3 th"];
   return sel.map((s) => { const el = document.querySelector(s), r = el.getBoundingClientRect(), a = getComputedStyle(el, "::after"), c = getComputedStyle(el);
     const box = { left: r.left + el.clientLeft + parseFloat(a.left), top: r.top + el.clientTop + parseFloat(a.top), width: parseFloat(a.width), height: parseFloat(a.height) };
     return { s, content: a.content, color: c.color, inside: box.width > 2 && box.height > 2 && box.left >= r.left - 0.5 && box.left + box.width <= r.right + 0.5 && box.top >= r.top - 0.5 && box.top + box.height <= r.bottom + 0.5 }; });
 });
 const loadingOf = (p) => p.evaluate(() => document.getElementById("preview").getAttribute("data-loading"));
 const frameAt = (p) => p.evaluate(() => { let top = 0; for (let e = document.getElementById("preview"); e; e = e.offsetParent) top += e.offsetTop; return top - 65 - 21; });
-// AH-171: where the first flagged row (row 11) is on the first screen at load, the sheet plays there with no scroll, a
+// AH-171: where the first flagged row (row 3) is on the first screen at load, the sheet plays there with no scroll, a
 // third into its entrance: it waited grey for a scroll that a visitor reading the headline never made (1280 x 800 and
-// 1440 x 900). On a phone, where row 11 is below the fold, it still waits
+// 1440 x 900). On a phone, where row 3 is below the fold, it still waits
 for (const [width, height] of [[1280, 800], [1440, 900], [390, 844]]) {
   const t = await open("index.html", { width, height, init: () => {
     const m = window.__sk = { cls: 0, play: 0, gone: 0, sweeps: 0 };
@@ -1941,7 +1861,7 @@ for (const [width, height] of [[1280, 800], [1440, 900], [390, 844]]) {
   const p = t.page;
   if (width < 760) {
     await p.waitForTimeout(ENTERED + 1000);
-    assert.equal(await loadingOf(p), "", `AH-171 at ${width} x ${height}: the sheet, row 11 below the fold, did not wait for a scroll`);
+    assert.equal(await loadingOf(p), "", `AH-171 at ${width} x ${height}: the sheet, row 3 below the fold, did not wait for a scroll`);
   } else {
     await p.waitForTimeout(ENTERED + 500);
     const early = await p.evaluate(() => ({ ...window.__sk, y: scrollY }));
@@ -1953,9 +1873,9 @@ for (const [width, height] of [[1280, 800], [1440, 900], [390, 844]]) {
   await done(t, `AH-171 skeleton on the first screen at ${width} x ${height}`, [API]);
 }
 console.log("AH-171: the sample plays on the first screen at 1280 x 800 and 1440 x 900 (one sweep, CLS 0), and waits on a phone");
-// below, 1440 x 600: row 11 starts below the fold there, as it did at 1440 x 900 before AH-171
+// below, 1440 x 600: row 3 starts below the fold there
 {
-  const t = await open("index.html", { width: 1440, height: 600, folded: true, init: () => {
+  const t = await open("index.html", { width: 1440, height: 600, init: () => {
     const m = window.__sk = { cls: 0, play: 0, gone: 0, sweeps: 0 };
     new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) m.cls += e.value; }).observe({ type: "layout-shift", buffered: true });
     addEventListener("DOMContentLoaded", () => new MutationObserver(() => { const v = document.getElementById("preview").getAttribute("data-loading");
@@ -2076,7 +1996,7 @@ const glideTo = async (p, sel, until) => {
   return { mid, ms: Date.now() - t0 };
 };
 for (const width of [1440, 1280]) {
-  const t = await open("index.html", { width, folded: true });
+  const t = await open("index.html", { width });
   const p = t.page;
   await p.waitForTimeout(ENTERED);
   const y0 = await p.evaluate(() => scrollY);
@@ -2119,45 +2039,21 @@ for (const width of [1440, 1280]) {
   assert.deepEqual(await p.evaluate(() => [location.hash, Math.round(document.getElementById("preview").getBoundingClientRect().top)]), ["#preview", 88], "reduced motion: See what it finds does not jump");
   await done(t, "glide with reduced motion", [API]);
 }
-// the filters' navy fill and the raised cell (AH-92)
-{
-  const t = await open("index.html", { width: 1440 });
-  const p = t.page;
-  await p.waitForTimeout(ENTERED);
-  await p.evaluate((y) => scrollTo(0, y), await frameAt(p));
-  await p.waitForFunction(() => !document.getElementById("preview").hasAttribute("data-loading"), null, { timeout: 4000 });
-  const fill = (k) => p.evaluate((k) => new DOMMatrix(getComputedStyle(document.querySelector(`.typology button[data-kind="${k}"]`), "::before").transform).a, k);
-  assert.ok((await fill("all")) === 1 && (await fill("keying")) === 0, "the pressed filter is not filled, or another one is");
-  const k = await p.locator('.typology button[data-kind="keying"]').boundingBox();
-  await p.mouse.move(k.x + 30, k.y + k.height / 2);
-  const sweep = [];
-  for (let i = 0; i < 8; i++) { sweep.push(await fill("keying")); await p.waitForTimeout(40); }
-  await p.waitForTimeout(400);
-  sweep.push(await fill("keying"));
-  assert.ok(sweep.some((v) => v > 0.02 && v < 0.98) && sweep.at(-1) === 1, `the navy fill does not sweep in: ${sweep.map((v) => v.toFixed(2)).join(" ")}`);
-  // a click applies the filter at once: the real rows show it, and nothing is laid over the sheet
-  await p.mouse.click(k.x + 30, k.y + k.height / 2);
-  const lit = await p.evaluate(() => ({ copies: document.querySelectorAll("[data-turn]").length,
-    rows: [...document.querySelectorAll("#p-found .grid tbody tr:not(.skip)")].filter((r) => getComputedStyle(r).opacity === "1").map((r) => r.querySelector("th").textContent).join() }));
-  assert.deepEqual(lit, { copies: 0, rows: "11,22" }, "the filter's rows");
-  await p.click('.typology button[data-kind="all"]'); await p.waitForTimeout(800);
-  await done(t, "filters", [API]);
-}
 // AH-301 (John, 2026-12-04: "remove the book flipping thing when flipping tabs"): no element of the sample turns while a
 // tab changes. Every frame for 1.5 s after each click, no element under #preview wears a rotation (a matrix3d, or a 2D
-// matrix with a skew) and no animation's keyframes name rotate or perspective; the new panel is the one shown
+// matrix with a skew) and no animation on an element of the sample has keyframes that name rotate or perspective; the new panel is the one shown
 for (const width of [1440, 390]) {
   const t = await open("index.html", { width, height: width === 390 ? 844 : 900 });
   const p = t.page;
   await p.evaluate((y) => scrollTo(0, y), await frameAt(p));
   await p.waitForFunction(() => !document.getElementById("preview").hasAttribute("data-loading"), null, { timeout: 4000 });
-  for (const [tab, panel] of [["t-busy", "p-busy"], ["t-clean", "p-clean"], ["t-found", "p-found"]]) {
+  for (const [tab, panel] of [["t-busy", "p-busy"], ["t-found", "p-found"]]) {
     await p.evaluate(() => { window.__seen = { frames: 0, turned: [] };
       const end = performance.now() + 1500, rotated = (m) => (m.is2D ? Math.abs(m.b) > 1e-6 || Math.abs(m.c) > 1e-6 : [m.m12, m.m13, m.m21, m.m23, m.m31, m.m32].some((v) => Math.abs(v) > 1e-6));
       const look = () => { window.__seen.frames++;
         for (const el of document.querySelectorAll("#preview, #preview *")) { const tf = getComputedStyle(el).transform;
           if (tf !== "none" && rotated(new DOMMatrix(tf))) window.__seen.turned.push(`${el.tagName}.${el.className} ${tf}`); }
-        for (const a of document.getAnimations()) for (const k of a.effect && a.effect.getKeyframes ? a.effect.getKeyframes() : []) if (/rotate|perspective/.test(String(k.transform))) window.__seen.turned.push(`animation ${k.transform}`);
+        for (const a of document.getAnimations()) if (a.effect && a.effect.target && document.getElementById("preview").contains(a.effect.target)) for (const k of a.effect.getKeyframes()) if (/rotate|perspective/.test(String(k.transform))) window.__seen.turned.push(`animation ${k.transform}`);
         if (document.querySelector("[data-turn]")) window.__seen.turned.push("a [data-turn] copy");
         if (performance.now() < end) requestAnimationFrame(look); else window.__watched(); };
       window.__over = new Promise((ok) => { window.__watched = ok; });
@@ -2207,12 +2103,11 @@ for (const width of [1440, 390]) { // a coloured cell steps up when hovered, and
     assert.ok(atRest(await poses(t.page, hooked)), `an element moves at scroll ${y} under reduced motion`);
     assert.ok((await fieldShot(t.page)).equals(still), `the field moves at scroll ${y} under reduced motion`);
   }
-  // no skeleton (AH-89): the data shows at once and a filter simply applies
+  // no skeleton (AH-89): the data shows at once
   assert.deepEqual(await t.page.evaluate(() => [document.getElementById("preview").hasAttribute("data-loading"), document.querySelector("dl.anchor").hasAttribute("data-loading")]), [false, false], "a skeleton under reduced motion");
   await t.page.evaluate(() => document.getElementById("preview").scrollIntoView()); await t.page.waitForTimeout(300);
-  await t.page.click('.typology button[data-kind="recon"]');
+  await t.page.click("#t-busy"); await t.page.click("#t-found");
   assert.equal(await t.page.evaluate(() => document.querySelectorAll("[data-turn]").length), 0, "a page turn under reduced motion");
-  await t.page.click('.typology button[data-kind="all"]');
   assert.equal(await t.page.evaluate(() => document.getAnimations().length), 0, "an animation runs under reduced motion");
   assert.deepEqual(await logo(t.page), { ...WHOLE, animated: false });
   assert.equal(await onTop(t.page), "tile,ring");
@@ -2459,12 +2354,12 @@ let reveal = null;
   const p = t.page;
   await p.waitForTimeout(ENTERED);
   await p.evaluate(() => scrollTo(0, document.querySelector(".check-list").getBoundingClientRect().top + scrollY - 200)); await p.waitForTimeout(1600);
-  const b = await p.locator('.to-row[href="#r22"]').first().boundingBox();
+  const b = await p.locator('.to-row[href="#r17"]').first().boundingBox();
   await p.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
-  await p.waitForFunction(() => location.hash === "#r22", null, { timeout: 4500 });
-  const r = await p.evaluate(() => { const x = document.getElementById("r22").getBoundingClientRect(), bar = document.querySelector(".bar").getBoundingClientRect().bottom;
+  await p.waitForFunction(() => location.hash === "#r17", null, { timeout: 4500 });
+  const r = await p.evaluate(() => { const x = document.getElementById("r17").getBoundingClientRect(), bar = document.querySelector(".bar").getBoundingClientRect().bottom;
     return { top: Math.round(x.top), bottom: Math.round(x.bottom), bar: Math.round(bar), h: innerHeight, focus: document.activeElement.id }; });
-  assert.ok(r.top > r.bar && r.bottom < r.h && r.focus === "r22", `the link to row 22 does not land on it: ${JSON.stringify(r)}`);
+  assert.ok(r.top > r.bar && r.bottom < r.h && r.focus === "r17", `the link to row 22 does not land on it: ${JSON.stringify(r)}`);
   await done(t, "checks table row link", [API]);
 }
 // the field fades under the text outside the hero and the navy band (AH-98): each prose, list and table block there lies
@@ -2679,14 +2574,12 @@ for (const width of [1280, 390]) {
     if (file === LOST) t.problems.splice(0, t.problems.length, ...t.problems.filter((x) => x !== `404 ${BASE + LOST}`));
     const phone = width <= 760 ? ["menu"] : [];
     // AH-133: the home page's contact form with its message shown, and every question open
-    const states = file === "index.html" ? ["all", "recon", "keying", "label", "time", "busy", "clean", "box", "accepted", "contact", "faq", ...phone, ...(width <= 760 ? ["dock"] : [])] : file === "support.html" ? ["empty", "sent", "thanks", ...phone] : file === LOST ? ["page"] : ["page", ...phone];
+    const states = file === "index.html" ? ["found", "busy", "box", "contact", "faq", ...phone, ...(width <= 760 ? ["dock"] : [])] : file === "support.html" ? ["empty", "sent", "thanks", ...phone] : file === LOST ? ["page"] : ["page", ...phone];
     for (const state of states) {
       if (state === "contact") { await openedContact(t.page); await t.page.click('#note button[type="submit"]'); }
       if (state === "faq") await t.page.$$eval("#faq details", (ds) => ds.forEach((d) => { d.open = true; }));
-      // AH-171: a row's box with its Accept, and the row once accepted (its gold mended line and "Fixed: ...")
-      if (state === "box") { await t.page.click("#t-found"); await t.page.click('.typology [data-kind="all"]'); await t.page.click('.rowbtn[aria-controls="m11"]'); }
-      if (state === "accepted") await t.page.click("#m11 .m-accept");
-      if (file === "index.html" && !["menu", "dock", "contact", "faq", "box", "accepted"].includes(state)) await t.page.click(["busy", "clean"].includes(state) ? `#t-${state}` : `.typology [data-kind="${state}"]`);
+      // a row's box, open
+      if (state === "box") { await t.page.click("#t-found"); await t.page.click('.rowbtn[aria-controls="m3"]'); }
       if (state === "sent") { await t.page.fill("#summary", "x"); await t.page.fill("#details", "y"); await t.page.check("#clean"); }
       if (file === "support.html" && state !== "menu") await t.page.click('button[type="submit"]');
       if (state === "thanks") { await t.page.evaluate(() => document.getElementById("open").addEventListener("click", (e) => e.preventDefault())); await t.page.click("#open"); }
@@ -2702,29 +2595,6 @@ for (const width of [1280, 390]) {
   assert.equal(checked, +((/on (\d+) page states/.exec(read("support.html")) || [])[1]), "support.html does not say how many page states the contrast check reads");
   console.log(`contrast: every text, text box edge and placeholder over WCAG AA in ${checked} page states`);
 }
-// ---- the sample's "⋯" rows stay rows (AH-87 fix round 1): the skip link's first class, .skip, was also the separator
-// rows' (tr.skip), so its position: absolute pulled all five out of the table into one box at the sample's top left,
-// and no check saw it. In every filter state, at both widths, each one spans the table body and sits between the rows
-// before and after it ----
-for (const width of [1280, 390]) {
-  const t = await open("index.html", { width, motion: "reduce" });
-  for (const kind of ["all", "recon", "keying", "label", "time"]) {
-    await t.page.click(`.typology [data-kind="${kind}"]`);
-    const bad = await t.page.$$eval(".grid tbody", ([body]) => {
-      const b = body.getBoundingClientRect(), rows = [...body.rows], out = [];
-      rows.forEach((tr, k) => {
-        if (!tr.classList.contains("skip")) return;
-        const r = tr.getBoundingClientRect(), before = rows[k - 1]?.getBoundingClientRect(), after = rows[k + 1]?.getBoundingClientRect();
-        if (getComputedStyle(tr).position !== "static" || Math.abs(r.width - b.width) > 1 || (before && r.top < before.bottom - 1) || (after && r.bottom > after.top + 1))
-          out.push({ row: k, top: Math.round(r.top), width: Math.round(r.width), body: Math.round(b.width), before: before && Math.round(before.bottom), after: after && Math.round(after.top) });
-      });
-      return out;
-    });
-    assert.deepEqual(bad, [], `index.html at ${width}px, filter ${kind}: a "⋯" row is out of its place in the table`);
-  }
-  await done(t, `the sample's separator rows at ${width}px`, [API]);
-}
-console.log('sample: every "⋯" row spans the table body between its neighbours, in all 5 filter states at both widths');
 // ---- the skip link (AH-87): the notice bar, the brand and five links came before the page's content on every page, for
 // every keyboard visit. The first Tab lands on "Skip to content", shown while it has focus; Enter puts focus on the
 // page's content. After a page transition #page is the new page's <main>, and the link still lands there ----
@@ -2915,12 +2785,9 @@ const press = async (p, sel) => { const b = await p.locator(sel).boundingBox(); 
   // GitHub's answer is kept for the visit: no skeleton on the facts the second time (AH-89), nor on the sheet
   assert.deepEqual(await p.evaluate(() => [document.querySelector("dl.anchor").hasAttribute("data-loading"), document.getElementById("preview").hasAttribute("data-loading")]), [false, false], "a skeleton on a visit back");
   await p.waitForTimeout(1400);
-  await unfolded(p);
-  await p.click('.rowbtn[aria-controls="m11"]');
-  assert.deepEqual(await p.evaluate(() => [document.getElementById("m11").hidden, document.activeElement.matches("#m11 .m-head b")]), [false, true], "the workspace's detail box after Back");
+  await p.click('.rowbtn[aria-controls="m3"]');
+  assert.deepEqual(await p.evaluate(() => [document.getElementById("m3").hidden, document.activeElement.matches("#m3 .m-head b")]), [false, true], "the workspace's detail box after Back");
   await p.keyboard.press("Escape");
-  await p.click('.typology button[data-kind="label"]');
-  assert.equal(await p.$$eval("#p-found .grid tbody tr:not(.skip)", (rs) => rs.filter((r) => getComputedStyle(r).opacity === "1").map((r) => r.querySelector("th").textContent).join()), "31", "the filters after Back");
   assert.equal(await p.textContent("#sha"), "ab".repeat(32), "the checksum after Back");
   // the Scanning ticker stops when its page leaves
   await p.click("#t-busy");
@@ -3137,17 +3004,17 @@ for (const file of PAGES.filter((f) => /<header[\s\S]*aria-current="page"[\s\S]*
     await p.waitForTimeout(ENTERED);
     await p.evaluate((y) => scrollTo(0, y), await frameAt(p));
     await p.waitForFunction(() => !document.getElementById("preview").hasAttribute("data-loading"), null, { timeout: 4000 }).catch(() => {});
-    await p.click('.rowbtn[aria-controls="m22"]');
-    const o = await p.evaluate(() => { const box = document.getElementById("m22"), a = box.getAnimations()[0], kf = a ? a.effect.getKeyframes() : [];
-      return { first: kf[0] ? [kf[0].opacity, kf[0].transform] : [], dur: a ? a.effect.getComputedTiming().duration : 0, head: (document.querySelector("#m22 .m-head").getAnimations()[0] || { effect: { getTiming: () => ({ delay: -1 }) } }).effect.getTiming().delay,
+    await p.click('.rowbtn[aria-controls="m17"]');
+    const o = await p.evaluate(() => { const box = document.getElementById("m17"), a = box.getAnimations()[0], kf = a ? a.effect.getKeyframes() : [];
+      return { first: kf[0] ? [kf[0].opacity, kf[0].transform] : [], dur: a ? a.effect.getComputedTiming().duration : 0, head: (document.querySelector("#m17 .m-head").getAnimations()[0] || { effect: { getTiming: () => ({ delay: -1 }) } }).effect.getTiming().delay,
         pairs: [...box.querySelectorAll("dt")].map((dt) => { const [x] = dt.getAnimations(), [y] = dt.nextElementSibling.getAnimations(); return x && y && x.effect.getTiming().delay === y.effect.getTiming().delay ? x.effect.getTiming().delay : -1; }) }; });
-    want(o.first[0] === "0" && o.first[1] === "scale(0.95)" && o.dur === k.popIn && o.head === 0 && JSON.stringify(o.pairs) === JSON.stringify(o.pairs.map((_, i) => i * k.row)) && o.pairs.length === 5, `AH-138 detail box opening: ${JSON.stringify(o)}`);
-    await settle(p, "#m22");
-    const at = await p.evaluate(() => { const box = document.getElementById("m22"), r = box.getBoundingClientRect(), b = document.querySelector('.rowbtn[aria-controls="m22"]').getBoundingClientRect(), [x, y] = getComputedStyle(box).transformOrigin.split(" ").map(parseFloat);
+    want(o.first[0] === "0" && o.first[1] === "scale(0.95)" && o.dur === k.popIn && o.head === 0 && JSON.stringify(o.pairs) === JSON.stringify(o.pairs.map((_, i) => i * k.row)) && o.pairs.length === 3, `AH-138 detail box opening: ${JSON.stringify(o)}`);
+    await settle(p, "#m17");
+    const at = await p.evaluate(() => { const box = document.getElementById("m17"), r = box.getBoundingClientRect(), b = document.querySelector('.rowbtn[aria-controls="m17"]').getBoundingClientRect(), [x, y] = getComputedStyle(box).transformOrigin.split(" ").map(parseFloat);
       return { dx: Math.round((r.left + x - (b.left + b.width / 2)) * 10) / 10, dy: Math.round((r.top + y - (b.top + b.height / 2)) * 10) / 10 }; });
     want(Math.abs(at.dx) <= 2 && Math.abs(at.dy) <= 2, `AH-138 detail box: grows from ${JSON.stringify(at)} off its button's centre`);
-    await p.click("#m22 .m-close");
-    const c = await p.evaluate(() => { const box = document.getElementById("m22"), cs = [...document.querySelectorAll("[data-pop-copy]")], a = cs[0] && cs[0].getAnimations()[0], kf = a ? a.effect.getKeyframes() : [];
+    await p.click("#m17 .m-close");
+    const c = await p.evaluate(() => { const box = document.getElementById("m17"), cs = [...document.querySelectorAll("[data-pop-copy]")], a = cs[0] && cs[0].getAnimations()[0], kf = a ? a.effect.getKeyframes() : [];
       return { hidden: box.hidden && !box.getClientRects().length, n: cs.length, aria: cs.map((x) => x.getAttribute("aria-hidden")).join(), inert: cs.every((x) => x.inert), role: cs.some((x) => x.hasAttribute("role")),
         ids: cs.reduce((n, x) => n + (x.id ? 1 : 0) + x.querySelectorAll("[id]").length, 0), boxes: [...document.querySelectorAll(".matrix")].filter((m) => !m.hidden).length,
         dur: a ? a.effect.getComputedTiming().duration : 0, last: kf.length ? [kf.at(-1).opacity, kf.at(-1).transform] : [] }; });
@@ -3166,13 +3033,13 @@ for (const file of PAGES.filter((f) => /<header[\s\S]*aria-current="page"[\s\S]*
     await p.waitForFunction(() => !document.getElementById("preview").hasAttribute("data-loading"), null, { timeout: 4000 }).catch(() => {});
     const w = await p.evaluate(() => { window.__mark = document.querySelector(".tab-mark"); window.__ws = [];
       const look = () => { window.__ws.push(new DOMMatrix(getComputedStyle(window.__mark).transform).a); if (window.__ws.length < 60) requestAnimationFrame(look); }; requestAnimationFrame(look);
-      return { n: document.querySelectorAll(".tab-mark").length, w0: document.getElementById("t-found").offsetWidth, w1: document.getElementById("t-clean").offsetWidth }; });
-    await p.click("#t-clean");
+      return { n: document.querySelectorAll(".tab-mark").length, w0: document.getElementById("t-found").offsetWidth, w1: document.getElementById("t-busy").offsetWidth }; });
+    await p.click("#t-busy");
     const s = await p.evaluate(() => { const m = document.querySelector(".tab-mark"), a = m.getAnimations()[0], kf = a ? a.effect.getKeyframes() : [];
       return { same: m === window.__mark, n: document.querySelectorAll(".tab-mark").length, anims: m.getAnimations().length, dur: a ? a.effect.getComputedTiming().duration : 0, peak: kf[1] ? new DOMMatrix(kf[1].transform).a : 0, hidden: m.getAttribute("aria-hidden"), focusable: m.tabIndex >= 0 }; });
     await settle(p, ".tabs");
     await p.waitForFunction(() => window.__ws.length >= 60, null, { timeout: 3000 }).catch(() => {});
-    const r = await p.evaluate(() => { const m = document.querySelector(".tab-mark").getBoundingClientRect(), b = document.getElementById("t-clean").getBoundingClientRect(); return { dl: m.left - b.left, dw: m.width - b.width, ws: window.__ws }; });
+    const r = await p.evaluate(() => { const m = document.querySelector(".tab-mark").getBoundingClientRect(), b = document.getElementById("t-busy").getBoundingClientRect(); return { dl: m.left - b.left, dw: m.width - b.width, ws: window.__ws }; });
     const avg = (w.w0 + w.w1) / 2 * k.stretch, top = Math.max(...r.ws);
     want(w.n === 1 && s.same && s.n === 1 && s.hidden === "true" && !s.focusable, `${label}: not one shared mark ${JSON.stringify({ ...w, ...s })}`);
     if (motion === "reduce") want(s.anims === 0, `${label}: it moves (${s.anims} animations)`);
@@ -3286,19 +3153,6 @@ for (const file of PAGES.filter((f) => /<header[\s\S]*aria-current="page"[\s\S]*
     want(r.text === "shown on the release page" && !r.split.length && r.over <= 0, `R4 the release link at ${width} px, text ${size}: ${JSON.stringify(r)}`);
     await done(t, `R4 release link at ${width}px`, [API]);
   }
-  // 5. a filter clears the other rows' marks (their values stay, at the same .7): row 5's jump is a plain cell under
-  // "Totals that don't add up", row 11 keeps its fill
-  {
-    const t = await open("index.html", { width: 1440, height: 900, motion: "reduce" });
-    const p = t.page;
-    await p.click('.typology button[data-kind="recon"]');
-    const r = await p.evaluate(() => { const c = (sel) => { const s = getComputedStyle(document.querySelector(sel)); return { bg: s.backgroundColor, shadow: s.boxShadow, outline: s.outlineStyle, color: s.color, weight: s.fontWeight }; };
-      return { plain: c("#p-found tbody tr:first-child td:nth-child(6)"), r5: c("#r5 td.q"), r11: c("#r11 td.flag"), sq: getComputedStyle(document.querySelector("#r5 td.why i")).visibility, sq11: getComputedStyle(document.querySelector("#r11 td.why i")).visibility,
-        text: document.querySelector("#r5 td.q").textContent, op: getComputedStyle(document.getElementById("r5")).opacity }; });
-    want(JSON.stringify(r.r5) === JSON.stringify(r.plain) && r.sq === "hidden" && r.text === "304.39" && r.op === "0.7", `R5 row 5 under "Totals that don't add up": ${JSON.stringify(r)}`);
-    want(r.r11.bg === "rgb(107, 30, 46)" && r.sq11 === "visible", `R5 row 11 under "Totals that don't add up" lost its marks: ${JSON.stringify(r.r11)}`);
-    await done(t, "R5 filters clear the other rows' marks", [API]);
-  }
   // 6. hovered and at rest, a button's fill reaches its very edge: no wine rim on the main button
   {
     const t = await open("index.html", { width: 1440, height: 900 });
@@ -3326,13 +3180,6 @@ for (const file of PAGES.filter((f) => /<header[\s\S]*aria-current="page"[\s\S]*
     const w1 = await p.$eval(".copy-btn", (b) => [b.getBoundingClientRect().width, b.textContent.trim()]);
     want(w1[1] === "Copied" && Math.abs(w1[0] - w0) <= 0.5, `R7 the Copy button goes from ${w0} to ${w1[0]} px wide when it says ${w1[1]}`);
     await done(t, "R7 Copy button width", [API]);
-  }
-  // 9. a phone says the sample scrolls sideways; a wide screen does not need to
-  for (const width of [390, 1440]) {
-    const t = await open("index.html", { width, height: 844, motion: "reduce" });
-    const r = await t.page.evaluate(() => { const e = document.querySelector(".swipe"); return e ? { text: e.textContent.trim(), shown: e.getClientRects().length > 0, display: getComputedStyle(e).display } : null; });
-    want(r && r.text === "Swipe the table sideways to see each order's date and region." && (width <= 760 ? r.shown : r.display === "none"), `R9 the swipe hint at ${width} px: ${JSON.stringify(r)}`);
-    await done(t, `R9 swipe hint at ${width}px`, [API]);
   }
   // 10. a short page fills the screen to its footer; the home page keeps its height. thanks.html is 1,136 px tall at
   // 1440 px wide, so it is read on a screen taller than that
@@ -3367,8 +3214,8 @@ for (const file of PAGES.filter((f) => /<header[\s\S]*aria-current="page"[\s\S]*
   // 12. the row detail box is raised off the sheet: a still shadow under it
   {
     const t = await open("index.html", { width: 1440, height: 900, motion: "reduce" });
-    await t.page.click('.rowbtn[aria-controls="m22"]');
-    const sh = await t.page.$eval("#m22", (b) => getComputedStyle(b).boxShadow);
+    await t.page.click('.rowbtn[aria-controls="m17"]');
+    const sh = await t.page.$eval("#m17", (b) => getComputedStyle(b).boxShadow);
     want(sh && sh !== "none", `R12 the detail box has no shadow (${sh})`);
     await done(t, "R12 detail box shadow", [API]);
   }
@@ -3553,10 +3400,6 @@ for (const file of PAGES.filter((f) => /<header[\s\S]*aria-current="page"[\s\S]*
       const again = await p.evaluate(() => ({ texts: window.__texts.slice(), now: document.getElementById("ticker").textContent }));
       want(again.texts[0] === STAGES[0] && again.now === STAGES[0], `${label}: chosen again it does not start over: ${JSON.stringify(again)}`);
       await p.waitForFunction(() => document.getElementById("t-found").getAttribute("aria-selected") === "true", null, { timeout: 3500 }).catch(() => {});
-      // left for After fixes mid-run, it never jumps to the findings afterwards
-      await p.click("#t-busy"); await p.waitForTimeout(600); await p.click("#t-clean"); await p.waitForTimeout(4000);
-      const stay = await p.evaluate(() => [document.getElementById("t-clean").getAttribute("aria-selected"), document.getElementById("p-clean").hidden]);
-      want(stay[0] === "true" && stay[1] === false, `${label}: After fixes chosen mid-run did not stay: ${stay}`);
       await p.evaluate(() => { window.__run = false; });
     }
     await done(t, label, [API]);
@@ -3574,7 +3417,7 @@ console.log(`page transitions: ${measured.moving} ms of motion on screen (${meas
 // technical data simple and easy to read for non technical people". The type as the font draws it (kerning, tabular
 // figures, the mono font at the sans's x-height, labels centred on their capitals, no shift when the font arrives), a
 // thumb's 44 px on a phone, a line of text no longer than 75 letters, a whole row that answers the pointer, Copy said at
-// the press, a menu and a detail box that go on from where they are when cut short, one gold mark shared by a "Row 22"
+// the press, a menu and a detail box that go on from where they are when cut short, one gold mark shared by a "Row 17"
 // link and its row, and figures that count to their values. Each check collects what it finds; the group fails once ----
 {
   const miss = [];
@@ -3595,8 +3438,8 @@ console.log(`page transitions: ${measured.moving} ms of motion on screen (${meas
       const b = document.querySelector("#download .stage .btn:not(.phone-dl)"), text = [...b.childNodes].find((n) => n.nodeType === 3 && n.data.trim()), rg = document.createRange();
       rg.selectNodeContents(text);
       const r = rg.getBoundingClientRect(), fs = parseFloat(getComputedStyle(b).fontSize), base = r.top + r.height * ASC / (ASC + DESC), i = b.querySelector("svg path").getBoundingClientRect();
-      return { kern: [...new Set(["p", ".label", ".btn", "h1", ".notice-bar p", ".grid td"].map((sel) => cs(sel, "fontKerning")))].join(), optical: cs("body", "fontOpticalSizing"),
-        tnum: [":is(.matrix) dd", ".verdict", ".stages li", ".typology .n", ".proof dt"].map((sel) => [sel, cs(sel, "fontVariantNumeric")]).filter(([, v]) => !/tabular-nums/.test(v)),
+      return { kern: [...new Set(["p", ".btn", "h1", ".notice-bar p", ".grid td"].map((sel) => cs(sel, "fontKerning")))].join(), optical: cs("body", "fontOpticalSizing"),
+        tnum: [":is(.matrix) dd", ".stages li", ".proof dt"].map((sel) => [sel, cs(sel, "fontVariantNumeric")]).filter(([, v]) => !/tabular-nums/.test(v)),
         trim: CSS.supports("text-box", "trim-both cap alphabetic") ? [".btn", ".m-close", ".menu-btn", ".copy-btn", ".tabs button"].map((sel) => [sel, cs(sel, "textBoxTrim"), cs(sel, "textBoxEdge")]).filter(([, a, e]) => a !== "trim-both" || !/cap alphabetic/.test(e)) : [],
         adjust: ["code.line", ".in-sample .val", "#sha", ".prose code"].filter((sel) => document.querySelector(sel)).map((sel) => [sel, cs(sel, "fontSizeAdjust")]).filter(([, v]) => !/0\.536/.test(v)),
         line: parseFloat(cs("code.line", "fontSize")), box: r.height / fs, off: Math.round(((i.top + i.height / 2) - (base - CAP * fs / 2)) * 100) / 100 };
@@ -3645,7 +3488,7 @@ console.log(`page transitions: ${measured.moving} ms of motion on screen (${meas
     const t = await open(file, { width: 390, height: 844, motion: "reduce" });
     const p = t.page;
     for (const state of file === "index.html" ? ["", "open"] : [""]) {
-      if (state === "open") { await p.evaluate(() => { document.querySelector(".check-file").open = true; }); await p.click('.rowbtn[aria-controls="m11"]'); }
+      if (state === "open") { await p.evaluate(() => { document.querySelector(".check-file").open = true; }); await p.click('.rowbtn[aria-controls="m3"]'); }
       const small = await p.evaluate(() => {
         const out = [], blockOf = (e) => { let a = e.parentElement; while (a && /^inline|^contents/.test(getComputedStyle(a).display)) a = a.parentElement; return a; };
         const words = (e) => (e.textContent || "").replace(/\s+/g, " ").trim();
@@ -3699,15 +3542,12 @@ console.log(`page transitions: ${measured.moving} ms of motion on screen (${meas
       const lum = ([r, g, b]) => [r, g, b].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0);
       return [...document.querySelectorAll(`${row} > *`)].map((c) => { const s = getComputedStyle(c), bg = rgb(s.backgroundColor), fg = rgb(s.color), [a, b] = [lum(bg), lum(fg)].sort((m, n) => n - m);
         return { flag: c.classList.contains("flag"), bg: bg.join(), ratio: bg[3] ? (a + 0.05) / (b + 0.05) : 0 }; }); }, row);
-    const r22 = "#r22", r4 = "#p-found tbody tr:first-child"; // row 4 has no finding
-    const rest = await look(r22), plain = await look(r4);
-    await p.hover("#r22 td.why"); const on = await look(r22);
+    const r17 = "#r17", r4 = "#p-found tbody tr:first-child"; // row 4 has no finding
+    const rest = await look(r17), plain = await look(r4);
+    await p.hover("#r17 td.why"); const on = await look(r17);
     await p.hover("#p-found tbody tr:nth-child(1) td.why"); const plainOn = await look(r4);
     want(on.every((c, i) => c.bg !== rest[i].bg) && on.filter((c) => c.flag).every((c) => c.ratio >= 4.5) && on.some((c) => c.flag), `AH-148 a hovered finding's row: ${JSON.stringify({ rest, on })}`);
     want(JSON.stringify(plainOn) === JSON.stringify(plain), "AH-148 a row with no finding answers the pointer");
-    await p.click('.typology button[data-kind="label"]');
-    const out = await look(r22); await p.hover("#r22 td.why"); const outOn = await look(r22);
-    want(JSON.stringify(outOn.filter((c) => c.flag)) === JSON.stringify(out.filter((c) => c.flag)), `AH-148 a row the filter leaves out took the flagged cells' hover: ${JSON.stringify({ out, outOn })}`);
     await done(t, "AH-148 the row hover", [API]);
     const q = await open("privacy.html", { width: 1440, height: 900, motion: "reduce" });
     await q.page.hover(".toc a"); await q.page.waitForTimeout(50);
@@ -3765,9 +3605,9 @@ console.log(`page transitions: ${measured.moving} ms of motion on screen (${meas
     await p.waitForTimeout(ENTERED);
     await p.evaluate((y) => scrollTo(0, y), await frameAt(p)); await landed(p);
     const r = await p.evaluate(async () => {
-      const box = document.getElementById("m22"), wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+      const box = document.getElementById("m17"), wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
       const pose = (el) => { const c = getComputedStyle(el); return [performance.now(), c.transform === "none" ? 1 : new DOMMatrix(c.transform).a, +c.opacity]; };
-      document.querySelector('.rowbtn[aria-controls="m22"]').click();
+      document.querySelector('.rowbtn[aria-controls="m17"]').click();
       await wait(80);
       const cut = pose(box), log = [];
       box.querySelector(".m-close").click();
@@ -3778,20 +3618,20 @@ console.log(`page transitions: ${measured.moving} ms of motion on screen (${meas
     want(r.log.length > 0 && r.log.every(([, s, o]) => s <= r.cut[1] + 0.005 && o <= r.cut[2] + 0.01) && r.left === 0, `AH-148 detail box closed at 80 ms left from more than its pose ${r.cut.slice(1)}: ${r.log.map((x) => x.slice(1).map((v) => v.toFixed(3)).join("/")).join(" ")} (${r.left} copies left)`);
     await done(t, "AH-148 detail box cut short", [API]);
   }
-  // (h) one mark for a link and its row: a checks' "Row 22" link's glide lands with the link's gold frame round the
+  // (h) one mark for a link and its row: a checks' "Row 17" link's glide lands with the link's gold frame round the
   // sample's row 22, opacity only, 600 ms, once, then gone; none under reduced motion (the link jumps)
   for (const motion of ["no-preference", "reduce"]) {
     const t = await open("index.html", { width: 1440, height: 900, motion });
-    const p = t.page, label = `AH-148 Row 22's shared mark (${motion})`;
+    const p = t.page, label = `AH-148 Row 17's shared mark (${motion})`;
     if (motion !== "reduce") await p.waitForTimeout(ENTERED);
-    await p.evaluate(() => { const a = document.querySelector('#checks a.to-row[href="#r22"]'); scrollTo(0, a.getBoundingClientRect().top + scrollY - 400);
-      window.__mark = null; document.addEventListener("ah:glide-end", () => { const m = document.querySelector(".row-mark"), a = m && m.getAnimations()[0], r = m && m.getBoundingClientRect(), row = document.getElementById("r22").getBoundingClientRect();
+    await p.evaluate(() => { const a = document.querySelector('#checks a.to-row[href="#r17"]'); scrollTo(0, a.getBoundingClientRect().top + scrollY - 400);
+      window.__mark = null; document.addEventListener("ah:glide-end", () => { const m = document.querySelector(".row-mark"), a = m && m.getAnimations()[0], r = m && m.getBoundingClientRect(), row = document.getElementById("r17").getBoundingClientRect();
         window.__mark = m && { n: m.getAnimations().length, dur: a ? a.effect.getComputedTiming().duration : 0, runs: a ? a.effect.getComputedTiming().iterations : 0, hidden: m.getAttribute("aria-hidden"),
           props: a ? [...new Set(a.effect.getKeyframes().flatMap((k) => Object.keys(k)))].filter((k) => !["offset", "computedOffset", "easing", "composite"].includes(k)) : [],
           off: [r.left - row.left, r.top - row.top, r.width - row.width, r.height - row.height].map((v) => Math.round(v)) }; }); });
     await p.waitForTimeout(motion === "reduce" ? 0 : 1600);
-    await p.click('#checks a.to-row[href="#r22"]');
-    await p.waitForFunction(() => location.hash === "#r22", null, { timeout: 5000 }).catch(() => {});
+    await p.click('#checks a.to-row[href="#r17"]');
+    await p.waitForFunction(() => location.hash === "#r17", null, { timeout: 5000 }).catch(() => {});
     await p.waitForTimeout(900);
     const r = await p.evaluate(() => ({ at: window.__mark, after: [...document.querySelectorAll(".row-mark")].map((m) => [getComputedStyle(m).opacity, m.getAnimations().length]) }));
     if (motion === "reduce") want(!r.at && r.after.every(([o, n]) => o === "0" && n === 0), `${label}: ${JSON.stringify(r)}`);
@@ -3802,8 +3642,8 @@ console.log(`page transitions: ${measured.moving} ms of motion on screen (${meas
   // the row until the pointer or focus leaves; with the row off screen, nothing
   {
     const t = await open("index.html", { width: 1440, height: 900, motion: "reduce" });
-    const p = t.page, link = '#checks a.to-row[href="#r22"]';
-    const mark = () => p.evaluate(() => { const m = document.querySelector(".row-mark[data-on]"), row = document.getElementById("r22").getBoundingClientRect(), r = m && m.getBoundingClientRect(); return m ? [r.left - row.left, r.top - row.top, r.width - row.width, r.height - row.height].map(Math.round) : null; });
+    const p = t.page, link = '#checks a.to-row[href="#r17"]';
+    const mark = () => p.evaluate(() => { const m = document.querySelector(".row-mark[data-on]"), row = document.getElementById("r17").getBoundingClientRect(), r = m && m.getBoundingClientRect(); return m ? [r.left - row.left, r.top - row.top, r.width - row.width, r.height - row.height].map(Math.round) : null; });
     await p.evaluate((sel) => scrollTo(0, document.querySelector(sel).getBoundingClientRect().top + scrollY - 400), link);
     await p.hover(link); const off = await mark();
     const tall = await p.evaluate((sel) => Math.ceil(document.querySelector(sel).getBoundingClientRect().bottom + scrollY + 40), link);
@@ -3812,8 +3652,8 @@ console.log(`page transitions: ${measured.moving} ms of motion on screen (${meas
     await p.hover("h1"); const gone = await mark();
     await p.focus(link); const focused = await mark();
     await p.evaluate(() => document.activeElement.blur()); const blurred = await mark();
-    want(off === null && on && on.every((v) => Math.abs(v) <= 2) && gone === null && focused && blurred === null, `AH-148 Row 22 pointed at: off screen ${JSON.stringify(off)}, on screen ${JSON.stringify(on)}, left ${JSON.stringify(gone)}, focused ${JSON.stringify(focused)}, blurred ${JSON.stringify(blurred)}`);
-    await done(t, "AH-148 Row 22 pointed at", [API]);
+    want(off === null && on && on.every((v) => Math.abs(v) <= 2) && gone === null && focused && blurred === null, `AH-148 Row 17 pointed at: off screen ${JSON.stringify(off)}, on screen ${JSON.stringify(on)}, left ${JSON.stringify(gone)}, focused ${JSON.stringify(focused)}, blurred ${JSON.stringify(blurred)}`);
+    await done(t, "AH-148 Row 17 pointed at", [API]);
   }
   // (i) figures that count: the proof strip's count up once as they rise (199 of 201 from "  0 of 201", the rest of the
   // line still), each ending on exactly the page's text, which stays in the page every frame, the counting figure drawn
@@ -3841,16 +3681,10 @@ console.log(`page transitions: ${measured.moving} ms of motion on screen (${meas
       want(/\/\s*""/.test(r.alt), `${label}: the counting figure has a text a screen reader reads (${r.alt})`);
     }
     await p.evaluate((y) => scrollTo(0, y), await frameAt(p)); await landed(p);
-    const c = await p.evaluate(async () => { const n = document.querySelector(".typology .n"), seen = []; let on = true;
-      const look = () => { seen.push(n.getAttribute("data-tick")); if (on) requestAnimationFrame(look); };
-      document.getElementById("t-clean").click(); const text = n.textContent; requestAnimationFrame(look);
-      await new Promise((ok) => setTimeout(ok, 450)); on = false; return { text, seen, end: [n.textContent, n.getAttribute("data-tick")] }; });
-    if (motion === "reduce") want(c.text === "4" && c.seen.every((x) => x === null), `${label}: a filter's count ${JSON.stringify(c)}`);
-    else want(c.text === "4" && c.seen.some((x) => x === "6" || x === "5") && c.end.join() === "4,", `${label}: a filter's count ${JSON.stringify(c)}`);
     await done(t, label, [API]);
   }
   assert.deepEqual(miss, [], `AH-148:\n${miss.join("\n")}`);
-  console.log("AH-148: kerning, tabular figures, trimmed labels, code at the x-height; no shift when the font arrives; 44 px targets on a phone; lines of 75 letters at most; the whole row answers the pointer; Copy at the press; a menu and a box cut short go on from where they are; Row 22 and its link share one mark; figures count to their values");
+  console.log("AH-148: kerning, tabular figures, trimmed labels, code at the x-height; no shift when the font arrives; 44 px targets on a phone; lines of 75 letters at most; the whole row answers the pointer; Copy at the press; a menu and a box cut short go on from where they are; Row 17 and its link share one mark; figures count to their values");
 }
 // ---- AH-148 fix round 1, a blind design review, as drawn: the case studies' cards ended 476, 446 and 561 px down; the
 // questions were a table with an "Open" box a row and an empty column beside a taller form; on a 390 px phone the
@@ -3887,21 +3721,21 @@ console.log(`page transitions: ${measured.moving} ms of motion on screen (${meas
     want(at.under < at.form / 3 && Math.abs(at.top) <= 24, `an empty column stands beside the form: ${JSON.stringify(at)}`);
     await done(t, "AH-148 fix round 1 at 1440", [API]);
   }
-  // row 11's Finding on a 390 px phone: its words inside the screen and inside the table's scrolling box, no swipe
+  // row 3's Finding on a 390 px phone: its words inside the screen and inside the table's scrolling box, no swipe
   {
     const t = await open("index.html", { width: 390, height: 844, motion: "reduce" });
     const p = t.page;
     await p.evaluate(() => document.fonts.ready);
-    await p.evaluate(() => scrollTo(0, document.getElementById("r11").getBoundingClientRect().top + scrollY - 300));
-    const r = await p.evaluate(() => { const td = document.querySelector("#r11 td.why"), rg = document.createRange(), box = td.closest(".scroll").getBoundingClientRect();
+    await p.evaluate(() => scrollTo(0, document.getElementById("r3").getBoundingClientRect().top + scrollY - 300));
+    const r = await p.evaluate(() => { const td = document.querySelector("#r3 td.why"), rg = document.createRange(), box = td.closest(".scroll").getBoundingClientRect();
       rg.selectNodeContents(td); const w = rg.getBoundingClientRect(), at = document.elementFromPoint(w.left + 2, w.top + w.height / 2);
       return { text: td.textContent.trim(), words: [w.left, w.right, w.top, w.bottom].map(Math.round), box: [box.left, box.right].map(Math.round), screen: [innerWidth, innerHeight], seen: !!at && td.contains(at) }; });
     want(r.words[0] >= 0 && r.words[1] <= r.screen[0] && r.words[2] >= 0 && r.words[3] <= r.screen[1] && r.words[0] >= r.box[0] && r.words[1] <= r.box[1] && r.seen,
-      `row 11's Finding at 390 px is off screen or under another cell: ${JSON.stringify(r)}`);
+      `row 3's Finding at 390 px is off screen or under another cell: ${JSON.stringify(r)}`);
     await done(t, "AH-148 fix round 1 at 390", [API]);
   }
   assert.deepEqual(miss, [], `AH-148 fix round 1:\n${miss.join("\n")}`);
-  console.log("AH-148 fix round 1: the case cards end on one line; each question a full-width row with a turning chevron, the form beside the heading; row 11's Finding on a 390 px phone's screen");
+  console.log("AH-148 fix round 1: the case cards end on one line; each question a full-width row with a turning chevron, the form beside the heading; row 3's Finding on a 390 px phone's screen");
 }
 // ---- AH-148 fix round 2, a second blind design review: row 22's detail box lay on its flagged cells at 1440 px and
 // opened above a phone's screen; at 390 px the pinned Finding cut Region to "Ce" and pushed the flagged cells a swipe
@@ -3916,7 +3750,7 @@ console.log(`page transitions: ${measured.moving} ms of motion on screen (${meas
     const t = await open("index.html", { width, height, motion: "reduce" });
     const p = t.page;
     await p.evaluate(() => document.fonts.ready);
-    for (const m of ["m22", "m11"]) {
+    for (const m of ["m17", "m3"]) {
       await p.click(`.rowbtn[aria-controls="${m}"]`);
       const r = await p.evaluate((m) => { const box = document.getElementById(m), b = box.getBoundingClientRect(), h = box.querySelector(".m-head").getBoundingClientRect();
         const cells = [...document.querySelector(`[aria-controls="${m}"]`).closest("tr").querySelectorAll("td.flag, td.q")].map((c) => c.getBoundingClientRect());
@@ -3928,13 +3762,13 @@ console.log(`page transitions: ${measured.moving} ms of motion on screen (${meas
     }
     await done(t, `AH-148 fix round 2 detail boxes at ${width}`, [API]);
   }
-  // 3. the phone's sample at rest: (a) no cell's text cut by the screen, the box or a pinned cell, (b) row 11's Finding
-  // whole, (c) row 11's flagged cells on screen, no swipe
+  // 3. the phone's sample at rest: (a) no cell's text cut by the screen, the box or a pinned cell, (b) row 3's Finding
+  // whole, (c) row 3's flagged cells on screen, no swipe
   {
     const t = await open("index.html", { width: 390, height: 844, motion: "reduce" });
     const p = t.page;
     await p.evaluate(() => document.fonts.ready);
-    await p.evaluate(() => scrollTo(0, document.getElementById("r11").getBoundingClientRect().top + scrollY - 300));
+    await p.evaluate(() => scrollTo(0, document.getElementById("r3").getBoundingClientRect().top + scrollY - 300));
     const r = await p.evaluate(() => {
       const sc = document.querySelector("#p-found .scroll"), box = sc.getBoundingClientRect(), pin = sc.querySelector("thead th").getBoundingClientRect().right;
       const whole = (b, from) => b.left >= from - 0.5 && b.right <= Math.min(box.right, innerWidth) + 0.5;
@@ -3949,17 +3783,17 @@ console.log(`page transitions: ${measured.moving} ms of motion on screen (${meas
         if (seen && el.scrollWidth > el.clientWidth + 1) cut.push(`${el.textContent.trim().slice(0, 12)} overflows its cell`);
         // ... nor a sliver of a cell showing beside a pinned one (a "⋯" row's one wide cell spans the hidden columns)
         const c = el.getBoundingClientRect();
-        if (!pinned && !el.closest("tr.skip") && c.right > from + 0.5 && c.left < box.right - 0.5 && !whole(c, from)) cut.push(`${el.closest("tr").id || el.closest("tr").rowIndex}:${el.textContent.trim().slice(0, 12)} cell [${Math.round(c.left)}, ${Math.round(c.right)}]`);
+        if (!pinned && c.right > from + 0.5 && c.left < box.right - 0.5 && !whole(c, from)) cut.push(`${el.closest("tr").id || el.closest("tr").rowIndex}:${el.textContent.trim().slice(0, 12)} cell [${Math.round(c.left)}, ${Math.round(c.right)}]`);
       }
-      const td = document.querySelector("#r11 td.why"), rg = document.createRange(); rg.selectNodeContents(td);
+      const td = document.querySelector("#r3 td.why"), rg = document.createRange(); rg.selectNodeContents(td);
       const w = rg.getBoundingClientRect(), at = document.elementFromPoint(w.left + 2, w.top + w.height / 2);
-      const flags = [...document.querySelectorAll("#r11 td.flag")].map((c) => { const b = c.getBoundingClientRect(), hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+      const flags = [...document.querySelectorAll("#r3 td.flag")].map((c) => { const b = c.getBoundingClientRect(), hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
         return { text: c.textContent, inside: whole(b, pin) && b.top >= 0 && b.bottom <= innerHeight, hit: !!hit && c.contains(hit) }; });
       return { cut, finding: { words: [w.left, w.right, w.top, w.bottom].map(Math.round), inside: whole(w, pin) && w.top >= 0 && w.bottom <= innerHeight, seen: !!at && td.contains(at) }, flags };
     });
     want(!r.cut.length, `3a the phone's sample cuts or covers cells at rest: ${r.cut.join("; ")}`);
-    want(r.finding.inside && r.finding.seen, `3b row 11's Finding at 390 px is not whole on screen: ${JSON.stringify(r.finding)}`);
-    want(r.flags.length === 3 && r.flags.every((f) => f.inside && f.hit), `3c row 11's flagged cells at 390 px are not on screen without a swipe: ${JSON.stringify(r.flags)}`);
+    want(r.finding.inside && r.finding.seen, `3b row 3's Finding at 390 px is not whole on screen: ${JSON.stringify(r.finding)}`);
+    want(r.flags.length === 2 && r.flags.every((f) => f.inside && f.hit), `3c row 3's flagged cells at 390 px are not on screen without a swipe: ${JSON.stringify(r.flags)}`);
     await done(t, "AH-148 fix round 2 phone sample", [API]);
   }
   // 4. "Want to check the file first?" wears the questions' chevron, turns it as it opens, and is a 44 px target; the
@@ -4019,27 +3853,19 @@ console.log(`page transitions: ${measured.moving} ms of motion on screen (${meas
     const t = await open("index.html", { width, height, motion: "reduce" });
     const p = t.page;
     await p.evaluate(() => document.fonts.ready);
-    const at = () => p.evaluate(() => ({ next: Math.round((document.querySelector(".next-up a").getBoundingClientRect().top + scrollY) * 10) / 10,
-      cols: [...document.querySelectorAll(".ws-main > .panel:not([hidden]) .grid thead th")].map((th) => Math.round(th.getBoundingClientRect().width * 10) / 10) }));
+    const at = () => p.evaluate(() => ({ next: Math.round((document.querySelector(".next-up a").getBoundingClientRect().top + scrollY) * 10) / 10 }));
     const seen = {};
-    for (const tab of ["found", "clean", "busy", "found"]) { await p.click(`#t-${tab}`); seen[tab] = await at(); if (tab === "busy") await p.click("#t-found"); }
-    // on a wide screen only: on a phone each tab is its own height (AH-148 final pass: held at After fixes', the findings
-    // ended 150 px above their caption), and a pressed tab brings its panel on screen instead
-    if (width > 760) want(seen.clean.next === seen.found.next && seen.busy.next === seen.found.next, `7 "See every check" moves between tabs at ${width} px: ${JSON.stringify(seen)}`);
-    want(JSON.stringify(seen.clean.cols) === JSON.stringify(seen.found.cols), `7 the sheet's columns change between Findings and After fixes at ${width} px: ${JSON.stringify(seen)}`);
-    // ... and on a wide screen the verdict and its note, in the filters' column, lie under the key, never over it
-    await p.click("#t-clean");
-    const sum = await p.evaluate(() => { const k = document.querySelector(".typology .key").getBoundingClientRect(), s = document.querySelector(".clean-sum"), n = document.querySelector(".typology").getBoundingClientRect();
-      const c = s ? s.getBoundingClientRect() : { top: -1, left: -1, right: -1, bottom: 1e9 };
-      return { key: k.bottom, top: c.top, inside: c.left >= n.left - 0.5 && c.right <= n.right + 0.5 && c.bottom <= n.bottom + 0.5, wide: innerWidth > 1100 }; });
-    if (sum.wide) want(sum.top >= sum.key && sum.inside, `7 the verdict and its note at ${width} px lie over the key or outside the filters' column: ${JSON.stringify(sum)}`);
+    for (const tab of ["found", "busy", "found"]) { await p.click(`#t-${tab}`); seen[tab] = await at(); if (tab === "busy") await p.click("#t-found"); }
+    // on a wide screen only: on a phone each tab is its own height (AH-148 final pass: the findings ended 150 px above their
+    // caption), and a pressed tab brings its panel on screen instead
+    if (width > 760) want(seen.busy.next === seen.found.next, `7 "See every check" moves between tabs at ${width} px: ${JSON.stringify(seen)}`);
     await done(t, `AH-148 fix round 2 tabs at ${width}`, [API]);
   }
   assert.deepEqual(miss, [], `AH-148 fix round 2:\n${miss.join("\n")}`);
-  console.log("AH-148 fix round 2: a detail box beside or off its row's flagged cells with its head on screen (1440 and 390); the phone's sample whole at rest, row 11's Finding and flagged cells on screen; the check-file chevron and the aside's rule; the privacy summary's labels on a phone, heard once; the download bar down past the download; the checksum in two even halves, copied whole, SHA-256 unbroken; one height and one set of columns across the tabs");
+  console.log("AH-148 fix round 2: a detail box beside or off its row's flagged cells with its head on screen (1440 and 390); the phone's sample whole at rest, row 3's Finding and flagged cells on screen; the check-file chevron and the aside's rule; the privacy summary's labels on a phone, heard once; the download bar down past the download; the checksum in two even halves, copied whole, SHA-256 unbroken; one height and one set of columns across the tabs");
 }
 // ---- AH-148 final pass, a third blind design review: on a phone an empty band of about 150 px sat under the sample's
-// last row (every tab held at After fixes' height); a checks-table "Row 31" landed on a phone with its flagged cell a
+// last row (every tab held at After fixes' height); a checks-table "Row 17" landed on a phone with its flagged cell a
 // swipe away; the swipe hint showed on tabs with nothing to swipe, and a phone's tab changed what lay below the fold;
 // "170.43 ÷ 2.99" broke over two lines in a detail box; "All findings 7" beside types adding to 10 said nothing of rows
 // flagged twice; the case studies' cards had a hole mid-card; the support page's footer left "Source" alone on a line ----
@@ -4056,70 +3882,38 @@ console.log(`page transitions: ${measured.moving} ms of motion on screen (${meas
     want(gap < 40, `1 at 390 px the sample's last row ends ${gap} px above its caption`);
     await done(t, "AH-148 final pass phone sample's height", [API]);
   }
-  // 3. a checks-table "Row 31" lands with the row's flagged Region cell in view, inside the table's scrolling box beside
+  // 3. a checks-table "Row 17" lands with the row's flagged Region cell in view, inside the table's scrolling box beside
   // the pinned Row number, on a phone too (its table starts scrolled to its end); the row's gold mark shows on landing
   for (const [width, height, motion] of [[1440, 900, "no-preference"], [390, 844, "no-preference"], [390, 844, "reduce"]]) {
     const t = await open("index.html", { width, height, motion });
-    const p = t.page, label = `3 Row 31 at ${width} px (${motion})`;
+    const p = t.page, label = `3 Row 17 at ${width} px (${motion})`;
     if (motion !== "reduce") await p.waitForTimeout(ENTERED);
-    await p.evaluate(() => { const a = document.querySelector('#checks a.to-row[href="#r31"]'); scrollTo(0, a.getBoundingClientRect().top + scrollY - 300);
-      window.__landed = null; document.addEventListener("ah:glide-end", () => setTimeout(() => { const m = document.querySelector(".row-mark"), r = m && m.getBoundingClientRect(), row = document.getElementById("r31").getBoundingClientRect();
+    await p.evaluate(() => { const a = document.querySelector('#checks a.to-row[href="#r17"]'); scrollTo(0, a.getBoundingClientRect().top + scrollY - 300);
+      window.__landed = null; document.addEventListener("ah:glide-end", () => setTimeout(() => { const m = document.querySelector(".row-mark"), r = m && m.getBoundingClientRect(), row = document.getElementById("r17").getBoundingClientRect();
         window.__landed = m ? { o: +getComputedStyle(m).opacity, top: Math.round(r.top - row.top), h: Math.round(r.height - row.height) } : null; }, 150)); });
     await p.waitForTimeout(motion === "reduce" ? 0 : 1600);
-    await p.click('#checks a.to-row[href="#r31"]');
-    await p.waitForFunction(() => location.hash === "#r31", null, { timeout: 5000 }).catch(() => {});
+    await p.click('#checks a.to-row[href="#r17"]');
+    await p.waitForFunction(() => location.hash === "#r17", null, { timeout: 5000 }).catch(() => {});
     await p.waitForTimeout(900);
-    const r = await p.evaluate(() => { const td = document.querySelector("#r31 :is(td.flag, td.q)"), b = td.getBoundingClientRect(), sc = td.closest(".scroll"), s = sc.getBoundingClientRect(), pin = document.querySelector("#r31 > :first-child").getBoundingClientRect().right;
+    const r = await p.evaluate(() => { const td = document.querySelector("#r17 :is(td.flag, td.q)"), b = td.getBoundingClientRect(), sc = td.closest(".scroll"), s = sc.getBoundingClientRect(), pin = document.querySelector("#r17 > :first-child").getBoundingClientRect().right;
       return { cell: [b.left, b.right, b.top, b.bottom].map(Math.round), box: [Math.round(pin), Math.round(s.right)], text: td.textContent, screen: [innerWidth, innerHeight], landed: window.__landed }; });
     const [l, rt, tp, bt] = r.cell;
     want(l >= r.box[0] - 0.5 && rt <= r.box[1] + 0.5 && l >= 0 && rt <= r.screen[0] && tp >= 0 && bt <= r.screen[1], `${label}: row 31's flagged cell is not in view: ${JSON.stringify(r)}`);
     if (motion !== "reduce") want(r.landed && r.landed.o > 0.5 && Math.abs(r.landed.top) <= 2 && Math.abs(r.landed.h) <= 2, `${label}: row 31 carries no gold mark on landing: ${JSON.stringify(r.landed)}`);
     await done(t, `AH-148 final pass ${label}`, [API]);
   }
-  // 4. the swipe hint only where there is a table to swipe, and a phone's tab brings its panel's top on screen
+  // 4. a phone's tab brings its panel's top on screen
   for (const motion of ["reduce", "no-preference"]) {
     const t = await open("index.html", { width: 390, height: 844, motion });
     const p = t.page;
     if (motion !== "reduce") await p.waitForTimeout(ENTERED);
     await p.evaluate(() => scrollTo(0, document.querySelector(".tabs").getBoundingClientRect().bottom + scrollY - innerHeight + 60));
     await p.waitForTimeout(motion === "reduce" ? 50 : 1500);
-    const drawn = () => p.evaluate(() => { const s = document.querySelector(".swipe"); return !!s && s.getClientRects().length > 0 && getComputedStyle(s).visibility === "visible"; });
-    const found = await drawn();
     await p.click("#t-busy");
     await p.waitForTimeout(motion === "reduce" ? 50 : 1000);
-    const busy = await drawn(), top = await p.evaluate(() => Math.round(document.getElementById("p-busy").getBoundingClientRect().top));
-    await p.click("#t-clean"); await p.waitForTimeout(motion === "reduce" ? 50 : 1000);
-    const clean = await drawn();
-    if (motion === "reduce") want(found && !busy && !clean, `4 the swipe hint: on Findings ${found}, on Scanning ${busy}, on After fixes ${clean}`);
+    const top = await p.evaluate(() => Math.round(document.getElementById("p-busy").getBoundingClientRect().top));
     want(top >= 0 && top < 844 - 100, `4 at 390 px (${motion}) Scanning's panel starts at ${top} px, off screen`);
     await done(t, `AH-148 final pass phone tabs (${motion})`, [API]);
-  }
-  // 5. an expression in a detail box ("170.43 ÷ 2.99", "-5 × 2.99 = -14.95") stays on one line
-  for (const [width, height] of [[1440, 900], [390, 844]]) {
-    const t = await open("index.html", { width, height, motion: "reduce" });
-    const p = t.page;
-    await p.evaluate(() => document.fonts.ready);
-    for (const m of ["m11", "m22"]) {
-      await p.click(`.rowbtn[aria-controls="${m}"]`);
-      const split = await p.evaluate((m) => { const out = [], walk = document.createTreeWalker(document.getElementById(m), NodeFilter.SHOW_TEXT);
-        for (let n = walk.nextNode(); n; n = walk.nextNode()) for (const x of n.textContent.matchAll(/-?\d[\d.]*(?: [×÷=] -?\d[\d.]*)+/g)) {
-          const rg = document.createRange(); rg.setStart(n, x.index); rg.setEnd(n, x.index + x[0].length);
-          out.push([x[0], new Set([...rg.getClientRects()].filter((r) => r.width > 0.5).map((r) => Math.round(r.top))).size]); }
-        return out; }, m);
-      want(split.length >= 2 && split.every(([, n]) => n === 1), `5 ${m} at ${width} px breaks an expression over lines: ${JSON.stringify(split)}`);
-      await p.keyboard.press("Escape");
-    }
-    await done(t, `AH-148 final pass formulas at ${width}`, [API]);
-  }
-  // 6. under the filters, one line says a row can be counted by more than one type (All findings 7, the types 10)
-  {
-    const t = await open("index.html", { width: 1440, height: 900, motion: "reduce" });
-    const p = t.page;
-    const r = await p.evaluate(() => { const el = [...document.querySelectorAll(".typology *")].find((e) => e.children.length === 0 && /^A row can be flagged by more than one type\.$/.test(e.textContent.trim()));
-      const b = el && el.getBoundingClientRect(), last = [...document.querySelectorAll(".typology button")].pop().getBoundingClientRect();
-      return el ? { drawn: b.width > 0 && b.height > 0 && getComputedStyle(el).visibility === "visible", under: b.top >= last.bottom - 0.5 } : null; });
-    want(r && r.drawn && r.under, `6 no line under the filters says a row can be flagged by more than one type: ${JSON.stringify(r)}`);
-    await done(t, "AH-148 final pass filters' line", [API]);
   }
   // 7. the case studies' cards: no hole between their blocks' text (each under 40 px from the one before)
   {
@@ -4141,7 +3935,7 @@ console.log(`page transitions: ${measured.moving} ms of motion on screen (${meas
     }
   }
   assert.deepEqual(miss, [], `AH-148 final pass:\n${miss.join("\n")}`);
-  console.log("AH-148 final pass: a phone's findings end at their last row; Row 31 lands with its flagged cell in view and its gold mark; the swipe hint only on Findings and a phone's tab shows its panel; expressions whole in a detail box; a line under the filters on rows flagged twice; no hole in a case card; no footer link alone on a line");
+  console.log("AH-148 final pass: a phone's findings end at their last row; Row 17 lands with its flagged cell in view and its gold mark; a phone's tab shows its panel; no hole in a case card; no footer link alone on a line");
 }
 // ---- AH-159 (John, 2026-11-12): the home page in about five screens on a computer and ten on a phone (11,132 and
 // 16,615 px before, 13.9 and 19.7 screens), and its headline's one word in the wine, in the headline's own font ----
@@ -4149,7 +3943,7 @@ console.log(`page transitions: ${measured.moving} ms of motion on screen (${meas
   const miss = [];
   const want = (ok, what) => { if (!ok) miss.push(what); };
   for (const [width, height] of [[1280, 800], [390, 844]]) {
-    const t = await open("index.html", { width, height, motion: "reduce", folded: true });
+    const t = await open("index.html", { width, height, motion: "reduce" });
     await t.page.evaluate(() => document.fonts.ready);
     const h = await t.page.evaluate(() => document.documentElement.scrollHeight);
     const most = width > 760 ? 4700 : 5900;
@@ -4168,7 +3962,7 @@ console.log(`page transitions: ${measured.moving} ms of motion on screen (${meas
     await done(t, `AH-303 the download's length at ${width}`, [API]);
   }
   for (const how of ["the hero's Contact John", "the form below", "tell John", "#contact in the address"]) {
-    const t = await open("index.html", { width: 390, height: 844, motion: "reduce", folded: true, url: how === "#contact in the address" ? BASE + "index.html#contact" : null });
+    const t = await open("index.html", { width: 390, height: 844, motion: "reduce", url: how === "#contact in the address" ? BASE + "index.html#contact" : null });
     const p = t.page;
     const state = () => p.evaluate(() => { const d = document.getElementById("contact"), m = document.getElementById("c-message"); return { tag: d.tagName, open: d.open, shown: m.checkVisibility() }; });
     const before = await state();
@@ -4182,7 +3976,7 @@ console.log(`page transitions: ${measured.moving} ms of motion on screen (${meas
     await done(t, `AH-304 contact opens from ${how}`, [API]);
   }
   {
-    const t = await open("index.html", { width: 390, height: 844, motion: "reduce", js: false, folded: true });
+    const t = await open("index.html", { width: 390, height: 844, motion: "reduce", js: false });
     const r = await t.page.evaluate(() => { const d = document.getElementById("contact"), s = d.querySelector("summary"), n = [...document.querySelectorAll("noscript")].find((x) => /GitHub contact form/.test(x.textContent));
       return { tag: d.tagName, summary: s && s.textContent.trim(), reach: s && s.getBoundingClientRect().height >= 44, noscript: !!n && !d.contains(n) }; });
     if (r.tag === "DETAILS") await t.page.click("#contact > summary");
@@ -4209,104 +4003,6 @@ console.log(`page transitions: ${measured.moving} ms of motion on screen (${meas
   }
   assert.deepEqual(miss, [], `AH-159:\n${miss.join("\n")}`);
   console.log("AH-159: the home page within 6 screens at 1280 x 800 and 10 at 390 x 844; the headline's one word in the wine, in the headline's own font, upright, nothing under it; John's photo 240 x 300");
-}
-// ---- AH-183 (John, 2026-11-17: "take out the boring stuff, add the fun stuff, keep the colours and look"): in the sample,
-// a map of the sheet's 60 rows beside its title, lit as the table is (by each filter, After fixes and each Accept); the
-// Scanning tab lights it row by row while its bar fills; an accepted fix lands in its cell (the old value lifts away, the
-// new one rises in, then its gold line draws); a jump's box draws the sheet's 60 Totals, its row a dot, shown once by a
-// paper mask sliding away. Each plays once, only transform and opacity move, and nothing moves under reduced motion ----
-{
-  const miss = [], want = (ok, what) => { if (!ok) miss.push(what); };
-  const lit = (p) => p.$$eval("#preview .sheet-map i", (is) => is.map((i, k) => (+getComputedStyle(i, "::before").opacity > 0.5 ? k + 2 : 0)).filter(Boolean).join());
-  // props sorted: Chromium 157 lists a keyframe's transform before its opacity, older ones the other way (AH-199)
-  const moves = (els) => els.flatMap((el) => el.getAnimations({ subtree: true }).map((a) => ({ on: a.effect.pseudoElement || el.tagName.toLowerCase(), delay: a.effect.getTiming().delay, dur: a.effect.getComputedTiming().duration,
-    runs: a.effect.getComputedTiming().iterations, ease: a.effect.getTiming().easing, props: [...new Set(a.effect.getKeyframes().flatMap((f) => Object.keys(f).filter((k) => !["offset", "computedOffset", "easing", "composite"].includes(k))))].sort().join() })));
-  for (const [width, motion] of [[1280, "no-preference"], [390, "reduce"]]) {
-    const t = await open("index.html", { width, height: 800, motion });
-    const p = t.page, label = `AH-183 at ${width}px (${motion})`, still = motion === "reduce", settle = () => p.waitForTimeout(still ? 50 : 600);
-    if (!still) await p.waitForTimeout(ENTERED);
-    await p.evaluate((y) => scrollTo(0, y), await frameAt(p));
-    await p.waitForFunction(() => !document.getElementById("preview").hasAttribute("data-loading"), null, { timeout: 4000 }).catch(() => {});
-    await settle();
-    // the map: on the title's line, one mark a row in one line, the bar its old height
-    const map = await p.evaluate(() => { const m = document.querySelector("#preview .sheet-map"), top = document.querySelector("#preview .ws-top"), b = m.getBoundingClientRect(), s = top.querySelector(":scope > span").getBoundingClientRect(), tb = top.getBoundingClientRect();
-      const is = [...m.querySelectorAll("i")].map((i) => i.getBoundingClientRect());
-      return { h: Math.round(tb.height), line: b.top >= s.top - 4 && b.bottom <= s.bottom + 4, row: is.length === 60 && is.every((r, k) => r.width > 0.5 && Math.abs(r.top - is[0].top) < 0.5 && (!k || r.left >= is[k - 1].right - 0.01)), inside: b.right <= tb.right && b.left >= s.right };
-    });
-    // (on a phone 29 px taller since AH-227 W-06: the how-to's own line over the tabs, paid for by the shorter caption
-    // and the phone's one-line key; the map still adds nothing)
-    want(map.h === (width > 760 ? 52 : 103) && map.line && map.row && map.inside, `${label}: the map ${JSON.stringify(map)}`);
-    want((await lit(p)) === "5,11,21,22,31,41,57", `${label}: the map lights rows ${await lit(p)}`);
-    for (const [k, rows] of [["label", "31"], ["time", "5,21,22,41,57"], ["all", "5,11,21,22,31,41,57"]]) {
-      await p.click(`.typology button[data-kind="${k}"]`); await settle();
-      want((await lit(p)) === rows, `${label}: under ${k} the map lights rows ${await lit(p)}, not ${rows}`);
-    }
-    await p.click("#t-clean"); await settle();
-    want((await lit(p)) === "5,21,41,57", `${label}: on After fixes the map lights rows ${await lit(p)}`);
-    // Scanning lights the map row by row, a fixed step apart, within the bar's fill, opacity only, once
-    await p.click("#t-busy");
-    const s = await p.evaluate(() => [...document.querySelectorAll("#preview .sheet-map i")].map((i) => i.getAnimations().map((a) => [a.effect.getTiming().delay, a.effect.getComputedTiming().iterations, a.effect.getKeyframes().map((f) => Object.keys(f).filter((k) => !["offset", "computedOffset", "easing", "composite"].includes(k)).join()).join()])));
-    if (still) want(s.every((a) => a.length === 0), `${label}: Scanning moves the map: ${JSON.stringify(s.filter((a) => a.length))}`);
-    else {
-      const step = s[1] && s[1][0] ? s[1][0][0] : 0;
-      want(step > 0 && s.every((a, k) => a.length === 1 && Math.abs(a[0][0] - k * step) < 0.01 && a[0][1] === 1 && a[0][2] === "opacity,opacity") && 59 * step <= 1100, `${label}: Scanning's map ${JSON.stringify(s.slice(0, 3))} ... ${JSON.stringify(s.slice(-1))}`);
-      await p.waitForTimeout(450);
-      const mid = await p.evaluate(() => { const is = [...document.querySelectorAll("#preview .sheet-map i")]; return [+getComputedStyle(is[0]).opacity, +getComputedStyle(is[59]).opacity]; });
-      want(mid[0] > 0.99 && mid[1] < 0.5, `${label}: half way through the scan the map's first and last marks are ${mid}`);
-    }
-    await p.waitForFunction(() => document.getElementById("t-found").getAttribute("aria-selected") === "true", null, { timeout: 3500 }).catch(() => {});
-    await settle();
-    want((await p.$$eval("#preview .sheet-map i", (is) => is.reduce((n, i) => n + i.getAnimations().length, 0))) === 0 && (await lit(p)) === "5,11,21,22,31,41,57", `${label}: after Scanning the map is not still, or lights ${await lit(p)}`);
-    // Accept: the fix lands in its cell
-    await p.click('.rowbtn[aria-controls="m11"]');
-    await p.waitForFunction(() => !document.getElementById("m11").hidden);
-    await p.click("#m11 .m-accept");
-    const a = await p.evaluate(() => {
-      // the cell itself is rising (a transform): its row's number, which stays put, gives the row's top
-      const td = document.querySelector("#r11 td.mended"), r = td.getBoundingClientRect(), top = td.parentElement.querySelector("th").getBoundingClientRect().top, g = [...document.querySelectorAll("#preview .roll")], gr = g[0] && g[0].getBoundingClientRect();
-      return { ghosts: g.length, said: g[0] ? g[0].textContent : "", hidden: g[0] ? g[0].getAttribute("aria-hidden") : "", over: !!gr && Math.abs(gr.left - r.left) < 1 && Math.abs(gr.top - top) < 1 && Math.abs(gr.width - r.width) < 1 && Math.abs(gr.height - r.height) < 1,
-        all: document.getAnimations().filter((x) => x.playState === "running" && x.effect.getComputedTiming().iterations === Infinity).length };
-    });
-    const cellMoves = await p.$$eval("#r11 td.mended, #preview .roll", moves);
-    if (still) want(a.ghosts === 0 && cellMoves.length === 0, `${label}: Accept moves something: ${JSON.stringify([a, cellMoves])}`);
-    else {
-      const of = (on) => cellMoves.filter((x) => x.on === on);
-      const [cell] = of("td"), [line] = of("::after");
-      want(a.ghosts === 1 && a.said === "-5" && a.hidden === "true" && a.over && a.all === 0, `${label}: the old value over the fixed cell ${JSON.stringify(a)}`);
-      want(cell && cell.props === "opacity,transform" && cell.dur >= 300 && cell.dur <= 400 && line && line.props === "transform" && line.delay >= cell.dur - 1 && cellMoves.every((x) => x.runs === 1 && /cubic-bezier\(0?\.16, 1, 0?\.3, 1\)/.test(x.ease)) && of("span").length >= 1,
-        `${label}: the fix's landing ${JSON.stringify(cellMoves)}`);
-      await p.waitForTimeout(1000);
-    }
-    const after = await p.evaluate(() => ({ ghosts: document.querySelectorAll("#preview .roll").length, moving: document.querySelector("#r11 td.mended").getAnimations({ subtree: true }).length,
-      line: new DOMMatrix(getComputedStyle(document.querySelector("#r11 td.mended"), "::after").transform).a, gold: getComputedStyle(document.querySelector("#r11 td.mended"), "::after").backgroundColor }));
-    want(after.ghosts === 0 && after.moving === 0 && after.line === 1 && after.gold === "rgb(153, 125, 58)", `${label}: after Accept ${JSON.stringify(after)}`);
-    await settle();
-    want((await lit(p)) === "5,21,22,31,41,57", `${label}: after row 11's Accept the map lights rows ${await lit(p)}`);
-    // a jump's box: its chart drawn whole inside the box, the line navy, its row's dot wine on its Total; with motion a
-    // paper mask slides off it once as the box opens
-    for (const n of [5, 57]) {
-      await p.click(`.rowbtn[aria-controls="m${n}"]`);
-      await p.waitForFunction((n) => !document.getElementById(`m${n}`).hidden, n);
-      const m = (await p.$$eval(`#m${n} .m-chart`, moves)).filter((x) => x.on === "::after");
-      if (still) want(m.length === 0, `${label}: row ${n}'s chart moves ${JSON.stringify(m)}`);
-      else want(m.length === 1 && m[0].props === "transform" && m[0].dur === 600 && m[0].runs === 1, `${label}: row ${n}'s chart's reveal ${JSON.stringify(m)}`);
-      await settle();
-      const c = await p.evaluate((n) => {
-        const box = document.getElementById(`m${n}`), dd = box.querySelector(".m-chart"), svg = dd && dd.querySelector("svg"), dot = svg && svg.querySelector("circle"), use = svg && svg.querySelector("use");
-        const b = box.getBoundingClientRect(), r = svg ? svg.getBoundingClientRect() : { width: 0 }, d = dot ? dot.getBoundingClientRect() : null, k = (n - 2) * 232 / 59 + 4;
-        const sym = document.querySelector("#totals polyline"); // drawn in the use's currentColor
-        return { inside: !!svg && r.left >= b.left && r.right <= b.right && r.top >= b.top && r.bottom <= b.bottom, w: Math.round(r.width), drawn: use ? Math.round(use.getBBox().width) : 0,
-          dot: d ? Math.abs(d.left + d.width / 2 - (r.left + k * r.width / 240)) < 1.5 : false, ink: sym && use && sym.getAttribute("stroke") === "currentColor" ? getComputedStyle(use).color : "", wine: dot ? getComputedStyle(dot).fill : "",
-          mask: dd ? new DOMMatrix(getComputedStyle(dd, "::after").transform).a : -1 };
-      }, n);
-      want(c.inside && c.w >= (width > 760 ? 240 : 150) && c.w <= 240 && c.drawn >= 230 && c.dot && c.ink === "rgb(12, 25, 56)" && c.wine === "rgb(107, 30, 46)", `${label}: row ${n}'s chart ${JSON.stringify(c)}`);
-      want(Math.abs(c.mask) < 0.001, `${label}: row ${n}'s mask is drawn at rest (${c.mask})`);
-      await p.keyboard.press("Escape"); await settle();
-    }
-    await done(t, label, [API]);
-  }
-  assert.deepEqual(miss, [], `AH-183:\n${miss.join("\n")}`);
-  console.log("AH-183: the sheet's map lit as the table is (filters, After fixes, Accept), Scanning lights it row by row once, an accepted fix lands in its cell then draws its gold line, a jump's box draws the sheet's Totals with its row marked, revealed once; nothing moves under reduced motion");
 }
 // ---- AH-193 (the unslop pass, 2026-11-18): the navy band ends on a clean edge, the hero's one main button alone on its
 // row, a check on checks.html's first screen, a selection in the house colours, gold lines on paper, data at 400, and
@@ -4366,7 +4062,7 @@ console.log(`page transitions: ${measured.moving} ms of motion on screen (${meas
     const t = await open("index.html", { width, height, motion: "reduce" });
     const r = await t.page.evaluate(() => { const c = (sel, k, pseudo) => getComputedStyle(document.querySelector(sel), pseudo)[k];
       return { proof: c("#proof .rule", "backgroundColor"), band: c(".check-list .rule", "backgroundColor"),
-        cell: c("#p-found tbody tr:first-child td:nth-child(4)", "fontWeight"), flag: c("#r11 td.flag", "fontWeight"), note: c(".hero .note", "display") }; });
+        cell: c("#p-found tbody tr:first-child td:nth-child(4)", "fontWeight"), flag: c("#r3 td.flag", "fontWeight"), note: c(".hero .note", "display") }; });
     want(r.proof === "rgb(153, 125, 58)" && r.band === "rgb(201, 168, 90)", `S5 at ${width}: the drawn lines ${JSON.stringify(r)}`);
     want(r.cell === "400" && r.flag === "800", `S6 at ${width}: the sample's cells at ${r.cell}, its flagged cell at ${r.flag}`);
     want(width > 760 ? r.note !== "none" : r.note === "none", `S8 at ${width}: the hero's note "Free for Windows with desktop Excel." is ${r.note}`);
@@ -4420,20 +4116,16 @@ console.log(`page transitions: ${measured.moving} ms of motion on screen (${meas
       return { on: a.matches(".links .btn-trim:focus-visible"), style: c.outlineStyle, ring: c.outlineColor, ground: getComputedStyle(document.querySelector(".bar")).backgroundColor }; });
     want(dl.on && dl.style === "solid" && rgb(dl.ring) === "12,25,56" && rgb(dl.ring) !== rgb(dl.ground), `W-01 the header's Download: ring ${JSON.stringify(dl)}`);
     await p.click("#t-found");
-    await p.focus('.rowbtn[aria-controls="m11"]');
+    await p.focus('.rowbtn[aria-controls="m3"]');
     await p.keyboard.press("Enter");
     await p.waitForTimeout(100);
-    const at = () => p.evaluate(() => { const a = document.activeElement; return a.matches(".m-head b") ? "title" : a.matches(".m-accept") ? "accept" : a.matches(".m-close") ? "close" : a.matches(".rowbtn") ? "row " + a.getAttribute("aria-controls") : a.tagName; });
+    const at = () => p.evaluate(() => { const a = document.activeElement; return a.matches(".m-head b") ? "title" : a.matches(".m-close") ? "close" : a.matches(".rowbtn") ? "row " + a.getAttribute("aria-controls") : a.tagName; });
     const seen = [await at()];
-    await p.keyboard.press("Enter"); // on the title: nothing happens, least of all an Accept
-    seen.push(await p.evaluate(() => (document.querySelector("#r11 td.mended") ? "accepted" : document.getElementById("m11").hidden ? "closed" : "open")));
-    await p.keyboard.press("Tab"); seen.push(await at());
-    const acc = await p.evaluate(() => { const a = document.activeElement, c = getComputedStyle(a); return { on: a.matches(":focus-visible"), style: c.outlineStyle, ring: c.outlineColor, ground: a.closest(".m-head") ? getComputedStyle(a.closest(".m-head")).backgroundColor : "none" }; });
-    want(acc.on && acc.style === "solid" && rgb(acc.ring) === "201,168,90" && rgb(acc.ring) !== rgb(acc.ground), `W-02 a box's Accept: ring ${JSON.stringify(acc)}`);
+    await p.keyboard.press("Enter"); // on the title: nothing happens
+    seen.push(await p.evaluate(() => (document.getElementById("m3").hidden ? "closed" : "open")));
     await p.keyboard.press("Tab"); seen.push(await at());
     await p.keyboard.press("Escape"); seen.push(await at());
-    want(JSON.stringify(seen) === JSON.stringify(["title", "open", "accept", "close", "row m11"]), `W-05 a box from the keyboard: ${JSON.stringify(seen)}`);
-    await done(t, "AH-227 focus", [API]);
+    want(JSON.stringify(seen) === JSON.stringify(["title", "open", "close", "row m3"]), `W-05 a box from the keyboard: ${JSON.stringify(seen)}`);
   }
   // W-04: at 320 px with text at 200% no heading word is cut in two ("consis/tent", "somet/hing"), and h1 and h2 stay
   // bigger than the body text
@@ -4472,9 +4164,9 @@ console.log(`page transitions: ${measured.moving} ms of motion on screen (${meas
   {
     const t = await open("index.html", { width: 390, height: 844, motion: "reduce" });
     const p = t.page;
-    await p.click('.rowbtn[aria-controls="m31"]');
+    await p.click('.rowbtn[aria-controls="m17"]');
     await p.waitForTimeout(100);
-    const r = await p.evaluate(() => { const c = document.querySelector("#r31 td.flag").getBoundingClientRect(), s = document.querySelector("#p-found .scroll").getBoundingClientRect(), th = document.querySelector("#r31 th").getBoundingClientRect();
+    const r = await p.evaluate(() => { const c = document.querySelector("#r17 td.flag").getBoundingClientRect(), s = document.querySelector("#p-found .scroll").getBoundingClientRect(), th = document.querySelector("#r17 th").getBoundingClientRect();
       return { cell: [Math.round(c.left), Math.round(c.right)], view: [Math.round(th.right), Math.round(s.right)] }; });
     want(r.cell[0] >= r.view[0] - 1 && r.cell[1] <= r.view[1] + 1, `W-08 row 31's flagged cell on a phone: ${JSON.stringify(r)}`);
     await done(t, "AH-227 a box's cell in view", [API]);
@@ -4515,27 +4207,21 @@ console.log(`page transitions: ${measured.moving} ms of motion on screen (${meas
     want(top <= 800, `W-18 ${file} at 1280 x 800: its first content ends at ${top} px`);
     await done(t, `AH-227 first screen of ${file}`, [API]);
   }
-  // W-22: a "Row 22" link from checks.html lands on the row and nothing moves after: no replayed entrance
+  // W-22: a "Row 17" link from checks.html lands on the row and nothing moves after: no replayed entrance
   {
     const t = await open("checks.html", { width: 1280, height: 800 });
     const p = t.page;
     await p.waitForTimeout(ENTERED);
-    await p.click('.to-row[href="index.html#r22"]');
-    await p.waitForURL((u) => u.pathname === "/index.html" && u.hash === "#r22");
+    await p.click('.to-row[href="index.html#r17"]');
+    await p.waitForURL((u) => u.pathname === "/index.html" && u.hash === "#r17");
     await p.waitForFunction(() => document.querySelectorAll("main").length === 1, null, { timeout: 4000 }).catch(() => {});
     await p.waitForTimeout(200);
-    const tops = [];
-    for (let i = 0; i < 20; i++) { tops.push(await p.evaluate(() => Math.round(document.getElementById("r22").getBoundingClientRect().top))); await p.waitForTimeout(75); }
+    const tops = await p.evaluate(() => new Promise((ok) => { const out = [], el = document.getElementById("r17"); let last = -75;
+      const frame = (now) => { if (now - last >= 75) { last = now; out.push(Math.round(el.getBoundingClientRect().top)); } if (out.length < 20) requestAnimationFrame(frame); else ok(out); };
+      requestAnimationFrame(frame); }));
     const entering = await p.evaluate(() => [...document.querySelectorAll("[data-enter]")].reduce((n, e) => n + e.getAnimations().length, 0));
-    want(Math.max(...tops) - Math.min(...tops) <= 2 && tops[0] >= 0 && tops[0] < 800 && entering === 0, `W-22 row 22 after landing from checks.html: tops ${tops.join(" ")}, ${entering} entrance animations`);
-    await done(t, "AH-227 Row 22 from checks.html", [API]);
-  }
-  // W-28: on a phone the key is one line, and the note that a row can be flagged twice goes
-  {
-    const t = await open("index.html", { width: 390, height: 844, motion: "reduce" });
-    const r = await t.page.evaluate(() => ({ note: document.querySelector(".typology .overlap").getClientRects().length, key: new Set([...document.querySelectorAll(".typology .key span")].map((s) => Math.round(s.getBoundingClientRect().top))).size }));
-    want(r.note === 0 && r.key === 1, `W-28 the key on a phone: ${JSON.stringify(r)}`);
-    await done(t, "AH-227 the key on a phone", [API]);
+    want(Math.max(...tops) - Math.min(...tops) <= 2 && tops[0] >= 0 && tops[0] < 800 && entering === 0, `W-22 row 17 after landing from checks.html: tops ${tops.join(" ")}, ${entering} entrance animations`);
+    await done(t, "AH-227 Row 17 from checks.html", [API]);
   }
   assert.deepEqual(miss, [], `AH-227:\n${miss.join("\n")}`);
   console.log("AH-227: focus rings on Download and Accept, a box's focus on its title, headings whole at 320 px and 200%, the notice line and Menu there, a box's cell in view on a phone, the phone's download and bar, reading text at body size, the pane's picture 1:1 on a phone, first screens of cases and code signing, a Row link that lands still, the phone's key on one line");
@@ -4644,7 +4330,7 @@ console.log(`page transitions: ${measured.moving} ms of motion on screen (${meas
     want(r.anims === 0 && r.drawn > 0 && r.links.every((o) => o === "1") && (r.surface === "none" || r.surface === "matrix(1, 0, 0, 1, 0, 0)"), `${MENU} with reduced motion: ${JSON.stringify(r)}`);
     await done(t, "AH-283 menu reduced", [API]);
   }
-  // 4. anchors and glides land below the bar that now stays: Download's own link, and a checks' "Row 22" link
+  // 4. anchors and glides land below the bar that now stays: Download's own link, and a checks' "Row 17" link
   for (const motion of ["reduce", "no-preference"]) {
     const t = await open("index.html", { width: 390, height: 844, motion });
     const p = t.page;
@@ -4655,10 +4341,10 @@ console.log(`page transitions: ${measured.moving} ms of motion on screen (${meas
     await p.click('#main-nav a[href="#download"]'); await rest(p);
     const d = await below("#download :is(h2, h3)");
     want(d.bar > 0 && d.bar <= 61 && d.top >= d.bar - 0.5 && d.top <= d.bar + 120, `AH-283 #download from the phone's menu (${motion}): its first heading's top ${r1(d.top)}, the bar's bottom ${r1(d.bar)}`);
-    await p.evaluate(() => { const a = document.querySelector('#checks a.to-row[href="#r22"]'); scrollTo(0, a.getBoundingClientRect().top + scrollY - 400); }); await rest(p);
-    await p.click('#checks a.to-row[href="#r22"]'); await rest(p);
-    const w = await below("#r22");
-    want(w.bar > 0 && w.bar <= 61 && w.top >= w.bar - 0.5 && w.top < 844, `AH-283 Row 22 on a phone (${motion}): the row's top ${r1(w.top)}, the bar's bottom ${r1(w.bar)}`);
+    await p.evaluate(() => { const a = document.querySelector('#checks a.to-row[href="#r17"]'); scrollTo(0, a.getBoundingClientRect().top + scrollY - 400); }); await rest(p);
+    await p.click('#checks a.to-row[href="#r17"]'); await rest(p);
+    const w = await below("#r17");
+    want(w.bar > 0 && w.bar <= 61 && w.top >= w.bar - 0.5 && w.top < 844, `AH-283 Row 17 on a phone (${motion}): the row's top ${r1(w.top)}, the bar's bottom ${r1(w.bar)}`);
     await done(t, `AH-283 anchors (${motion})`, [API]);
   }
   // 5. 320 px wide with text at 200%: no sideways scroll, no link's text cut, the whole menu inside the screen
@@ -4876,26 +4562,25 @@ console.log(`page transitions: ${measured.moving} ms of motion on screen (${meas
 }
 // ---- AH-302, John 2026-12-04: "when I click it and the scan is done, they can see instantly where the finding is ... try
 // to really simplify this down". When Scanning ends (or the hero's "See what it finds" lands) the first probably wrong row
-// is in view and outlined; one plain line over the table counts what the key counts; the filters and the swipe note fold
-// behind "Filter by kind"; the rows worth a check wait behind one button; with no script all of it shows ----
+// is in view and outlined; one plain line over the table counts the rows the table marks. AH-308: the sample is a small
+// trial balance of 16 rows, so nothing is folded away: every row shows, with no script too ----
 {
   const miss = [];
   const want = (ok, what) => { if (!ok) miss.push(what); };
   const still = (p) => p.evaluate(() => new Promise((ok) => { let y = -1, n = 0; const f = () => { if (scrollY === y) n++; else { n = 0; y = scrollY; } if (n >= 12) ok(); else requestAnimationFrame(f); }; f(); }));
   const look = (p) => p.evaluate(() => {
     const ws = document.getElementById("preview"), shown = (e) => !!e && e.getClientRects().length > 0 && e.checkVisibility();
-    const rows = [...ws.querySelectorAll("#p-found tbody tr[id]")], first = rows.find((tr) => tr.querySelector("td.flag")), worth = rows.filter((tr) => !tr.querySelector("td.flag"));
-    const k = [...ws.querySelectorAll(".key .kcount")].map((n) => n.dataset.n), sum = ws.querySelector("#p-found .sum"), more = ws.querySelector("#p-found .more"), box = ws.querySelector("details.filters");
+    const rows = [...ws.querySelectorAll("#p-found tbody tr")], flagged = rows.filter((tr) => tr.querySelector("td.flag")), first = flagged[0];
+    const sum = ws.querySelector("#p-found .sum");
     const b = first.getBoundingClientRect(), pad = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0, led = ws.querySelector("#p-found tr[data-lead]");
     const sb = sum && sum.getBoundingClientRect(), tb = ws.querySelector("#p-found .grid").getBoundingClientRect();
     return {
       row: { id: first.id, inView: shown(first) && b.top >= pad - 1 && b.bottom <= innerHeight + 1, top: Math.round(b.top), bottom: Math.round(b.bottom), led: !!led && led === first, line: getComputedStyle(first.firstElementChild).boxShadow !== "none" },
-      sum: sum ? { text: sum.textContent.trim(), n: (/(\d+) rows?/.exec(sum.textContent) || [])[1], key: k[0], shown: shown(sum), above: sb.bottom <= tb.top + 1 && tb.top - sb.bottom < 60 } : null,
-      worth: { count: worth.length, hidden: worth.filter((tr) => !shown(tr)).length, button: more ? { text: more.textContent.trim(), shown: shown(more), key: k[1] } : null },
-      fold: box ? { open: box.open, summary: (box.querySelector("summary") || {}).textContent, buttons: [...ws.querySelectorAll(".typology button")].filter(shown).length, swipe: shown(ws.querySelector(".swipe")) } : null,
+      sum: sum ? { text: sum.textContent.trim(), n: (/(\d+) rows?/.exec(sum.textContent) || [])[1], flagged: String(flagged.length), shown: shown(sum), above: sb.bottom <= tb.top + 1 && tb.top - sb.bottom < 60 } : null,
+      hidden: rows.filter((tr) => !shown(tr)).length, rows: rows.length, folds: ws.querySelectorAll("details, .more, .typology, .key").length,
     };
   });
-  const scan = async (p, width) => {
+  const scan = async (p) => {
     await p.evaluate(() => document.fonts.ready);
     await p.evaluate(() => document.getElementById("preview").scrollIntoView({ behavior: "instant" }));
     await p.waitForFunction(() => !document.getElementById("preview").hasAttribute("data-loading"), null, { timeout: 15000 });
@@ -4903,41 +4588,36 @@ console.log(`page transitions: ${measured.moving} ms of motion on screen (${meas
     await p.waitForFunction(() => document.getElementById("preview").dataset.state === "found", null, { timeout: 8000 });
     await still(p);
   };
+  const SUM = "Arcas found 2 rows that are probably wrong. The first one is marked below.";
   for (const [width, height, motion] of [[1440, 900, "no-preference"], [390, 844, "no-preference"], [390, 560, "no-preference"], [390, 844, "reduce"]]) {
-    const t = await open("index.html", { width, height, motion, folded: true });
+    const t = await open("index.html", { width, height, motion });
     const p = t.page, label = `${width} px (${motion})`;
-    await scan(p, width);
+    await scan(p);
     const r = await look(p);
-    want(r.row.inView && r.row.led && r.row.line, `${label}: after Scanning the first probably wrong row is not in view and outlined: ${JSON.stringify(r.row)}`);
-    want(r.sum && r.sum.shown && r.sum.above && /^Arcas found \d+ rows? that (are|is) probably wrong\. /.test(r.sum.text) && r.sum.n === r.sum.key, `${label}: the summary line is missing, not over the table or disagrees with the key: ${JSON.stringify(r.sum)}`);
-    want(r.worth.hidden === r.worth.count && r.worth.count === 4 && r.worth.button && r.worth.button.shown && r.worth.button.text === `Show ${r.worth.button.key} more worth a check`, `${label}: the worth a check rows are not folded behind one button: ${JSON.stringify(r.worth)}`);
-    want(r.fold && !r.fold.open && r.fold.summary === "Filter by kind" && r.fold.buttons === 0 && !r.fold.swipe, `${label}: the filters and the swipe note are not folded away: ${JSON.stringify(r.fold)}`);
-    if (r.worth.button) await p.click("#p-found .more");
-    const after = await look(p);
-    want(after.worth.hidden === 0 && after.worth.button && !after.worth.button.shown, `${label}: the button did not show the worth a check rows: ${JSON.stringify(after.worth)}`);
-    if (r.fold) await p.click("details.filters > summary");
-    want((await look(p)).fold && (await look(p)).fold.buttons === 5, `${label}: Filter by kind did not open the filters`);
+    want(r.row.id === "r3" && r.row.inView && r.row.led && r.row.line, `${label}: after Scanning the first probably wrong row (row 3) is not in view and outlined: ${JSON.stringify(r.row)}`);
+    want(r.sum && r.sum.shown && r.sum.above && r.sum.text === SUM && r.sum.n === r.sum.flagged, `${label}: the summary line is missing, not over the table, or not the table's count: ${JSON.stringify(r.sum)}`);
+    want(r.hidden === 0 && r.rows === 16 && r.folds === 0, `${label}: something of the sample is folded away: ${JSON.stringify([r.hidden, r.rows, r.folds])}`);
     await done(t, `AH-302 scan ${label}`, [API]);
   }
   for (const [width, height, motion] of [[1440, 900, "no-preference"], [390, 844, "no-preference"], [390, 844, "reduce"]]) {
-    const t = await open("index.html", { width, height, motion, folded: true });
+    const t = await open("index.html", { width, height, motion });
     const p = t.page, label = `the hero's link at ${width} px`;
     await p.evaluate(() => { window.__end = false; document.addEventListener("ah:glide-end", () => { window.__end = true; }); });
     await p.click(".hero-cta a[href='#preview']");
     await p.waitForFunction(() => location.hash === "#preview", null, { timeout: 8000 });
     await still(p);
     const r = await look(p);
-    want(r.row.inView && r.row.led && r.row.line, `${label}: the first probably wrong row is not in view and outlined: ${JSON.stringify(r.row)}`);
+    want(r.row.id === "r3" && r.row.inView && r.row.led && r.row.line, `${label}: the first probably wrong row (row 3) is not in view and outlined: ${JSON.stringify(r.row)}`);
     await done(t, `AH-302 ${label}`, [API]);
   }
   {
     const t = await open("index.html", { width: 1440, height: 900, js: false, until: "load" });
     const r = await look(t.page);
-    want(r.worth.hidden === 0 && r.fold && r.fold.open && r.fold.buttons === 5 && r.sum && r.sum.shown && r.sum.n === r.sum.key && r.worth.button && !r.worth.button.shown, `with no script everything shows and the line agrees with the key: ${JSON.stringify([r.worth, r.fold, r.sum])}`);
+    want(r.hidden === 0 && r.rows === 16 && r.sum && r.sum.shown && r.sum.text === SUM && r.sum.n === r.sum.flagged, `with no script everything shows and the line agrees with the table: ${JSON.stringify([r.hidden, r.rows, r.sum])}`);
     await done(t, "AH-302 no JavaScript", []);
   }
   assert.deepEqual(miss, [], `AH-302:\n${miss.join("\n")}`);
-  console.log("AH-302: after Scanning or the hero's link the first probably wrong row is in view and outlined, one line over the table counts what the key counts, the filters and swipe note fold behind Filter by kind, the worth a check rows wait behind one button, and with no script all of it shows (1440 and 390, motion and reduced)");
+  console.log("AH-302: after Scanning or the hero's link the first probably wrong row (row 3) is in view and outlined, one line over the table counts the marked rows, nothing is folded away, and with no script all of it shows (1440 and 390, motion and reduced)");
 }
 // ---- AH-300 (John, 2026-12-04: "give the entire thing a loading screen so it looks like it's loading data, not just the
 // sample chart"): the first page of a visit opens behind a paper screen, the crest, ledger rows that fill in and the word

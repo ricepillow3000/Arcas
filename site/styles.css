@@ -122,7 +122,6 @@ body { overflow-wrap: break-word; }
    sxHeight), so a code beside a word is as tall as the word's small letters. Said again after each font shorthand below
    (.val, the facts' and steps' code), which resets it */
 code { font-size-adjust: .536; font-family: var(--mono); font-size: .88em; background: var(--paper-2); border: 1px solid var(--rule); padding: 1px 5px; word-break: break-word; color: var(--ink); }
-.label { display: block; font: 700 var(--fs--1)/1.3 var(--sans); color: var(--ink); }
 
 /* the grid every block snaps to */
 .wrap { max-width: calc(var(--wrap) + 2 * var(--margin)); margin: 0 auto;
@@ -243,7 +242,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 /* the dark band */
 .band-dark { background: var(--grain-dark), var(--grid-dark), var(--dark); color: var(--on-dark-2); border-top-color: var(--dark); overflow-x: clip; } /* a heading lying face down (.lift) reaches past the screen's edge in perspective: never a sideways scroll */
 .band-dark h2, .band-dark h3 { color: var(--on-dark); }
-.band-dark .label, .band-dark .fact { color: var(--gold-hi); }
+.band-dark .fact { color: var(--gold-hi); }
 .band-dark :is(.sec-lede, .proof-note) { color: var(--on-dark-2); }
 /* AH-193: checks.html opened on its heading, a lede and an empty navy field (the lede alone on row 1, the fact alone on
    row 2, the table at 846 px of 800): fact and lede share a row and the band starts closer, so a check is on the first screen */
@@ -274,25 +273,12 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
   .hero-cta > :not(.btn-primary) { order: 2; margin-top: var(--s2); }
 }
 
-/* the sample workspace: an ink frame, an ink title bar, the filters over three columns, the sheet beside them */
+/* the sample workspace: an ink frame, an ink title bar, the sheet under it */
 .ws { grid-column: 1 / -1; position: relative; margin: var(--s6) 0 0; background: var(--grain), var(--paper-2); border: 1px solid var(--ink); text-align: left; color: var(--ink-2); }
 .ws-top { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s3); align-items: center; padding: 0 var(--s3); min-height: 52px; background: var(--ink); color: var(--paper); }
 .ws-top b { font: 800 var(--fs-0)/1.3 var(--sans); letter-spacing: normal; }
 .ws-top > span { font-size: var(--fs--1); color: var(--on-dark-2); font-variant-numeric: tabular-nums; }
 .ws-how { font-size: var(--fs--1); color: var(--on-dark); } /* AH-227 W-06: the how-to was under the table, 1,165 px down */
-/* AH-183 (John, 2026-11-17: "add the fun stuff, keep the colours and look"): the whole sheet at a glance, one mark a row on
-   a strip of the sheet's own paper, beside its title (the title's line has the room: the bar keeps its height). A flagged
-   row's colour is its ::before, wine filled or outlined as the key says, and shows while the row is flagged
-   (data-kind): a filter that leaves the row out, After fixes for a row it mends, the skeleton and an Accept fade it */
-.sheet-map { flex: 1 1 0; min-width: 60px; max-width: 300px; height: 14px; padding: 2px; display: grid; grid-template-columns: repeat(60, minmax(0, 1fr)); gap: 1px; background: var(--paper-2); }
-.sheet-map i { position: relative; background: var(--rule); }
-.sheet-map i::before { content: ""; position: absolute; inset: 0; opacity: 0; }
-.sheet-map i.w::before { background: var(--wine); }
-.sheet-map i.q::before { background: var(--paper-2); box-shadow: inset 0 0 0 1px var(--wine); }
-.sheet-map i[data-kind]::before { opacity: 1; }
-.ws[data-state="clean"] .sheet-map i.w::before, html[data-js] #preview[data-loading] .sheet-map i::before,
-.ws[data-filter="recon"] .sheet-map i:not([data-kind~="recon"])::before, .ws[data-filter="keying"] .sheet-map i:not([data-kind~="keying"])::before,
-.ws[data-filter="label"] .sheet-map i:not([data-kind~="label"])::before, .ws[data-filter="time"] .sheet-map i:not([data-kind~="time"])::before { opacity: 0; }
 html:not([data-js]) .tabs { display: none; }
 .tabs { position: relative; display: flex; flex-wrap: wrap; margin-left: auto; align-self: stretch; } /* text at 200% wraps them, never past the screen (AH-112) */
 .tabs button { position: relative; font: 600 var(--fs--1)/1 var(--sans); color: var(--on-dark-2); background: none; border: 0; border-bottom: 3px solid transparent; border-radius: 0; padding: 3px 16px 0; cursor: pointer; }
@@ -307,80 +293,42 @@ html:not([data-js]) .tabs { display: none; }
    tab's place and width); the chosen tab's own line steps aside for it, and a hovered tab keeps its fainter sweep */
 .tab-mark { position: absolute; left: 0; top: 0; width: 1px; height: 3px; background: var(--gold-hi); transform-origin: 0 50%; pointer-events: none; }
 .tabs[data-mark] button[aria-selected="true"]::after { transform: scaleX(0); opacity: 0; transition-duration: 0s; }
-/* the filter column ends where the page's third column does: (12 columns - 11 gutters) / 4, plus its gutters */
-.ws-body { position: relative; display: grid; grid-template-columns: calc((100% - 11 * var(--gutter)) / 4 + 2.5 * var(--gutter)) minmax(0, 1fr); }
-.typology { display: grid; align-content: start; border-right: 1px solid var(--ink); }
-.typology .label { padding: var(--s2) var(--s2) 12px; color: var(--ink-2); }
-.typology button { position: relative; isolation: isolate; display: flex; justify-content: space-between; gap: var(--s1); text-align: left; font: 600 var(--fs--1)/1.3 var(--sans);
-  color: var(--ink); background: var(--grain), var(--paper-2); border: 0; border-top: 1px solid var(--rule); border-radius: 0; padding: 13px var(--s2); cursor: pointer; }
-/* John, 2026-11-02: "when I hover over it, it turns to navy blue but not instantly... fills up blue from the left side
-   to the right side at a relatively fast pace" (AH-92). A colour can't move on the GPU, so the fill is a layer that
-   grows by scaleX. It lies over the label in difference mode: #E3D3AC less the paper (#EFECE4) is the navy #0C1938
-   exactly, and less the navy text it is a light gold, so the label reads at every frame of the sweep, half on paper and
-   half on navy. The button isolates the blend to its own paper; the layer sits above the count (z-index 1), which is
-   positioned for the skeleton's bar */
-.typology button::before { content: ""; position: absolute; inset: 0; z-index: 1; background: #E3D3AC; mix-blend-mode: difference; transform: scaleX(0); transform-origin: 0 50%; pointer-events: none; }
-.typology button:is(:hover, :focus-visible, [aria-pressed="true"])::before { transform: scaleX(1); }
-.typology .n { position: relative; font-weight: 700; font-variant-numeric: tabular-nums; }
-/* the counts overlap: All findings 7 beside types adding to 10 read as a mistake (AH-148 final pass) */
-.typology .overlap { margin: 0; padding: 12px var(--s2); border-top: 1px solid var(--rule); font-size: var(--fs--1); color: var(--ink-2); }
-.typology .key { margin: 0; padding: 14px var(--s2); border-top: 1px solid var(--rule); display: grid; gap: 6px; font-size: var(--fs--1); color: var(--ink-2); }
-.key .kcount { font-weight: 700; font-variant-numeric: tabular-nums; }
-.key span { position: relative; }
-.key i, td.why i { display: inline-block; width: 10px; height: 10px; background: var(--wine); margin-right: 8px; vertical-align: -1px; }
-.key i.q, td.why i.q { background: transparent; box-shadow: inset 0 0 0 2px var(--wine); }
+.ws-body { position: relative; }
+td.why i { display: inline-block; width: 10px; height: 10px; background: var(--wine); margin-right: 8px; vertical-align: -1px; }
 .ws-main { position: relative; min-width: 0; }
 /* home.js: the tallest tab's height, held by every tab on a wide screen, so "See every check" stays put. Not on a phone,
-   where After fixes' verdict and note lie over the table: held there, the findings ended ~150 px of empty paper above
-   the caption (AH-148 final pass), and a phone's tab brings its panel on screen instead (home.js) */
+   where a phone's tab brings its panel on screen instead (home.js) */
 @media (min-width: 761px) { .ws-main > .panel { min-height: var(--panel-h, 0); } }
 .scroll { overflow-x: auto; }
-table.grid { width: 100%; border-collapse: collapse; font: 400 var(--fs--1)/1.3 var(--sans); font-variant-numeric: tabular-nums; min-width: 640px; color: var(--ink); }
+table.grid { width: 100%; border-collapse: collapse; font: 400 var(--fs--1)/1.3 var(--sans); font-variant-numeric: tabular-nums; color: var(--ink); }
 .grid th, .grid td { position: relative; padding: 9px 12px; border-bottom: 1px solid var(--rule); border-right: 1px solid var(--rule); text-align: right; white-space: nowrap; }
 .grid th:last-child, .grid td:last-child { border-right: 0; }
 .grid thead th { background: var(--paper); color: var(--ink); font: 700 var(--fs--2)/1 var(--sans); letter-spacing: .1em; text-transform: uppercase; border-bottom-color: var(--ink); }
 .grid thead th:last-child { text-align: left; }
-/* every column but the Finding as narrow as its widest cell, the Finding taking the rest: the same widths on every tab
-   (AH-148 fix round 2: the columns grew and shrank with the Finding's words between Findings and After fixes) */
+/* every column but the Finding as narrow as its widest cell, the Finding taking the rest */
 @media (min-width: 761px) { .grid thead th:not(:last-child) { width: 1px; } }
 .grid tbody th { background: var(--paper); color: var(--ink-2); font-weight: 600; text-align: center; width: 48px; padding: 0; }
 .grid tbody th:not(:has(button)) { padding: 9px 0; }
 .grid td.t { text-align: left; }
 .grid td.flag { background: var(--wine); color: var(--on-wine); font-weight: 800; }
-.grid td.q { box-shadow: inset 0 0 0 2px var(--wine); font-weight: 800; }
 /* John, 2026-11-02: "when I hover over the highlighted data... it enlarges up, not too much, but at a fairly noticeable
    size... like stepping up to a podium" (AH-92): a coloured cell steps up 3 px and grows 13%, over its neighbours, and a
    shadow under it fades in (a layer's opacity: a box-shadow itself never moves) */
-.grid td:is(.flag, .q):hover { z-index: 2; transform: translate3d(0, -3px, 0) scale(1.13); }
-.grid td:is(.flag, .q)::before { content: ""; position: absolute; inset: 0; box-shadow: 0 8px 18px rgba(12, 25, 56, .32), 0 2px 5px rgba(12, 25, 56, .22); opacity: 0; pointer-events: none; }
-.grid td:is(.flag, .q):hover::before { opacity: 1; }
+.grid td.flag:hover { z-index: 2; transform: translate3d(0, -3px, 0) scale(1.13); }
+.grid td.flag::before { content: ""; position: absolute; inset: 0; box-shadow: 0 8px 18px rgba(12, 25, 56, .32), 0 2px 5px rgba(12, 25, 56, .22); opacity: 0; pointer-events: none; }
+.grid td.flag:hover::before { opacity: 1; }
 .grid td.why { text-align: left; color: var(--ink-2); }
 .grid td.why b { color: var(--ink); }
-/* only a finding opens a detail box: an After fixes row carries data-kind for the filters alone */
-#p-found .grid tr[data-kind] { cursor: pointer; }
+/* only a flagged row (it has an id) opens a detail box */
+#p-found .grid tr[id] { cursor: pointer; }
 /* the whole row answers the pointer (AH-148, John: "affordance"): its plain cells take the warm tint and its flagged
-   cells a darker wine, so the row reads as one thing to press. A row a filter leaves out keeps its marks off (the rules
-   below outrank this one) */
-#p-found .grid tr[data-kind]:hover > :is(th, td):not(.flag) { background: var(--tint-hover); }
-.grid tr[data-kind]:hover > td.flag { background: var(--tint-flag-hover); }
+   cells a darker wine, so the row reads as one thing to press */
+#p-found .grid tr[id]:hover > :is(th, td):not(.flag) { background: var(--tint-hover); }
+.grid tr[id]:hover > td.flag { background: var(--tint-flag-hover); }
 .rowbtn { width: 100%; min-height: 36px; font: 800 var(--fs--1)/1 var(--sans); color: var(--ink); background: none; border: 0; border-radius: 0; cursor: pointer;
   text-decoration: underline; text-decoration-color: var(--wine); text-decoration-thickness: 2px; text-underline-offset: 4px; font-variant-numeric: tabular-nums; }
 .rowbtn[aria-expanded="true"] { background: var(--ink); color: var(--paper); text-decoration: none; }
-.grid tr.skip td, .grid tr.skip th { padding: 2px 12px; background: var(--paper); color: var(--ink-2); }
 .grid tbody tr:last-child td, .grid tbody tr:last-child th { border-bottom: 0; }
-/* a filter dims the rows it does not cover; the sheet keeps its shape */
-/* a row the filter leaves out steps back, but stays readable: at .3 its body text was 1.8:1; .7 is the least that keeps
-   every cell over 4.5:1, the wine cell's white figure included (measured in Chromium, tools/test_site.mjs, AH-87) */
-.ws:not([data-filter="all"]) .grid tbody tr:not(.skip) { opacity: .7; }
-.ws[data-filter="recon"] .grid tbody tr[data-kind~="recon"], .ws[data-filter="keying"] .grid tbody tr[data-kind~="keying"],
-.ws[data-filter="label"] .grid tbody tr[data-kind~="label"], .ws[data-filter="time"] .grid tbody tr[data-kind~="time"] { opacity: 1; }
-/* ... and loses its marks: its coloured cells read as plain ones and its key square goes, so only the chosen check's rows
-   still look flagged (AH-138 review: under "Totals that don't add up" all 7 rows still looked flagged). Its values stay */
-:is(.ws[data-filter="recon"] .grid tbody tr:not([data-kind~="recon"]), .ws[data-filter="keying"] .grid tbody tr:not([data-kind~="keying"]),
-  .ws[data-filter="label"] .grid tbody tr:not([data-kind~="label"]), .ws[data-filter="time"] .grid tbody tr:not([data-kind~="time"])) :is(td.flag, td.q, td.mended) {
-  background: transparent; color: var(--ink); font-weight: 400; box-shadow: none; outline: none; border-bottom-color: var(--rule); --mended-line: 0; }
-:is(.ws[data-filter="recon"] .grid tbody tr:not([data-kind~="recon"]), .ws[data-filter="keying"] .grid tbody tr:not([data-kind~="keying"]),
-  .ws[data-filter="label"] .grid tbody tr:not([data-kind~="label"]), .ws[data-filter="time"] .grid tbody tr:not([data-kind~="time"])) td.why i { visibility: hidden; }
 /* the detail box under its row */
 /* a box's closing copy (home.js, AH-138) wears the box's looks without its class, so nothing that counts the open boxes
    ever counts it */
@@ -389,8 +337,7 @@ table.grid { width: 100%; border-collapse: collapse; font: 400 var(--fs--1)/1.3 
 .matrix, [data-pop-copy] { position: absolute; left: var(--s2); z-index: 2; width: min(440px, calc(100% - 32px)); background: var(--paper); border: 1px solid var(--ink); font-size: var(--fs--1); color: var(--ink); }
 .m-head { display: flex; justify-content: space-between; align-items: center; gap: var(--s2); padding: 8px 12px; background: var(--ink); color: var(--paper); }
 .m-head b { font: 700 var(--fs--1)/1.3 var(--sans); }
-.m-head .btn-primary:focus-visible { outline-color: var(--gold-hi); } /* AH-227 W-02: navy on the navy head showed no ring */
-.m-head button { flex: none; white-space: nowrap; } /* AH-200: a button keeps its word whole and its width: squeezed by the title, "Close" broke as "Clos" over "e" on any phone, and Accept, held to 44 px at 200% text, laid its word on the title */
+.m-head button { flex: none; white-space: nowrap; } /* AH-200: a button keeps its word whole and its width: squeezed by the title, "Close" broke as "Clos" over "e" on any phone */
 .m-close { min-height: 28px; font: 700 var(--fs--1)/1 var(--sans); color: var(--paper); background: none; border: 1px solid var(--paper); border-radius: 0; padding: 6px 8px; cursor: pointer; } /* 28 px: its height before the trim (AH-148) */
 .m-close:hover { background: var(--paper); color: var(--ink); }
 [data-pop-copy] { pointer-events: none; }
@@ -403,9 +350,7 @@ table.grid { width: 100%; border-collapse: collapse; font: 400 var(--fs--1)/1.3 
 /* each of the pane's reasons on its own line, as the pane shows them (AH-149: it joins them with a line break, under
    white-space: pre-line); index.html writes the break as a newline in the quote */
 .m-said { padding: 8px 12px; border-top: 1px solid var(--ink); background: var(--paper-2); color: var(--ink-2); white-space: pre-line; }
-.iso-date { white-space: nowrap; } /* AH-201: a date in the pane's words never breaks at its hyphen, as in the pane (AH-170): "2026-01-" over "09" at 390 px */
-.m-accept { margin-left: auto; min-height: 28px; padding: 6px 10px; } /* AH-171: the sample's Accept, beside Close in the box's head: under its words it made row 22's box too tall for a phone's sheet, and it lay on the row's cells */
-/* the scanning state, in the pane's own words; the after-fixes state is the sheet itself, corrected */
+/* the scanning state, in the pane's own words */
 .busy { min-height: 440px; display: grid; align-content: center; justify-items: start; gap: var(--s2); padding: var(--s5); }
 .meter { width: min(360px, 100%); height: 12px; border: 1px solid var(--ink); }
 /* the bar fills by scaleX from its left edge, not by width: a width is laid out again every frame */
@@ -414,57 +359,16 @@ table.grid { width: 100%; border-collapse: collapse; font: 400 var(--fs--1)/1.3 
 .stages { margin: 0; padding: 0; list-style: none; display: grid; width: min(360px, 100%); border-top: 1px solid var(--ink); font-size: var(--fs--1); }
 .stages li { padding: 8px 0; border-bottom: 1px solid var(--rule); }
 /* the step the Scanning run is on, and the ones it has done (home.js, AH-147): a square before each, outlined while it
-   runs and filled once done, as the key's squares are */
+   runs and filled once done */
 .stages li::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 8px; vertical-align: -1px; }
 .stages li[aria-current="step"] { font-weight: 700; color: var(--ink); }
 .stages li[aria-current="step"]::before { box-shadow: inset 0 0 0 2px var(--ink); }
 .stages li[data-done]::before { background: var(--ink); }
 .stages .small { margin-left: 6px; }
 .small { font-size: var(--fs--1); color: var(--muted); }
-/* after the fixes: the verdict and the pane's sentence (below), a fixed cell kept bold over a dark gold underline (the
-   wine fill is gone, the change still shows), the rows worth a check still outlined */
-.verdict { display: flex; align-items: flex-start; gap: 10px; margin: 0; padding: 12px var(--s3); border-bottom: 1px solid var(--ink); font: 800 var(--fs--1)/1.4 var(--sans); font-variant-numeric: tabular-nums; color: var(--ink); background: var(--paper); }
-.verdict::before { content: ""; flex: none; width: 10px; height: 10px; margin-top: calc(.7em - 5px); box-shadow: inset 0 0 0 2px var(--wine); }
-.grid td.mended { font-weight: 800; }
-/* its line is a bar (AH-183: it was an inset shadow), so an Accept in the findings draws it from the left (home.js) */
-.grid td.mended::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--gold); transform-origin: 0 50%; opacity: var(--mended-line, 1); pointer-events: none; }
-/* an Accept's old value over its cell as it lifts away (home.js, AH-183): the old cell's paint, clipped to the cell */
-.roll { position: absolute; z-index: 1; overflow: clip; white-space: nowrap; pointer-events: none; }
-.roll > span { display: block; }
-/* the sheet's Totals in a jump's box (AH-183): the line navy, its row's dot wine, a paper mask over it that home.js slides
-   off once as the box opens (at rest it is gone: scaleX(0), so nothing is hidden without the script) */
-.m-chart { position: relative; color: var(--ink); }
-.m-chart svg { display: block; width: 100%; max-width: 240px; height: auto; overflow: visible; }
-.m-chart circle { fill: var(--wine); stroke: var(--paper); stroke-width: 1.5; }
-.m-chart::after { content: ""; position: absolute; inset: 0; background: var(--paper); transform: scaleX(0); transform-origin: 100% 50%; pointer-events: none; }
-td.why i.ok { display: inline-block; width: 10px; height: 10px; margin-right: 8px; vertical-align: -1px; background: var(--gold); }
-.after-note { margin: 0; padding: 0 var(--s3) 12px 44px; font-size: var(--fs--1); color: var(--ink-2); }
-/* the verdict and its note, one block over the sheet; on a wide screen it lies in the filters' column under the key
-   (right of it: the column's own width, (the sheet's width - a gutter) / 3 of .ws-main's, past the column's 1 px rule),
-   so After fixes is the findings' height and the glide still frames the sheet and "See every check" at 1440 x 900
-   (AH-148 fix round 2: in the panel it was 110 px taller and moved everything below it) */
-.clean-sum { background: var(--paper); border-bottom: 1px solid var(--ink); }
-.clean-sum .verdict { border-bottom: 0; background: none; }
-@media (min-width: 1101px) {
-  .clean-sum { position: absolute; right: calc(100% + 1px); bottom: 0; width: calc((100% - var(--gutter)) / 3 - 1px); background: none; border-bottom: 0; border-top: 1px solid var(--rule); }
-  .clean-sum .verdict { padding: 14px var(--s2) 8px; }
-  .clean-sum .after-note { padding: 0 var(--s2) 14px; }
-}
-.swipe { display: none; } /* a phone only (below): the sample scrolls sideways there */
-/* AH-302 (John, 2026-12-04: "try to really simplify this down"): one plain line over the findings, the filters and the swipe
-   note folded behind "Filter by kind" (home.js closes it; with no script it stays open), the rows worth a check behind one
-   button, and the first probably wrong row outlined where the eye lands. Nothing here moves */
+/* AH-302 (John, 2026-12-04: "try to really simplify this down"): one plain line over the findings, and the first probably
+   wrong row outlined where the eye lands. Nothing here moves */
 .sum { margin: 0; padding: 10px var(--s3); border-bottom: 1px solid var(--ink); font: 700 var(--fs-0)/1.4 var(--sans); color: var(--ink); }
-.typology details > summary { list-style: none; cursor: pointer; display: flex; align-items: center; min-height: 44px; padding: 0 var(--s2); font: 700 var(--fs--1)/1.3 var(--sans); color: var(--ink); background: var(--grain), var(--paper-2); }
-.typology details > summary::-webkit-details-marker { display: none; }
-.typology details > summary::after { content: ""; display: inline-block; width: 7px; height: 7px; margin-left: 10px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(-3px) rotate(45deg); }
-.typology details[open] > summary::after { transform: translateY(1px) rotate(-135deg); }
-.typology details > summary:hover { background: var(--paper); }
-.typology details .label { display: block; }
-html[data-js] .filters[open]:not([data-ready]) > :not(summary) { display: none; }
-.more { display: block; width: 100%; padding: 13px var(--s3); border: 0; border-top: 1px solid var(--ink); border-radius: 0; background: var(--grain), var(--paper-2); color: var(--ink); font: 700 var(--fs--1)/1.3 var(--sans); text-align: left; cursor: pointer; }
-.more:hover { background: var(--paper); }
-.grid tbody tr[data-fold] { display: none; }
 .grid tbody tr[data-lead] > * { box-shadow: inset 0 3px 0 var(--ink), inset 0 -3px 0 var(--ink); }
 .grid tbody tr[data-lead] > :first-child { box-shadow: inset 3px 0 0 var(--ink), inset 0 3px 0 var(--ink), inset 0 -3px 0 var(--ink); }
 .grid tbody tr[data-lead] > :last-child { box-shadow: inset -3px 0 0 var(--ink), inset 0 3px 0 var(--ink), inset 0 -3px 0 var(--ink); }
@@ -805,11 +709,11 @@ details.form-card h2 { padding-right: 0; border-bottom: 0; }
    mode. John, 2026-11-06 (AH-138): "buttons scale to 0.97 on press": with motion it also settles to --press, over
    --press-dur on --ease-out, around its centre, and back when let go. None of these has a transform of its own to lose
    (the fills and lines are their ::before and ::after). Under reduced motion the line alone, nothing moves */
-.btn:active, .links .btn-trim:active, .typology button:active, .tabs button:active, .rowbtn:active, .m-close:active, .faq summary:active, .menu-btn:active, .copy-btn:active {
+.btn:active, .links .btn-trim:active, .tabs button:active, .rowbtn:active, .m-close:active, .faq summary:active, .menu-btn:active, .copy-btn:active {
   outline: 2px solid var(--gold); outline-offset: -5px; }
 @media (prefers-reduced-motion: no-preference) {
-  .btn, .links .btn-trim, .typology button, .tabs button, .rowbtn, .m-close, .faq summary, .menu-btn, .copy-btn { transition: transform var(--press-dur) var(--ease-out); }
-  .btn:active, .links .btn-trim:active, .typology button:active, .tabs button:active, .rowbtn:active, .m-close:active, .faq summary:active, .menu-btn:active, .copy-btn:active {
+  .btn, .links .btn-trim, .tabs button, .rowbtn, .m-close, .faq summary, .menu-btn, .copy-btn { transition: transform var(--press-dur) var(--ease-out); }
+  .btn:active, .links .btn-trim:active, .tabs button:active, .rowbtn:active, .m-close:active, .faq summary:active, .menu-btn:active, .copy-btn:active {
     transform: scale(var(--press)); }
 }
 
@@ -833,22 +737,19 @@ details.form-card h2 { padding-right: 0; border-bottom: 0; }
   /* on --ease-out the card was 80% turned in its first 300 ms, which read as a snap, not a presentation: a cubic
      ease-out spreads the turn over the whole --lift-dur */
   html[data-js] .reveal-item.lift[data-revealed] { transition-duration: var(--lift-dur), var(--lift-dur); transition-timing-function: var(--ease-lift), var(--ease-lift); }
-  .typology button::before { transition: transform var(--fill-dur) var(--ease-out); }
   .tabs button::after { transition: transform var(--fill-dur) var(--ease-out), opacity var(--fill-dur) var(--ease-out); }
-  .grid td:is(.flag, .q) { transition: transform var(--podium-dur) var(--ease-out); }
-  .grid td:is(.flag, .q)::before { transition: opacity var(--podium-dur) var(--ease-out); }
-  .sheet-map i::before { transition: opacity var(--fill-dur) var(--ease-out); }
+  .grid td.flag { transition: transform var(--podium-dur) var(--ease-out); }
+  .grid td.flag::before { transition: opacity var(--podium-dur) var(--ease-out); }
 
   /* the skeleton (AH-89, home.js; John, 2026-11-02): the real sheet with a bar the size of each text (measured into --sk-x/y/w/h) where it will land, so
      nothing moves (CLS 0); one band of light sweeps across, once, then the rows land one by one. docs/design/motion.md */
-  html[data-js] #preview[data-loading] :is(tbody tr:not([data-in]) :is(td, th, td *, th *), .n:not([data-in]), .key span:not([data-in])) { color: transparent; text-decoration-color: transparent; }
+  html[data-js] #preview[data-loading] :is(tbody tr:not([data-in]) :is(td, th, td *, th *)) { color: transparent; text-decoration-color: transparent; }
   html[data-js] #preview[data-loading] tbody tr:not([data-in]) td.flag { background: transparent; }
-  html[data-js] #preview[data-loading] tbody tr:not([data-in]) td.q { box-shadow: none; }
-  html[data-js] #preview[data-loading] :is(tbody tr:not([data-in]) i, .key span:not([data-in]) i) { visibility: hidden; }
-  html[data-js] #preview[data-loading] :is(tbody tr > td, tbody tr > th, .n, .key span)::after,
+  html[data-js] #preview[data-loading] tbody tr:not([data-in]) i { visibility: hidden; }
+  html[data-js] #preview[data-loading] :is(tbody tr > td, tbody tr > th)::after,
   html[data-js] dl.anchor[data-loading] :is(#sha, #rel)::after { content: ""; position: absolute; left: var(--sk-x, 0); top: var(--sk-y, 0); width: var(--sk-w, 0); height: var(--sk-h, 0);
     background: var(--tint-bar); pointer-events: none; transition: opacity var(--land-fade) var(--ease-out); }
-  html[data-js] #preview[data-loading] :is(tbody tr[data-in] > td, tbody tr[data-in] > th, .n[data-in], .key span[data-in])::after { opacity: 0; }
+  html[data-js] #preview[data-loading] :is(tbody tr[data-in] > td, tbody tr[data-in] > th)::after { opacity: 0; }
   html[data-js] #preview[data-loading] tbody tr[data-in] { animation: land 360ms var(--ease-out) both; }
   html[data-js] #preview[data-loading] .ws-body, html[data-js] dl.anchor[data-loading] { overflow: clip; }
   html[data-js] #preview[data-loading="play"] .ws-body::after, html[data-js] dl.anchor[data-loading]::after { content: ""; position: absolute; inset: 0; z-index: 4; pointer-events: none;
@@ -950,32 +851,19 @@ html[data-moving] #field { z-index: 2; }
 .row-mark { position: absolute; z-index: 1; border: 2px solid var(--gold); opacity: 0; pointer-events: none; }
 .row-mark[data-on] { opacity: 1; }
 @media (prefers-reduced-motion: no-preference) { .row-mark { transition: opacity var(--pop-out) var(--ease-out); } }
-/* a figure that counts to its value (AH-148, John: "alive"): the proof strip's when it rises into view, a filter's count
-   when a tab changes it. Its real text stays in the page the whole time, see-through, keeping its box, so a reader, a
+/* a figure that counts to its value (AH-148, John: "alive"): the proof strip's, when it rises into view. Its real text stays in the page the whole time, see-through, keeping its box, so a reader, a
    find or a copy meets the final value; the counting figure is drawn over it, with an empty alternative text (after the
-   "/") so a screen reader never reads it. home.js counts by the clock, ~900 and 250 ms, never under reduced motion */
+   "/") so a screen reader never reads it. home.js counts by the clock, ~900 ms, never under reduced motion */
 [data-tick] { position: relative; color: transparent; }
 [data-tick]::before { content: attr(data-tick) / ""; position: absolute; left: 0; top: 0; white-space: pre; }
 .proof dt[data-tick]::before { color: var(--wine); }
-.typology .n[data-tick]::before { color: var(--ink); }
-.key .kcount[data-tick]::before { color: var(--ink-2); }
 
 /* Windows High Contrast (AH-113): forced colours drop every fill and shadow, and those were the only marks of a flagged
-   cell, a cell worth a check, a fixed one, the key's squares and the bar's Download box. Here each keeps a mark the theme
-   draws in its own colours, and the kinds stay apart: a flagged cell and its square filled with the highlight, one worth a
-   check outlined dashed, a fixed one underlined solid and its square outlined solid */
+   cell, its square and the bar's Download box. Here each keeps a mark the theme draws in its own colours: a flagged cell
+   and its square filled with the highlight */
 @media (forced-colors: active) {
-  .grid td.flag, .key i:not(.q), td.why i:not(.q, .ok) { forced-color-adjust: none; background: Highlight; color: HighlightText; }
-  .grid td.q { outline: 2px dashed CanvasText; outline-offset: -4px; }
-  .key i.q, td.why i.q { border: 2px dashed CanvasText; }
-  .grid td.mended { border-bottom: 3px solid CanvasText; }
-  .sheet-map { forced-color-adjust: none; background: Canvas; border: 1px solid CanvasText; }
-  .sheet-map i { background: Canvas; }
-  .sheet-map i.w::before { background: Highlight; }
-  .sheet-map i.q::before { background: Canvas; box-shadow: inset 0 0 0 1px CanvasText; }
-  td.why i.ok { border: 2px solid CanvasText; }
+  .grid td.flag, td.why i { forced-color-adjust: none; background: Highlight; color: HighlightText; }
   .links .btn-trim { border: 1px solid ButtonText; }
-  .typology button[aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -4px; }
   /* the chosen tab's line is its ::after, whose gold the theme would paint over with the page colour; a tab's own
      transparent border would show on every tab */
   .tabs button { border-bottom-color: Canvas; }
@@ -1017,44 +905,26 @@ html[data-moving] #field { z-index: 2; }
   /* ... with the title's row at the top of that room from the first paint, where it lands once the tabs show: centred in
      it, the row rose 26 px at load, inside a 375 x 667 first screen since AH-193 left out the hero's note */
   html[data-js] .ws-top { min-height: calc(44px + var(--s1) + 1.3 * var(--fs-0)); align-content: flex-start; }
-  /* at 320 px the three tabs did not fit beside 24 px of padding, and "After fixes" wrapped onto a line of its own, each
-     tab 22 px tall (AH-132): 16 px, the filters' own, and 12 px between the tabs leave them room on one line */
+  /* at 320 px the tabs did not fit beside 24 px of padding (AH-132): 16 px and 12 px between them leave them room on one line */
   .ws-top { padding-inline: var(--s2); }
   .tabs button { padding-inline: 12px; }
   .tabs button:first-child { padding-left: 0; }
-  .ws-body { grid-template-columns: minmax(0, 1fr); }
-  .swipe { display: block; padding: 10px var(--s2) 0; font-size: var(--fs--1); color: var(--ink-2); }
-  .ws:not([data-state="found"]) .swipe { display: none; } /* on the findings only (AH-148 final pass: Scanning has no table, and over After fixes' verdict it read as noise) */
-  /* the sample on a phone (AH-148 fix round 2): pinned to the right as a column, the Finding cut Region to "Ce" and "Ea"
-     and pushed the flagged cells off screen. Now each row is a grid of fixed columns (em, so they grow with the text),
-     its Finding a full-width line under it, the Row number pinned at the left beside both, and home.js starts the table
-     scrolled to its end: Row, Units, UnitCost and Total whole on screen, OrderDate and Region a swipe away. The three
-     flagged columns share what the screen has left, so the end of the scroll lands on a column's edge and no cell is
-     cut; 1em past the last one leaves room for a hovered cell's lift */
-  .scroll { container-type: inline-size; padding-bottom: 8px; } /* the hovered cell's lift (1.13, 3 px up) stays inside the box */
-  table.grid { display: block; width: max-content; min-width: 0; }
+  /* the sample on a phone: each row is a grid of columns, Row, Account, Debit and Credit, its Finding a full-width line under
+     it. The Account takes what the screen leaves and wraps ("Sales Returns and Allowances" on two lines), so no cell is cut and
+     nothing scrolls sideways; 1em past the last column leaves room for a hovered cell's lift */
+  .scroll { padding-bottom: 8px; } /* the hovered cell's lift (1.13, 3 px up) stays inside the box */
+  table.grid { display: block; }
   .grid :is(thead, tbody) { display: block; }
-  .grid tr { --more: max(0px, (100cqw - 23em) / 3); display: grid; grid-template-columns: 4.4em 8.1em 6em calc(5em + var(--more)) calc(7.2em + var(--more)) calc(5.4em + var(--more)); padding-right: 1em; }
+  .grid tr { display: grid; grid-template-columns: 3.6em minmax(0, 1fr) 4.6em 4.6em; padding-right: 1em; }
   .grid tr > :is(th, td) { width: auto; } /* each cell fills its column (the Row's 48 px was the table's) */
-  .grid tr > :first-child { position: sticky; left: 0; z-index: 1; }
-  .grid tr > td:nth-child(6) { border-right: 0; }
+  .grid tr > td:nth-child(4) { border-right: 0; }
   .grid tr:has(> td.why:not(:empty)) > th { grid-row: span 2; }
-  .grid td.why { grid-column: 2 / -1; position: sticky; left: 4.4em; width: calc(100cqw - 5.4em); white-space: normal; }
+  .grid td.t { white-space: normal; }
+  .grid td.why { grid-column: 2 / -1; white-space: normal; }
   .grid td.why:empty { display: none; }
-  .grid tr.skip > td:last-child { grid-column: 2 / -1; }
   /* the Finding's head names the lines for a reader, unseen: each line says what it is */
   .grid thead th:last-child { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
-  /* two columns of filters, or one when the text is so large (200%, AH-112) that two 8rem columns don't fit */
-  .typology { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); border-right: 0; border-bottom: 1px solid var(--ink); }
-  .typology .label, .typology .overlap, .typology .key { grid-column: 1 / -1; }
-  /* AH-227 W-28: on a phone the key is one line and the note on overlaps goes (the filters' counts are under it) */
-  .typology .overlap { display: none; }
-  .typology .key { display: flex; flex-wrap: wrap; gap: 6px var(--s3); }
-  .typology button:nth-of-type(even) { border-left: 1px solid var(--rule); }
   .busy { min-height: 320px; padding: var(--s3); }
-  /* a phone's map has under 2 px a row: no gaps, and a row worth a check as a half-height mark (an outline needs 3 px) */
-  .sheet-map { gap: 0; }
-  .sheet-map i.q::before { background: var(--wine); box-shadow: none; inset: 25% 0; }
   .it-ledger, .steps ol, .web-install ol { grid-template-columns: minmax(0, 1fr); gap: var(--s4); margin-top: var(--s5); }
   .proof { gap: var(--s2); }
   .maker { grid-template-columns: 88px minmax(0, 1fr); align-items: center; column-gap: var(--s2); }
@@ -1142,7 +1012,7 @@ html[data-moving] #field { z-index: 2; }
      alone on a line of text (the notice's Download, the footer's, the checks' "Row 22") grows its box by padding that an
      equal negative margin takes back, so no line around it moves (as AH-115's 24 px did) */
   .rowbtn, .copy-btn, .brand, .confirm { min-height: 44px; } /* .confirm: each form's box, pressed on its label */
-  .m-close, .m-accept { min-height: 44px; min-width: 44px; }
+  .m-close { min-height: 44px; min-width: 44px; }
   .toc a { padding-block: 11.5px; }
   .notice-bar p a { padding-block: 12px; margin-block: -12px; }
   .foot nav a, .in-sample .to-row { padding-block: 11.5px; margin-block: -11.5px; }

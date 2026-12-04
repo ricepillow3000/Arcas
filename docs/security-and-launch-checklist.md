@@ -310,7 +310,7 @@ one, and it now holds that.
 | 2. A description on every page | Proven | `meta name="description"` on each page, the 404 page's its own (static check). |
 | 3. A title of its own on every page | Proven | "Arcas" then what the page is, no two the same (static check, four pages and the 404). |
 | 4. No broken links | Proven | Every local link, file and #anchor resolves; the 404 page's root-absolute links answer 200 from any depth. |
-| 5. Empty states | Proven | The pane's empty sheet and clean sheet (`e2e/run.mjs`); the site's sample has its "After fixes" state. |
+| 5. Empty states | Proven | The pane's empty sheet and clean sheet (`e2e/run.mjs`); the site's sample has no clean state (its trial balance always has two flagged rows; AH-308). |
 | 6. A mobile pass | Proven | Every page at 390 x 844 and a slow phone (4x CPU, slow 4G), targets and text sizes checked. |
 | 7. A sitemap | Proven | `site/sitemap.xml`: the four pages at their canonical addresses, never the 404 page. |
 | 8. Form error states | Proven | The first missing field takes focus, its message beside it (AH-114). |

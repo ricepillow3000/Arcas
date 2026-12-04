@@ -340,7 +340,7 @@ spreadsheet", and a button under it that goes on to the checks, "slow enough whe
 `--ease-in-out`: `data-glide="frame"` centres the sheet and the "See every check" button under it in the room below the
 sticky bar, with the checks still below the fold (1.6 to 2.4 s by distance; on a phone, where it cannot fit, the
 sheet's top goes to the top); `data-glide="top"` puts the checks' section just under the bar (2.4 to 3.2 s). A wheel, a
-touch, a key or a press ends it where it is. The checks table's "Row 22" links are `data-glide="frame"` too: they frame
+touch, a key or a press ends it where it is. The checks table's "Row 17" link is `data-glide="frame"` too: it frames
 the sample's own row (AH-98). Each glide sends `ah:glide-start` and `ah:glide-end` (detail `{ target,
 arrived }`) on `document`, and `AH.gliding()` is true while one runs: the sheet's skeleton waits for it. On arrival the target takes focus without scrolling and the address gets
 its `#hash` through `history.pushState`, never `location.hash`, which would fire the anchor rule above and show every
@@ -467,7 +467,7 @@ later; refused, it selects the line and says to press Ctrl+C) and a group of blo
 - **The Scanning tab plays once.** It looped the pane's three words and refilled its bar forever, so at 100% it was
   "still scanning and jumping from step 3 to 2". Now choosing it plays one run, as the pane does: "Step 1 of 3: reading
   your sheet…" with the bar empty; the bar fills once by WAAPI (`scaleX`, about 1.1 s on `--ease-in-out`); "… 100%" when it
-  is full; "Step 2 of 3: checking 60 rows…" 0.4 s later; 1.2 s after that the sheet turns to its findings. The list marks
+  is full; "Step 2 of 3: checking 16 rows…" 0.4 s later; 1.2 s after that the sheet turns to its findings. The list marks
   the step it is on (`aria-current="step"`) and the ones done. Another tab, Scanning chosen again or the page leaving ends
   the run; with reduced motion the bar jumps and the sheet does not turn. The bar's old infinite `fill` animation is gone.
 
@@ -500,7 +500,7 @@ the font's own numbers from the woff2; its browser AH-148 block measures the res
 | Affordance | a link thickens its underline on hover and on keyboard focus, the contents' links are underlined then, the header keeps its bar; the whole finding's row takes the hover, its flagged cells too; the filters' label says "Show findings by type" |
 | Combo box | the two forms' choices are the browser's own `select`: nothing to build |
 | Interruptible animation | the phone's menu closed while it opens, or opened again while it closes, goes on from its pose: it is CSS transitions on its state, which the browser retargets from where they are (AH-283; AH-148 did it with an animation moved along its curve). A detail box closed while it grows leaves from the pose it reached (its lines frozen as they were, the exit that share of `--pop-out`), and opened again while its copy leaves, grows from the copy's pose |
-| Shared element transition | a checks-table "Row 22" link and the sample's row 22 share one gold frame (`span.row-mark`, the sample's `--gold`): when the link's glide lands on the row, the frame shows for 600 ms and fades, once, opacity only; while the link is pointed at or focused and the row is on screen (a tall screen), it shows round the row |
+| Shared element transition | a checks-table "Row 17" link and the sample's row 17 share one gold frame (`span.row-mark`, the sample's `--gold`): when the link's glide lands on the row, the frame shows for 600 ms and fades, once, opacity only; while the link is pointed at or focused and the row is on screen (a tall screen), it shows round the row |
 
 Alive, and still plain to read:
 
@@ -563,34 +563,12 @@ Alive, and still plain to read:
   equal-height card, the room left under the credit; the footer's links take eight of the twelve columns, so the
   support page's seven fit on one line at 1280 and 1440.
 
-## AH-183 (John, 2026-11-17): the sample comes alive
+## AH-183 (John, 2026-11-17): the sample comes alive (gone with AH-308)
 
-John: "take out the boring stuff, add the fun stuff, keep the colours and look, do not over-engineer". The rule for
-picking: the visitor does something, or sees their sheet come alive; decoration alone stayed out. Every rule above holds:
-only `transform` and `opacity` move, on `--ease-out`, once, and under `prefers-reduced-motion` nothing below moves.
-`tools/test_site.mjs` (its AH-183 block) and `test_site_sample.py` hold each one.
+AH-308 (John, 2026-12-04: "really simplify this down") took out what AH-183 added: the sheet's map, the Scanning tab's
+lights on it, the fix that lands in its cell (there is no Accept, the engine gives these rows no fix) and the jump's chart of
+the Totals. The sample is a 16-row trial balance whose two flagged rows have no fix, so each of those had nothing to show.
 
-- **The sheet's map.** Beside "60 rows · 5 columns" lies a strip of the sheet's own paper with one mark a row, rows 2 to
-  61 (`.sheet-map`, `aria-hidden`, written in the page, never built from data): wine where the engine says probably
-  wrong, outlined where worth a check, as the key says. It sits on the title's line, so the bar keeps its height; on a
-  phone its marks are under 2 px wide, so they touch and a row worth a check is a half-height mark. A flagged mark's
-  colour is its `::before`, shown while the mark has its row's `data-kind`: a filter that leaves the row out, After fixes
-  for a row it mends, the skeleton and an Accept fade it over `--fill-dur`. Forced colours draw it in the theme's own.
-- **The Scanning tab reads the map.** While its bar fills (1.1 s), the marks light from 0.25 to full, one a fixed step
-  apart ((1100 - `--pop-in`) / 60 ms), each over `--pop-in`, so the last is lit as the bar is full and a flagged row shows
-  its colour as the scan reaches it. One run per choosing; leaving the tab cancels it (AH-147 holds).
-- **The fix lands in its cell.** The row is the After fixes row at once, as before (AH-171: the tests and readers read it
-  straight after the press). With motion a picture of the old cell, `span.roll` (its paint read before the swap, clipped
-  to the cell, `aria-hidden`), lies over the new one: the old value lifts 0.6em as the picture fades while the new cell
-  rises 0.6em into place, 360 ms; then the cell's gold line, now its `::after` (it was an inset shadow), draws from the
-  left by `scaleX` over `--fill-dur`. The picture is removed when it has faded.
-- **A picture for a jump.** The boxes of the rows flagged for a jump in Total (5, 21, 41 and 57) draw the sheet's 60
-  Totals as one navy line (`<symbol id="totals">`, its points the sample's own: a step a row, the lowest Total at the
-  foot), their own row a wine dot, under "Total, rows 2 to 61". The regular peaks show the jump may be real. As the box
-  opens, a paper mask over the chart slides off to the right by `scaleX`, 600 ms, once a box opened; at rest the mask is
-  `scaleX(0)`, so without the script, or with reduced motion, the chart is simply there. Never `stroke-dashoffset`.
-- Not built: step numbers lit by the scroll, a scroll progress line, a 201-square proof grid, a FLIP for the filters
-  (decoration, or page height the budget does not have).
 
 ## AH-193 (2026-11-18): the unslop pass
 
