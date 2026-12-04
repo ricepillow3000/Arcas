@@ -17,17 +17,26 @@ from anomaly_hunter.engine.detectors import Why, _result, ecod_detector, far_off
 from anomaly_hunter.engine.load import EXCEL_ERROR, NO_VALUE_WORD, PLACEHOLDER, _blank, _dates, _in_sequence, _orders, numbers
 from anomaly_hunter.powerbi import FORMULA_START
 
-def _rounding(values):
-    """The unit of the last digit each cell writes (33.3 -> 0.1, 100 -> 1). A Total rounded to it, over rows rounded the same, is
-    off the rows' sum by no more than that unit a row: 33.3 three times typed as 100, rows in thousands, cents added to whole dollars (AH-307)."""
-    return np.array([10.0 ** -len(f.split(".")[1]) if "." in (f := say(v)) else 1.0 for v in values])
+def _unit(v):
+    """The unit of the last digit a cell writes (33.3 -> 0.1, 100 -> 1)."""
+    shown = say(v)
+    return 10.0 ** -len(shown.split(".")[1]) if "." in shown else 1.0
+
+
+def rounded_total(typed, rows):
+    """AH-307: a Total written to a coarser unit than its rows (33.3 x3 over 100, cents over whole dollars) is honest rounding when
+    it is off their sum by no more than half the rows' unit a row plus half its own. Rows and Total written alike are not: a whole
+    Total 1 over whole rows is a slip. rows: the numbers above it in this column."""
+    rows = rows[~np.isnan(rows)]
+    unit, own = min(_unit(v) for v in rows), _unit(typed)
+    return own > unit and abs(typed - rows.sum()) <= len(rows) * unit / 2 + own / 2 + 1e-9
 
 
 def summary_rows(df):
     """Rows that summarise the data instead of being data -> bool array: fully blank rows, rows labelled
     Total/Subtotal/Mean/... that are sparser than a normal row ("Total Wine" the vendor is a full row), and
-    unlabelled rows whose numbers equal the sum of the rows above them. A labelled Total counts when each of its numbers is that
-    sum to the unit of its own last digit a row."""
+    unlabelled rows whose numbers equal the sum of the rows above them. A labelled Total also counts when each of its numbers is
+    the sum rounded to a coarser unit (`rounded_total`)."""
     if df.empty:  # headers only: nothing to summarise (np.median of nothing warns)
         return np.zeros(len(df), dtype=bool)
     cols = [c for c in df.columns if c != "source_file"]
@@ -50,10 +59,8 @@ def summary_rows(df):
             continue
         above = run[i] - run[start]
         have = ~np.isnan(x[i]) & (above != 0)
-        gap, seen = np.abs(x[i][have] - above[have]), (~np.isnan(x[start:i])).sum(axis=0)[have]
-        exact = (gap <= (0.005 if sparse[i] and unlabelled[i] else -1) * np.abs(above[have])).all()
-        rounded = total[i] and (gap <= _rounding(x[i][have]) * seen).all()
-        if i - start >= 2 and have.any() and (exact or rounded):
+        exact = (np.abs(x[i][have] - above[have]) <= (0.005 if sparse[i] and unlabelled[i] else 1e-9 if total[i] else -1) * np.abs(above[have])).all()
+        if i - start >= 2 and have.any() and (exact or total[i] and all(rounded_total(x[i][c], x[start:i, c]) for c in np.flatnonzero(have))):
             mask[i], start = True, i + 1
     return mask
 
@@ -150,7 +157,8 @@ def typed_totals(df, column_types, skip, grid=None):
                 continue
             typed, above = pd.to_numeric(df[c].iat[i], errors="coerce"), pd.to_numeric(df[c].iloc[rows], errors="coerce")
             real = above.sum()
-            if above.notna().sum() >= 3 and pd.notna(typed) and real != 0 and 1e-9 * abs(real) < abs(typed - real) <= TYPED_TOTAL * abs(real):
+            if above.notna().sum() >= 3 and pd.notna(typed) and real != 0 and 1e-9 * abs(real) < abs(typed - real) <= TYPED_TOTAL * abs(real) \
+                    and not rounded_total(typed, above.to_numpy(dtype=float)):
                 out[i].append(Why(f"{c} {df[label].iat[i] if label else 'Total'} {say(typed)} is not the sum of the rows above ({say(real)})", c))
         start = i + 1
     return out

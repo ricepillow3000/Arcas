@@ -75,23 +75,15 @@ def test_shares_of_33_point_3_with_a_total_of_100_say_nothing():
     assert SAID not in out["reason"] and out["severity"] not in SURE
 
 
-def test_rows_in_thousands_with_a_total_one_over_their_sum_say_nothing():
+def test_whole_rows_with_a_total_one_over_their_sum_stay_flagged_as_on_main_until_john_decides():
     out = last_of(["Line", "USD 000"], [["A", 1235], ["B", 2346], ["C", 3457], ["D", 4568], ["Total", 11607]])
-    assert SAID not in out["reason"] and out["severity"] not in SURE
+    assert out["severity"] in ("Noted",) + SURE and out["reason"] != "Totals/summary row - not checked"
 
 
 def test_rows_in_cents_with_a_total_rounded_to_whole_dollars_say_nothing():
     rows = [[f"Item {i}", round(100 + i * 13.37, 2)] for i in range(8)]
     out = last_of(["Item", "Amount"], rows + [["Total", round(sum(r[1] for r in rows))]])
     assert SAID not in out["reason"] and out["severity"] not in SURE
-
-
-def test_a_total_off_by_more_than_its_last_digit_over_each_row_is_still_flagged():
-    rows = [["Region %d" % i, 1000 + i] for i in range(12)]
-    rows.append(["Total", sum(r[1] for r in rows) + 13])
-    assert SAID in plain(last_of(["Region", "Q1"], rows)["reason"])
-    rows[-1][1] -= 1
-    assert SAID not in last_of(["Region", "Q1"], rows)["reason"]
 
 
 def test_two_sections_each_with_a_total_typed_40_over_are_both_flagged():
@@ -108,3 +100,32 @@ def test_two_sections_each_with_a_total_typed_40_over_are_both_flagged():
 def test_a_sparse_total_row_with_a_blank_cell_is_a_summary_row_never_judged():
     rows = [["N", "Ann", 100], ["S", "Bob", 200], ["E", "Cy", 300], ["W", "Di", 400], ["Total", "", 1003]]
     assert last_of(["Region", "Rep", "Q1"], rows)["reason"] == "Totals/summary row - not checked"
+
+
+def test_a_total_typed_over_whole_number_rows_is_never_a_summary_row():
+    four = [["N", 120], ["S", 340], ["E", 210], ["W", 450]]
+    for off in (2, 4):
+        out = last_of(["Region", "Units"], four + [["Total", sum(r[1] for r in four) + off]])
+        assert out["severity"] in ("Noted",) + SURE and out["reason"] != "Totals/summary row - not checked"
+
+
+def test_a_total_typed_9_over_twelve_whole_rows_is_flagged_sure():
+    rows = [[f"R{i}", 1000 + 37 * i] for i in range(12)]
+    rows.append(["Total", sum(r[1] for r in rows) + 9])
+    assert last_of(["Region", "Q1"], rows)["severity"] in SURE
+
+
+def test_a_total_typed_90_or_450_over_five_hundred_whole_rows_is_flagged_sure():
+    import random
+    random.seed(1)
+    rows = [[f"I{i}", random.randint(50, 150)] for i in range(500)]
+    total = sum(r[1] for r in rows)
+    for off in (90, 450):
+        out = last_of(["Item", "Qty"], rows + [["Total", total + off]])
+        assert out["severity"] in SURE and SAID in plain(out["reason"])
+
+
+def test_the_rounding_band_is_half_a_row_unit_a_row_plus_half_the_total_s_unit():
+    rows = [["A", 33.3], ["B", 33.3], ["C", 33.3]]
+    assert SAID not in last_of(["Region", "Share"], rows + [["Total", 100]])["reason"]
+    assert SAID in last_of(["Region", "Share"], rows + [["Total", 101]])["reason"]
