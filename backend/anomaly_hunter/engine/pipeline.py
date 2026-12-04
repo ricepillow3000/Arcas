@@ -139,6 +139,40 @@ def trial_balance(df, column_types, skip):
     return out
 
 
+_OWN = r"(?:(?:(?:stock|share)holder|owner)(?:['\u2019]?s['\u2019]?|['\u2019])? )?"
+BALANCE_ROWS = {k: re.compile(rx, re.I) for k, rx in (
+    ("assets", r"total assets"), ("liabilities", r"total liabilities"), ("equity", rf"total {_OWN}equity"),
+    ("both", rf"total liabilities (?:and|&) {_OWN}equity"))}
+
+
+def balance_sheet(df, column_types, skip):
+    """AH-290: a sheet with one row each labelled Total Assets, Total Liabilities and Total Equity (the first text column's labels, read as typed;
+    Stockholders', Shareholders', Owner's all count) holds Assets = Liabilities + Equity in
+    every number column (a year each), to the half cent; a Total Liabilities and Equity row is what Assets is held against
+    instead. Said on the Total Assets row, no fix: which side is wrong is unknown. Any needed row missing or twice: nothing."""
+    out = [[] for _ in range(len(df))]
+    label = next((df[c].astype(str).str.strip() for c, t in column_types.items() if t == "text"), None)
+    if label is None:
+        return out
+    at = {k: np.flatnonzero(label.str.fullmatch(rx).to_numpy()) for k, rx in BALANCE_ROWS.items()}
+    one = {k: len(v) == 1 for k, v in at.items()}
+    if not one["assets"] or not (one["both"] or one["liabilities"] and one["equity"]):
+        return out
+    parts = at["both"] if one["both"] else [at["liabilities"][0], at["equity"][0]]
+    a = at["assets"][0]
+    for c in numbers(column_types):
+        x = pd.to_numeric(df[c], errors="coerce")
+        if x.iloc[[a, *parts]].isna().any():
+            continue
+        right = x.iloc[parts].sum()
+        d = round(x.iat[a] - right, 6)
+        if abs(d) >= 0.005:
+            said = f"{label.iat[parts[0]]} is {say(right)}" if len(parts) == 1 else \
+                f"{' + '.join(f'{label.iat[p]} {say(x.iat[p])}' for p in parts)} make {say(right)}"
+            out[a].append(Why(f"{label.iat[a]} is {say(x.iat[a])} but {said}, {_gap(d)}", c))
+    return out
+
+
 def _gap(d):
     """A difference said as "off by N", and where it is a whole number of cents that divides by 9, that it often means two
     digits swapped (AH-287: 6,320 typed 3,620 is off by 2,700)."""
@@ -2917,7 +2951,7 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
     start_row (AH-222): the header's 0-based sheet row, so a row the formulas read by its fixed number is found."""
     n, skip = len(df), summary_rows(df)
     empty = df[[c for c in df.columns if c != "source_file"]].apply(_blank).all(axis=1).to_numpy()  # before totals are blanked
-    ledger = trial_balance(df, column_types, skip)  # AH-287: before the totals rows' numbers are blanked
+    ledger = [t + b for t, b in zip(trial_balance(df, column_types, skip), balance_sheet(df, column_types, skip), strict=True)]  # AH-287, AH-290: before the totals rows' numbers are blanked
     tot = subtotals(df, skip, grid)  # AH-213: the totals rows themselves, judged by their formulas, before they are blanked
     params, jumps = parameter_rows(df, column_types, grid, start_row)  # AH-222: left out of every column check, as a total
     skip = skip | params
