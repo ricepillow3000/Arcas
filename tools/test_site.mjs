@@ -1037,7 +1037,20 @@ const json = (body, status = 200) => (r) => r.fulfill({ status, contentType: "ap
 const GPU = () => { const get = WebGL2RenderingContext.prototype.getParameter;
   WebGL2RenderingContext.prototype.getParameter = function (k) { return k === 0x1F01 || k === 0x9246 ? "ANGLE (a test GPU)" : get.call(this, k); }; };
 const openedContact = (page) => page.evaluate(() => { const d = document.getElementById("contact"); if (d && d.tagName === "DETAILS") d.open = true; });
-async function open(file, { width = 1280, height = 900, api = json(release), motion = "no-preference", until = "networkidle", init = null, gpu = false, js = true, setup = null, colors = "none", url = null, touch = false, loading = false } = {}) {
+// AH-300: a first visit's loading screen is opaque until it starts to fade, and hides what plays under it, so the hero's
+// entrance (the first animate() on a [data-enter] block) and the sample's sweep must both start once it has begun to lift
+const VEIL = `(() => {
+  const m = window.__veil = { out: 0, enter: 0, covered: null };
+  addEventListener("animationstart", (e) => { if (e.animationName === "out" && e.target.id === "loading" && !m.out) m.out = performance.now(); }, true);
+  const animate = Element.prototype.animate;
+  Element.prototype.animate = function (...a) { if (this.hasAttribute("data-enter") && !m.enter) { m.enter = performance.now(); m.covered = !!document.querySelector("#loading:not([data-out])"); } return animate.apply(this, a); };
+})()`;
+const veiled = async (p, label) => {
+  await p.waitForFunction(() => window.__veil.out > 0 && window.__veil.enter > 0, null, { polling: "raf", timeout: 8000 });
+  const w = await p.evaluate(() => window.__veil);
+  assert.ok(w.covered === false, `${label}: the hero's entrance started at ${Math.round(w.enter)} ms with the loading screen still opaque over it (it began to lift at ${Math.round(w.out)} ms), unseen`);
+};
+async function open(file, { width = 1280, height = 900, api = json(release), motion = "no-preference", until = "networkidle", init = null, gpu = false, js = true, setup = null, colors = "none", url = null, touch = false, loading = false, referer = loading ? undefined : BASE } = {}) {
   // touch: a phone a finger drives (a coarse pointer that cannot hover), for AH-138's wheel that must leave it alone
   const ctx = await browser.newContext({ viewport: { width, height }, reducedMotion: motion, javaScriptEnabled: js, forcedColors: colors, hasTouch: touch, isMobile: touch });
   const page = await ctx.newPage();
@@ -1045,6 +1058,7 @@ async function open(file, { width = 1280, height = 900, api = json(release), mot
   // document.referrer) skips it, so the older checks, which open many pages and click at once, arrive with that referrer and
   // never wait on it; only the AH-300 checks ask for it (loading: true)
   if (gpu) await page.addInitScript(GPU);
+  if (loading) await page.addInitScript(VEIL);
   if (init) await page.addInitScript(init);
   const problems = [], outside = [];
   page.on("console", (m) => { if (["error", "warning"].includes(m.type()) && !/^Failed to load resource/.test(m.text())) problems.push(m.text()); });
@@ -1054,7 +1068,7 @@ async function open(file, { width = 1280, height = 900, api = json(release), mot
   await page.route("https://api.github.com/**", api);
   await page.route(/^https:\/\/(?!api\.github\.com)/, (r) => r.abort()); // a page must never reach anywhere else
   if (setup) await setup(page);
-  await page.goto(url || BASE + file, { waitUntil: until, referer: loading ? undefined : BASE });
+  await page.goto(url || BASE + file, { waitUntil: until, referer });
   return { ctx, page, problems, outside };
 }
 const done = async ({ ctx, problems, outside }, label, allowed = []) => {
@@ -1850,8 +1864,8 @@ const frameAt = (p) => p.evaluate(() => { let top = 0; for (let e = document.get
 // AH-171: where the first flagged row (row 3) is on the first screen at load, the sheet plays there with no scroll, a
 // third into its entrance: it waited grey for a scroll that a visitor reading the headline never made (1280 x 800 and
 // 1440 x 900). On a phone, where row 3 is below the fold, it still waits
-for (const [width, height] of [[1280, 800], [1440, 900], [390, 844]]) {
-  const t = await open("index.html", { width, height, init: () => {
+for (const [width, height, loading] of [[1280, 800, false], [1440, 900, false], [390, 844, false], [1280, 800, true], [1440, 900, true], [390, 844, true]]) {
+  const t = await open("index.html", { width, height, loading, init: () => {
     const m = window.__sk = { cls: 0, play: 0, gone: 0, sweeps: 0 };
     new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) m.cls += e.value; }).observe({ type: "layout-shift", buffered: true });
     addEventListener("DOMContentLoaded", () => new MutationObserver(() => { const v = document.getElementById("preview").getAttribute("data-loading");
@@ -1859,13 +1873,17 @@ for (const [width, height] of [[1280, 800], [1440, 900], [390, 844]]) {
       if (v === null && m.play && !m.gone) m.gone = performance.now(); }).observe(document.getElementById("preview"), { attributes: true, attributeFilter: ["data-loading"] }));
   } });
   const p = t.page;
+  if (loading) {
+    await veiled(p, `AH-300 at ${width} x ${height}`);
+  }
   if (width < 760) {
     await p.waitForTimeout(ENTERED + 1000);
     assert.equal(await loadingOf(p), "", `AH-171 at ${width} x ${height}: the sheet, row 3 below the fold, did not wait for a scroll`);
   } else {
     await p.waitForTimeout(ENTERED + 500);
-    const early = await p.evaluate(() => ({ ...window.__sk, y: scrollY }));
+    const early = await p.evaluate(() => ({ ...window.__sk, out: (window.__veil || {}).out, y: scrollY }));
     assert.ok(early.play > 0 && early.y === 0, `AH-171 at ${width} x ${height}: the sheet did not play on the first screen by ${ENTERED + 500} ms: ${JSON.stringify(early)}`);
+    assert.ok(!loading || early.play >= early.out, `AH-300 at ${width} x ${height}: the sample's sweep started at ${Math.round(early.play)} ms, before the loading screen began to lift (${Math.round(early.out)} ms), unseen`);
     await p.waitForFunction(() => window.__sk.gone > 0, null, { timeout: 4000 });
     const sk = await p.evaluate(() => window.__sk);
     assert.ok(sk.sweeps === 1 && sk.gone - sk.play >= 1300 && sk.gone - sk.play <= 2400 && sk.cls === 0, `AH-171 at ${width} x ${height}: the skeleton played ${Math.round(sk.gone - sk.play)} ms with ${sk.sweeps} sweeps, CLS ${sk.cls}`);

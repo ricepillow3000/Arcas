@@ -77,6 +77,12 @@
   // (scripts that came late, a visit back), never with reduced motion or without motion.js; a press anywhere on the
   // sheet ends it at once. Returns what lets it go.
   function skeleton(ws) {
+    if (document.querySelector("#loading:not([data-out])")) {
+      let off = () => {};
+      const lifted = () => { off = skeleton(ws); };
+      document.addEventListener("ah:lifted", lifted, { once: true });
+      return () => { document.removeEventListener("ah:lifted", lifted); off(); };
+    }
     if (landed || !moving() || !window.IntersectionObserver) return () => {};
     const entrance = ws.getAnimations().find((a) => a.playState === "running" || a.playState === "pending");
     const r = ws.getBoundingClientRect();
