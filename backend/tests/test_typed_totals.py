@@ -1,0 +1,61 @@
+"""AH-307: a Total typed close to its column's sum but not equal is a slip, flagged naming the real sum. Synthetic sheets only."""
+import re
+
+from anomaly_hunter.server import create_app
+
+APP = create_app().test_client()
+SURE = ("High", "Medium")
+COLS = ["Region", "Q1", "Q2"]
+
+
+def sheet(q1_off, q2_off=0, n=12):
+    rows = [[f"Region {i}", 1000 + 37 * i, 900 + 41 * i] for i in range(n)]
+    sums = [sum(r[k] for r in rows) for k in (1, 2)]
+    return rows + [["Total", sums[0] + q1_off, sums[1] + q2_off]], sums
+
+
+def last(rows):
+    r = APP.post("/scan", json={"columns": COLS, "rows": rows, "strength": 5})
+    assert r.status_code == 200, r.get_json()
+    return r.get_json()["rows"][-1]
+
+
+def plain(text):
+    return re.sub(r"(?<=\d),(?=\d)", "", text)
+
+
+def test_a_total_typed_43_over_its_column_s_sum_is_flagged_naming_the_real_sum():
+    rows, sums = sheet(43)
+    out = last(rows)
+    assert out["severity"] in SURE
+    assert f"Q1 Total {sums[0] + 43} is not the sum of the rows above ({sums[0]})" in plain(out["reason"])
+
+
+def test_only_the_column_that_is_off_is_named():
+    rows, _ = sheet(43)
+    assert "Q2" not in last(rows)["reason"]
+
+
+def test_a_total_exactly_its_column_s_sum_stays_a_summary_row():
+    rows, _ = sheet(0)
+    assert last(rows)["reason"] == "Totals/summary row - not checked"
+
+
+def test_a_total_a_tenth_off_is_not_called_a_slip_of_the_sum():
+    rows, sums = sheet(0)
+    rows[-1][1] = sums[0] * 1.1
+    assert "is not the sum of the rows above" not in last(rows)["reason"]
+
+
+def test_the_limit_is_five_percent_of_the_sum():
+    rows, sums = sheet(0)
+    rows[-1][1] = sums[0] + 722
+    assert "is not the sum of the rows above" in last(rows)["reason"]
+    rows[-1][1] = sums[0] + 723
+    assert "is not the sum of the rows above" not in last(rows)["reason"]
+
+
+def test_a_total_over_two_rows_is_not_judged_as_a_sum():
+    rows, sums = sheet(0, n=2)
+    rows[-1][1] = sums[0] + 5
+    assert "is not the sum of the rows above" not in last(rows)["reason"]

@@ -11550,5 +11550,49 @@
    "backend/tests/test_double_underline.py::test_a_balance_sheet_with_a_check_row_under_its_two_double_lines_says_nothing",
    "backend/tests/test_double_underline.py::test_an_income_statement_stacked_over_a_schedule_with_its_own_final_total_says_nothing"
   ]
+ },
+ {
+  "id": "typed-total-bound-loosen",
+  "guard": "A row labelled Total typed within 5% of the sum of the rows above it (3+ rows, a cell with no formula) but not equal is flagged naming the real sum (AH-307)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "<= TYPED_TOTAL * abs(real)",
+  "new": "<= 10 * TYPED_TOTAL * abs(real)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_typed_totals.py::test_a_total_a_tenth_off_is_not_called_a_slip_of_the_sum"
+  ]
+ },
+ {
+  "id": "typed-total-bound-tighten",
+  "guard": "A row labelled Total typed within 5% of the sum of the rows above it (3+ rows, a cell with no formula) but not equal is flagged naming the real sum (AH-307)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "<= TYPED_TOTAL * abs(real)",
+  "new": "<= 0.5 * TYPED_TOTAL * abs(real)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_typed_totals.py::test_the_limit_is_five_percent_of_the_sum"
+  ]
+ },
+ {
+  "id": "typed-total-rows-loosen",
+  "guard": "A row labelled Total typed within 5% of the sum of the rows above it (3+ rows, a cell with no formula) but not equal is flagged naming the real sum (AH-307)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if above.notna().sum() >= 3 and",
+  "new": "if above.notna().sum() >= 1 and",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_typed_totals.py::test_a_total_over_two_rows_is_not_judged_as_a_sum"
+  ]
+ },
+ {
+  "id": "typed-total-formula-loosen",
+  "guard": "A row labelled Total typed within 5% of the sum of the rows above it (3+ rows, a cell with no formula) but not equal is flagged naming the real sum (AH-307)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if grid and grid[i][df.columns.get_loc(c)]:",
+  "new": "if False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_lone_total.py::test_a_lone_total_that_adds_every_row_says_nothing"
+  ]
  }
 ]

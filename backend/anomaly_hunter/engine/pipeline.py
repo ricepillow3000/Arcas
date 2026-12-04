@@ -115,6 +115,36 @@ def document_numbers(df, column_types, skip):
     return out
 
 
+TYPED_TOTAL = 0.05  # a typed Total this close to its column's sum (a dropped digit or a mistyped figure is within it) is a slip of the sum; farther off, the total is some other number and the limits judge it
+
+
+def typed_totals(df, column_types, skip, grid=None):
+    """AH-307: a row labelled Total (not an exact one, those are summary rows) whose number is within TYPED_TOTAL of the sum of the
+    rows above it since the last summary row, over 3+ rows -> the cell, naming that sum. A cell with a formula is judged
+    by it (subtotals). A trial balance's Totals are judged by its own check."""
+    out = [[] for _ in range(len(df))]
+    totals = df.index.isin(df.attrs.get("total_rows", ())) & ~skip
+    if not totals.any() or trial_balance_amounts(df, column_types, skip):
+        return out
+    cols = numbers(column_types)
+    label = next((c for c in df.columns if c not in cols and df[c].dtype.kind not in "fiM" and c != "source_file"), None)
+    start = 0
+    for i in range(len(df)):
+        if skip[i]:
+            start = i + 1
+        if not totals[i]:
+            continue
+        rows = [j for j in range(start, i) if not totals[j]]
+        for c in cols:
+            if grid and grid[i][df.columns.get_loc(c)]:
+                continue
+            typed, above = pd.to_numeric(df[c].iat[i], errors="coerce"), pd.to_numeric(df[c].iloc[rows], errors="coerce")
+            real = above.sum()
+            if above.notna().sum() >= 3 and pd.notna(typed) and real != 0 and 1e-9 * abs(real) < abs(typed - real) <= TYPED_TOTAL * abs(real):
+                out[i].append(Why(f"{c} {df[label].iat[i] if label else 'Total'} {say(typed)} is not the sum of the rows above ({say(real)})", c))
+    return out
+
+
 def trial_balance(df, column_types, skip):
     """AH-287: a sheet with one Debit and one Credit number column (a header word, the first check to read one: Dr, Debits),
     no date column (a dated ledger or a bank statement never balances), amounts on both sides (a vendor list's Total Wine is
@@ -2994,6 +3024,7 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
     under = underlines(df, skip, grid, borders)  # before the totals are blanked
     ledger = trial_balance(df, column_types, skip)  # AH-287: before the totals rows' numbers are blanked
     tot = subtotals(df, skip, grid)  # AH-213: the totals rows themselves, judged by their formulas, before they are blanked
+    tot = [t + k for t, k in zip(tot, typed_totals(df, column_types, skip, grid), strict=True)]  # AH-307: and by their typed number
     params, jumps = parameter_rows(df, column_types, grid, start_row)  # AH-222: left out of every column check, as a total
     skip = skip | params
     df = df.copy()
