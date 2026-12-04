@@ -920,9 +920,7 @@ function woff2(file) {
   // AH-283 raised each cap by 1842 (styles.css 925, transition.js 917, gzipped, shared by every page): the phone's menu that grows
   // out of the bar (surface, links, Close, a nav that scrolls on a short screen with its own bottom line) in place of the pop from the
   // button, and the laptop's one wine mark, which starts at the press (fix round 3 took 77 back out: its line no longer travels)
-  // AH-302 raised each cap by 300 (styles.css and home.js, shared by every page, 255 gzipped): the line over the findings, the filters
-  // and the swipe note behind "Filter by kind", the rows worth a check behind one button, and the first probably wrong row's outline
-  const CAPS = { "index.html": 94242, "privacy.html": 89642, "support.html": 86142, "terms.html": 82992, "thanks.html": 81742, "checks.html": 83142, "cases.html": 82892, "code-signing.html": 82492 };
+  const CAPS = { "index.html": 93942, "privacy.html": 89342, "support.html": 85842, "terms.html": 82692, "thanks.html": 81442, "checks.html": 82842, "cases.html": 82592, "code-signing.html": 82192 };
   for (const p of PAGES) {
     const files = [p, ...new Set([...html[p].matchAll(/\s(?:src|href)="([a-z-]+\.(?:css|js))"/g)].map((m) => m[1]))];
     const sizes = files.map((f) => [f, zlib.gzipSync(fs.readFileSync(path.join(SITE, f)), { level: 9 }).length]);
