@@ -1757,7 +1757,8 @@ def pairs(df, column_types, skip, limits=None, held=None, grid=None):
             full = ok & np.all([a[:, c] != 0 for c in cs], axis=0) if op is np.add else live
             rated = cs[-1] >= real
             alike = (np.abs(y[ok] - np.median(y[ok])) <= cent[t]).mean() if rated and ok.any() else 0
-            need = FLAT_ROWS if set(cs) & set(fixed) else RATE_HOLDS if rated else SMALL if op is np.add else PAIR_HOLDS
+            looped = len(a) < SMALL and len(cs) == 2 and live.sum() >= RELATION_ROWS and max(cs) < t < RELATION_COLS and (live & (np.abs(y - got) > np.maximum(cent[t], 1e-12 * np.abs(y)))).sum() <= 1
+            need = FLAT_ROWS if set(cs) & set(fixed) else RATE_HOLDS if rated else SMALL if op is np.add or looped else PAIR_HOLDS
             holds = lambda good: (alike < 0.95 and (good & (y != 0)).sum() >= need and (good & live).sum() >= live.sum() - max(1, 0.05 * live.sum())
                                   and (good & full).sum() >= 5 and (full & ~good).sum() <= max(1, 0.05 * full.sum()))
             good, loose = ok & near(y, got, cent[t]), False

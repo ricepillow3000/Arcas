@@ -13348,8 +13348,8 @@
   "id": "small-sum-left-to-small-sums-loosen",
   "guard": "On a sheet under 20 rows a sum is small_sums' rule, so pairs does not say the same slip again (AH-311 with AH-292)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "SMALL if op is np.add else PAIR_HOLDS",
-  "new": "PAIR_HOLDS",
+  "old": "SMALL if op is np.add or",
+  "new": "PAIR_HOLDS if op is np.add or",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_forum_round_two.py::test_a_flat_rate_never_says_a_slip_the_sheets_other_rule_already_says"
@@ -13407,7 +13407,7 @@
   "new": "good & live & others)]",
   "kind": "loosen",
   "tests": [
-   "backend/tests/test_small_student_sheets.py::test_a_line_total_written_as_a_formula_proves_nothing_so_a_wild_quantity_under_it_stays_a_vote"
+   "backend/tests/test_small_sheet_arithmetic.py::test_a_big_line_under_a_formula_total_on_19_rows_of_which_8_are_live_is_still_a_vote"
   ]
  },
  {
@@ -13462,7 +13462,150 @@
   "new": "if grid and len(a) < 10 else",
   "kind": "tighten",
   "tests": [
-   "backend/tests/test_small_student_sheets.py::test_a_line_total_written_as_a_formula_proves_nothing_so_a_wild_quantity_under_it_stays_a_vote"
+   "backend/tests/test_small_sheet_arithmetic.py::test_a_big_line_under_a_formula_total_on_19_rows_of_which_8_are_live_is_still_a_vote"
+  ]
+ },
+ {
+  "id": "pairs-typed-edge-tighten",
+  "guard": "A formula total under a factor is held only from 20 rows (AH-292 with AH-311)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if grid and len(a) < SMALL else",
+  "new": "if grid and len(a) <= SMALL else",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_sheet_arithmetic.py::test_a_big_line_under_a_formula_total_on_20_rows_of_which_8_are_live_is_held_as_adding_up"
+  ]
+ },
+ {
+  "id": "pairs-typed-edge-loosen",
+  "guard": "A formula total under a factor is held only from 20 rows (AH-292 with AH-311)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if grid and len(a) < SMALL else",
+  "new": "if grid and len(a) < SMALL - 1 else",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_sheet_arithmetic.py::test_a_big_line_under_a_formula_total_on_19_rows_of_which_8_are_live_is_still_a_vote"
+  ]
+ },
+ {
+  "id": "small-product-owned-loosen",
+  "guard": "A sheet of 9 to 19 live rows has one judge of Qty x Price, small_sums, so pairs does not say its slip again past the excuse; the loop reads only a total right of its factors, in its first 12 number columns (AH-292 with AH-311)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "SMALL if op is np.add or looped else",
+  "new": "SMALL if op is np.add else",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_sheet_arithmetic.py::test_a_line_total_off_by_its_own_rows_shipping_is_never_a_medium_on_12_rows"
+  ]
+ },
+ {
+  "id": "small-product-owned-start-loosen",
+  "guard": "A sheet of 9 to 19 live rows has one judge of Qty x Price, small_sums, so pairs does not say its slip again past the excuse; the loop reads only a total right of its factors, in its first 12 number columns (AH-292 with AH-311)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "live.sum() >= RELATION_ROWS and",
+  "new": "live.sum() >= RELATION_ROWS + 1 and",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_sheet_arithmetic.py::test_a_line_total_off_by_its_own_rows_shipping_is_never_a_medium_on_9_rows"
+  ]
+ },
+ {
+  "id": "small-product-owned-start-tighten",
+  "guard": "A sheet of 9 to 19 live rows has one judge of Qty x Price, small_sums, so pairs does not say its slip again past the excuse; the loop reads only a total right of its factors, in its first 12 number columns (AH-292 with AH-311)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "live.sum() >= RELATION_ROWS and",
+  "new": "live.sum() >= RELATION_ROWS - 1 and",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_sheet_arithmetic.py::test_a_slip_is_flagged_where_the_rule_holds_on_exactly_7_other_rows"
+  ]
+ },
+ {
+  "id": "small-product-owned-rows-tighten",
+  "guard": "A sheet of 9 to 19 live rows has one judge of Qty x Price, small_sums, so pairs does not say its slip again past the excuse; the loop reads only a total right of its factors, in its first 12 number columns (AH-292 with AH-311)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "looped = len(a) < SMALL",
+  "new": "looped = len(a) <= SMALL",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_sheet_arithmetic.py::test_a_typed_line_total_slip_on_exactly_20_rows_is_still_flagged"
+  ]
+ },
+ {
+  "id": "small-product-owned-rows-loosen",
+  "guard": "A sheet of 9 to 19 live rows has one judge of Qty x Price, small_sums, so pairs does not say its slip again past the excuse; the loop reads only a total right of its factors, in its first 12 number columns (AH-292 with AH-311)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "len(a) < SMALL and len(cs)",
+  "new": "len(a) < SMALL - 1 and len(cs)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_sheet_arithmetic.py::test_a_line_total_off_by_its_own_rows_shipping_is_never_a_medium_on_19_rows"
+  ]
+ },
+ {
+  "id": "small-product-owned-right-tighten",
+  "guard": "A sheet of 9 to 19 live rows has one judge of Qty x Price, small_sums, so pairs does not say its slip again past the excuse; the loop reads only a total right of its factors, in its first 12 number columns (AH-292 with AH-311)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "max(cs) < t < RELATION_COLS",
+  "new": "t < RELATION_COLS",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_sheet_arithmetic.py::test_a_variance_that_is_not_budget_times_its_percent_is_flagged_on_12_rows_where_the_total_is_left_of_a_factor"
+  ]
+ },
+ {
+  "id": "small-product-owned-cols-tighten",
+  "guard": "A sheet of 9 to 19 live rows has one judge of Qty x Price, small_sums, so pairs does not say its slip again past the excuse; the loop reads only a total right of its factors, in its first 12 number columns (AH-292 with AH-311)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "< t < RELATION_COLS",
+  "new": "< t <= RELATION_COLS",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_sheet_arithmetic.py::test_a_line_total_slip_is_flagged_by_pairs_where_the_total_is_past_the_columns_the_loop_reads"
+  ]
+ },
+ {
+  "id": "small-product-owned-cols-loosen",
+  "guard": "A sheet of 9 to 19 live rows has one judge of Qty x Price, small_sums, so pairs does not say its slip again past the excuse; the loop reads only a total right of its factors, in its first 12 number columns (AH-292 with AH-311)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "< t < RELATION_COLS",
+  "new": "< t < RELATION_COLS - 1",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_sheet_arithmetic.py::test_a_line_total_off_by_its_own_rows_shipping_is_never_a_medium_on_the_last_column_the_loop_reads"
+  ]
+ },
+ {
+  "id": "small-product-owned-misses-loosen",
+  "guard": "A sheet of 9 to 19 live rows has one judge of Qty x Price, small_sums, so pairs does not say its slip again past the excuse, and only where the total misses the cent on at most one row (totals worked out from an unrounded price stay pairs'); the loop reads only a total right of its factors, in its first 12 number columns (AH-292 with AH-311)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "(np.abs(y - got) > np.maximum(cent[t], 1e-12 * np.abs(y)))).sum() <= 1",
+  "new": "(np.abs(y - got) > np.maximum(cent[t], 1e-12 * np.abs(y)))).sum() <= 2",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_sheet_arithmetic.py::test_a_total_that_misses_the_cent_on_two_rows_is_judged_by_pairs_so_an_x10_slip_beside_one_is_flagged_on_12_rows"
+  ]
+ },
+ {
+  "id": "small-product-owned-misses-tighten",
+  "guard": "A sheet of 9 to 19 live rows has one judge of Qty x Price, small_sums, so pairs does not say its slip again past the excuse, and only where the total misses the cent on at most one row (totals worked out from an unrounded price stay pairs'); the loop reads only a total right of its factors, in its first 12 number columns (AH-292 with AH-311)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "(np.abs(y - got) > np.maximum(cent[t], 1e-12 * np.abs(y)))).sum() <= 1",
+  "new": "(np.abs(y - got) > np.maximum(cent[t], 1e-12 * np.abs(y)))).sum() <= 0",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_sheet_arithmetic.py::test_a_line_total_off_by_its_own_rows_shipping_is_never_a_medium_on_12_rows"
+  ]
+ },
+ {
+  "id": "small-product-owned-two-factors-tighten",
+  "guard": "A sheet of 9 to 19 live rows has one judge of Qty x Price, small_sums, so pairs does not say its slip again past the excuse; the loop reads only a total right of its factors, in its first 12 number columns (AH-292 with AH-311)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "and len(cs) == 2 and live.sum()",
+  "new": "and live.sum()",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_sheet_arithmetic.py::test_a_total_that_is_quantity_times_price_times_one_minus_a_discount_has_its_slip_flagged_on_12_rows"
   ]
  }
 ]
