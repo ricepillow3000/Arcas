@@ -13001,5 +13001,27 @@
   "tests": [
    "backend/tests/test_api_security.py::test_the_website_test_runs_in_exactly_two_jobs_and_each_pins_the_last_node_it_sets_up_before_it"
   ]
+ },
+ {
+  "id": "dependabot-ecosystem-loosen",
+  "guard": "Dependabot watches the GitHub actions",
+  "file": ".github/dependabot.yml",
+  "old": "github-actions",
+  "new": "pip",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_api_security.py::test_dependabot_proposes_newer_commits_for_the_pinned_github_actions_every_week"
+  ]
+ },
+ {
+  "id": "dependabot-weekly-loosen",
+  "guard": "Dependabot looks for newer actions every week",
+  "file": ".github/dependabot.yml",
+  "old": "weekly",
+  "new": "monthly",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_api_security.py::test_dependabot_proposes_newer_commits_for_the_pinned_github_actions_every_week"
+  ]
  }
 ]
