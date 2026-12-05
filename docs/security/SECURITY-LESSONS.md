@@ -67,6 +67,7 @@ caller gets the same routes. The only admin powers sit outside the code, in acco
 | Power | Where | Who can use it |
 |---|---|---|
 | Publish the installer every new user downloads | A push to `main`, the merge robot's dispatch of `build-exe.yml` on `main`, or anyone with write access pressing "Run workflow" on `main` (release job; AH-266) | The robot publishes a `claude/` pull request once its checks pass, with no review from John. A dispatch re-publishes main's own code. Keep write access to John, with 2FA |
+| Publish the Microsoft Store package (AH-276) | Microsoft Partner Center: John's free developer account, which holds the package identity and approves the restricted `unvirtualizedResources` capability per app | John's Microsoft login with 2FA. The package writes one registry key and one folder in the user's profile and nothing else (`test_store_package.py`); Microsoft re-signs it, the repo holds no signing key |
 | Change the relay, its Gemini key, the invite list, the daily caps | Cloudflare account (`wrangler deploy`, `wrangler secret put GEMINI_KEY / TOKENS`, `[vars]` in `relay/wrangler.toml`) | John's Cloudflare login |
 | Mint or revoke invite codes | `relay/tokens.json` on John's PC, then `wrangler secret put TOKENS` | John's PC |
 | The Google key itself | John's Google Cloud project | John |

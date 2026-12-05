@@ -921,7 +921,10 @@ function woff2(file) {
   // AH-283 raised each cap by 1842 (styles.css 925, transition.js 917, gzipped, shared by every page): the phone's menu that grows
   // out of the bar (surface, links, Close, a nav that scrolls on a short screen with its own bottom line) in place of the pop from the
   // button, and the laptop's one wine mark, which starts at the press (fix round 3 took 77 back out: its line no longer travels)
-  const CAPS = { "index.html": 84766, "privacy.html": 83417, "support.html": 79771, "terms.html": 76674, "thanks.html": 75426, "checks.html": 76783, "cases.html": 76506, "code-signing.html": 76106 };
+  // AH-276 raised support.html's by 50: the same Store version's removal steps, 21 bytes gzipped over
+  // AH-276 raised privacy.html's by 100: the twins' two lines on the Microsoft Store version (the folder and the Excel
+  // setting it leaves, a link to how to remove them), 61 bytes gzipped over, held word for word by test_store_package.py
+  const CAPS = { "index.html": 84766, "privacy.html": 83580, "support.html": 79920, "terms.html": 76674, "thanks.html": 75426, "checks.html": 76783, "cases.html": 76506, "code-signing.html": 76106 };
   for (const p of PAGES) {
     const files = [p, ...new Set([...html[p].matchAll(/\s(?:src|href)="([a-z-]+\.(?:css|js))"/g)].map((m) => m[1]))];
     const sizes = files.map((f) => [f, zlib.gzipSync(fs.readFileSync(path.join(SITE, f)), { level: 9 }).length]);
