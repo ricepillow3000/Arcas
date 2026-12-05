@@ -3025,8 +3025,9 @@ def running_drift(df, column_types):
     that row, the balance and its parts named; which of them is wrong is unknown, so never a fix. Two rows that break
     the run are two different columns, unless they cancel: one balance cell typed wrong breaks its row and the next. A row
     where a group column changes (a new account, on at most a fifth of rows) starts its own balance, and a row with a
-    number in a column blank on every row that adds up (a one-off Fee) is explained by it. Equal means to float noise:
-    a rate's 0.0011 is never 0.0038 plus 0.0037. Totals and parameter rows come blanked (`score`), so no step reads
+    number in a column blank on every row that adds up (a one-off Fee) is explained by it, as is a balance that is its row's
+    amount alone (a year-to-date column back at January). Equal means to 1e-12 of the balance, not of the amount: float
+    noise on 12 million is 2e-9, a cent is 0.01, and a rate's 0.0011 is never 0.0038 plus 0.0037. Totals and parameter rows come blanked (`score`), so no step reads
     them. The first 12 number columns, in sheet order (a try is a column and an ordered pair)."""
     out = [[] for _ in range(len(df))]
     cols = numbers(column_types)[:RUN_COLS]
@@ -3038,12 +3039,14 @@ def running_drift(df, column_types):
     moved = {c: np.nan_to_num(v[c][1:]) for c in cols} | {None: np.zeros(len(df) - 1)}
     for b in cols:
         step, known = np.diff(v[b]), ~np.isnan(v[b][1:]) & ~np.isnan(v[b][:-1]) & ~reset
+        noise = 1e-12 * np.fmax(np.abs(v[b][1:]), np.abs(v[b][:-1]))
         others = [c for c in cols if c != b]
         for plus, minus in [(a, None) for a in others] + [(None, a) for a in others] + list(itertools.permutations(others, 2)):
             move = moved[plus] - moved[minus]
-            fit = np.isclose(step, move, rtol=1e-9, atol=0)
-            held, broke = known & fit & (move != 0), np.flatnonzero(known & ~fit)
-            if len(broke) == 2 and broke[1] == broke[0] + 1 and np.isclose(step[broke[0]] - move[broke[0]], move[broke[1]] - step[broke[1]], rtol=1e-9, atol=0):
+            fit = np.abs(step - move) <= noise
+            restart = np.abs(v[b][1:] - move) <= noise
+            held, broke = known & fit & (move != 0), np.flatnonzero(known & ~fit & ~restart)
+            if len(broke) == 2 and broke[1] == broke[0] + 1 and abs(step[broke[0]] - move[broke[0]] + step[broke[1]] - move[broke[1]]) <= noise[broke[1]]:
                 broke = broke[:1]
             if held.sum() < RUN_HOLD or len(broke) != 1:
                 continue

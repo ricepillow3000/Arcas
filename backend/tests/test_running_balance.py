@@ -200,3 +200,37 @@ def test_two_breaks_in_a_row_that_do_not_cancel_are_no_drift():
     for r in rows[8:]:
         r[4] += 40
     assert drifts(scan(rows)) == {}
+
+
+def big(fee):
+    rows, balance, draw = [], 12_345_678.91, random.Random(0).uniform
+    for k in range(20):
+        amount = fee if k == 9 else round(draw(-500, 500), 2)
+        balance = round(balance + amount, 2)
+        rows.append([f"2026-09-{k + 1:02d}", amount, balance])
+    return rows
+
+
+def test_a_five_cent_fee_on_a_balance_of_millions_is_judged_against_the_balance_not_the_fee():
+    assert drifts(scan(big(0.05), ["Date", "Amount", "Balance"])) == {}
+    rows = big(0.05)
+    rows[9][2] = round(rows[9][2] + 0.01, 2)
+    for r in rows[10:]:
+        r[2] = round(r[2] + 0.01, 2)
+    assert list(drifts(scan(rows, ["Date", "Amount", "Balance"]))) == [9]
+
+
+def year_to_date(drift_at=None):
+    rows = []
+    for year in (2025, 2026):
+        ytd = 0
+        for k, month in enumerate("Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()):
+            sales = 1000 + 37 * k + 11 * (year - 2025)
+            ytd += sales + (100 if (year, k) == drift_at else 0)
+            rows.append([f"{month} {year}", sales, ytd])
+    return rows
+
+
+def test_a_year_to_date_column_that_starts_again_each_january_is_a_reset_not_a_drift():
+    assert drifts(scan(year_to_date(), ["Month", "Sales", "YTD"])) == {}
+    assert list(drifts(scan(year_to_date(drift_at=(2026, 5)), ["Month", "Sales", "YTD"]))) == [17]

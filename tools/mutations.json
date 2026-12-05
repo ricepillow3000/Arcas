@@ -12032,7 +12032,7 @@
  },
  {
   "id": "run-hold-loosen",
-  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row; a step where a group column (changing on at most a fifth of rows) changes is a reset, not a step; the first 12 number columns; one balance cell typed wrong (two breaks in a row that cancel) is one break; a row with a number in a column blank on every row that adds up is never a drift; equal to float noise (1e-9) (AH-315)",
+  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row; a step where a group column (changing on at most a fifth of rows) changes is a reset, not a step; the first 12 number columns; one balance cell typed wrong (two breaks in a row that cancel) is one break; a row with a number in a column blank on every row that adds up is never a drift; equal to float noise (1e-9) (AH-315); a balance equal to its row's amount alone (a year-to-date column back at January) is a restart.",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
   "old": "RUN_COLS, RUN_HOLD, RESET = 12, 8, 0.2",
   "new": "RUN_COLS, RUN_HOLD, RESET = 12, 7, 0.2",
@@ -12043,7 +12043,7 @@
  },
  {
   "id": "run-hold-tighten",
-  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row; a step where a group column (changing on at most a fifth of rows) changes is a reset, not a step; the first 12 number columns; one balance cell typed wrong (two breaks in a row that cancel) is one break; a row with a number in a column blank on every row that adds up is never a drift; equal to float noise (1e-9) (AH-315)",
+  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row; a step where a group column (changing on at most a fifth of rows) changes is a reset, not a step; the first 12 number columns; one balance cell typed wrong (two breaks in a row that cancel) is one break; a row with a number in a column blank on every row that adds up is never a drift; equal to float noise (1e-9) (AH-315); a balance equal to its row's amount alone (a year-to-date column back at January) is a restart.",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
   "old": "RUN_COLS, RUN_HOLD, RESET = 12, 8, 0.2",
   "new": "RUN_COLS, RUN_HOLD, RESET = 12, 9, 0.2",
@@ -12054,7 +12054,7 @@
  },
  {
   "id": "run-cap-loosen",
-  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row; a step where a group column (changing on at most a fifth of rows) changes is a reset, not a step; the first 12 number columns; one balance cell typed wrong (two breaks in a row that cancel) is one break; a row with a number in a column blank on every row that adds up is never a drift; equal to float noise (1e-9) (AH-315)",
+  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row; a step where a group column (changing on at most a fifth of rows) changes is a reset, not a step; the first 12 number columns; one balance cell typed wrong (two breaks in a row that cancel) is one break; a row with a number in a column blank on every row that adds up is never a drift; equal to float noise (1e-9) (AH-315); a balance equal to its row's amount alone (a year-to-date column back at January) is a restart.",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
   "old": "RUN_COLS, RUN_HOLD, RESET = 12, 8, 0.2",
   "new": "RUN_COLS, RUN_HOLD, RESET = 13, 8, 0.2",
@@ -12065,7 +12065,7 @@
  },
  {
   "id": "run-cap-tighten",
-  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row; a step where a group column (changing on at most a fifth of rows) changes is a reset, not a step; the first 12 number columns; one balance cell typed wrong (two breaks in a row that cancel) is one break; a row with a number in a column blank on every row that adds up is never a drift; equal to float noise (1e-9) (AH-315)",
+  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row; a step where a group column (changing on at most a fifth of rows) changes is a reset, not a step; the first 12 number columns; one balance cell typed wrong (two breaks in a row that cancel) is one break; a row with a number in a column blank on every row that adds up is never a drift; equal to float noise (1e-9) (AH-315); a balance equal to its row's amount alone (a year-to-date column back at January) is a restart.",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
   "old": "RUN_COLS, RUN_HOLD, RESET = 12, 8, 0.2",
   "new": "RUN_COLS, RUN_HOLD, RESET = 11, 8, 0.2",
@@ -12076,7 +12076,7 @@
  },
  {
   "id": "run-reset-loosen",
-  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row; a step where a group column (changing on at most a fifth of rows) changes is a reset, not a step; the first 12 number columns; one balance cell typed wrong (two breaks in a row that cancel) is one break; a row with a number in a column blank on every row that adds up is never a drift; equal to float noise (1e-9) (AH-315)",
+  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row; a step where a group column (changing on at most a fifth of rows) changes is a reset, not a step; the first 12 number columns; one balance cell typed wrong (two breaks in a row that cancel) is one break; a row with a number in a column blank on every row that adds up is never a drift; equal to float noise (1e-9) (AH-315); a balance equal to its row's amount alone (a year-to-date column back at January) is a restart.",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
   "old": "RUN_COLS, RUN_HOLD, RESET = 12, 8, 0.2",
   "new": "RUN_COLS, RUN_HOLD, RESET = 12, 8, 0.25",
@@ -12087,7 +12087,7 @@
  },
  {
   "id": "run-reset-tighten",
-  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row; a step where a group column (changing on at most a fifth of rows) changes is a reset, not a step; the first 12 number columns; one balance cell typed wrong (two breaks in a row that cancel) is one break; a row with a number in a column blank on every row that adds up is never a drift; equal to float noise (1e-9) (AH-315)",
+  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row; a step where a group column (changing on at most a fifth of rows) changes is a reset, not a step; the first 12 number columns; one balance cell typed wrong (two breaks in a row that cancel) is one break; a row with a number in a column blank on every row that adds up is never a drift; equal to float noise (1e-9) (AH-315); a balance equal to its row's amount alone (a year-to-date column back at January) is a restart.",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
   "old": "RUN_COLS, RUN_HOLD, RESET = 12, 8, 0.2",
   "new": "RUN_COLS, RUN_HOLD, RESET = 12, 8, 0.15",
@@ -12098,7 +12098,7 @@
  },
  {
   "id": "run-group-loosen",
-  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row; a step where a group column (changing on at most a fifth of rows) changes is a reset, not a step; the first 12 number columns; one balance cell typed wrong (two breaks in a row that cancel) is one break; a row with a number in a column blank on every row that adds up is never a drift; equal to float noise (1e-9) (AH-315)",
+  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row; a step where a group column (changing on at most a fifth of rows) changes is a reset, not a step; the first 12 number columns; one balance cell typed wrong (two breaks in a row that cancel) is one break; a row with a number in a column blank on every row that adds up is never a drift; equal to float noise (1e-9) (AH-315); a balance equal to its row's amount alone (a year-to-date column back at January) is a restart.",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
   "old": " & ~np.isnan(v[b][:-1]) & ~reset",
   "new": " & ~np.isnan(v[b][:-1])",
@@ -12110,7 +12110,7 @@
  },
  {
   "id": "run-broke-loosen",
-  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row; a step where a group column (changing on at most a fifth of rows) changes is a reset, not a step; the first 12 number columns; one balance cell typed wrong (two breaks in a row that cancel) is one break; a row with a number in a column blank on every row that adds up is never a drift; equal to float noise (1e-9) (AH-315)",
+  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row; a step where a group column (changing on at most a fifth of rows) changes is a reset, not a step; the first 12 number columns; one balance cell typed wrong (two breaks in a row that cancel) is one break; a row with a number in a column blank on every row that adds up is never a drift; equal to float noise (1e-9) (AH-315); a balance equal to its row's amount alone (a year-to-date column back at January) is a restart.",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
   "old": "or len(broke) != 1:",
   "new": "or len(broke) not in (1, 2):",
@@ -12121,7 +12121,7 @@
  },
  {
   "id": "run-move-loosen",
-  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row; a step where a group column (changing on at most a fifth of rows) changes is a reset, not a step; the first 12 number columns; one balance cell typed wrong (two breaks in a row that cancel) is one break; a row with a number in a column blank on every row that adds up is never a drift; equal to float noise (1e-9) (AH-315)",
+  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row; a step where a group column (changing on at most a fifth of rows) changes is a reset, not a step; the first 12 number columns; one balance cell typed wrong (two breaks in a row that cancel) is one break; a row with a number in a column blank on every row that adds up is never a drift; equal to float noise (1e-9) (AH-315); a balance equal to its row's amount alone (a year-to-date column back at January) is a restart.",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
   "old": "held, broke = known & fit & (move != 0),",
   "new": "held, broke = known & fit,",
@@ -12132,7 +12132,7 @@
  },
  {
   "id": "carry-tighten",
-  "guard": "A row labelled Total whose other numbers add up the rows above may bring a number down from the row above it unchanged (a ledger's last balance), and only such a row (AH-315)",
+  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row; a step where a group column (changing on at most a fifth of rows) changes is a reset, not a step; the first 12 number columns; one balance cell typed wrong (two breaks in a row that cancel) is one break; a row with a number in a column blank on every row that adds up is never a drift; equal to float noise (1e-9) (AH-315); a balance equal to its row's amount alone (a year-to-date column back at January) is a restart.",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
   "old": "carried = total[i] & (x[i] == x[i - 1])",
   "new": "carried = total[i] & False",
@@ -12143,7 +12143,7 @@
  },
  {
   "id": "carry-value-loosen",
-  "guard": "A row labelled Total whose other numbers add up the rows above may bring a number down from the row above it unchanged (a ledger's last balance), and only such a row (AH-315)",
+  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row; a step where a group column (changing on at most a fifth of rows) changes is a reset, not a step; the first 12 number columns; one balance cell typed wrong (two breaks in a row that cancel) is one break; a row with a number in a column blank on every row that adds up is never a drift; equal to float noise (1e-9) (AH-315); a balance equal to its row's amount alone (a year-to-date column back at January) is a restart.",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
   "old": "carried = total[i] & (x[i] == x[i - 1])",
   "new": "carried = total[i]",
@@ -12154,7 +12154,7 @@
  },
  {
   "id": "carry-label-loosen",
-  "guard": "A row labelled Total whose other numbers add up the rows above may bring a number down from the row above it unchanged (a ledger's last balance), and only such a row (AH-315)",
+  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row; a step where a group column (changing on at most a fifth of rows) changes is a reset, not a step; the first 12 number columns; one balance cell typed wrong (two breaks in a row that cancel) is one break; a row with a number in a column blank on every row that adds up is never a drift; equal to float noise (1e-9) (AH-315); a balance equal to its row's amount alone (a year-to-date column back at January) is a restart.",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
   "old": "carried = total[i] & (x[i] == x[i - 1])",
   "new": "carried = x[i] == x[i - 1]",
@@ -12165,31 +12165,32 @@
  },
  {
   "id": "run-tol-loosen",
-  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row; a step where a group column (changing on at most a fifth of rows) changes is a reset, not a step; the first 12 number columns; one balance cell typed wrong (two breaks in a row that cancel) is one break; a row with a number in a column blank on every row that adds up is never a drift; equal to float noise (1e-9) (AH-315)",
+  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row; a step where a group column (changing on at most a fifth of rows) changes is a reset, not a step; the first 12 number columns; one balance cell typed wrong (two breaks in a row that cancel) is one break; a row with a number in a column blank on every row that adds up is never a drift; equal to float noise (1e-9) (AH-315); a balance equal to its row's amount alone (a year-to-date column back at January) is a restart.",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "fit = np.isclose(step, move, rtol=1e-9, atol=0)",
-  "new": "fit = np.isclose(step, move, rtol=1e-9, atol=0.005)",
+  "old": "noise = 1e-12 * np.fmax(np.abs(v[b][1:]), np.abs(v[b][:-1]))",
+  "new": "noise = 1e-9 * np.fmax(np.abs(v[b][1:]), np.abs(v[b][:-1]))",
   "kind": "loosen",
   "tests": [
-   "backend/tests/test_running_balance.py::test_small_rates_are_judged_to_the_decimals_they_are_typed_in"
+   "backend/tests/test_running_balance.py::test_a_five_cent_fee_on_a_balance_of_millions_is_judged_against_the_balance_not_the_fee"
   ]
  },
  {
   "id": "run-tol-tighten",
-  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row; a step where a group column (changing on at most a fifth of rows) changes is a reset, not a step; the first 12 number columns; one balance cell typed wrong (two breaks in a row that cancel) is one break; a row with a number in a column blank on every row that adds up is never a drift; equal to float noise (1e-9) (AH-315)",
+  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row; a step where a group column (changing on at most a fifth of rows) changes is a reset, not a step; the first 12 number columns; one balance cell typed wrong (two breaks in a row that cancel) is one break; a row with a number in a column blank on every row that adds up is never a drift; equal to float noise (1e-9) (AH-315); a balance equal to its row's amount alone (a year-to-date column back at January) is a restart.",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "fit = np.isclose(step, move, rtol=1e-9, atol=0)",
-  "new": "fit = np.isclose(step, move, rtol=0, atol=0)",
+  "old": "noise = 1e-12 * np.fmax(np.abs(v[b][1:]), np.abs(v[b][:-1]))",
+  "new": "noise = 0 * np.fmax(np.abs(v[b][1:]), np.abs(v[b][:-1]))",
   "kind": "tighten",
   "tests": [
+   "backend/tests/test_running_balance.py::test_a_five_cent_fee_on_a_balance_of_millions_is_judged_against_the_balance_not_the_fee",
    "backend/tests/test_running_balance.py::test_a_cent_of_drift_in_a_ledger_kept_in_cents_is_caught_and_its_honest_cents_are_not"
   ]
  },
  {
   "id": "run-pair-loosen",
-  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row; a step where a group column (changing on at most a fifth of rows) changes is a reset, not a step; the first 12 number columns; one balance cell typed wrong (two breaks in a row that cancel) is one break; a row with a number in a column blank on every row that adds up is never a drift; equal to float noise (1e-9) (AH-315)",
+  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row; a step where a group column (changing on at most a fifth of rows) changes is a reset, not a step; the first 12 number columns; one balance cell typed wrong (two breaks in a row that cancel) is one break; a row with a number in a column blank on every row that adds up is never a drift; equal to float noise (1e-9) (AH-315); a balance equal to its row's amount alone (a year-to-date column back at January) is a restart.",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": " and np.isclose(step[broke[0]] - move[broke[0]], move[broke[1]] - step[broke[1]], rtol=1e-9, atol=0):",
+  "old": " and abs(step[broke[0]] - move[broke[0]] + step[broke[1]] - move[broke[1]]) <= noise[broke[1]]:",
   "new": ":",
   "kind": "loosen",
   "tests": [
@@ -12198,7 +12199,7 @@
  },
  {
   "id": "run-pair-tighten",
-  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row; a step where a group column (changing on at most a fifth of rows) changes is a reset, not a step; the first 12 number columns; one balance cell typed wrong (two breaks in a row that cancel) is one break; a row with a number in a column blank on every row that adds up is never a drift; equal to float noise (1e-9) (AH-315)",
+  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row; a step where a group column (changing on at most a fifth of rows) changes is a reset, not a step; the first 12 number columns; one balance cell typed wrong (two breaks in a row that cancel) is one break; a row with a number in a column blank on every row that adds up is never a drift; equal to float noise (1e-9) (AH-315); a balance equal to its row's amount alone (a year-to-date column back at January) is a restart.",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
   "old": "                broke = broke[:1]\n",
   "new": "                pass\n",
@@ -12208,8 +12209,30 @@
   ]
  },
  {
+  "id": "run-restart-loosen",
+  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row; a step where a group column (changing on at most a fifth of rows) changes is a reset, not a step; the first 12 number columns; one balance cell typed wrong (two breaks in a row that cancel) is one break; a row with a number in a column blank on every row that adds up is never a drift; equal to float noise (1e-9) (AH-315); a balance equal to its row's amount alone (a year-to-date column back at January) is a restart.",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "restart = np.abs(v[b][1:] - move) <= noise",
+  "new": "restart = np.abs(v[b][1:] - move) <= np.abs(v[b][1:])",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_a_balance_that_gains_100_from_nowhere_on_one_row_is_flagged_there_naming_its_parts"
+  ]
+ },
+ {
+  "id": "run-restart-tighten",
+  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row; a step where a group column (changing on at most a fifth of rows) changes is a reset, not a step; the first 12 number columns; one balance cell typed wrong (two breaks in a row that cancel) is one break; a row with a number in a column blank on every row that adds up is never a drift; equal to float noise (1e-9) (AH-315); a balance equal to its row's amount alone (a year-to-date column back at January) is a restart.",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": " & ~restart)",
+  "new": ")",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_a_year_to_date_column_that_starts_again_each_january_is_a_reset_not_a_drift"
+  ]
+ },
+ {
   "id": "run-lone-loosen",
-  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row; a step where a group column (changing on at most a fifth of rows) changes is a reset, not a step; the first 12 number columns; one balance cell typed wrong (two breaks in a row that cancel) is one break; a row with a number in a column blank on every row that adds up is never a drift; equal to float noise (1e-9) (AH-315)",
+  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row; a step where a group column (changing on at most a fifth of rows) changes is a reset, not a step; the first 12 number columns; one balance cell typed wrong (two breaks in a row that cancel) is one break; a row with a number in a column blank on every row that adds up is never a drift; equal to float noise (1e-9) (AH-315); a balance equal to its row's amount alone (a year-to-date column back at January) is a restart.",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
   "old": "            if any(not np.isnan(v[c][k]) and np.isnan(v[c][1:][held]).all() for c in cols if c not in (b, plus, minus)):\n                continue\n",
   "new": "",
@@ -12220,7 +12243,7 @@
  },
  {
   "id": "run-lone-tighten",
-  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row; a step where a group column (changing on at most a fifth of rows) changes is a reset, not a step; the first 12 number columns; one balance cell typed wrong (two breaks in a row that cancel) is one break; a row with a number in a column blank on every row that adds up is never a drift; equal to float noise (1e-9) (AH-315)",
+  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row; a step where a group column (changing on at most a fifth of rows) changes is a reset, not a step; the first 12 number columns; one balance cell typed wrong (two breaks in a row that cancel) is one break; a row with a number in a column blank on every row that adds up is never a drift; equal to float noise (1e-9) (AH-315); a balance equal to its row's amount alone (a year-to-date column back at January) is a restart.",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
   "old": "not np.isnan(v[c][k]) and np.isnan(v[c][1:][held]).all() for c",
   "new": "not np.isnan(v[c][k]) for c",
