@@ -255,6 +255,7 @@ def test_a_fee_in_a_column_filled_with_zeros_is_no_drift_like_one_in_a_blank_col
 
 def test_a_one_off_number_that_does_not_close_the_gap_does_not_hide_a_drift():
     assert list(drifts(bank(fee_at=9, drift_at=9, empty=None))) == [9]
+    assert list(drifts(bank(fee_at=9, drift_at=9))) == [9]
 
 
 def test_a_drift_beside_zeros_names_only_the_cells_with_numbers():
@@ -264,17 +265,11 @@ def test_a_drift_beside_zeros_names_only_the_cells_with_numbers():
     assert "Deposits" not in found[4]["reason"]
 
 
-def test_a_balance_that_forgot_the_balance_above_is_caught_and_only_a_new_period_starts_again():
+def test_a_balance_that_forgot_the_balance_above_is_caught_and_only_a_new_month_starts_again():
     rows = ledger(drift_at=())
     for r in rows[7:]:
         r[4] -= rows[6][4]
     assert list(drifts(scan(rows))) == [7]
-    monthly = year_to_date()
-    for r in monthly[12:]:
-        r[2] += monthly[11][2]
-    for r in monthly[17:]:
-        r[2] -= monthly[16][2]
-    assert list(drifts(scan(monthly, ["Month", "Sales", "Total to date"]))) == [17]
 
 
 def test_a_column_of_zeros_with_one_interest_payment_is_never_read_as_taken_away():
@@ -284,3 +279,30 @@ def test_a_column_of_zeros_with_one_interest_payment_is_never_read_as_taken_away
         balance = round(balance + amount + interest, 2)
         rows.append([f"2026-09-{k + 1:02d}", amount, interest, balance])
     assert drifts(scan(rows, ["Date", "Amount", "Interest", "Balance"])) == {}
+
+
+def test_a_fiscal_year_to_date_that_starts_again_each_july_is_a_reset_not_a_drift():
+    rows, ytd = [], 0
+    for k in range(24):
+        year, month = 2024 + (k + 6) // 12, (k + 6) % 12 + 1
+        sales = 1000 + 37 * (k % 12) + 11 * (k // 12)
+        ytd = sales if month == 7 else ytd + sales
+        rows.append([f"{year}-{month:02d}-01", sales, ytd])
+    assert drifts(scan(rows, ["Month", "Sales", "YTD"])) == {}
+
+
+def test_items_numbered_with_codes_each_start_their_own_balance():
+    rows = []
+    for item, start in ((5001, 40), (5002, 90)):
+        on_hand = start
+        for k in range(10):
+            received, issued = (20 + k, None) if k % 3 == 0 else (None, 5 + k)
+            on_hand += (received or 0) - (issued or 0)
+            rows.append([item, received, issued, on_hand])
+    assert drifts(scan(rows, ["Item", "Received", "Issued", "OnHand"])) == {}
+
+
+def test_a_year_typed_as_a_number_starts_a_year_to_date_again():
+    rows = [[r[0][-4:], k % 12 + 1, r[1], r[2]] for k, r in enumerate(year_to_date())]
+    rows = [[int(y), m, s, t] for y, m, s, t in rows]
+    assert drifts(scan(rows, ["Year", "Month", "Sales", "YTD"])) == {}

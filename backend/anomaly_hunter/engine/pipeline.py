@@ -3024,23 +3024,23 @@ def running_drift(df, column_types):
     rows that move it, and breaks that on exactly one row (a student's Balance gained 100 from nowhere): Medium on
     that row, the balance and its parts named; which of them is wrong is unknown, so never a fix. Two rows that
     break the run are two different columns, unless they cancel: one balance cell typed wrong breaks its row and the
-    next. A row where a group column changes (a new account, on at most a fifth of rows) starts its own balance, and
-    a row with a number that closes the gap, in a column blank or 0 on every row that adds up (a one-off Fee), is
-    explained by it and is never one of its parts, whose sign those rows never showed; so is a balance that is its
-    row's amount alone where a date starts a new year or month, turning on at most a fifth of rows (a year-to-date
-    column back at January; anywhere else it forgot the balance above). Equal means to 1e-12 of the balance, not of
-    the amount: float noise on 12 million is 2e-9, a cent is 0.01, and a rate's 0.0011 is never 0.0038 plus 0.0037.
-    Totals and parameter rows come blanked (`score`), so no step reads them. The first 12 number columns, in sheet
-    order (a try is a column and an ordered pair)."""
+    next. A row where a group column changes (a new account or item code, filled and never 0 if a number, on at most
+    a fifth of rows) starts its own balance, and a row with a number that closes the gap, in a column blank or 0 on
+    every row that adds up (a one-off Fee), is explained by it and is never one of its parts, whose sign those rows
+    never showed; so is a balance that is its row's amount alone where a date starts a new month (a year-to-date
+    column back at January, or July for a fiscal year; anywhere else it forgot the balance above, which a monthly
+    sheet cannot show). Equal means to 1e-12 of the balance, not of the amount: float noise on 12 million is 2e-9, a
+    cent is 0.01, and a rate's 0.0011 is never 0.0038 plus 0.0037. Totals and parameter rows come blanked (`score`),
+    so no step reads them. The first 12 number columns, in sheet order (a try is a column and an ordered pair)."""
     out = [[] for _ in range(len(df))]
     cols = numbers(column_types)[:RUN_COLS]
     if len(df) < RUN_HOLD + 1:
         return out
     v = {c: pd.to_numeric(df[c], errors="coerce").to_numpy(float) for c in cols}
-    changed = [g[1:] != g[:-1] for g in (df[c].astype(str).to_numpy() for c, t in column_types.items() if t in ("text", "id"))]
+    changed = [g[1:] != g[:-1] for g in (df[c].astype(str).to_numpy() for c, t in column_types.items() if t in ("text", "id") or t == "number" and np.nan_to_num(pd.to_numeric(df[c], errors="coerce").to_numpy(float)).all())]
     reset = np.any([g for g in changed if g.mean() <= RESET] or [np.zeros(len(df) - 1, bool)], axis=0)
-    turns = [np.diff(p) != 0 for c, t in column_types.items() if t == "date" for p in (lambda d: (d.dt.year.to_numpy(float), (d.dt.year * 12 + d.dt.month).to_numpy(float)))(pd.to_datetime(df[c], errors="coerce"))]
-    period = np.any([g for g in turns if g.mean() <= RESET] or [np.zeros(len(df) - 1, bool)], axis=0)
+    months = [(d.dt.year * 12 + d.dt.month).to_numpy(float) for d in (pd.to_datetime(df[c], errors="coerce") for c, t in column_types.items() if t == "date")]
+    period = np.any([np.nan_to_num(np.diff(m)) != 0 for m in months] or [np.zeros(len(df) - 1, bool)], axis=0)
     moved = {c: np.nan_to_num(v[c][1:]) for c in cols} | {None: np.zeros(len(df) - 1)}
     for b in cols:
         step, known = np.diff(v[b]), ~np.isnan(v[b][1:]) & ~np.isnan(v[b][:-1]) & ~reset
