@@ -22,7 +22,7 @@ const STALL_MS = 1000;
 // AH-267 review: the page's engine answers only what the pane's checker asks (/health, /scan, /profile, /check). AI, the
 // key, saved rules and files are the PC's alone, so each of these gets the engine's own 404, and so does a near miss
 const REFUSED = ["/key", "/fix", "/odd-text", "/rules", "/nope", "/taskpane.html", "/scan/", "/SCAN"];
-const SHEETS = 69, ANSWERS = 282; // the 27 + 42 bench sheets, 4 requests each, plus the bad bodies
+const SHEETS = 69, ANSWERS = 283; // the 27 + 42 bench sheets, 4 requests each, plus the bad bodies
 
 // the first place two answers differ, in words: status first, then the body at the character where it parts
 export function firstDifference(want, got) {
@@ -78,9 +78,9 @@ function selfTest() {
   assert.equal(longestWait([100], 0, 100), 100, "a frame at the very end leaves only the wait before it");
   assert.ok(!stalled(1000) && stalled(1001), "a wait of 1000 ms is fine, one ms more is a freeze");
   // AH-267 review: a check that compared fewer sheets or answers than the benches hold would pass on less proof
-  assert.ok(enough(69, 282), "all 69 bench sheets and 282 answers are enough");
-  assert.ok(!enough(68, 282), "one sheet fewer is not");
-  assert.ok(!enough(69, 281), "one answer fewer is not");
+  assert.ok(enough(69, 283), "all 69 bench sheets and 283 answers are enough");
+  assert.ok(!enough(68, 283), "one sheet fewer is not");
+  assert.ok(!enough(69, 282), "one answer fewer is not");
   console.log("web parity self-test: ok");
 }
 

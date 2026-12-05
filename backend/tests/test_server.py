@@ -4,16 +4,18 @@ import socket
 import ssl
 import threading
 import time
+import tracemalloc
 from pathlib import Path
 
 import numpy as np
 import pytest
+from flask import Flask
 from cryptography import x509
 from cryptography.x509 import DNSName, IPAddress
 from cryptography.x509.verification import PolicyBuilder, Store, VerificationError
 from werkzeug.serving import WSGIRequestHandler, make_server
 
-from anomaly_hunter.server import BROKE, _already_running, create_app, make_cert, tls_context, version
+from anomaly_hunter.server import BROKE, _already_running, _JSON, create_app, make_cert, tls_context, version
 
 
 def test_cert_chain_only_vouches_for_localhost(tmp_path):
@@ -340,30 +342,67 @@ def test_bad_input_is_a_clear_400(raw):
 
 
 def test_a_body_nested_too_deep_is_a_clear_400():
-    # too deep for Python's JSON parser: a RecursionError, which Flask's silent=True did not catch -> 500.
-    # Python 3.14 measures the depth against the thread's real stack, and CI's runner parsed all 100,000 levels on its
-    # main thread, so this passed with the guard removed (AH-155 mutation job): a 2 MB thread overflows on any machine
-    raw = '{"columns":["A"],"rows":[' + "[" * 100000 + "]" * 100000 + "]}"
-    out = {}
+    deep = "[" * 33 + "]" * 33
+    for raw in (deep, '{"columns":["A"],"rows":' + deep + "}", "[" * 100000 + "]" * 100000):
+        r = scan(None, raw)
+        assert r.status_code == 400 and r.get_json()["error"]
+    with pytest.raises(ValueError):
+        _JSON(Flask("x")).loads(deep.encode())
 
-    def run():
-        import json
-        try:
-            json.loads(raw)
-        except RecursionError:
-            out["too deep"] = True
-        out["answer"] = scan(None, raw)
 
-    old = threading.stack_size(2 * 1024 * 1024)
+def test_the_depth_count_takes_time_linear_in_the_body_even_for_a_crafted_one():
+    parse = _JSON(Flask("x")).loads
+    for raw in ('"' + '\\"' * 50_000, "[]" * 2_000_000, "[" * 2_000_000):
+        start = time.perf_counter()
+        with pytest.raises(ValueError):
+            parse(raw)
+        assert time.perf_counter() - start < 2, raw[:4]
+
+
+def test_a_body_nested_past_the_limit_across_slices_is_refused():
+    parse = _JSON(Flask("x")).loads
+    for raw in ("[" * 20 + " " * 2_000_000 + "[" * 13, '{"a":[' + "[" * 20 + "x" * 1_500_000 + "[" * 12 + "]" * 33 + "}"):
+        with pytest.raises(ValueError, match="nested too deeply"):
+            parse(raw)
+
+
+def test_the_app_itself_refuses_a_body_nested_past_the_limit():
+    with pytest.raises(ValueError):
+        create_app().json.loads("[" * 33 + "]" * 33)
+
+
+@pytest.mark.parametrize("make", [
+    lambda: '{"columns":["A"],"rows":[["' + '\\"' * 4_000_000 + '"]]}', lambda: "[" * 8_000_000, lambda: "[]" * 4_000_000,
+    lambda: '{"a":"' + 'a\\"' * 2_700_000 + '"}'], ids=["escaped quotes", "openers", "pairs", "gaps between escapes"])
+def test_the_depth_count_needs_memory_by_the_slice_not_by_the_body(make):
+    parse, body = _JSON(Flask("x")).loads, make()
+    tracemalloc.start()
+    before = tracemalloc.get_traced_memory()[0]
+    tracemalloc.reset_peak()
     try:
-        t = threading.Thread(target=run)
-        t.start()
-    finally:
-        threading.stack_size(old)
-    t.join()
-    assert out.get("too deep")  # the parser really overflows here, so the 400 below is the guard's own
-    r = out["answer"]
-    assert r.status_code == 400 and r.get_json()["error"]
+        parse(body)
+    except ValueError:
+        pass
+    extra = tracemalloc.get_traced_memory()[1] - before
+    tracemalloc.stop()
+    assert extra < 24 * 2**20, f"{extra:,} extra bytes for a {len(body):,}-byte body"
+
+
+def test_a_body_nested_exactly_to_the_limit_is_still_read_and_brackets_in_text_are_not_levels():
+    parse = _JSON(Flask("x")).loads
+    assert parse("[" * 32 + "]" * 32)
+    assert parse('{"a":"' + "[" * 100 + '\\"' + "{" * 100 + '"}') == {"a": "[" * 100 + '"' + "{" * 100}
+    assert parse(('{"k":' * 32 + "1" + "}" * 32).encode("utf-16"))
+
+
+def test_brackets_in_a_text_are_not_levels_when_a_slice_ends_inside_the_text_or_between_a_backslash_and_its_quote():
+    parse, inner = _JSON(Flask("x")).loads, "[" * 100 + "{" * 100
+    long_text = '{"a":"' + "x" * 2_100_000 + inner + '"}'
+    split_escape = '{"a":"' + "x" * ((1 << 20) - 7) + '\\"' + inner + '"}'
+    assert parse(long_text)["a"].endswith(inner)
+    open_tail = '{"a":"' + "x" * ((1 << 20) - 200) + "[" * 100 + "y" * 300 + '"}'
+    assert parse(open_tail)["a"].endswith("y")
+    assert parse(split_escape)["a"].endswith('"' + inner)
 
 
 @pytest.mark.parametrize("cols,rows", [
