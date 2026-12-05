@@ -234,3 +234,53 @@ def year_to_date(drift_at=None):
 def test_a_year_to_date_column_that_starts_again_each_january_is_a_reset_not_a_drift():
     assert drifts(scan(year_to_date(), ["Month", "Sales", "YTD"])) == {}
     assert list(drifts(scan(year_to_date(drift_at=(2026, 5)), ["Month", "Sales", "YTD"]))) == [17]
+
+
+def bank(fee_at=None, fee=15, drift_at=None, empty=0):
+    rows, balance = [], 5000
+    for k in range(14):
+        deposit, withdrawal = (400 + 30 * k, empty) if k % 2 else (empty, 120 + 11 * k)
+        charge = fee if k == fee_at else empty
+        if k == fee_at:
+            deposit = withdrawal = empty
+        balance += (deposit or 0) - (withdrawal or 0) - (charge or 0) + (100 if k == drift_at else 0)
+        rows.append([f"2026-09-{k + 1:02d}", deposit, withdrawal, charge, balance])
+    return scan(rows, ["Date", "Deposits", "Withdrawals", "Fees", "Balance"])
+
+
+def test_a_fee_in_a_column_filled_with_zeros_is_no_drift_like_one_in_a_blank_column():
+    assert drifts(bank(fee_at=9)) == {}
+    assert drifts(bank(fee_at=9, empty=None)) == {}
+
+
+def test_a_one_off_number_that_does_not_close_the_gap_does_not_hide_a_drift():
+    assert list(drifts(bank(fee_at=9, drift_at=9, empty=None))) == [9]
+
+
+def test_a_drift_beside_zeros_names_only_the_cells_with_numbers():
+    found = drifts(bank(drift_at=4))
+    assert list(found) == [4]
+    assert set(found[4]["cells"]) == {"Balance", "Withdrawals"}
+    assert "Deposits" not in found[4]["reason"]
+
+
+def test_a_balance_that_forgot_the_balance_above_is_caught_and_only_a_new_period_starts_again():
+    rows = ledger(drift_at=())
+    for r in rows[7:]:
+        r[4] -= rows[6][4]
+    assert list(drifts(scan(rows))) == [7]
+    monthly = year_to_date()
+    for r in monthly[12:]:
+        r[2] += monthly[11][2]
+    for r in monthly[17:]:
+        r[2] -= monthly[16][2]
+    assert list(drifts(scan(monthly, ["Month", "Sales", "Total to date"]))) == [17]
+
+
+def test_a_column_of_zeros_with_one_interest_payment_is_never_read_as_taken_away():
+    rows, balance = [], 4000
+    for k in range(16):
+        amount, interest = (0, 3.21) if k == 11 else ((250 + 13 * k) if k % 2 else -(140 + 9 * k), 0)
+        balance = round(balance + amount + interest, 2)
+        rows.append([f"2026-09-{k + 1:02d}", amount, interest, balance])
+    assert drifts(scan(rows, ["Date", "Amount", "Interest", "Balance"])) == {}

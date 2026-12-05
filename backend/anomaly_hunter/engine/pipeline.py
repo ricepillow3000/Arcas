@@ -3020,15 +3020,18 @@ RUN_COLS, RUN_HOLD, RESET = 12, 8, 0.2
 
 
 def running_drift(df, column_types):
-    """AH-315: a balance that is the balance above plus one column minus another (or plus or minus one signed amount)
-    on 8+ rows that move it, and breaks that on exactly one row (a student's Balance gained 100 from nowhere): Medium on
-    that row, the balance and its parts named; which of them is wrong is unknown, so never a fix. Two rows that break
-    the run are two different columns, unless they cancel: one balance cell typed wrong breaks its row and the next. A row
-    where a group column changes (a new account, on at most a fifth of rows) starts its own balance, and a row with a
-    number in a column blank on every row that adds up (a one-off Fee) is explained by it, as is a balance that is its row's
-    amount alone (a year-to-date column back at January). Equal means to 1e-12 of the balance, not of the amount: float
-    noise on 12 million is 2e-9, a cent is 0.01, and a rate's 0.0011 is never 0.0038 plus 0.0037. Totals and parameter rows come blanked (`score`), so no step reads
-    them. The first 12 number columns, in sheet order (a try is a column and an ordered pair)."""
+    """AH-315: a balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+
+    rows that move it, and breaks that on exactly one row (a student's Balance gained 100 from nowhere): Medium on
+    that row, the balance and its parts named; which of them is wrong is unknown, so never a fix. Two rows that
+    break the run are two different columns, unless they cancel: one balance cell typed wrong breaks its row and the
+    next. A row where a group column changes (a new account, on at most a fifth of rows) starts its own balance, and
+    a row with a number that closes the gap, in a column blank or 0 on every row that adds up (a one-off Fee), is
+    explained by it and is never one of its parts, whose sign those rows never showed; so is a balance that is its
+    row's amount alone where a date starts a new year or month, turning on at most a fifth of rows (a year-to-date
+    column back at January; anywhere else it forgot the balance above). Equal means to 1e-12 of the balance, not of
+    the amount: float noise on 12 million is 2e-9, a cent is 0.01, and a rate's 0.0011 is never 0.0038 plus 0.0037.
+    Totals and parameter rows come blanked (`score`), so no step reads them. The first 12 number columns, in sheet
+    order (a try is a column and an ordered pair)."""
     out = [[] for _ in range(len(df))]
     cols = numbers(column_types)[:RUN_COLS]
     if len(df) < RUN_HOLD + 1:
@@ -3036,6 +3039,8 @@ def running_drift(df, column_types):
     v = {c: pd.to_numeric(df[c], errors="coerce").to_numpy(float) for c in cols}
     changed = [g[1:] != g[:-1] for g in (df[c].astype(str).to_numpy() for c, t in column_types.items() if t in ("text", "id"))]
     reset = np.any([g for g in changed if g.mean() <= RESET] or [np.zeros(len(df) - 1, bool)], axis=0)
+    turns = [np.diff(p) != 0 for c, t in column_types.items() if t == "date" for p in (lambda d: (d.dt.year.to_numpy(float), (d.dt.year * 12 + d.dt.month).to_numpy(float)))(pd.to_datetime(df[c], errors="coerce"))]
+    period = np.any([g for g in turns if g.mean() <= RESET] or [np.zeros(len(df) - 1, bool)], axis=0)
     moved = {c: np.nan_to_num(v[c][1:]) for c in cols} | {None: np.zeros(len(df) - 1)}
     for b in cols:
         step, known = np.diff(v[b]), ~np.isnan(v[b][1:]) & ~np.isnan(v[b][:-1]) & ~reset
@@ -3044,16 +3049,17 @@ def running_drift(df, column_types):
         for plus, minus in [(a, None) for a in others] + [(None, a) for a in others] + list(itertools.permutations(others, 2)):
             move = moved[plus] - moved[minus]
             fit = np.abs(step - move) <= noise
-            restart = np.abs(v[b][1:] - move) <= noise
+            restart = (np.abs(v[b][1:] - move) <= noise) & period
             held, broke = known & fit & (move != 0), np.flatnonzero(known & ~fit & ~restart)
             if len(broke) == 2 and broke[1] == broke[0] + 1 and abs(step[broke[0]] - move[broke[0]] + step[broke[1]] - move[broke[1]]) <= noise[broke[1]]:
                 broke = broke[:1]
-            if held.sum() < RUN_HOLD or len(broke) != 1:
+            if held.sum() < RUN_HOLD or len(broke) != 1 or any(c and not np.nan_to_num(v[c][1:][held]).any() for c in (plus, minus)):
                 continue
             k = int(broke[0]) + 1
-            if any(not np.isnan(v[c][k]) and np.isnan(v[c][1:][held]).all() for c in cols if c not in (b, plus, minus)):
+            gap = step[k - 1] - move[k - 1]
+            if any(not np.nan_to_num(v[c][1:][held]).any() and min(abs(gap - v[c][k]), abs(gap + v[c][k])) <= noise[k - 1] for c in cols if c not in (b, plus, minus)):
                 continue
-            parts = [(sign, c) for sign, c in (("+", plus), ("-", minus)) if c and not np.isnan(v[c][k])]
+            parts = [(sign, c) for sign, c in (("+", plus), ("-", minus)) if c and np.nan_to_num(v[c][k])]
             terms = "".join(f" {sign} {c} {say(v[c][k])}" for sign, c in parts) + (f" = {say(v[b][k - 1] + move[k - 1])}" if parts else "")
             out[k].append(Why(f"{b} {say(v[b][k])} is not {say(v[b][k - 1])}{terms}, though every other row's {b} adds up that way", b, *[c for _, c in parts]))
             break
