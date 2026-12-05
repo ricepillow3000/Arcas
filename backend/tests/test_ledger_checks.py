@@ -227,6 +227,51 @@ def test_a_vendor_list_with_no_credits_above_a_total_named_row_is_not_judged_as_
     assert "over the rows above" not in scan(["Account", "Debit", "Credit"], rows)[-1]["reason"]
 
 
+def test_an_invoice_number_used_twice_with_one_other_cell_changed_is_said_once():
+    rows = invoices()
+    rows[25][:3] = rows[9][:3]
+    out = scan(INVOICE, rows)
+    assert out[25]["reason"].count("INV-10010") == 1
+
+
+def test_a_typed_twice_entry_on_another_column_is_kept_beside_a_repeated_invoice_number():
+    rows = [r + [f"PAY-{k:04d}" if k < 10 else ""] for k, r in enumerate(invoices())]
+    rows[25] = [rows[9][0]] + rows[3][1:]
+    reason = scan(INVOICE + ["Ref"], rows)[25]["reason"]
+    assert "Invoice No INV-10010 is used twice" in reason and "Ref PAY-0003 is on row 5 too" in reason
+
+
+def test_two_code_columns_typed_twice_are_said_once():
+    day = datetime.date(2026, 3, 2)
+    rows = [[f"PAY-{5001 + k}", f"INV-{10001 + k}", "Acme", (day + datetime.timedelta(days=k)).isoformat(), round(120 + k * 37.31 % 900, 2)] for k in range(40)]
+    rows[25] = rows[9][:4] + [rows[25][4]]
+    reason = scan(["Payment Ref", "Invoice No", "Vendor", "Paid", "Amount"], rows)[25]["reason"]
+    assert "typed twice" not in reason and "PAY-5010" in reason and "INV-10010" in reason
+
+
+def test_a_trial_balance_total_off_by_a_credit_is_said_once():
+    rows = trial_balance()
+    rows[8][3] = round(rows[8][3] + 180, 2)
+    reason = scan(TRIAL, rows)[-1]["reason"]
+    assert "off by 180" in reason and "a difference of 180" not in reason
+
+
+def test_a_wrong_total_in_another_column_is_kept_beside_a_trial_balance_gap():
+    rows = [r + [10] for r in trial_balance()]
+    rows[8][3] = round(rows[8][3] + 180, 2)
+    rows[-1][4] = 999
+    reason = scan(TRIAL + ["Units"], rows)[-1]["reason"]
+    assert "off by 180" in reason and "Units 999 on the totals row" in reason
+
+
+def test_a_second_slip_in_a_trial_balance_total_is_kept_beside_the_gap():
+    rows = trial_balance()
+    rows[8][3] = round(rows[8][3] + 180, 2)
+    rows[-1][2] = round(rows[-1][2] - 360, 2)
+    reason = scan(TRIAL, rows)[-1]["reason"]
+    assert "off by" in reason and "a difference of 360" in reason
+
+
 HOMEWORK = ["Entry No", "Date", "Account", "Debit", "Credit"]
 ACCOUNTS = [("Cash", "Service Revenue"), ("Rent Expense", "Cash"), ("Supplies", "Accounts Payable"),
             ("Accounts Receivable", "Service Revenue"), ("Utilities Expense", "Cash")]
