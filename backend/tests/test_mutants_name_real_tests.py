@@ -17,3 +17,10 @@ def test_every_test_a_mutant_names_is_defined_in_its_file():
                 if not re.search(rf"^\s*def {re.escape(name.split('[')[0])}\(", source, re.M):
                     missing.append(f"{m['id']}: {test}")
     assert missing == []
+
+
+def test_every_mutant_is_named_in_the_mutants_column_of_the_guard_map():
+    rows = [line for line in (ROOT / "docs/security/GUARD-MAP.md").read_text(encoding="utf-8").splitlines() if re.match(r"\| \d+ \|", line)]
+    named = {i for row in rows for i in re.findall(r"([a-z0-9]+(?:-[a-z0-9]+)+) \((?:loosen|tighten)\)", row.rstrip(" |").rsplit(" | ", 1)[-1])}
+    ids = [m["id"] for m in json.loads((ROOT / "tools/mutations.json").read_text(encoding="utf-8"))]
+    assert [i for i in ids if i not in named] == []
