@@ -279,17 +279,23 @@ OPENING = re.compile(r"\s*(?:opening|beginning|(?:owner'?s?\s+)?capital)\b", re.
 OPENING_ROWS = 2  # the first rows of a sheet where an opening entry is looked for: a journal entry's two lines
 
 
+def opens_books(df, column_types):
+    """A first row (of OPENING_ROWS) whose own words say it opens the books (Opening balance, Beginning balance, Owner's
+    capital). AH-325: such a row carries a balance in, so it has no date of its own. -> bool per row."""
+    named, first = np.zeros(len(df), bool), slice(0, OPENING_ROWS)
+    for c in [c for c, t in column_types.items() if t == "text"][:64]:
+        named[first] |= df[c].iloc[first].astype(str).str.match(OPENING).to_numpy()
+    return named
+
+
 def _opening(df, column_types, cols):
     """AH-292: the entry that opens the books, never a slip: a first row (of OPENING_ROWS) whose own words say it opens
     them (Opening deposit, Beginning balance, Owner's capital), and the other line of that entry, the same amount. A 5000 opening deposit in a ledger of 64-2400 was Medium "(maybe 500)", and a tiny journal's 5000
     capital and its cash side, both. Only the first rows: a "capital" row later in the sheet is judged like any other.
     -> bool per row."""
-    n = len(df)
-    named, first = np.zeros(n, bool), slice(0, OPENING_ROWS)
-    for c in [c for c, t in column_types.items() if t == "text"][:64]:  # the first 64: a crafted wide sheet stays fast
-        named[first] |= df[c].iloc[first].astype(str).str.match(OPENING).to_numpy()
+    named, first = opens_books(df, column_types), slice(0, OPENING_ROWS)
     opens, v = named.copy(), df[cols].to_numpy(dtype=float)
-    for i in range(min(OPENING_ROWS, n)):
+    for i in range(min(OPENING_ROWS, len(df))):
         opens[i] |= any((np.isin(v[i], v[k]) & (v[i] != 0)).any() for k in np.flatnonzero(named[first]))
     return opens
 
