@@ -150,6 +150,14 @@ def test_the_identity_comes_from_the_build_and_the_committed_manifest_names_none
     assert "{{" not in (staged / "AppxManifest.xml").read_text(encoding="utf-8")
 
 
+def test_the_store_build_uses_the_name_and_publisher_partner_center_reserved_for_arcas():
+    step = next(s for s in yaml.safe_load((ROOT / ".github" / "workflows" / "store-package.yml").read_text(encoding="utf-8"))["jobs"]["package"]["steps"]
+                if "build.ps1" in s.get("run", ""))["run"]
+    assert "else { 'ricepillow3000.Arcas' }" in step
+    assert "else { 'CN=0B6A087A-BA9D-491F-B5BA-510CEE81796C' }" in step
+    assert (PACKAGE / "AppxManifest.xml").read_text(encoding="utf-8").count("<PublisherDisplayName>ricepillow3000</PublisherDisplayName>") == 1
+
+
 def test_no_signing_key_or_certificate_is_kept_in_the_repository():
     files = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split()
     assert not [f for f in files if f.lower().endswith((".pfx", ".p12", ".cer", ".snk", ".pvk"))]

@@ -31,8 +31,8 @@ jobs:
       - name: Build Arcas.msix, unsigned, for the Store to sign
         shell: powershell
         run: |
-          $name = if ($env:IDENTITY_NAME) { $env:IDENTITY_NAME } else { 'ArcasStorePlaceholder' }
-          $pub = if ($env:PUBLISHER) { $env:PUBLISHER } else { 'CN=ArcasStorePlaceholder' }
+          $name = if ($env:IDENTITY_NAME) { $env:IDENTITY_NAME } else { 'ricepillow3000.Arcas' }
+          $pub = if ($env:PUBLISHER) { $env:PUBLISHER } else { 'CN=0B6A087A-BA9D-491F-B5BA-510CEE81796C' }
           .\packaging\store\build.ps1 -Name $name -Publisher $pub -Out "$env:RUNNER_TEMP\pkg"
         env:
           IDENTITY_NAME: ${{ inputs.identity_name }}
