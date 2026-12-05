@@ -37,11 +37,10 @@ def test_a_ledger_amount_off_on_one_row_is_flagged_naming_both_cells_and_the_swa
     assert "digits look swapped" in found[5]["reason"]
 
 
-def test_a_slip_that_is_no_swap_is_flagged_without_the_swap_words():
+def test_one_digit_changed_is_how_honest_values_differ_and_never_a_slip():
     rows = sheet(slips=())
     rows[5][3] = 355
-    found = slips(scan(rows))
-    assert list(found) == [5] and "swapped" not in found[5]["reason"]
+    assert slips(scan(rows)) == {}
 
 
 def test_meaningless_headers_change_nothing():
@@ -92,14 +91,14 @@ def test_the_pairs_are_looked_for_among_the_first_40_number_columns_only():
         rows = [[(7 * i + 3 * k) % 97 + 100 * k for k in range(width)] for i in range(10)]
         for r in rows:
             r[width - 1] = r[0]
-        rows[5][width - 1] += 1
+        rows[5][width - 1] *= 10
         assert (list(slips(scan(rows, names))) == [5]) == said, width
 
 
 def test_a_total_row_that_is_the_only_row_apart_is_a_wrong_total_not_a_posting_slip():
     rows = sheet(slips=())
     total = sum(r[2] for r in rows)
-    rows.append(["2026-09-30", "Total", total, total + 90])
+    rows.append(["2026-09-30", "Total", total, total * 10])
     assert slips(scan(rows)) == {}
 
 
@@ -139,3 +138,19 @@ def test_a_dropped_digit_and_a_moved_decimal_point_are_typos_too():
         rows = sheet(amounts=[1050 + 100 * k for k in range(10)], slips=())
         rows[5][3] = typed
         assert list(slips(scan(rows))) == [5], typed
+
+
+def one_digit_off(n, first, second, start, step, change):
+    rows = [[round(start + step * (k * 37 % 101), 2)] * 2 for k in range(n)]
+    k = next(k for k, r in enumerate(rows) if len(str(r[0])) == len(str(round(r[0] + change, 2)))
+             and sum(p != q for p, q in zip(str(r[0]), str(round(r[0] + change, 2)), strict=True)) == 1)
+    rows[k][1] = round(rows[k][0] + change, 2)
+    return [first, second], rows
+
+
+def test_small_counts_years_and_price_points_one_digit_apart_are_left_alone():
+    for columns, rows in (one_digit_off(2000, "Qty Ordered", "Qty Shipped", 1, 1, 1),
+                          one_digit_off(500, "Year Hired", "Year Started", 1980, 1, 1),
+                          one_digit_off(300, "List", "Price", 9.99, 1, -5),
+                          one_digit_off(5000, "Opening", "Closing", 10436, 5, 500)):
+        assert slips(scan(rows, columns)) == {}, (columns, [r for r in rows if r[0] != r[1]])

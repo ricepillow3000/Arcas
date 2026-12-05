@@ -2971,13 +2971,12 @@ SLIP_SCALES = (10, 100, 1000)
 
 
 def _typo(a, b):
-    """b as a slip typing a: two neighbouring digits swapped, one digit wrong, dropped or doubled, or the decimal point
-    moved. Anything else is an honest difference (a budget's variance, a backorder, a discount: AH-314 review)."""
+    """b as a slip typing a: two neighbouring digits swapped, one digit dropped or doubled, or the decimal point moved.
+    Anything else is an honest difference (a budget's variance, a backorder, a discount: AH-314 review), and so is one
+    digit wrong: 2 vs 3 shipped, 2013 vs 2014, 29.99 vs 24.99 differ that way honestly (John ruled, AH-314 round 3)."""
     s, t = say(a), say(b)
     if b in _swaps(a) or any(b == a * k or a == b * k for k in SLIP_SCALES):
         return True
-    if len(s) == len(t):
-        return sum(p != q for p, q in zip(s, t, strict=True)) == 1
     short, long = sorted((s, t), key=len)
     return len(long) == len(short) + 1 and any(long[:k] + long[k + 1:] == short for k in range(len(long)))
 

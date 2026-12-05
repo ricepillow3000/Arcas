@@ -11832,7 +11832,7 @@
  },
  {
   "id": "slip-equal-loosen",
-  "guard": "Two number columns equal on every filled row but one, the one apart a typo of its twin (digits swapped, one digit wrong, dropped or doubled, the decimal point moved): 8+ agreeing rows, 5+ distinct values, both cells filled, no labelled Total row, neither column mostly formulas, the first 40 number columns (AH-314)",
+  "guard": "Two number columns equal on every filled row but one, the one apart a typo of its twin (digits swapped, one digit dropped or doubled, never one digit wrong, the decimal point moved): 8+ agreeing rows, 5+ distinct values, both cells filled, no labelled Total row, neither column mostly formulas, the first 40 number columns (AH-314)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
   "old": "SLIP_COLS, SLIP_EQUAL, SLIP_DISTINCT = 40, 8, 5",
   "new": "SLIP_COLS, SLIP_EQUAL, SLIP_DISTINCT = 40, 7, 5",
@@ -11843,7 +11843,7 @@
  },
  {
   "id": "slip-equal-tighten",
-  "guard": "Two number columns equal on every filled row but one, the one apart a typo of its twin (digits swapped, one digit wrong, dropped or doubled, the decimal point moved): 8+ agreeing rows, 5+ distinct values, both cells filled, no labelled Total row, neither column mostly formulas, the first 40 number columns (AH-314)",
+  "guard": "Two number columns equal on every filled row but one, the one apart a typo of its twin (digits swapped, one digit dropped or doubled, never one digit wrong, the decimal point moved): 8+ agreeing rows, 5+ distinct values, both cells filled, no labelled Total row, neither column mostly formulas, the first 40 number columns (AH-314)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
   "old": "SLIP_COLS, SLIP_EQUAL, SLIP_DISTINCT = 40, 8, 5",
   "new": "SLIP_COLS, SLIP_EQUAL, SLIP_DISTINCT = 40, 9, 5",
@@ -11854,7 +11854,7 @@
  },
  {
   "id": "slip-distinct-loosen",
-  "guard": "Two number columns equal on every filled row but one, the one apart a typo of its twin (digits swapped, one digit wrong, dropped or doubled, the decimal point moved): 8+ agreeing rows, 5+ distinct values, both cells filled, no labelled Total row, neither column mostly formulas, the first 40 number columns (AH-314)",
+  "guard": "Two number columns equal on every filled row but one, the one apart a typo of its twin (digits swapped, one digit dropped or doubled, never one digit wrong, the decimal point moved): 8+ agreeing rows, 5+ distinct values, both cells filled, no labelled Total row, neither column mostly formulas, the first 40 number columns (AH-314)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
   "old": "SLIP_COLS, SLIP_EQUAL, SLIP_DISTINCT = 40, 8, 5",
   "new": "SLIP_COLS, SLIP_EQUAL, SLIP_DISTINCT = 40, 8, 4",
@@ -11865,7 +11865,7 @@
  },
  {
   "id": "slip-distinct-tighten",
-  "guard": "Two number columns equal on every filled row but one, the one apart a typo of its twin (digits swapped, one digit wrong, dropped or doubled, the decimal point moved): 8+ agreeing rows, 5+ distinct values, both cells filled, no labelled Total row, neither column mostly formulas, the first 40 number columns (AH-314)",
+  "guard": "Two number columns equal on every filled row but one, the one apart a typo of its twin (digits swapped, one digit dropped or doubled, never one digit wrong, the decimal point moved): 8+ agreeing rows, 5+ distinct values, both cells filled, no labelled Total row, neither column mostly formulas, the first 40 number columns (AH-314)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
   "old": "SLIP_COLS, SLIP_EQUAL, SLIP_DISTINCT = 40, 8, 5",
   "new": "SLIP_COLS, SLIP_EQUAL, SLIP_DISTINCT = 40, 8, 6",
@@ -11876,7 +11876,7 @@
  },
  {
   "id": "slip-cap-loosen",
-  "guard": "Two number columns equal on every filled row but one, the one apart a typo of its twin (digits swapped, one digit wrong, dropped or doubled, the decimal point moved): 8+ agreeing rows, 5+ distinct values, both cells filled, no labelled Total row, neither column mostly formulas, the first 40 number columns (AH-314)",
+  "guard": "Two number columns equal on every filled row but one, the one apart a typo of its twin (digits swapped, one digit dropped or doubled, never one digit wrong, the decimal point moved): 8+ agreeing rows, 5+ distinct values, both cells filled, no labelled Total row, neither column mostly formulas, the first 40 number columns (AH-314)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
   "old": "SLIP_COLS, SLIP_EQUAL, SLIP_DISTINCT = 40, 8, 5",
   "new": "SLIP_COLS, SLIP_EQUAL, SLIP_DISTINCT = 41, 8, 5",
@@ -11887,7 +11887,7 @@
  },
  {
   "id": "slip-cap-tighten",
-  "guard": "Two number columns equal on every filled row but one, the one apart a typo of its twin (digits swapped, one digit wrong, dropped or doubled, the decimal point moved): 8+ agreeing rows, 5+ distinct values, both cells filled, no labelled Total row, neither column mostly formulas, the first 40 number columns (AH-314)",
+  "guard": "Two number columns equal on every filled row but one, the one apart a typo of its twin (digits swapped, one digit dropped or doubled, never one digit wrong, the decimal point moved): 8+ agreeing rows, 5+ distinct values, both cells filled, no labelled Total row, neither column mostly formulas, the first 40 number columns (AH-314)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
   "old": "SLIP_COLS, SLIP_EQUAL, SLIP_DISTINCT = 40, 8, 5",
   "new": "SLIP_COLS, SLIP_EQUAL, SLIP_DISTINCT = 39, 8, 5",
@@ -11898,7 +11898,7 @@
  },
  {
   "id": "slip-apart-loosen",
-  "guard": "Two number columns equal on every filled row but one, the one apart a typo of its twin (digits swapped, one digit wrong, dropped or doubled, the decimal point moved): 8+ agreeing rows, 5+ distinct values, both cells filled, no labelled Total row, neither column mostly formulas, the first 40 number columns (AH-314)",
+  "guard": "Two number columns equal on every filled row but one, the one apart a typo of its twin (digits swapped, one digit dropped or doubled, never one digit wrong, the decimal point moved): 8+ agreeing rows, 5+ distinct values, both cells filled, no labelled Total row, neither column mostly formulas, the first 40 number columns (AH-314)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
   "old": "if len(apart) != 1 or",
   "new": "if len(apart) not in (1, 2) or",
@@ -11909,7 +11909,7 @@
  },
  {
   "id": "slip-total-loosen",
-  "guard": "Two number columns equal on every filled row but one, the one apart a typo of its twin (digits swapped, one digit wrong, dropped or doubled, the decimal point moved): 8+ agreeing rows, 5+ distinct values, both cells filled, no labelled Total row, neither column mostly formulas, the first 40 number columns (AH-314)",
+  "guard": "Two number columns equal on every filled row but one, the one apart a typo of its twin (digits swapped, one digit dropped or doubled, never one digit wrong, the decimal point moved): 8+ agreeing rows, 5+ distinct values, both cells filled, no labelled Total row, neither column mostly formulas, the first 40 number columns (AH-314)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
   "old": " or total[apart[0]] or",
   "new": " or",
@@ -11921,7 +11921,7 @@
  },
  {
   "id": "slip-typo-loosen",
-  "guard": "Two number columns equal on every filled row but one, the one apart a typo of its twin (digits swapped, one digit wrong, dropped or doubled, the decimal point moved): 8+ agreeing rows, 5+ distinct values, both cells filled, no labelled Total row, neither column mostly formulas, the first 40 number columns (AH-314)",
+  "guard": "Two number columns equal on every filled row but one, the one apart a typo of its twin (digits swapped, one digit dropped or doubled, never one digit wrong, the decimal point moved): 8+ agreeing rows, 5+ distinct values, both cells filled, no labelled Total row, neither column mostly formulas, the first 40 number columns (AH-314)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
   "old": "or not _typo(x[a][apart[0]], x[b][apart[0]])",
   "new": "or False",
@@ -11931,19 +11931,19 @@
   ]
  },
  {
-  "id": "slip-digit-tighten",
-  "guard": "Two number columns equal on every filled row but one, the one apart a typo of its twin (digits swapped, one digit wrong, dropped or doubled, the decimal point moved): 8+ agreeing rows, 5+ distinct values, both cells filled, no labelled Total row, neither column mostly formulas, the first 40 number columns (AH-314)",
+  "id": "slip-digit-loosen",
+  "guard": "Two number columns equal on every filled row but one, the one apart a typo of its twin (digits swapped, one digit dropped or doubled, never one digit wrong, the decimal point moved): 8+ agreeing rows, 5+ distinct values, both cells filled, no labelled Total row, neither column mostly formulas, the first 40 number columns (AH-314)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "return sum(p != q for p, q in zip(s, t, strict=True)) == 1",
-  "new": "return False",
-  "kind": "tighten",
+  "old": "        return True\n    short, long = sorted",
+  "new": "        return True\n    if len(s) == len(t):\n        return sum(p != q for p, q in zip(s, t, strict=True)) == 1\n    short, long = sorted",
+  "kind": "loosen",
   "tests": [
-   "backend/tests/test_posting_slips.py::test_a_slip_that_is_no_swap_is_flagged_without_the_swap_words"
+   "backend/tests/test_posting_slips.py::test_small_counts_years_and_price_points_one_digit_apart_are_left_alone"
   ]
  },
  {
   "id": "slip-drop-tighten",
-  "guard": "Two number columns equal on every filled row but one, the one apart a typo of its twin (digits swapped, one digit wrong, dropped or doubled, the decimal point moved): 8+ agreeing rows, 5+ distinct values, both cells filled, no labelled Total row, neither column mostly formulas, the first 40 number columns (AH-314)",
+  "guard": "Two number columns equal on every filled row but one, the one apart a typo of its twin (digits swapped, one digit dropped or doubled, never one digit wrong, the decimal point moved): 8+ agreeing rows, 5+ distinct values, both cells filled, no labelled Total row, neither column mostly formulas, the first 40 number columns (AH-314)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
   "old": "return len(long) == len(short) + 1 and",
   "new": "return False and",
@@ -11954,7 +11954,7 @@
  },
  {
   "id": "slip-scale-tighten",
-  "guard": "Two number columns equal on every filled row but one, the one apart a typo of its twin (digits swapped, one digit wrong, dropped or doubled, the decimal point moved): 8+ agreeing rows, 5+ distinct values, both cells filled, no labelled Total row, neither column mostly formulas, the first 40 number columns (AH-314)",
+  "guard": "Two number columns equal on every filled row but one, the one apart a typo of its twin (digits swapped, one digit dropped or doubled, never one digit wrong, the decimal point moved): 8+ agreeing rows, 5+ distinct values, both cells filled, no labelled Total row, neither column mostly formulas, the first 40 number columns (AH-314)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
   "old": "SLIP_SCALES = (10, 100, 1000)",
   "new": "SLIP_SCALES = ()",
@@ -11965,7 +11965,7 @@
  },
  {
   "id": "slip-formula-loosen",
-  "guard": "Two number columns equal on every filled row but one, the one apart a typo of its twin (digits swapped, one digit wrong, dropped or doubled, the decimal point moved): 8+ agreeing rows, 5+ distinct values, both cells filled, no labelled Total row, neither column mostly formulas, the first 40 number columns (AH-314)",
+  "guard": "Two number columns equal on every filled row but one, the one apart a typo of its twin (digits swapped, one digit dropped or doubled, never one digit wrong, the decimal point moved): 8+ agreeing rows, 5+ distinct values, both cells filled, no labelled Total row, neither column mostly formulas, the first 40 number columns (AH-314)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
   "old": "if not (c in computed and 2 * computed[c].sum() > len(df))]",
   "new": "if True]",
