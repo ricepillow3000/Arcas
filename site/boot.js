@@ -18,6 +18,7 @@
     const lift = () => held && loaded && box.setAttribute("data-lift", "");
     box.id = "loading"; box.setAttribute("aria-hidden", "true"); crest.alt = ""; crest.src = "assets/crest4-192.png"; word.textContent = "Loading";
     box.append(crest, ...Array.from({ length: 5 }, () => document.createElement("i")), word);
+    box.addEventListener("animationstart", (e) => { if (e.target === box && e.animationName === "hold") for (const a of box.getAnimations()) a.currentTime = Math.max(+a.currentTime || 0, performance.now()); });
     box.addEventListener("animationstart", (e) => { if (e.target === box && e.animationName === "out") { box.setAttribute("data-out", ""); document.dispatchEvent(new Event("ah:lifted")); } });
     box.addEventListener("animationend", (e) => { if (e.target !== box) return; if (e.animationName === "out") box.remove(); else { held = true; lift(); } });
     addEventListener("load", () => { loaded = true; lift(); });

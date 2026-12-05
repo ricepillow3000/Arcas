@@ -2649,12 +2649,12 @@ for (const width of [1280, 390]) {
 // quickly, bring every block into place, leave nothing hidden, and log no error. The budgets are twice the slowest of 5
 // runs measured on 2026-11-02 (headline first shown 1066-1205 ms, at rest 1968-2028 ms, every block in place 617-624 ms
 // after the last scroll), so a slower page fails and a busy box does not ----
-{
+for (const loading of [false, true]) {
   // AH-193: shown tightened from 2500 to 2000 once motion.js is preloaded beside the stylesheet (R3: 2250-2342 ms
   // without it, so a busy box failed now and then; with it about 1600)
   const BUDGET = { shown: 2000, rest: 4100, settled: 1300 };
   let t0 = 0;
-  const t = await open("index.html", { width: 390, height: 844, until: "commit", setup: async (p) => {
+  const t = await open("index.html", { width: 390, height: 844, until: "commit", loading, setup: async (p) => {
     const cdp = await p.context().newCDPSession(p);
     await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
     await cdp.send("Network.enable");
@@ -2679,12 +2679,13 @@ for (const width of [1280, 390]) {
   await p.waitForFunction(() => [...document.querySelectorAll(".reveal-item, [data-enter]")].every((e) => { const c = getComputedStyle(e); return c.opacity === "1" && c.transform === "none"; }),
     null, { polling: 50, timeout: 30000 }).catch(() => {});
   const settled = Date.now() - s1, left = await readable(p);
-  console.log(`slow phone (4x CPU, slow 4G, 390 x 844): headline shown at ${shown} ms and at rest at ${rest} ms, every block in place ${settled} ms after the last scroll, styles.css took ${Math.round(css)} ms`);
+  console.log(`slow phone${loading ? " on a first visit" : ""} (4x CPU, slow 4G, 390 x 844): headline shown at ${shown} ms and at rest at ${rest} ms, every block in place ${settled} ms after the last scroll, styles.css took ${Math.round(css)} ms`);
+  if (loading) await veiled(p, "AH-300 slow phone");
   assert.ok(shown <= BUDGET.shown, `slow phone: the headline first showed at ${shown} ms (budget ${BUDGET.shown})`);
   assert.ok(rest <= BUDGET.rest, `slow phone: the headline came to rest at ${rest} ms (budget ${BUDGET.rest})`);
   assert.ok(settled <= BUDGET.settled, `slow phone: the last block came into place ${settled} ms after the scroll (budget ${BUDGET.settled})`);
   assert.deepEqual([left.hooked, left.hidden], [0, 0], `slow phone: after a full scroll ${left.hooked} blocks are not in place and ${left.hidden} of ${left.texts} texts are hidden`);
-  await done(t, "slow phone", [API]);
+  await done(t, `slow phone${loading ? " on a first visit" : ""}`, [API]);
 }
 // ---- page transitions (AH-73): one document, the old and the new page moving at once, never a white frame ----
 // per frame: how many <main>s are in the page and how many of them animate; when the click came, when the new page
@@ -4687,7 +4688,7 @@ console.log(`page transitions: ${measured.moving} ms of motion on screen (${meas
     await p.waitForFunction(() => { const i = document.querySelector("#loading img"); return !i || (i.complete && i.naturalWidth > 0); }, null, { polling: "raf", timeout: 8000 });
     await over(p);
     const w = await state(p);
-    assert.ok(w.lift - w.shown >= 590 && w.lift - w.shown <= 1300, `${file} at ${width}px: the screen lifted ${w.lift - w.shown} ms after it showed (it holds 600 ms and lets go by 1200 ms)`);
+    assert.ok(w.lift >= 590 && w.lift <= 1300, `${file} at ${width}px: the screen lifted ${w.lift} ms after the page was asked for (it holds 600 ms and lets go by 1200 ms)`);
     assert.ok(w.gone - w.lift <= 800 && !w.there, `${file} at ${width}px: the screen is still there ${w.gone - w.lift} ms after it lifted`);
     assert.deepEqual([w.focus, w.shift, w.opened], [[], 0, 1], `${file} at ${width}px: the screen took the focus, shifted the layout or showed twice (${JSON.stringify([w.focus, w.shift, w.opened])})`);
     await done(t, `AH-300 ${file} at ${width}px`, [API]);
@@ -4729,7 +4730,7 @@ console.log(`page transitions: ${measured.moving} ms of motion on screen (${meas
     const t = await visit("index.html", { width: 390, height: 844, setup: (p) => p.route(/\/motion\.js$/, async (r) => { await held; await r.continue(); }) });
     await over(t.page);
     const w = await state(t.page);
-    assert.ok(w.lift - w.shown >= 1100 && w.lift - w.shown <= 1300, `with the page still loading the screen lifted ${w.lift - w.shown} ms after it showed (the latest is 1200 ms)`);
+    assert.ok(w.lift >= 1100 && w.lift <= 1300, `with the page still loading the screen lifted ${w.lift} ms after the page was asked for (the latest is 1200 ms)`);
     release();
     await t.page.waitForLoadState("load");
     await done(t, "AH-300 the page loads late", [API]);
