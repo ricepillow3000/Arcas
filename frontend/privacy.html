@@ -51,7 +51,7 @@
       <section id="collect">
         <h2>What stays on your PC</h2>
         <h3>The scan</h3>
-        <p>Excel hands your sheet to a small engine on your own PC, at <code>https://127.0.0.1:5055</code>. It checks the sheet in memory and answers the pane. A scan never sends anything to the internet. Before a scan, the pane reads your sheet's header and first 500 rows on your PC to say what the scan will check; it sends nothing to the internet and saves nothing. Find problems also reads the first 5,000 rows of every tab (up to 20) on your PC, to say when two tabs hold the same numbers; it sends nothing to the internet and saves nothing. Check as you work reads the sheet you change on your PC, a moment after you change it, to say when a cell you changed looks wrong, and where your Excel allows it, goes on after you close the pane until you close the workbook; it sends nothing to the internet and saves nothing.</p>
+        <p>With Arcas installed, Excel hands your sheet to a small engine on your own PC, at <code>https://127.0.0.1:5055</code>. Without the install, the same engine runs inside the pane itself, in Excel on your PC. Either way it checks the sheet in memory and answers the pane. A scan never sends anything to the internet. Before a scan, the pane reads your sheet's header and first 500 rows on your PC to say what the scan will check; it sends nothing to the internet and saves nothing. Find problems also reads the first 5,000 rows of every tab (up to 20) on your PC, to say when two tabs hold the same numbers; it sends nothing to the internet and saves nothing. Check as you work reads the sheet you change on your PC, a moment after you change it, to say when a cell you changed looks wrong, and where your Excel allows it, goes on after you close the pane until you close the workbook; it sends nothing to the internet and saves nothing.</p>
         <h3>Files in <code>%LOCALAPPDATA%\AnomalyHunter</code></h3>
         <ul>
           <li><strong>Arcas.exe</strong>: a copy of the app, so the engine can start when you log on. An update over an install made before the app was renamed Arcas deletes the old app file; if Windows still holds it, it stays until the next update or uninstall.</li>
@@ -128,9 +128,9 @@
       <section id="security">
         <h2>Security</h2>
         <ul>
-          <li>The engine answers only on <code>127.0.0.1</code>, over HTTPS. Install adds a certificate to your Windows account that works only for <code>localhost</code> and <code>127.0.0.1</code>. The key that made it is never saved, so it can't sign anything else.</li>
+          <li>The engine answers only on <code>127.0.0.1</code>, over HTTPS. Install adds a certificate to your Windows account that works only for <code>localhost</code> and <code>127.0.0.1</code>. The key that made it is never saved, so it can't sign anything else. Without the install there is no engine listening at all: the checker runs inside the pane and answers only it.</li>
           <li>Websites can't call the engine: it checks where each request comes from. Other programs on this PC can, like any local service.</li>
-          <li>The pane loads only its own files and Microsoft's Office script. Its Content Security Policy blocks everything else. The fonts are on your PC.</li>
+          <li>The pane loads only its own files and Microsoft's Office script. Its Content Security Policy blocks everything else. With the install, the pane and its fonts are on your PC; without it, Excel loads the pane, its fonts and its checker from the Arcas website, and GitHub, which hosts it, sees your IP address. Your sheet is never sent to it.</li>
           <li>Install also adds a startup entry, so the engine runs when you log on, and a trusted add-in folder for Excel. Uninstall removes both.</li>
         </ul>
       </section>

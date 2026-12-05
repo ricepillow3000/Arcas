@@ -418,5 +418,20 @@ def test_every_privacy_page_opens_with_five_lines_in_short_each_said_again_below
     # each line is said again lower down: the scan, what AI help sends, the files, Remove key and the uninstall
     for page in PAGES:
         rest = words(page)
-        for p in ("Remove key", "Installed apps", "A scan never sends anything to the internet" if page != "PRIVACY.md" else "The scan runs in the engine"):
+        for p in ("Remove key", "Installed apps", "A scan never sends anything to the internet" if page != "PRIVACY.md" else "scan runs in the engine"):
             assert p in rest, (page, p)
+
+
+def test_every_privacy_page_says_how_a_scan_runs_and_who_hosts_the_pane_without_the_install():
+    """AH-270: with no install the pane runs the same engine in a web worker and loads from the website, so the pages
+    cannot say the scan always runs at 127.0.0.1."""
+    assert (ROOT / "frontend/engine/worker.js").is_file()
+    said = (
+        "Without the install, the same engine runs inside the pane itself, in Excel on your PC.",
+        "Without the install there is no engine listening at all: the checker runs inside the pane and answers only it.",
+        "With the install, the pane and its fonts are on your PC; without it, Excel loads the pane, its fonts and its "
+        "checker from the Arcas website, and GitHub, which hosts it, sees your IP address. Your sheet is never sent to it.",
+    )
+    for page in PAGES:
+        for sentence in said:
+            assert sentence in words(page), (page, sentence)

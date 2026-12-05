@@ -935,7 +935,7 @@ function woff2(file) {
   // AH-276 raised support.html's by 50: the same Store version's removal steps, 21 bytes gzipped over
   // AH-276 raised privacy.html's by 100: the twins' two lines on the Microsoft Store version (the folder and the Excel
   // setting it leaves, a link to how to remove them), 61 bytes gzipped over, held word for word by test_store_package.py
-  const CAPS = { "index.html": 92100, "privacy.html": 87600, "support.html": 84050, "terms.html": 80850, "thanks.html": 79600, "checks.html": 81000, "cases.html": 80750, "code-signing.html": 80350 };
+  const CAPS = { "index.html": 92100, "privacy.html": 87700, "support.html": 84050, "terms.html": 80850, "thanks.html": 79600, "checks.html": 81000, "cases.html": 80750, "code-signing.html": 80350 };
   for (const p of PAGES) {
     const files = [p, ...new Set([...html[p].matchAll(/\s(?:src|href)="([a-z-]+\.(?:css|js))"/g)].map((m) => m[1]))];
     const sizes = files.map((f) => [f, zlib.gzipSync(fs.readFileSync(path.join(SITE, f)), { level: 9 }).length]);

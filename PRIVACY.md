@@ -16,7 +16,7 @@ opens a question form on GitHub, email john4000.nguyen@gmail.com, or call (770) 
 - You can delete your saved AI key with **Remove key**, and uninstall Arcas from Settings > Apps.
 
 ## Always on this PC
-- The scan runs in the engine at `https://127.0.0.1:5055`: Excel hands it the sheet, and it answers only this PC. Websites
+- With Arcas installed, the scan runs in the engine at `https://127.0.0.1:5055`: Excel hands it the sheet, and it answers only this PC. Without the install, the same engine runs inside the pane itself, in Excel on your PC. Either way it checks the sheet in memory and answers the pane. Websites
   can't call it (it checks where each request comes from); other programs on this PC can, like any local service.
 - Before a scan, the pane reads your sheet's header and first 500 rows on your PC to say what the scan will check; it sends nothing to the internet and saves nothing.
 - Find problems also reads the first 5,000 rows of every tab (up to 20) on your PC, to say when two tabs hold the same
@@ -66,7 +66,7 @@ opens a question form on GitHub, email john4000.nguyen@gmail.com, or call (770) 
   the old and new values. Undo takes a fix back out. The two Check as you work switches (`anomalyHunterLive` and
   `anomalyHunterSound`) are saved there too.
 - Install also adds a startup entry, a trusted add-in folder for Excel, and a certificate in your Windows account
-  that works only for `localhost` and `127.0.0.1` (the key that made it is never saved).
+  that works only for `localhost` and `127.0.0.1` (the key that made it is never saved). Without the install there is no engine listening at all: the checker runs inside the pane and answers only it.
 
 ## Only if you use AI help
 With no key or invite code of your own, AI help uses John's free AI (below). You can also paste a Google AI key or an
@@ -124,7 +124,7 @@ can be charged by Google for what AI help uses; without billing, the free tier c
 - Microsoft: Excel loads Microsoft's Office script for the pane, and Windows may check the downloaded file.
   Microsoft's privacy terms apply.
 - The pane loads only its own files and Microsoft's Office script; its Content Security Policy blocks everything
-  else. The fonts are on your PC.
+  else. With the install, the pane and its fonts are on your PC; without it, Excel loads the pane, its fonts and its checker from the Arcas website, and GitHub, which hosts it, sees your IP address. Your sheet is never sent to it.
 - GoatCounter: this project's website, never the add-in, the pane or the engine, counts its page views with GoatCounter. Each page view sends GoatCounter one request with the page's address on this site and nothing else: no cookie, no referrer, no title, no screen size, and nothing at all under Do Not Track or Global Privacy Control. Like any server, GoatCounter's sees your IP address and browser with that request. [GoatCounter's privacy policy](https://www.goatcounter.com/help/privacy) says what it keeps.
 - Nothing is sold, and nothing is used for ads or tracking.
 
