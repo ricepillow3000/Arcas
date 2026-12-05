@@ -225,3 +225,111 @@ def test_a_student_trial_balance_the_account_check_reads_says_its_gap_once():
 def test_a_vendor_list_with_no_credits_above_a_total_named_row_is_not_judged_as_a_trial_balance():
     rows = [[f"Vendor {i}", 100 + i, None] for i in range(10)] + [["Total Wine", 5000, 5000]]
     assert "over the rows above" not in scan(["Account", "Debit", "Credit"], rows)[-1]["reason"]
+
+
+def test_an_invoice_number_used_twice_with_one_other_cell_changed_is_said_once():
+    rows = invoices()
+    rows[25][:3] = rows[9][:3]
+    out = scan(INVOICE, rows)
+    assert out[25]["reason"].count("INV-10010") == 1
+
+
+def test_a_typed_twice_entry_on_another_column_is_kept_beside_a_repeated_invoice_number():
+    rows = [r + [f"PAY-{k:04d}" if k < 10 else ""] for k, r in enumerate(invoices())]
+    rows[25] = [rows[9][0]] + rows[3][1:]
+    reason = scan(INVOICE + ["Ref"], rows)[25]["reason"]
+    assert "Invoice No INV-10010 is used twice" in reason and "Ref PAY-0003 is on row 5 too" in reason
+
+
+def test_two_code_columns_typed_twice_are_said_once():
+    day = datetime.date(2026, 3, 2)
+    rows = [[f"PAY-{5001 + k}", f"INV-{10001 + k}", "Acme", (day + datetime.timedelta(days=k)).isoformat(), round(120 + k * 37.31 % 900, 2)] for k in range(40)]
+    rows[25] = rows[9][:4] + [rows[25][4]]
+    reason = scan(["Payment Ref", "Invoice No", "Vendor", "Paid", "Amount"], rows)[25]["reason"]
+    assert "typed twice" not in reason and "PAY-5010" in reason and "INV-10010" in reason
+
+
+def test_a_trial_balance_total_off_by_a_credit_is_said_once():
+    rows = trial_balance()
+    rows[8][3] = round(rows[8][3] + 180, 2)
+    reason = scan(TRIAL, rows)[-1]["reason"]
+    assert "off by 180" in reason and "a difference of 180" not in reason
+
+
+def test_a_wrong_total_in_another_column_is_kept_beside_a_trial_balance_gap():
+    rows = [r + [10] for r in trial_balance()]
+    rows[8][3] = round(rows[8][3] + 180, 2)
+    rows[-1][4] = 999
+    reason = scan(TRIAL + ["Units"], rows)[-1]["reason"]
+    assert "off by 180" in reason and "Units 999 on the totals row" in reason
+
+
+def test_a_second_slip_in_a_trial_balance_total_is_kept_beside_the_gap():
+    rows = trial_balance()
+    rows[8][3] = round(rows[8][3] + 180, 2)
+    rows[-1][2] = round(rows[-1][2] - 360, 2)
+    reason = scan(TRIAL, rows)[-1]["reason"]
+    assert "off by" in reason and "a difference of 360" in reason
+
+
+HOMEWORK = ["Entry No", "Date", "Account", "Debit", "Credit"]
+ACCOUNTS = [("Cash", "Service Revenue"), ("Rent Expense", "Cash"), ("Supplies", "Accounts Payable"),
+            ("Accounts Receivable", "Service Revenue"), ("Utilities Expense", "Cash")]
+
+
+def homework(entries, entry_no, short=None):
+    rows = []
+    for k in range(entries):
+        debit, credit = ACCOUNTS[k % 5]
+        amount = 200 + k * 35
+        day = f"2026-09-{k % 28 + 1:02d}"
+        rows += [[entry_no(k), day, debit, amount, None],
+                 [entry_no(k), day, credit, None, amount - 90 if k == short else amount]]
+    return rows
+
+
+OFF_BY_90 = "The lines of Entry No {} add to Debit {} and Credit {}, off by 90 (a gap that divides by 9 is often two digits swapped)"
+
+
+def test_a_six_entry_homework_journal_with_whole_number_entry_numbers_names_the_entry_that_is_90_short():
+    out = scan(HOMEWORK, homework(6, lambda k: 1001 + k, short=3))
+    assert said(out, "off by") == {6: OFF_BY_90.format(1004, 305, 215)}
+
+
+def test_a_six_entry_homework_journal_with_JE_entry_numbers_names_the_entry_that_is_90_short():
+    out = scan(HOMEWORK, homework(6, lambda k: f"JE-{1001 + k}", short=3))
+    assert said(out, "off by") == {6: OFF_BY_90.format("JE-1004", 305, 215)}
+
+
+def test_a_balanced_six_entry_homework_journal_says_nothing_about_its_entries():
+    for entry_no in (lambda k: 1001 + k, lambda k: f"JE-{1001 + k}"):
+        assert said(scan(HOMEWORK, homework(6, entry_no)), "off by") == {}
+
+
+def test_five_entries_are_enough_to_read_a_debit_and_credit_journal_and_four_are_not():
+    assert len(said(scan(HOMEWORK, homework(5, lambda k: 1001 + k, short=2)), "off by")) == 1
+    assert said(scan(HOMEWORK, homework(4, lambda k: 1001 + k, short=2)), "off by") == {}
+
+
+def test_two_entries_off_in_six_are_how_the_journal_is_and_say_nothing():
+    rows = homework(6, lambda k: 1001 + k, short=1)
+    rows[9][4] -= 90
+    assert said(scan(HOMEWORK, rows), "off by") == {}
+
+
+def test_a_sheet_whose_two_number_columns_are_not_named_debit_and_credit_is_no_journal_whatever_the_entry_numbers():
+    rows = homework(6, lambda k: 1001 + k, short=3)
+    assert said(scan(["Order No", "Date", "Item", "Owed", "Paid"], rows), "off by") == {}
+    assert said(scan(["Order No", "Date", "Item", "Owed", "Paid"], homework(6, lambda k: f"ORD-{k}", short=3)), "off by") == {}
+
+
+def test_twenty_five_orders_with_whole_number_order_numbers_and_no_debit_or_credit_are_no_journal_either():
+    rows = homework(25, lambda k: 1001 + k, short=3)
+    assert said(scan(["Order No", "Date", "Item", "Owed", "Paid"], rows), "off by") == {}
+
+
+def test_in_a_balanced_homework_journal_two_other_number_columns_that_agree_in_all_but_one_entry_are_not_a_pair_to_read():
+    rows = [r + [None, None] for r in homework(6, lambda k: 1001 + k)]
+    for k in range(6):
+        rows[2 * k][5], rows[2 * k + 1][6] = 10 + k, 10 + k - (90 if k == 3 else 0)
+    assert said(scan(HOMEWORK + ["Tax", "Fee"], rows), "off by") == {}

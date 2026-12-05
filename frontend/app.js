@@ -25,6 +25,7 @@ import { initLive } from "./features/live.js";
 import { applyAll, provenOn, setProven, undoAll } from "./features/ready.js";
 import { initHistory } from "./features/history.js";
 import { initStopped } from "./features/learned.js";
+import { showPractice, writePractice } from "./features/practice.js";
 
 const CARD = "#fix-view"; // what a card does turns off only the card's buttons (AH-149)
 // AH-170: focus goes to the button that took the pressed one's place (Accept's Undo, Undo's Accept): the pressed one was
@@ -51,6 +52,7 @@ else {
     // the page: it lands on the list's title, or back on Find problems when nothing is listed
     $("scan").onclick = thenFocus(act(() => runScan(true, true)), () => (document.activeElement === document.body || !document.activeElement)
       && ($("list-title").checkVisibility() ? $("list-title") : $("scan")));
+    $("practice").onclick = act(async () => { if (await writePractice()) await runScan(true, true); });
     $("retry-health").onclick = () => { if (inPage) restartEngine(); checkHealth(); };
     $("clear-highlights").onclick = act(toggleHighlights); // AH-228 P-38: Remove highlights, then Show highlights again
     $("stop-scan").onclick = stopScan; // AH-228 P-28
@@ -108,6 +110,7 @@ else {
     initHistory(); // AH-218: the fixes accepted in this workbook, each with its Undo
     initStopped(); // AH-228: the checks stopped, each with Check again
     only("empty-state");
+    showPractice();
     sayLastScan(); // AH-157: the workbook's last check, there the moment the pane shows
     checkHealth();
   });
@@ -194,6 +197,7 @@ async function tabShown(e) {
   }).catch(() => null);
   if (!name) return;
   $("sheet-name").textContent = name;
+  showPractice();
   const was = $("notice").textContent, said = state.view === "results" && state.lastScan ? otherTabSaid(state.lastScan.sheet, name) : "";
   if (said) notice(said);
   else if (was.startsWith("This list is for ")) notice("");

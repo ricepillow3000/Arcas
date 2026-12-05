@@ -249,3 +249,117 @@ def test_ids_written_as_text_with_leading_zeros_have_no_gap_note():
     rows = [[f"{101 + k:06d}", float(k) * 3.7 + (k % 5)] for k in range(40) if k != 15]
     out = asked(["Employee ID", "Amount"], rows)
     assert not any("skips" in o["reason"] for o in out)
+
+
+def with_flat(value, name):
+    rows, _ = sales(gross=False)
+    rows = [r + [value] for r in rows]
+    rows[30][2] = 29.9
+    return rows, asked(["Order", "Net", "Tax", name], rows)
+
+
+def test_a_flat_shipping_charge_beside_net_and_tax_leaves_the_tax_rate_check_on():
+    rows, out = with_flat(5.0, "Shipping")
+    assert "Tax 29.9 does not add up: Net × 8.25% = " in says(out, 30)
+    assert out[30]["likely"] == {"Tax": round(rows[30][1] * 0.0825, 2)}
+
+
+def test_a_tax_rate_column_of_8_25_on_every_row_still_flags_a_tax_off_that_rate():
+    rows, out = with_flat(8.25, "Tax Rate %")
+    assert "Tax 29.9 does not add up" in says(out, 30)
+
+
+def vat_sheet(n=40):
+    net = [round(9.99 + i * 1.37, 2) for i in range(n)]
+    rows = [[f"Item {i}", round(x + round(x * 0.2, 2), 2), x, round(x * 0.2, 2)] for i, x in enumerate(net)]
+    return rows, [list(r) for r in rows]
+
+
+def vat_asked(rows):
+    return asked(["Item", "Gross", "Net", "VAT"], rows)
+
+
+def test_a_gross_one_too_high_gives_no_fix_that_changes_net_or_vat():
+    rows, truth = vat_sheet()
+    rows[5][1] = round(rows[5][1] + 1, 2)
+    likely = vat_asked(rows)[5].get("likely") or {}
+    assert "Net" not in likely and "VAT" not in likely
+
+
+def test_a_net_one_too_high_never_gets_a_fix_other_than_the_true_net():
+    rows, truth = vat_sheet()
+    rows[5][2] = round(rows[5][2] + 1, 2)
+    likely = vat_asked(rows)[5].get("likely") or {}
+    assert likely.get("Net", truth[5][2]) == truth[5][2]
+
+
+def test_a_net_ten_times_too_big_never_gets_a_wrong_fix_or_changes_a_correct_tax():
+    for bad in (20, 60):
+        rows, _ = sales(gross=False)
+        truth = [list(r) for r in rows]
+        rows[bad][1] = round(rows[bad][1] * 10, 2)
+        out = asked(["Order", "Net", "Tax"], rows)
+        for i, o in enumerate(out):
+            for col, v in (o.get("likely") or {}).items():
+                assert v == truth[i][{"Net": 1, "Tax": 2}[col]] and (col == "Net" or i != bad), (bad, i, col, v)
+
+
+def test_a_net_far_too_big_is_never_solved_back_from_a_rounded_tax():
+    rows, _ = sales(gross=False)
+    truth = rows[20][1]
+    rows[20][1] = round(truth * 37, 2)
+    likely = asked(["Order", "Net", "Tax"], rows)[20].get("likely") or {}
+    assert likely.get("Net", truth) == truth and "Tax" not in likely
+
+
+def test_a_flat_rate_break_shows_the_arithmetic_rounded_like_the_column():
+    rows, _ = sales(gross=False)
+    rows = [r + [0.0825] for r in rows]
+    rows[30][1], rows[30][2] = 126.45, 99.0
+    out = asked(["Order", "Net", "Tax", "Rate"], rows)
+    assert "= 10.43" in says(out, 30) and "10.432125" not in says(out, 30)
+
+
+def invoices(total=False, n=100, seed=7):
+    r = np.random.default_rng(seed)
+    rows = []
+    for i in range(n):
+        labour, parts = round(float(r.uniform(20, 300)), 2), round(float(r.uniform(10, 200)), 2)
+        sub = round(labour + parts, 2)
+        tax = round(sub * 0.0825, 2)
+        rows.append([f"INV-{i}", labour, parts, sub, tax] + ([round(sub + tax, 2)] if total else []))
+    return rows, ["Invoice", "Labour", "Parts", "Subtotal", "Tax"] + (["Total"] if total else [])
+
+
+def test_a_tax_off_its_subtotal_is_flagged_when_the_subtotal_is_labour_plus_parts():
+    rows, cols = invoices()
+    rows[30][4] = 29.9
+    out = asked(cols, rows)
+    assert "Tax 29.9 does not add up: Subtotal × 8.25% = " in says(out, 30)
+    assert out[30]["likely"] == {"Tax": round(rows[30][3] * 0.0825, 2)}
+
+
+def test_an_odd_tax_that_its_total_agrees_with_is_still_flagged_beside_a_subtotal():
+    rows, cols = invoices(total=True)
+    rows[30][4] = 29.9
+    rows[30][5] = round(rows[30][3] + 29.9, 2)
+    assert "Tax 29.9 does not add up: Subtotal × 8.25% = " in says(asked(cols, rows), 30)
+
+
+def test_a_tax_typed_a_tenth_too_small_is_given_the_true_tax_not_a_guess_at_its_net():
+    rows, _ = sales(gross=False)
+    typed = {20: (20.6, 0.17), 60: (88.5, 0.73)}
+    for i, (net, tax) in typed.items():
+        rows[i][1], rows[i][2] = net, tax
+    out = asked(["Order", "Net", "Tax"], rows)
+    assert [out[i].get("likely") for i in typed] == [{"Tax": 1.7}, {"Tax": 7.3}]
+
+
+def test_the_rates_of_64_proportional_columns_are_found_fast():
+    import time
+    from anomaly_hunter.engine.pipeline import _rates
+    base = np.random.default_rng(1).uniform(100, 1000, 200)
+    a = np.round(np.outer(base, 0.5 + np.arange(64) / 64 * 0.49), 2)
+    started = time.perf_counter()
+    _rates(a, list(range(64)))
+    assert time.perf_counter() - started < 1.0

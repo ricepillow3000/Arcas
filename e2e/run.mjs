@@ -1151,6 +1151,30 @@ if (mode === "flow2") {
   await page.click("#scan"); await idle();
   ok((await text("#notice")).startsWith("Not enough data here."), "empty sheet explained");
 
+  await page.evaluate(() => __load("Bare", [[10], [11], [12], [110]]));
+  await find();
+  { const sent = scans.at(-1), rowsShown = await page.$$eval("#flagged-list li > button", (bs) => bs.map((b) => b.innerText.split("\n")[0]));
+    ok(sent.columns.join() === "Column A" && sent.rows.length === 4 && sent.start_row === -1, "AH-298: a sheet of numbers with no header row is sent as Column A, all 4 rows, from row 1 - " + JSON.stringify([sent.columns, sent.rows.length, sent.start_row]));
+    ok(!/Something went wrong/.test(await text("#notice")) && rowsShown.join() === "Row 4" && (await text("#summary")).startsWith("1 of 4 rows look wrong"),
+      "AH-298: that sheet scans and flags 110 on Row 4 - " + JSON.stringify([await text("#notice"), rowsShown, await text("#summary")])); }
+  { const bare = Array.from({ length: 30 }, (_, i) => { const u = 20 + ((i * 7) % 13), p = 2.5 + (i % 4) * 0.5; return [46028 + i, ["East", "West", "Central", "North"][i % 4], u, p, +(u * p).toFixed(2)]; });
+    bare[7][2] *= 100;
+    await page.evaluate((g) => __load("Bare sales", g, [0]), bare);
+    await find();
+    const sent = scans.at(-1), rowsShown = await page.$$eval("#flagged-list li > button", (bs) => bs.map((b) => b.innerText.split("\n")[0]));
+    ok(sent.columns.join() === "Column A,Column B,Column C,Column D,Column E" && sent.rows.length === 30 && sent.rows[0][0] === "2026-01-06" && sent.start_row === -1,
+      "AH-298: a sales table with no header row is sent from row 1 with letters for names - " + JSON.stringify([sent.columns, sent.rows.length, sent.rows[0], sent.start_row]));
+    ok(rowsShown.includes("Row 8") && !/Something went wrong/.test(await text("#notice")), "AH-298: its x100 Units is flagged on Row 8 - " + JSON.stringify(rowsShown));
+    bare[24] = [...bare[19]];
+    await page.evaluate((g) => __load("Bare twins", g, [0]), bare);
+    await find();
+    const twin = await page.$$eval("#flagged-list li > button", (bs) => bs.map((b) => b.innerText.replace(/\n/g, " ")).find((t) => t.startsWith("Row 25")));
+    ok(/Duplicate of row 20(?!\d)/.test(twin || ""), "AH-298: a copy on sheet row 25 names its twin on sheet row 20, not 21 - " + twin);
+    await page.evaluate(() => __activate("Bare")); await find(); }
+  await openRow(4);
+  ok((await text("#fix-explanation")).includes("Column A") && (await text("#fix-changes")).includes("A4: 110"), "AH-298: its card names Column A and cell A4 - " + (await text("#fix-explanation")) + " | " + (await text("#fix-changes")));
+  await back();
+
   // 8a) AH-150: a column holds dates when most of its first cells say so: a sort that put a text in row 2 sent the whole
   // OrderDate column as serial numbers
   await page.evaluate((rows) => { __load("Sorted", [rows[0], ["unknown", ...rows[1].slice(1)], ...rows.slice(2, 60)], [0]);
@@ -2647,6 +2671,18 @@ if (mode === "apply") {
     return { shown: !b.hidden && b.checkVisibility(), title: document.getElementById("ready-title").textContent, note: document.getElementById("ready-note").textContent,
       lines: [...document.querySelectorAll("#ready-list li")].map((l) => l.textContent), apply: !document.getElementById("ready-apply").hidden, undo: !document.getElementById("ready-undo").hidden,
       high: [...b.querySelectorAll("button")].filter((x) => x.checkVisibility()).every((x) => x.getBoundingClientRect().height >= 44), side: document.documentElement.scrollWidth <= innerWidth }; });
+  // AH-297: on the PC's engine too, an empty tab offers the practice sheet, a tab with data does not, and a tap fills it and scans
+  const practice = page.locator("#practice");
+  await page.evaluate(() => __activate("Sales"));
+  await practice.waitFor({ state: "hidden" });
+  await page.evaluate(() => { __load("Blank", []); __activate("Blank"); });
+  await practice.waitFor({ state: "visible" });
+  ok((await practice.textContent()) === "Try it on a practice sheet", "AH-297: the PC's pane offers the practice sheet on an empty tab");
+  await practice.click(); await idle();
+  await page.waitForSelector("#results", { state: "visible" });
+  const practiced = await page.evaluate(() => ({ head: __cell("Blank", "C1").v, last: __cell("Blank", "A13").v ?? "", rows: document.querySelectorAll("#flagged-list li").length }));
+  ok(practiced.head === "Credit" && practiced.last === "" && practiced.rows === 2 && !(await practice.isVisible()), "AH-297: a tap fills the empty tab and lists what the scan flagged - " + JSON.stringify(practiced));
+  await page.evaluate(() => __activate("Sales"));
   // the sales sheet's one x10 and one minus sign sit in rows that do not add up: their fixes are the row's own arithmetic, cards to read
   await find();
   const none = await bar();

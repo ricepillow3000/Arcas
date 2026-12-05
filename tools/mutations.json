@@ -163,7 +163,117 @@
   "new": "    app.json = DefaultJSONProvider(app)\n",
   "kind": "loosen",
   "tests": [
+   "backend/tests/test_server.py::test_the_app_itself_refuses_a_body_nested_past_the_limit"
+  ]
+ },
+ {
+  "id": "json-depth-cap-loosen",
+  "guard": "a body nested past MAX_DEPTH is refused (AH-312)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "MAX_DEPTH = 32",
+  "new": "MAX_DEPTH = 1000",
+  "kind": "loosen",
+  "tests": [
    "backend/tests/test_server.py::test_a_body_nested_too_deep_is_a_clear_400"
+  ]
+ },
+ {
+  "id": "json-depth-cap-tighten",
+  "guard": "a body nested exactly MAX_DEPTH is still read (AH-312)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "MAX_DEPTH = 32",
+  "new": "MAX_DEPTH = 31",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_server.py::test_a_body_nested_exactly_to_the_limit_is_still_read_and_brackets_in_text_are_not_levels"
+  ]
+ },
+ {
+  "id": "json-depth-text-tighten",
+  "guard": "brackets inside a text are not levels (AH-312)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "_STRINGS.sub(\"\", part)",
+  "new": "part",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_server.py::test_a_body_nested_exactly_to_the_limit_is_still_read_and_brackets_in_text_are_not_levels"
+  ]
+ },
+ {
+  "id": "json-depth-bytes-loosen",
+  "guard": "a body read as bytes is counted too (AH-312)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "            s = s.decode(json.detect_encoding(s), \"surrogatepass\")\n",
+  "new": "            return super().loads(s, **kw)\n",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_server.py::test_a_body_nested_too_deep_is_a_clear_400"
+  ]
+ },
+ {
+  "id": "json-depth-escape-tighten",
+  "guard": "an escaped quote does not end a text (AH-312)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "_ESCAPES.sub(\"\", part[:len(part) - len(carry)])",
+  "new": "part[:len(part) - len(carry)]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_server.py::test_a_body_nested_exactly_to_the_limit_is_still_read_and_brackets_in_text_are_not_levels"
+  ]
+ },
+ {
+  "id": "json-depth-carry-tighten",
+  "guard": "a backslash ending a slice goes with its quote into the next (AH-312)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "carry = \"\\\\\" if (len(part) - len(part.rstrip(\"\\\\\"))) % 2 else \"\"",
+  "new": "carry = \"\"",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_server.py::test_brackets_in_a_text_are_not_levels_when_a_slice_ends_inside_the_text_or_between_a_backslash_and_its_quote"
+  ]
+ },
+ {
+  "id": "json-depth-inside-tighten",
+  "guard": "a text open at a slice's end is still open in the next (AH-312)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "        if inside:\n",
+  "new": "        if False:\n",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_server.py::test_brackets_in_a_text_are_not_levels_when_a_slice_ends_inside_the_text_or_between_a_backslash_and_its_quote"
+  ]
+ },
+ {
+  "id": "json-depth-open-tail-tighten",
+  "guard": "a text still open at the end of a slice is removed whole (AH-312)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "(?:\"|\\Z)'",
+  "new": "\"'",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_server.py::test_brackets_in_a_text_are_not_levels_when_a_slice_ends_inside_the_text_or_between_a_backslash_and_its_quote"
+  ]
+ },
+ {
+  "id": "json-depth-slice-loosen",
+  "guard": "the count reads the body a slice at a time, never whole (AH-312)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "_SLICE = 1 << 20",
+  "new": "_SLICE = 1 << 40",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_server.py::test_the_depth_count_needs_memory_by_the_slice_not_by_the_body"
+  ]
+ },
+ {
+  "id": "json-depth-carry-depth-loosen",
+  "guard": "the depth carries from one slice to the next (AH-312)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "            depth = int(levels[-1])\n",
+  "new": "            depth = 0\n",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_server.py::test_a_body_nested_past_the_limit_across_slices_is_refused"
   ]
  },
  {
@@ -2471,8 +2581,8 @@
   "id": "formula-cells-loosen",
   "guard": "A formula's cell is never judged or named by the limits; a typed cell among formulas still is (AH-198)",
   "file": "backend/anomaly_hunter/engine/detectors.py",
-  "old": "if np.isnan(v) or formula[i] or meant[i]:",
-  "new": "if np.isnan(v) or meant[i]:",
+  "old": "if np.isnan(v) or formula[i] or meant[i] or opens[i] or _crossed(v, b_lo, b_hi) is not None and lookup(x, v):",
+  "new": "if np.isnan(v) or meant[i] or opens[i] or _crossed(v, b_lo, b_hi) is not None and lookup(x, v):",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_formula_cells.py::test_a_slip_in_an_input_is_named_on_the_input_never_on_the_formula_it_feeds"
@@ -5731,8 +5841,8 @@
   "id": "kept-rules-mute-tighten",
   "guard": "A rule the sheet kept is judged again on each scan's rows with /rules' own code, no AI: a row against one that still holds is flagged, Medium; one that no longer holds flags nothing (AH-217)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "\"validation\", \"group\", \"rule\", \"ledger\", \"number_gap\")",
-  "new": "\"validation\", \"group\", \"ledger\", \"number_gap\")",
+  "old": "\"validation\", \"group\", \"rule\", \"ledger\", \"total\", \"number_gap\")",
+  "new": "\"validation\", \"group\", \"ledger\", \"total\", \"number_gap\")",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_kept_rules.py::test_stop_checking_mutes_a_kept_rule_in_its_column_and_an_accepted_value_never_does"
@@ -10178,8 +10288,8 @@
   "id": "ledger-skipped-totals-row-loosen",
   "guard": "A totals row the engine skips still says a trial balance's Debit and Credit differ (AH-286)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "and not bal[i] and not ledger[i]:",
-  "new": "and not bal[i]:",
+  "old": "and not bal[i] and not ledger[i] and not said_total[i]:",
+  "new": "and not bal[i] and not said_total[i]:",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_student_ledger.py::test_a_trial_balance_whose_debit_total_is_not_its_credit_total_names_both_totals"
@@ -10262,6 +10372,1195 @@
   "kind": "tighten",
   "tests": [
    "backend/tests/test_student_ledger.py::test_account_titles_in_the_plural_is_an_account_column"
+  ]
+ },
+ {
+  "id": "either-fills-loosen",
+  "guard": "A bank register's Payment and Deposit, each row filling one, leave each other's blanks to the layout; a row blank in both is still a blank (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "EITHER = 2  # fills",
+  "new": "EITHER = 1  # fills",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_two_deposits_are_enough_to_read_the_layout_and_one_deposit_is_not"
+  ]
+ },
+ {
+  "id": "either-fills-tighten",
+  "guard": "A bank register's Payment and Deposit, each row filling one, leave each other's blanks to the layout; a row blank in both is still a blank (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "EITHER = 2  # fills",
+  "new": "EITHER = 3  # fills",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_two_deposits_are_enough_to_read_the_layout_and_one_deposit_is_not"
+  ]
+ },
+ {
+  "id": "either-disjoint-loosen",
+  "guard": "A bank register's Payment and Deposit, each row filling one, leave each other's blanks to the layout; a row blank in both is still a blank (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "shared[a, b] == 0",
+  "new": "shared[a, b] <= 1",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_row_that_fills_both_amounts_breaks_the_either_or_layout"
+  ]
+ },
+ {
+  "id": "either-blank-tighten",
+  "guard": "A bank register's Payment and Deposit, each row filling one, leave each other's blanks to the layout; a row blank in both is still a blank (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "blank[:, j] &= ~filled[:, b].astype(bool)",
+  "new": "blank[:, j] &= False",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_row_with_neither_payment_nor_deposit_is_still_a_blank_to_fill"
+  ]
+ },
+ {
+  "id": "total-copy-loosen",
+  "guard": "A Totals row's cell that is no sum (a copy of a number above it, or in a column of 0 or more no bigger than its biggest) is not judged as one, and a labelled Totals row is a summary row on its sums alone (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "np.isclose(rows, cell, rtol=1e-9, atol=1e-9).any(axis=0)",
+  "new": "np.zeros(rows.shape[1], bool)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_an_overdrawn_registers_closing_balance_on_its_totals_row_is_a_copy_not_a_sum"
+  ]
+ },
+ {
+  "id": "total-copy-tighten",
+  "guard": "A Totals row's cell that is no sum (a copy of a number above it, or in a column of 0 or more no bigger than its biggest) is not judged as one, and a labelled Totals row is a summary row on its sums alone (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "rtol=1e-9, atol=1e-9).any(axis=0)",
+  "new": "rtol=1e-9, atol=1e4).any(axis=0)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_journal_totals_row_typed_under_what_its_rows_add_up_to_is_flagged_naming_both_numbers"
+  ]
+ },
+ {
+  "id": "total-small-loosen",
+  "guard": "A Totals row's cell that is no sum (a copy of a number above it, or in a column of 0 or more no bigger than its biggest) is not judged as one, and a labelled Totals row is a summary row on its sums alone (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "(cell <= np.fmax.reduce(rows, axis=0))",
+  "new": "(cell < np.fmin.reduce(rows, axis=0))",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_share_column_whose_totals_cell_is_smaller_than_a_row_above_is_not_a_sum"
+  ]
+ },
+ {
+  "id": "total-small-tighten",
+  "guard": "A Totals row's cell that is no sum (a copy of a number above it, or in a column of 0 or more no bigger than its biggest) is not judged as one, and a labelled Totals row is a summary row on its sums alone (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "(cell <= np.fmax.reduce(rows, axis=0))",
+  "new": "(cell <= 2 * np.fmax.reduce(rows, axis=0))",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_journal_totals_row_typed_under_what_its_rows_add_up_to_is_flagged_naming_both_numbers"
+  ]
+ },
+ {
+  "id": "total-summary-reads-loosen",
+  "guard": "A Totals row's cell that is no sum (a copy of a number above it, or in a column of 0 or more no bigger than its biggest) is not judged as one, and a labelled Totals row is a summary row on its sums alone (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if total[i] and i - start >= 2:",
+  "new": "if False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_register_totals_row_whose_balance_is_the_closing_balance_is_not_a_sum"
+  ]
+ },
+ {
+  "id": "total-noise-loosen",
+  "guard": "A typed Totals row that is not what the rows above add up to is flagged Medium naming both numbers, never a fix; float noise and a total rounded to its written digits are not (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "1e-9 * (1 + abs(above))",
+  "new": "1e-2 * (1 + abs(above))",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_totals_row_to_the_cent_over_float_noise_is_clean_and_one_cent_off_is_flagged"
+  ]
+ },
+ {
+  "id": "total-noise-tighten",
+  "guard": "A typed Totals row that is not what the rows above add up to is flagged Medium naming both numbers, never a fix; float noise and a total rounded to its written digits are not (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "1e-9 * (1 + abs(above))",
+  "new": "1e-18 * (1 + abs(above))",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_float_noise_below_a_billionth_is_no_mismatch_even_on_tiny_sums"
+  ]
+ },
+ {
+  "id": "total-rounded-loosen",
+  "guard": "A typed Totals row that is not what the rows above add up to is flagged Medium naming both numbers, never a fix; float noise and a total rounded to its written digits are not (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "tol = 0.5 * 10.0 ** -_decimals(a[[i], k])",
+  "new": "tol = 5 * 10.0 ** -_decimals(a[[i], k])",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_total_rounded_to_the_dollar_over_cents_is_clean_until_it_is_off_by_more_than_half_a_dollar"
+  ]
+ },
+ {
+  "id": "total-rounded-tighten",
+  "guard": "A typed Totals row that is not what the rows above add up to is flagged Medium naming both numbers, never a fix; float noise and a total rounded to its written digits are not (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "tol = 0.5 * 10.0 ** -_decimals(a[[i], k])",
+  "new": "tol = 0.05 * 10.0 ** -_decimals(a[[i], k])",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_total_rounded_to_the_dollar_over_cents_is_clean_until_it_is_off_by_more_than_half_a_dollar"
+  ]
+ },
+ {
+  "id": "total-numbers-loosen",
+  "guard": "A typed Totals row that is not what the rows above add up to is flagged Medium naming both numbers, never a fix; float noise and a total rounded to its written digits are not (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "axis=0) >= 2) & _reads_as_sum",
+  "new": "axis=0) >= 1) & _reads_as_sum",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_totals_row_needs_two_rows_above_it_and_two_numbers_in_a_column"
+  ]
+ },
+ {
+  "id": "total-numbers-tighten",
+  "guard": "A typed Totals row that is not what the rows above add up to is flagged Medium naming both numbers, never a fix; float noise and a total rounded to its written digits are not (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "axis=0) >= 2) & _reads_as_sum",
+  "new": "axis=0) >= 5) & _reads_as_sum",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_journal_totals_row_typed_under_what_its_rows_add_up_to_is_flagged_naming_both_numbers"
+  ]
+ },
+ {
+  "id": "total-trial-balance-loosen",
+  "guard": "A typed Totals row that is not what the rows above add up to is flagged Medium naming both numbers, never a fix; float noise and a total rounded to its written digits are not; a trial balance's Debit and Credit are the ledger check's to say (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "cols = [c for c in numbers(column_types) if c not in trial_balance_amounts(df, column_types, skip)]",
+  "new": "cols = [c for c in numbers(column_types)]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_trial_balance_totals_cell_is_said_once_by_the_ledger_check_not_again_here"
+  ]
+ },
+ {
+  "id": "total-formula-loosen",
+  "guard": "A typed Totals row that is not what the rows above add up to is flagged Medium naming both numbers, never a fix; float noise and a total rounded to its written digits are not; a cell a formula wrote is the formula check's (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if grid and grid[i][list(df.columns).index(cols[k])] is not None:",
+  "new": "if False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_totals_cell_that_holds_a_formula_is_left_to_the_formula_check"
+  ]
+ },
+ {
+  "id": "swap-rows-loosen",
+  "guard": "A date typed with its day and month swapped, in a column sorted by date, gets a likely card only where the swapped date lies between its two neighbours; 8+ dates, midnight dates, never a formula's, never the first or last row (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "SWAP_ROWS = 8  # dates",
+  "new": "SWAP_ROWS = 7  # dates",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_eight_dates_are_enough_to_know_the_order_and_seven_are_not"
+  ]
+ },
+ {
+  "id": "swap-rows-tighten",
+  "guard": "A date typed with its day and month swapped, in a column sorted by date, gets a likely card only where the swapped date lies between its two neighbours; 8+ dates, midnight dates, never a formula's, never the first or last row (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "SWAP_ROWS = 8  # dates",
+  "new": "SWAP_ROWS = 9  # dates",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_eight_dates_are_enough_to_know_the_order_and_seven_are_not"
+  ]
+ },
+ {
+  "id": "swap-day-tighten",
+  "guard": "A date typed with its day and month swapped, in a column sorted by date, gets a likely card only where the swapped date lies between its two neighbours; 8+ dates, midnight dates, never a formula's, never the first or last row (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if was.day > 12:",
+  "new": "if was.day > 11:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_swap_is_read_on_the_12th_and_not_on_the_first_or_last_row"
+  ]
+ },
+ {
+  "id": "swap-fit-tighten",
+  "guard": "A date typed with its day and month swapped, in a column sorted by date, gets a likely card only where the swapped date lies between its two neighbours; 8+ dates, midnight dates, never a formula's, never the first or last row (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "<= rest[k]:",
+  "new": "< rest[k]:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_swapped_date_that_meets_its_next_neighbour_fits_and_one_a_day_past_it_does_not"
+  ]
+ },
+ {
+  "id": "swap-fit-loosen",
+  "guard": "A date typed with its day and month swapped, in a column sorted by date, gets a likely card only where the swapped date lies between its two neighbours; 8+ dates, midnight dates, never a formula's, never the first or last row (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "<= rest[k]:",
+  "new": "<= rest[k] + 86400000000000:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_swapped_date_that_meets_its_next_neighbour_fits_and_one_a_day_past_it_does_not"
+  ]
+ },
+ {
+  "id": "swap-time-loosen",
+  "guard": "A date typed with its day and month swapped, in a column sorted by date, gets a likely card only where the swapped date lies between its two neighbours; 8+ dates, midnight dates, never a formula's, never the first or last row (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "or (d != d.dt.normalize()).any():",
+  "new": "or (d != d.dt.normalize()).sum() > 99:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_date_with_a_time_in_it_is_never_given_a_swapped_date"
+  ]
+ },
+ {
+  "id": "swap-formula-loosen",
+  "guard": "A date typed with its day and month swapped, in a column sorted by date, gets a likely card only where the swapped date lies between its two neighbours; 8+ dates, midnight dates, never a formula's, never the first or last row (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "d = d[~computed.get(col, np.zeros(n, bool))[d.index]]",
+  "new": "d = d",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_column_of_formula_dates_is_never_given_a_swapped_date"
+  ]
+ },
+ {
+  "id": "swap-first-row-loosen",
+  "guard": "A date typed with its day and month swapped, in a column sorted by date, gets a likely card only where the swapped date lies between its two neighbours; 8+ dates, midnight dates, never a formula's, never the first or last row (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "not 0 < alone[0] < len(x) - 1",
+  "new": "not -1 < alone[0] < len(x) - 1",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_swap_that_fits_only_one_neighbour_at_either_end_is_no_card"
+  ]
+ },
+ {
+  "id": "swap-last-row-loosen",
+  "guard": "A date typed with its day and month swapped, in a column sorted by date, gets a likely card only where the swapped date lies between its two neighbours; 8+ dates, midnight dates, never a formula's, never the first or last row (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "not 0 < alone[0] < len(x) - 1",
+  "new": "not 0 < alone[0] < len(x)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_swap_that_fits_only_one_neighbour_at_either_end_is_no_card"
+  ]
+ },
+ {
+  "id": "relation-small-loosen",
+  "guard": "A column that is the exact sum or difference of 2-4 others in every row but one, on a sheet of 9-19 rows, flags that row naming every column of the rule, never a fix; a part nonzero on 3+ rows; to the cent (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "SMALL = 20  # rows from",
+  "new": "SMALL = 30  # rows from",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_the_small_sheet_check_reads_19_rows_and_leaves_20_to_the_row_arithmetic_checks_that_say_it_once"
+  ]
+ },
+ {
+  "id": "relation-small-tighten",
+  "guard": "A column that is the exact sum or difference of 2-4 others in every row but one, on a sheet of 9-19 rows, flags that row naming every column of the rule, never a fix; a part nonzero on 3+ rows; to the cent (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "SMALL = 20  # rows from",
+  "new": "SMALL = 18  # rows from",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_the_small_sheet_check_reads_19_rows_and_leaves_20_to_the_row_arithmetic_checks_that_say_it_once"
+  ]
+ },
+ {
+  "id": "relation-rows-loosen",
+  "guard": "A column that is the exact sum or difference of 2-4 others in every row but one, on a sheet of 9-19 rows, flags that row naming every column of the rule, never a fix; a part nonzero on 3+ rows; to the cent (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "RELATION_ROWS = 9  # rows",
+  "new": "RELATION_ROWS = 8  # rows",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_relation_needs_9_rows_and_exactly_one_that_breaks_it"
+  ]
+ },
+ {
+  "id": "relation-rows-tighten",
+  "guard": "A column that is the exact sum or difference of 2-4 others in every row but one, on a sheet of 9-19 rows, flags that row naming every column of the rule, never a fix; a part nonzero on 3+ rows; to the cent (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "RELATION_ROWS = 9  # rows",
+  "new": "RELATION_ROWS = 10  # rows",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_relation_needs_9_rows_and_exactly_one_that_breaks_it"
+  ]
+ },
+ {
+  "id": "relation-one-miss-loosen",
+  "guard": "A column that is the exact sum or difference of 2-4 others in every row but one, on a sheet of 9-19 rows, flags that row naming every column of the rule, never a fix; a part nonzero on 3+ rows; to the cent (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "one, exact = np.flatnonzero(misses == 1), np.flatnonzero(misses == 0)",
+  "new": "one, exact = np.flatnonzero(misses <= 2), np.flatnonzero(misses == 0)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_relation_needs_9_rows_and_exactly_one_that_breaks_it"
+  ]
+ },
+ {
+  "id": "relation-live-part-loosen",
+  "guard": "A column that is the exact sum or difference of 2-4 others in every row but one, on a sheet of 9-19 rows, flags that row naming every column of the rule, never a fix; a part nonzero on 3+ rows; to the cent (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": ".min() < 3:",
+  "new": ".min() < 1:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_part_that_is_nonzero_on_three_rows_makes_a_rule_and_on_two_does_not"
+  ]
+ },
+ {
+  "id": "relation-live-part-tighten",
+  "guard": "A column that is the exact sum or difference of 2-4 others in every row but one, on a sheet of 9-19 rows, flags that row naming every column of the rule, never a fix; a part nonzero on 3+ rows; to the cent (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": ".min() < 3:",
+  "new": ".min() < 4:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_part_that_is_nonzero_on_three_rows_makes_a_rule_and_on_two_does_not"
+  ]
+ },
+ {
+  "id": "relation-cent-loosen",
+  "guard": "A column that is the exact sum or difference of 2-4 others in every row but one, on a sheet of 9-19 rows, flags that row naming every column of the rule, never a fix; a part nonzero on 3+ rows; to the cent (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "np.maximum(cent[t], 1e-6 * np.abs(y))",
+  "new": "np.maximum(cent[t] * 10, 1e-6 * np.abs(y))",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_relation_is_exact_to_the_cent_a_cent_off_is_rounding_and_two_cents_are_a_slip"
+  ]
+ },
+ {
+  "id": "relation-cent-tighten",
+  "guard": "A column that is the exact sum or difference of 2-4 others in every row but one, on a sheet of 9-19 rows, flags that row naming every column of the rule, never a fix; a part nonzero on 3+ rows; to the cent (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "np.maximum(cent[t], 1e-6 * np.abs(y))",
+  "new": "np.maximum(cent[t] / 10, 1e-6 * np.abs(y))",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_relation_is_exact_to_the_cent_a_cent_off_is_rounding_and_two_cents_are_a_slip"
+  ]
+ },
+ {
+  "id": "opening-rows-loosen",
+  "guard": "The entry that opens the books (a first row, of the first 2, whose words say opening, beginning or capital, and the same amount on its other line) is never judged by the limits: no vote, no guess, no note; a later row is (AH-292)",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "OPENING_ROWS = 2  # the",
+  "new": "OPENING_ROWS = 3  # the",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_an_opening_label_counts_on_the_first_two_rows_and_not_on_the_third"
+  ]
+ },
+ {
+  "id": "opening-rows-tighten",
+  "guard": "The entry that opens the books (a first row, of the first 2, whose words say opening, beginning or capital, and the same amount on its other line) is never judged by the limits: no vote, no guess, no note; a later row is (AH-292)",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "OPENING_ROWS = 2  # the",
+  "new": "OPENING_ROWS = 1  # the",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_an_opening_label_counts_on_the_first_two_rows_and_not_on_the_third"
+  ]
+ },
+ {
+  "id": "opening-word-opening-tighten",
+  "guard": "The entry that opens the books (a first row, of the first 2, whose words say opening, beginning or capital, and the same amount on its other line) is never judged by the limits: no vote, no guess, no note; a later row is (AH-292)",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "(?:opening|beginning|",
+  "new": "(?:beginning|",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_an_opening_deposit_on_the_first_row_is_no_slip_and_gets_no_guess_of_a_tenth"
+  ]
+ },
+ {
+  "id": "opening-word-beginning-tighten",
+  "guard": "The entry that opens the books (a first row, of the first 2, whose words say opening, beginning or capital, and the same amount on its other line) is never judged by the limits: no vote, no guess, no note; a later row is (AH-292)",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "(?:opening|beginning|",
+  "new": "(?:opening|",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_an_opening_is_read_from_its_own_words_beginning_capital_and_owners_capital"
+  ]
+ },
+ {
+  "id": "opening-word-owner-tighten",
+  "guard": "The entry that opens the books (a first row, of the first 2, whose words say opening, beginning or capital, and the same amount on its other line) is never judged by the limits: no vote, no guess, no note; a later row is (AH-292)",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "(?:owner'?s?\\s+)?capital",
+  "new": "capital",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_an_opening_is_read_from_its_own_words_beginning_capital_and_owners_capital"
+  ]
+ },
+ {
+  "id": "opening-word-capital-tighten",
+  "guard": "The entry that opens the books (a first row, of the first 2, whose words say opening, beginning or capital, and the same amount on its other line) is never judged by the limits: no vote, no guess, no note; a later row is (AH-292)",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "|(?:owner'?s?\\s+)?capital)",
+  "new": "|(?:owner'?s?\\s+)?capitalx)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_an_opening_is_read_from_its_own_words_beginning_capital_and_owners_capital"
+  ]
+ },
+ {
+  "id": "opening-same-amount-loosen",
+  "guard": "The entry that opens the books (a first row, of the first 2, whose words say opening, beginning or capital, and the same amount on its other line) is never judged by the limits: no vote, no guess, no note; a later row is (AH-292)",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "np.isin(v[i], v[k]) & (v[i] != 0)",
+  "new": "np.isin(v[i], v[k])",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_an_opening_row_does_not_free_another_row_that_only_shares_a_zero_with_it"
+  ]
+ },
+ {
+  "id": "opening-counter-line-tighten",
+  "guard": "The entry that opens the books (a first row, of the first 2, whose words say opening, beginning or capital, and the same amount on its other line) is never judged by the limits: no vote, no guess, no note; a later row is (AH-292)",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "opens[i] |= any(",
+  "new": "opens[i] |= False and any(",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_tiny_journals_opening_capital_and_its_cash_side_are_no_slips_but_a_later_x100_is"
+  ]
+ },
+ {
+  "id": "either-layout-count-tighten",
+  "guard": "A bank register's Payment and Deposit leave each other's blanks to the layout, but those blanks still count when a column is judged mostly filled: Deposit stays sparse, so an opening row blank in both gets no new flag on it (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "1 - (b | layout[:, j]).sum() / n >= threshold",
+  "new": "1 - b.sum() / n >= threshold",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_small_register_with_an_opening_row_gets_no_new_blank_flag_on_its_sparse_column"
+  ]
+ },
+ {
+  "id": "total-flagged-above-loosen",
+  "guard": "A typed Totals cell is not said off when a row above it in the same column is already flagged Medium or High in the same scan (one problem, one flag), and is said when nothing there is flagged or only another column's row is (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "for j in range(i))]\n        if skip[i] and not tot[i]",
+  "new": "for j in range(0))]\n        if skip[i] and not tot[i]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_total_is_not_said_off_when_a_row_above_it_in_the_same_column_is_already_flagged"
+  ]
+ },
+ {
+  "id": "total-flagged-above-column-tighten",
+  "guard": "A typed Totals cell is not said off when a row above it in the same column is already flagged Medium or High in the same scan (one problem, one flag), and is said when nothing there is flagged or only another column's row is (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "and r.cols[0] in rows[j].get(\"cells\", ())",
+  "new": "and True",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_flagged_row_in_one_column_does_not_hide_a_total_that_is_off_in_the_other"
+  ]
+ },
+ {
+  "id": "total-flagged-above-medium-tighten",
+  "guard": "A typed Totals cell is not said off when a row above it in the same column is already flagged Medium or High in the same scan (one problem, one flag), and is said when nothing there is flagged or only another column's row is (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "rows[j][\"severity\"] in (\"Medium\", \"High\")",
+  "new": "rows[j][\"severity\"] is not None",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_row_above_that_is_only_worth_a_check_does_not_hide_a_total_that_is_off"
+  ]
+ },
+ {
+  "id": "total-flagged-above-blank-loosen",
+  "guard": "A typed Totals cell is still said off when the flagged row above it in the same column is a blank cell: a blank adds nothing, so it does not explain the total (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": " and (pd.notna(df[r.cols[0]].iat[j]) or (df.index[j], r.cols[0]) in typed_text) for j in range(i))]",
+  "new": " for j in range(i))]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_blank_cell_above_that_is_flagged_does_not_hide_a_total_that_is_off"
+  ]
+ },
+ {
+  "id": "either-layout-groups-loosen",
+  "guard": "A long-format sheet's Value and Pct leave each other's blanks to the layout, but the group counts still see those blanks, so a GDP row blank in both is found where its group fills it (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "np.add.reduceat((blank | layout)[order].astype(np.int32), starts, axis=0))",
+  "new": "np.add.reduceat(blank[order].astype(np.int32), starts, axis=0))",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_long_format_and_scales.py::test_a_blank_in_a_long_format_value_column_is_found_where_its_group_fills_it"
+  ]
+ },
+ {
+  "id": "total-flagged-above-typed-text-loosen",
+  "guard": "A typed Totals cell is not said off when the flagged cell above it in the same column was typed as text or an error (a #REF! where a number was): it was a value, not a blank (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": " or (df.index[j], r.cols[0]) in typed_text) for j in range(i))]",
+  "new": ") for j in range(i))]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_an_error_typed_in_a_row_above_explains_a_total_that_no_longer_adds_up"
+  ]
+ },
+ {
+  "id": "card-swap-sentence-loosen",
+  "guard": "A day and month swapped date card says what it is, with the receipt line, and a capitals/spaces card stays the column's own word (AH-292, P-39)",
+  "file": "frontend/features/fix.js",
+  "old": "if (variant && reason.includes(`${c} ${v} is out of order",
+  "new": "if (false && variant && reason.includes(`${c} ${v} is out of order",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "card-swap-sentence-tighten",
+  "guard": "A day and month swapped date card says what it is, with the receipt line, and a capitals/spaces card stays the column's own word (AH-292, P-39)",
+  "file": "frontend/features/fix.js",
+  "old": "if (variant && reason.includes(`${c} ${v} is out of order in a column sorted by date, and with its day and month swapped it is ${likely[c]},`)) {",
+  "new": "if (variant) {",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "card-swap-guess-loosen",
+  "guard": "A day and month swapped date card is a guess the person taps, never one Apply all takes (AH-292)",
+  "file": "frontend/features/fix.js",
+  "old": "      guessed = true, unsure.push(cell); // a guess the person taps: Apply all never takes it\n",
+  "new": "      unsure.push(cell); // a guess the person taps: Apply all never takes it\n",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "card-swap-guess-tighten",
+  "guard": "A day and month swapped date card is a guess the person taps, never one Apply all takes (AH-292)",
+  "file": "frontend/features/fix.js",
+  "old": "      guessed = true, unsure.push(cell); // a guess the person taps: Apply all never takes it\n",
+  "new": "      guessed = true; // a guess the person taps: Apply all never takes it\n",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "total-orphan-number-loosen",
+  "guard": "A labelled row with a number under a column that is blank in every row above is no totals row (Total Wine's 5000 Credit is a vendor's), and a column with a number above still has its total judged (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if (np.isfinite(a[i]) & ~np.isfinite(a[:i][rows]).any(axis=0)).any():",
+  "new": "if False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_student_ledger.py::test_a_vendor_named_total_wine_with_its_own_amounts_stays_a_data_row"
+  ]
+ },
+ {
+  "id": "total-orphan-number-tighten",
+  "guard": "A labelled row with a number under a column that is blank in every row above is no totals row (Total Wine's 5000 Credit is a vendor's), and a column with a number above still has its total judged (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if (np.isfinite(a[i]) & ~np.isfinite(a[:i][rows]).any(axis=0)).any():",
+  "new": "if (np.isfinite(a[i]) & (np.isfinite(a[:i][rows]).sum(axis=0) < 2)).any():",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_total_in_a_column_with_one_number_above_is_still_judged_beside_a_column_that_is_off"
+  ]
+ },
+ {
+  "id": "amounts-few-loosen",
+  "guard": "A column of zeros with 2+ amounts is judged on its amounts, not on its zeros: an aging bucket's honest 800 was Medium; one lone amount still is judged (AH-292)",
+  "file": "backend/anomaly_hunter/engine/limits.py",
+  "old": "FEW_AMOUNTS = 2  # amounts",
+  "new": "FEW_AMOUNTS = 1  # amounts",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_one_lone_amount_in_a_column_of_zeros_is_still_past_its_limit"
+  ]
+ },
+ {
+  "id": "amounts-few-tighten",
+  "guard": "A column of zeros with 2+ amounts is judged on its amounts, not on its zeros: an aging bucket's honest 800 was Medium; one lone amount still is judged (AH-292)",
+  "file": "backend/anomaly_hunter/engine/limits.py",
+  "old": "FEW_AMOUNTS = 2  # amounts",
+  "new": "FEW_AMOUNTS = 3  # amounts",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_an_aging_bucket_with_two_honest_amounts_is_not_judged_by_its_zeros"
+  ]
+ },
+ {
+  "id": "amounts-zero-share-loosen",
+  "guard": "A column of zeros with 2+ amounts is judged on its amounts, not on its zeros: an aging bucket's honest 800 was Medium; one lone amount still is judged (AH-292)",
+  "file": "backend/anomaly_hunter/engine/limits.py",
+  "old": "len(pos) >= FEW_AMOUNTS and (x == 0).mean() >= 0.5 and (len(pos) >= 10 or pos.max() <= 10 * pos.min()))",
+  "new": "len(pos) >= FEW_AMOUNTS and (len(pos) >= 10 or pos.max() <= 10 * pos.min()))",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_three_amounts_in_a_bucket_of_zeros_still_name_the_one_typed_a_hundred_times_too_big",
+   "backend/tests/test_forum_round_two.py::test_a_column_with_fewer_zeros_than_amounts_is_judged_on_all_its_values_not_on_the_amounts_alone"
+  ]
+ },
+ {
+  "id": "lookup-rows-loosen",
+  "guard": "A figure that every row of one code of a text column carries (2+ rows, no other row of that code, 3+ codes) is that code's own, never an outlier: JPY 190 (AH-292)",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "LOOKUP = 2  # rows",
+  "new": "LOOKUP = 1  # rows",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_a_rate_written_once_for_its_currency_is_still_past_its_limit"
+  ]
+ },
+ {
+  "id": "lookup-rows-tighten",
+  "guard": "A figure that every row of one code of a text column carries (2+ rows, no other row of that code, 3+ codes) is that code's own, never an outlier: JPY 190 (AH-292)",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "LOOKUP = 2  # rows",
+  "new": "LOOKUP = 3  # rows",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_a_rate_written_twice_for_one_currency_and_for_no_other_is_that_currencys_rate"
+  ]
+ },
+ {
+  "id": "lookup-labels-loosen",
+  "guard": "A figure that every row of one code of a text column carries (2+ rows, no other row of that code, 3+ codes) is that code's own, never an outlier: JPY 190 (AH-292)",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "pd.Series(lab).nunique() >= 3:",
+  "new": "pd.Series(lab).nunique() >= 2:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_two_labels_in_a_flag_column_are_no_codes_for_a_figure"
+  ]
+ },
+ {
+  "id": "lookup-labels-tighten",
+  "guard": "A figure that every row of one code of a text column carries (2+ rows, no other row of that code, 3+ codes) is that code's own, never an outlier: JPY 190 (AH-292)",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "pd.Series(lab).nunique() >= 3:",
+  "new": "pd.Series(lab).nunique() >= 4:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_three_labels_are_enough_for_a_code_and_a_third_row_with_another_rate_takes_it_back"
+  ]
+ },
+ {
+  "id": "lookup-every-row-loosen",
+  "guard": "A figure that every row of one code of a text column carries (2+ rows, no other row of that code, 3+ codes) is that code's own, never an outlier: JPY 190 (AH-292)",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "(lab == first).sum() == len(at)",
+  "new": "(lab == first).sum() >= len(at)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_a_code_with_a_third_row_that_has_no_rate_is_not_every_row_of_that_code_carrying_it"
+  ]
+ },
+ {
+  "id": "flat-rows-loosen",
+  "guard": "A product with a column that is the same on every row (a flat rate, never 0 or 1) is a rule from 10 rows holding on all but max(1, 5%), said only where no other rule of the row says it, never a fix (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "FLAT_ROWS = 10\n",
+  "new": "FLAT_ROWS = 9\n",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_ten_rows_that_hold_are_enough_to_read_a_flat_rate_and_nine_are_not"
+  ]
+ },
+ {
+  "id": "flat-rows-tighten",
+  "guard": "A product with a column that is the same on every row (a flat rate, never 0 or 1) is a rule from 10 rows holding on all but max(1, 5%), said only where no other rule of the row says it, never a fix (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "FLAT_ROWS = 10\n",
+  "new": "FLAT_ROWS = 11\n",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_ten_rows_that_hold_are_enough_to_read_a_flat_rate_and_nine_are_not"
+  ]
+ },
+ {
+  "id": "flat-one-loosen",
+  "guard": "A product with a column that is the same on every row (a flat rate, never 0 or 1) is a rule from 10 rows holding on all but max(1, 5%), said only where no other rule of the row says it, never a fix (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "abs(np.nanmax(a[:, j])) not in (0, 1)][:FLAT_COLS]",
+  "new": "abs(np.nanmax(a[:, j])) not in (0,)][:FLAT_COLS]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_a_rate_of_one_is_no_rule"
+  ]
+ },
+ {
+  "id": "flat-one-tighten",
+  "guard": "A product with a column that is the same on every row (a flat rate, never 0 or 1) is a rule from 10 rows holding on all but max(1, 5%), said only where no other rule of the row says it, never a fix (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "abs(np.nanmax(a[:, j])) not in (0, 1)][:FLAT_COLS]",
+  "new": "abs(np.nanmax(a[:, j])) not in (0, 0.5, 1)][:FLAT_COLS]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_an_amount_that_is_miles_times_a_flat_rate_is_wrong_on_the_row_that_breaks_it"
+  ]
+ },
+ {
+  "id": "flat-miss-loosen",
+  "guard": "A product with a column that is the same on every row (a flat rate, never 0 or 1) is a rule from 10 rows holding on all but max(1, 5%), said only where no other rule of the row says it, never a fix (AH-292) (the two limits on a product's misses are one: both loosened)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "(good & live).sum() >= live.sum() - max(1, 0.05 * live.sum())\n                                  and (good & full).sum() >= 5 and (full & ~good).sum() <= max(1, 0.05 * full.sum()))",
+  "new": "(good & live).sum() >= live.sum() - max(2, 0.05 * live.sum())\n                                  and (good & full).sum() >= 5 and (full & ~good).sum() <= max(2, 0.05 * full.sum()))",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_two_amounts_that_break_a_flat_rate_are_no_rule_to_break"
+  ]
+ },
+ {
+  "id": "flat-miss-tighten",
+  "guard": "A product with a column that is the same on every row (a flat rate, never 0 or 1) is a rule from 10 rows holding on all but max(1, 5%), said only where no other rule of the row says it, never a fix (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "live.sum() - max(1, 0.05 * live.sum())",
+  "new": "live.sum() - max(0, 0.05 * live.sum())",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_an_amount_that_is_miles_times_a_flat_rate_is_wrong_on_the_row_that_breaks_it"
+  ]
+ },
+ {
+  "id": "flat-said-once-loosen",
+  "guard": "A product with a column that is the same on every row (a flat rate, never 0 or 1) is a rule from 10 rows holding on all but max(1, 5%), said only where no other rule of the row says it, never a fix (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "(r if not (s or m or e) else [])",
+  "new": "r",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_a_flat_rate_never_says_a_slip_the_sheets_other_rule_already_says"
+  ]
+ },
+ {
+  "id": "flat-said-once-tighten",
+  "guard": "A product with a column that is the same on every row (a flat rate, never 0 or 1) is a rule from 10 rows holding on all but max(1, 5%), said only where no other rule of the row says it, never a fix (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "(r if not (s or m or e) else [])",
+  "new": "[]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_an_amount_that_is_miles_times_a_flat_rate_is_wrong_on_the_row_that_breaks_it"
+  ]
+ },
+ {
+  "id": "flat-no-fix-loosen",
+  "guard": "A product with a column that is the same on every row (a flat rate, never 0 or 1) is a rule from 10 rows holding on all but max(1, 5%), said only where no other rule of the row says it, never a fix (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "                if flat:  # said, never solved: a VAT of 3.16 for a net of 15.83 gives 15.8, rounded off\n                    continue\n",
+  "new": "",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_vat_table_of_12_rows_with_one_net_that_does_not_make_the_gross_is_flagged_on_that_row"
+  ]
+ },
+ {
+  "id": "carry-steps-loosen",
+  "guard": "A number column that starts each row where a column of the row above left off (an opening stock, a running balance) on 8+ steps, all but 2, and 4 held for each other step: the step that breaks it is the slip; a total starting again from 0 or a new group's first row is no break; one flag a row (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "CARRY = 8  # steps",
+  "new": "CARRY = 7  # steps",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_eight_steps_that_hold_are_enough_to_read_a_balance_and_seven_are_not"
+  ]
+ },
+ {
+  "id": "carry-steps-tighten",
+  "guard": "A number column that starts each row where a column of the row above left off (an opening stock, a running balance) on 8+ steps, all but 2, and 4 held for each other step: the step that breaks it is the slip; a total starting again from 0 or a new group's first row is no break; one flag a row (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "CARRY = 8  # steps",
+  "new": "CARRY = 9  # steps",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_eight_steps_that_hold_are_enough_to_read_a_balance_and_seven_are_not"
+  ]
+ },
+ {
+  "id": "carry-off-loosen",
+  "guard": "A number column that starts each row where a column of the row above left off (an opening stock, a running balance) on 8+ steps, all but 2, and 4 held for each other step: the step that breaks it is the slip; a total starting again from 0 or a new group's first row is no break; one flag a row (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "CARRY_OFF = 2  # ...",
+  "new": "CARRY_OFF = 3  # ...",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_two_steps_that_break_and_a_third_that_does_not_are_a_rule_and_three_are_not"
+  ]
+ },
+ {
+  "id": "carry-off-tighten",
+  "guard": "A number column that starts each row where a column of the row above left off (an opening stock, a running balance) on 8+ steps, all but 2, and 4 held for each other step: the step that breaks it is the slip; a total starting again from 0 or a new group's first row is no break; one flag a row (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "CARRY_OFF = 2  # ...",
+  "new": "CARRY_OFF = 1  # ...",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_two_steps_that_break_and_a_third_that_does_not_are_a_rule_and_three_are_not"
+  ]
+ },
+ {
+  "id": "carry-most-loosen",
+  "guard": "A number column that starts each row where a column of the row above left off (an opening stock, a running balance) on 8+ steps, all but 2, and 4 held for each other step: the step that breaks it is the slip; a total starting again from 0 or a new group's first row is no break; one flag a row (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "CARRY_MOST = 4  # ...",
+  "new": "CARRY_MOST = 0  # ...",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_a_match_that_holds_inside_each_pair_while_every_step_between_pairs_is_a_new_group_is_chance_not_a_rule"
+  ]
+ },
+ {
+  "id": "carry-most-tighten",
+  "guard": "A number column that starts each row where a column of the row above left off (an opening stock, a running balance) on 8+ steps, all but 2, and 4 held for each other step: the step that breaks it is the slip; a total starting again from 0 or a new group's first row is no break; one flag a row (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "CARRY_MOST = 4  # ...",
+  "new": "CARRY_MOST = 6  # ...",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_a_balance_with_a_wrong_sign_on_one_day_is_the_slip_and_says_what_the_rows_around_it_agree_on"
+  ]
+ },
+ {
+  "id": "carry-restart-loosen",
+  "guard": "A number column that starts each row where a column of the row above left off (an opening stock, a running balance) on 8+ steps, all but 2, and 4 held for each other step: the step that breaks it is the slip; a total starting again from 0 or a new group's first row is no break; one flag a row (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "broke = ok & ~held & ~again & ~new",
+  "new": "broke = ok & ~held & ~new",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_a_total_that_starts_again_from_zero_each_year_is_a_new_total_not_a_break"
+  ]
+ },
+ {
+  "id": "carry-group-loosen",
+  "guard": "A number column that starts each row where a column of the row above left off (an opening stock, a running balance) on 8+ steps, all but 2, and 4 held for each other step: the step that breaks it is the slip; a total starting again from 0 or a new group's first row is no break; one flag a row (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "broke = ok & ~held & ~again & ~new",
+  "new": "broke = ok & ~held & ~again",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_a_first_row_of_a_new_item_that_does_not_open_where_the_last_closed_is_a_new_start"
+  ]
+ },
+ {
+  "id": "carry-still-loosen",
+  "guard": "A number column that starts each row where a column of the row above left off (an opening stock, a running balance) on 8+ steps, all but 2, and 4 held for each other step: the step that breaks it is the slip; a total starting again from 0 or a new group's first row is no break; one flag a row (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if not (step[held] != 0 if moves else x[t][1:][held] != x[t][:-1][held]).mean() >= 0.5:",
+  "new": "if not (step[held] != 0 if moves else x[t][1:][held] != x[t][:-1][held]).mean() >= 0.0:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_two_columns_that_sit_still_for_most_rows_are_no_carry_rule"
+  ]
+ },
+ {
+  "id": "carry-pair-loosen",
+  "guard": "A number column that starts each row where a column of the row above left off (an opening stock, a running balance) on 8+ steps, all but 2, and 4 held for each other step: the step that breaks it is the slip; a total starting again from 0 or a new group's first row is no break; one flag a row (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "and abs(x[t][r + 1] - step[r] - want) <= tol[r] and not out[r]:",
+  "new": "and not out[r]:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_two_adjacent_steps_that_break_with_no_cell_both_sides_agree_on_say_nothing"
+  ]
+ },
+ {
+  "id": "carry-pair-tighten",
+  "guard": "A number column that starts each row where a column of the row above left off (an opening stock, a running balance) on 8+ steps, all but 2, and 4 held for each other step: the step that breaks it is the slip; a total starting again from 0 or a new group's first row is no break; one flag a row (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "len(rows) == 2 and rows[1] == rows[0] + 1 and moves",
+  "new": "len(rows) == 2 and rows[1] == rows[0] + 2 and moves",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_a_balance_with_a_wrong_sign_on_one_day_is_the_slip_and_says_what_the_rows_around_it_agree_on"
+  ]
+ },
+ {
+  "id": "carry-once-loosen",
+  "guard": "A number column that starts each row where a column of the row above left off (an opening stock, a running balance) on 8+ steps, all but 2, and 4 held for each other step: the step that breaks it is the slip; a total starting again from 0 or a new group's first row is no break; one flag a row (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "for r in (r for r in rows if not out[r]):",
+  "new": "for r in rows:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_a_month_that_breaks_the_stocks_opening_and_its_closing_is_said_once"
+  ]
+ },
+ {
+  "id": "reused-codes-loosen",
+  "guard": "A code column of 8+ codes, each once but one twice, whose two rows differ in one other cell: one entry typed twice, said on the later row; never a name, a code with a space, two repeats or three copies (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "REUSED = 8  # codes",
+  "new": "REUSED = 7  # codes",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_eight_codes_are_enough_to_know_a_column_is_one_each_and_seven_are_not"
+  ]
+ },
+ {
+  "id": "reused-codes-tighten",
+  "guard": "A code column of 8+ codes, each once but one twice, whose two rows differ in one other cell: one entry typed twice, said on the later row; never a name, a code with a space, two repeats or three copies (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "REUSED = 8  # codes",
+  "new": "REUSED = 9  # codes",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_eight_codes_are_enough_to_know_a_column_is_one_each_and_seven_are_not"
+  ]
+ },
+ {
+  "id": "reused-one-cell-loosen",
+  "guard": "A code column of 8+ codes, each once but one twice, whose two rows differ in one other cell: one entry typed twice, said on the later row; never a name, a code with a space, two repeats or three copies (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "len(differ) == 1 and",
+  "new": "len(differ) <= 2 and",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_a_payment_number_on_two_rows_that_differ_in_two_cells_is_no_double_entry"
+  ]
+ },
+ {
+  "id": "reused-twice-tighten",
+  "guard": "A code column of 8+ codes, each once but one twice, whose two rows differ in one other cell: one entry typed twice, said on the later row; never a name, a code with a space, two repeats or three copies (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "(size >= 2).sum() == 1 and size.iloc[0] == 2",
+  "new": "(size >= 2).sum() == 1 and size.iloc[0] == 3",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_a_payment_number_used_twice_on_rows_that_differ_in_one_cell_is_one_entry_typed_twice"
+  ]
+ },
+ {
+  "id": "reused-one-repeat-loosen",
+  "guard": "A code column of 8+ codes, each once but one twice, whose two rows differ in one other cell: one entry typed twice, said on the later row; never a name, a code with a space, two repeats or three copies (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "(size >= 2).sum() == 1 and size.iloc[0] == 2",
+  "new": "(size >= 2).sum() >= 1 and size.iloc[0] == 2",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_codes_that_are_written_twice_or_three_times_are_a_column_of_repeats_not_one_slip"
+  ]
+ },
+ {
+  "id": "reused-code-loosen",
+  "guard": "A code column of 8+ codes, each once but one twice, whose two rows differ in one other cell: one entry typed twice, said on the later row; never a name, a code with a space, two repeats or three copies (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "v.str.contains(r\"\\d\").mean() < 0.9 or v.str.contains(r\"\\s\").any()",
+  "new": "v.str.contains(r\"\\s\").any()",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_a_name_or_a_code_with_a_space_that_comes_back_is_no_number_used_twice"
+  ]
+ },
+ {
+  "id": "reused-space-loosen",
+  "guard": "A code column of 8+ codes, each once but one twice, whose two rows differ in one other cell: one entry typed twice, said on the later row; never a name, a code with a space, two repeats or three copies (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "v.str.contains(r\"\\d\").mean() < 0.9 or v.str.contains(r\"\\s\").any()",
+  "new": "v.str.contains(r\"\\d\").mean() < 0.9",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_a_name_or_a_code_with_a_space_that_comes_back_is_no_number_used_twice"
+  ]
+ },
+ {
+  "id": "reused-copy-loosen",
+  "guard": "A code column of 8+ codes, each once but one twice, whose two rows differ in one other cell: one entry typed twice, said on the later row; never a name, a code with a space, two repeats or three copies (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "len(differ) == 1 and",
+  "new": "len(differ) <= 1 and",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_a_whole_copy_is_a_duplicate_and_not_said_a_second_time"
+  ]
+ },
+ {
+  "id": "small-pin-loosen",
+  "guard": "Where a small sheet's exact relation holds on all rows or all but one, the rows it holds on confirm every cell of it (never the one that breaks it): a stock's honest first month is not Medium (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "                if held is not None:\n                    confirm(held, len(df), [i for i in index[ok][~miss[:, way]]",
+  "new": "                if False:\n                    confirm(held, len(df), [i for i in index[ok][~miss[:, way]]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_a_stock_that_carries_every_month_has_nothing_flagged_and_its_first_month_is_not_medium"
+  ]
+ },
+ {
+  "id": "small-pin-tighten",
+  "guard": "Where a small sheet's exact relation holds on all rows or all but one, the rows it holds on confirm every cell of it (never the one that breaks it): a stock's honest first month is not Medium (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "[i for i in index[ok][~miss[:, way]] if i not in across]",
+  "new": "[i for i in index[ok] if i not in across]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_a_slip_inside_a_stocks_own_row_is_still_weird_and_the_first_month_is_the_only_one_let_off"
+  ]
+ },
+ {
+  "id": "carry-mirror-loosen",
+  "guard": "A carry break whose figure (3+ significant digits) the source column holds within 3 rows is that entry's other side, never a slip: a ledger's -18,400 debit and credit (AH-198, AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": ".strip(\"0\")) < 3\n                        or not np.isclose(x[src]",
+  "new": ".strip(\"0\")) < 1\n                        or not np.isclose(x[src]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_an_opening_that_is_not_the_closing_above_it_is_the_slip_and_the_first_month_is_not"
+  ]
+ },
+ {
+  "id": "carry-mirror-tighten",
+  "guard": "A carry break whose figure (3+ significant digits) the source column holds within 3 rows is that entry's other side, never a slip: a ledger's -18,400 debit and credit (AH-198, AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": ".strip(\"0\")) < 3\n                        or not np.isclose(x[src]",
+  "new": ".strip(\"0\")) < 5\n                        or not np.isclose(x[src]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_counter_entries.py::test_a_value_mirrored_by_the_other_column_a_few_rows_away_is_no_slip"
+  ]
+ },
+ {
+  "id": "reused-date-loosen",
+  "guard": "One person on two dates is a timesheet: a repeated code whose two rows differ only in a date is no entry typed twice (AH-292 fix round 1)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "len(differ) == 1 and column_types.get(differ[0]) != \"date\"",
+  "new": "len(differ) == 1 and column_types.get(differ[0]) != \"never\"",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_an_employee_on_two_dates_with_the_same_hours_is_no_entry_typed_twice"
+  ]
+ },
+ {
+  "id": "reused-date-tighten",
+  "guard": "One person on two dates is a timesheet: a repeated code whose two rows differ only in a date is no entry typed twice (AH-292 fix round 1)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "len(differ) == 1 and column_types.get(differ[0]) != \"date\"",
+  "new": "len(differ) == 1 and column_types.get(differ[0]) == \"never\"",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_a_payment_number_used_twice_on_rows_that_differ_in_one_cell_is_one_entry_typed_twice"
+  ]
+ },
+ {
+  "id": "amounts-size-loosen",
+  "guard": "Below 10 amounts, a mostly-zero column is judged on its amounts only when they are one size (max within 10x of min): two amounts 267x apart keep the zeros' limit (AH-292 fix round 1)",
+  "file": "backend/anomaly_hunter/engine/limits.py",
+  "old": "len(pos) >= FEW_AMOUNTS and (x == 0).mean() >= 0.5 and (len(pos) >= 10 or pos.max() <= 10 * pos.min()))",
+  "new": "len(pos) >= FEW_AMOUNTS and (x == 0).mean() >= 0.5 and (len(pos) >= 10 or pos.max() <= 1000 * pos.min()))",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_two_amounts_ten_times_apart_in_a_column_of_zeros_are_not_one_size_and_the_big_one_is_flagged"
+  ]
+ },
+ {
+  "id": "amounts-size-tighten",
+  "guard": "Below 10 amounts, a mostly-zero column is judged on its amounts only when they are one size (max within 10x of min): two amounts 267x apart keep the zeros' limit (AH-292 fix round 1)",
+  "file": "backend/anomaly_hunter/engine/limits.py",
+  "old": "len(pos) >= FEW_AMOUNTS and (x == 0).mean() >= 0.5 and (len(pos) >= 10 or pos.max() <= 10 * pos.min()))",
+  "new": "len(pos) >= FEW_AMOUNTS and (x == 0).mean() >= 0.5 and (len(pos) >= 10 or pos.max() < 10 * pos.min()))",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_two_amounts_ten_times_apart_in_a_column_of_zeros_are_not_one_size_and_the_big_one_is_flagged"
+  ]
+ },
+ {
+  "id": "lookup-steady-loosen",
+  "guard": "A lookup needs every label of 2+ rows to carry one figure: a customer whose two rows differ makes the column no lookup (AH-292 fix round 1)",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "(each.nunique()[each.size() >= LOOKUP] <= 1).all()",
+  "new": "(each.nunique()[each.size() >= LOOKUP] <= 2).all()",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_a_label_of_two_rows_that_carries_two_figures_makes_the_column_no_lookup"
+  ]
+ },
+ {
+  "id": "lookup-steady-tighten",
+  "guard": "A lookup needs every label of 2+ rows to carry one figure: a customer whose two rows differ makes the column no lookup (AH-292 fix round 1)",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "(each.nunique()[each.size() >= LOOKUP] <= 1).all()",
+  "new": "(each.nunique()[each.size() >= LOOKUP] <= 0).all()",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_a_rate_written_twice_for_one_currency_and_for_no_other_is_that_currencys_rate"
+  ]
+ },
+ {
+  "id": "lookup-steady-size-loosen",
+  "guard": "A lookup needs every label of 2+ rows to carry one figure: a customer whose two rows differ makes the column no lookup (AH-292 fix round 1)",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "(each.nunique()[each.size() >= LOOKUP] <= 1).all()",
+  "new": "(each.nunique()[each.size() >= LOOKUP + 1] <= 1).all()",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_a_label_of_two_rows_that_carries_two_figures_makes_the_column_no_lookup"
+  ]
+ },
+ {
+  "id": "amounts-ten-tighten",
+  "guard": "Below 10 amounts, a mostly-zero column is judged on its amounts only when they are one size; 10 or more are judged on them whatever their spread (census hours, AH-292 fix round 1)",
+  "file": "backend/anomaly_hunter/engine/limits.py",
+  "old": "len(pos) >= FEW_AMOUNTS and (x == 0).mean() >= 0.5 and (len(pos) >= 10 or pos.max() <= 10 * pos.min()))",
+  "new": "len(pos) >= FEW_AMOUNTS and (x == 0).mean() >= 0.5 and (len(pos) >= 12 or pos.max() <= 10 * pos.min()))",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_eleven_wide_amounts_in_a_column_of_zeros_are_judged_on_the_amounts_not_the_zeros"
+  ]
+ },
+ {
+  "id": "carry-held-loosen",
+  "guard": "A column groups rows only where the rule breaks at more than half of its label changes: an account column breaks at each, a date or price the balance carries across breaks at none, so a slip on a day's or a price block's first row is judged (AH-292 fix round 2)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "(held & ch).sum() * 2 < (ok & ch).sum()",
+  "new": "(held & ch).sum() * 2 <= (ok & ch).sum()",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_a_slip_on_the_first_row_of_a_new_price_block_is_a_slip_when_the_next_block_carries_on"
+  ]
+ },
+ {
+  "id": "carry-held-date-loosen",
+  "guard": "A column groups rows only where the rule breaks at more than half of its label changes: an account column breaks at each, a date or price the balance carries across breaks at none, so a slip on a day's or a price block's first row is judged (AH-292 fix round 2)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "(held & ch).sum() * 2 < (ok & ch).sum()",
+  "new": "True",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_a_slip_on_the_first_move_of_a_new_date_is_a_slip_when_two_moves_share_each_date"
+  ]
+ },
+ {
+  "id": "carry-held-tighten",
+  "guard": "A column groups rows only where the rule breaks at more than half of its label changes: an account column breaks at each, a date or price the balance carries across breaks at none, so a slip on a day's or a price block's first row is judged (AH-292 fix round 2)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "(held & ch).sum() * 2 < (ok & ch).sum()",
+  "new": "(held & ch).sum() * 2 < 0",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_a_ledger_whose_accounts_are_numbers_starts_each_account_from_its_own_balance"
   ]
  },
  {
@@ -10425,8 +11724,8 @@
   "id": "rate-two-columns-tighten",
   "guard": "A column is the fixed rate of another (Tax = 8.25% x Net) on 95% of rows: the rows that break it are flagged, the fix is the rate of the row's net (AH-288)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "if len(cols) < 2 or len(a) < 20:",
-  "new": "if len(cols) < 3 or len(a) < 20:",
+  "old": "if len(cols) < 2 or len(a) <= PAIR_HOLDS:",
+  "new": "if len(cols) < 3 or len(a) <= PAIR_HOLDS:",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_tax_and_gaps.py::test_a_tax_that_is_not_the_rate_of_its_net_is_flagged_without_a_gross_column_too"
@@ -10447,8 +11746,8 @@
   "id": "rate-zero-tax-loosen",
   "guard": "A column is the fixed rate of another (Tax = 8.25% x Net) on 95% of rows: the rows that break it are flagged, the fix is the rate of the row's net (AH-288)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "j == t and y[i] == 0 or any(m[index[i]]",
-  "new": "False and y[i] == 0 or any(m[index[i]]",
+  "old": "j != t or y[i] == 0 or any(m[index[i]]",
+  "new": "j != t or False and y[i] == 0 or any(m[index[i]]",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_tax_and_gaps.py::test_a_row_with_no_tax_at_all_is_flagged_but_never_given_a_fix"
@@ -10458,8 +11757,8 @@
   "id": "rate-zero-tax-tighten",
   "guard": "A column is the fixed rate of another (Tax = 8.25% x Net) on 95% of rows: the rows that break it are flagged, the fix is the rate of the row's net (AH-288)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "j == t and y[i] == 0 or any(m[index[i]]",
-  "new": "j == t and y[i] < 100 or any(m[index[i]]",
+  "old": "j != t or y[i] == 0 or any(m[index[i]]",
+  "new": "j != t or y[i] < 100 or any(m[index[i]]",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_tax_and_gaps.py::test_a_tax_that_is_not_the_rate_of_its_net_is_flagged_with_the_rate_as_the_fix"
@@ -10551,6 +11850,150 @@
   "kind": "loosen",
   "tests": [
    "backend/tests/test_tax_and_gaps.py::test_ids_written_as_text_with_leading_zeros_have_no_gap_note"
+  ]
+ },
+ {
+  "id": "rate-base-total-loosen",
+  "guard": "A rate is learned only against a column that is not itself the sum of two others: Net x 83.333% of a gross is no rate (AH-288 fix round 1, AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "not _is_total(a, vary, x, t)",
+  "new": "True",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_a_gross_one_too_high_gives_no_fix_that_changes_net_or_vat"
+  ]
+ },
+ {
+  "id": "rate-base-total-tighten",
+  "guard": "A rate is learned only against a column that is not itself the sum of two others: Net x 83.333% of a gross is no rate (AH-288 fix round 1, AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "not _is_total(a, vary, x, t)",
+  "new": "False",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_a_tax_that_is_not_the_rate_of_its_net_is_flagged_with_the_rate_as_the_fix"
+  ]
+ },
+ {
+  "id": "rate-base-total-share-loosen",
+  "guard": "A rate is learned only against a column that is not itself the sum of two others: Net x 83.333% of a gross is no rate (AH-288 fix round 1, AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "return bool(hit.mean() >= 0.8)",
+  "new": "return bool(hit.mean() >= 1.1)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_a_gross_one_too_high_gives_no_fix_that_changes_net_or_vat"
+  ]
+ },
+ {
+  "id": "rate-base-total-share-tighten",
+  "guard": "A rate is learned only against a column that is not itself the sum of two others: Net x 83.333% of a gross is no rate (AH-288 fix round 1, AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "return bool(hit.mean() >= 0.8)",
+  "new": "return bool(hit.mean() >= 0.0)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_a_tax_that_is_not_the_rate_of_its_net_is_flagged_with_the_rate_as_the_fix"
+  ]
+ },
+ {
+  "id": "rate-factor-fix-loosen",
+  "guard": "A rated rule (Tax = 8.25% x Net) solves a fix only for the rated column itself, never for the base: a rounded tax gives the net to the cent no better than 16.85 for 16.84 (AH-288 fix round 1)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "(rated and (j != t or",
+  "new": "(rated and (False or",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_a_net_far_too_big_is_never_solved_back_from_a_rounded_tax"
+  ]
+ },
+ {
+  "id": "rate-factor-fix-tighten",
+  "guard": "A rated rule (Tax = 8.25% x Net) solves a fix only for the rated column itself, never for the base: a rounded tax gives the net to the cent no better than 16.85 for 16.84 (AH-288 fix round 1)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "(rated and (j != t or",
+  "new": "(rated and (True or",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_a_tax_that_is_not_the_rate_of_its_net_is_flagged_with_the_rate_as_the_fix"
+  ]
+ },
+ {
+  "id": "rate-base-typo-loosen",
+  "guard": "A rated rule does not fix its Tax where a base a power of ten off makes the row hold: Net x10 left its Tax right (AH-288 fix round 1)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if rated and any(usual(cs[0], a[i, cs[0]] * 10.0 ** k) and fits_with(i, cs[0], a[i, cs[0]] * 10.0 ** k) for k in (-3, -2, -1, 1, 2, 3)):",
+  "new": "if False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_a_net_ten_times_too_big_never_gets_a_wrong_fix_or_changes_a_correct_tax"
+  ]
+ },
+ {
+  "id": "rate-base-typo-tighten",
+  "guard": "A rated rule does not fix its Tax where a base a power of ten off makes the row hold: Net x10 left its Tax right (AH-288 fix round 1)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if rated and any(usual(cs[0], a[i, cs[0]] * 10.0 ** k) and fits_with(i, cs[0], a[i, cs[0]] * 10.0 ** k) for k in (-3, -2, -1, 1, 2, 3)):",
+  "new": "if rated:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_a_tax_that_is_not_the_rate_of_its_net_is_flagged_with_the_rate_as_the_fix"
+  ]
+ },
+ {
+  "id": "rate-base-total-target-tighten",
+  "guard": "A rate is learned only against a column that is not itself the rated column plus one other: a Subtotal of Labour + Parts is a base, a Gross of Net + VAT is not (AH-288 fix round 2)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "np.abs(s[:, others] + s[:, [t]] - s[:, [j]])",
+  "new": "np.abs(s[:, others] + s[:, others[:1]] - s[:, [j]])",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_a_tax_off_its_subtotal_is_flagged_when_the_subtotal_is_labour_plus_parts"
+  ]
+ },
+ {
+  "id": "rate-base-typo-usual-loosen",
+  "guard": "A base a power of ten off explains a row only when the rescaled base is a usual value: a Tax a tenth too small is no Net typo (AH-288 fix round 2)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "any(usual(cs[0], a[i, cs[0]] * 10.0 ** k) and fits_with(",
+  "new": "any(fits_with(",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_a_tax_typed_a_tenth_too_small_is_given_the_true_tax_not_a_guess_at_its_net"
+  ]
+ },
+ {
+  "id": "rate-with-flat-column-loosen",
+  "guard": "A rate the sheet already holds as a flat column is not learned again, any other flat column leaves the implied rates on (AH-292 with AH-288, fix round 1)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if not any(abs(r - np.nanmax(a[:, f])) <= 1e-5 for f in fixed)]",
+  "new": "if True]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_a_flat_rate_never_says_a_slip_the_sheets_other_rule_already_says"
+  ]
+ },
+ {
+  "id": "rate-with-flat-column-tighten",
+  "guard": "A rate the sheet already holds as a flat column is not learned again, any other flat column leaves the implied rates on (AH-292 with AH-288, fix round 1)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if not any(abs(r - np.nanmax(a[:, f])) <= 1e-5 for f in fixed)]",
+  "new": "if not fixed]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_a_flat_shipping_charge_beside_net_and_tax_leaves_the_tax_rate_check_on",
+   "backend/tests/test_tax_and_gaps.py::test_a_tax_rate_column_of_8_25_on_every_row_still_flags_a_tax_off_that_rate"
+  ]
+ },
+ {
+  "id": "flat-shown-rounded-loosen",
+  "guard": "A flat-rate break shows its arithmetic rounded like the column (AH-292, fix round 1)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if rated or flat else got[i]",
+  "new": "if rated else got[i]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_a_flat_rate_break_shows_the_arithmetic_rounded_like_the_column"
   ]
  },
  {
@@ -10723,8 +12166,8 @@
   "id": "sides-one-each-loosen",
   "guard": "A trial balance's Debit and Credit sums must agree: one of each, no date column, the gap at least half a cent (AH-287)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "any(len(s) != 1 for s in sides)",
-  "new": "any(len(s) < 1 for s in sides)",
+  "old": "if all(len(s) == 1 for s in sides) else None",
+  "new": "if all(len(s) >= 1 for s in sides) else None",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_ledger_checks.py::test_two_debit_columns_are_no_pair_to_balance"
@@ -10734,8 +12177,8 @@
   "id": "sides-one-each-tighten",
   "guard": "A trial balance's Debit and Credit sums must agree: one of each, no date column, the gap at least half a cent (AH-287)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "any(len(s) != 1 for s in sides)",
-  "new": "any(len(s) != 2 for s in sides)",
+  "old": "if all(len(s) == 1 for s in sides) else None",
+  "new": "if all(len(s) == 2 for s in sides) else None",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_ledger_checks.py::test_a_trial_balance_whose_debit_total_is_250_over_its_credit_total_is_flagged_on_the_total_row"
@@ -10801,8 +12244,8 @@
   "id": "tb-steps-aside-loosen",
   "guard": "A trial balance the account check reads (AH-286) has its gap said once, by that check; any other Debit/Credit sheet with a Total row is still checked (AH-287)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": " or trial_balance_amounts(df, column_types, skip):\n        return out\n    (a,), (b,) = sides",
-  "new": ":\n        return out\n    (a,), (b,) = sides",
+  "old": " or trial_balance_amounts(df, column_types, skip):\n        return out\n    a, b = pair",
+  "new": ":\n        return out\n    a, b = pair",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_ledger_checks.py::test_a_student_trial_balance_the_account_check_reads_says_its_gap_once"
@@ -10812,8 +12255,8 @@
   "id": "tb-steps-aside-tighten",
   "guard": "A trial balance the account check reads (AH-286) has its gap said once, by that check; any other Debit/Credit sheet with a Total row is still checked (AH-287)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": " or trial_balance_amounts(df, column_types, skip):\n        return out\n    (a,), (b,) = sides",
-  "new": " or True:\n        return out\n    (a,), (b,) = sides",
+  "old": " or trial_balance_amounts(df, column_types, skip):\n        return out\n    a, b = pair",
+  "new": " or True:\n        return out\n    a, b = pair",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_ledger_checks.py::test_a_trial_balance_whose_debit_total_is_250_over_its_credit_total_is_flagged_on_the_total_row"
@@ -10839,6 +12282,63 @@
   "kind": "tighten",
   "tests": [
    "backend/tests/test_ledger_checks.py::test_a_trial_balance_whose_debit_total_is_250_over_its_credit_total_is_flagged_on_the_total_row"
+  ]
+ },
+ {
+  "id": "reused-id-also-doc-number-loosen",
+  "guard": "A number AH-287 already says is used twice is not said again as AH-292's typed-twice entry (one problem, one flag)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if not set(r.cols) <= {c for x in d for c in getattr(x, \"cols\", ())}]",
+  "new": "if not any(False for x in d)]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_an_invoice_number_used_twice_with_one_other_cell_changed_is_said_once",
+   "backend/tests/test_ledger_checks.py::test_two_code_columns_typed_twice_are_said_once"
+  ]
+ },
+ {
+  "id": "reused-id-also-doc-number-tighten",
+  "guard": "A typed-twice entry stays when the row's other reason is about another column (AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if not set(r.cols) <= {c for x in d for c in getattr(x, \"cols\", ())}]",
+  "new": "if not d]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_typed_twice_entry_on_another_column_is_kept_beside_a_repeated_invoice_number"
+  ]
+ },
+ {
+  "id": "typed-total-and-trial-balance-loosen",
+  "guard": "A typed total equal to the other side's rows is the gap trial_balance already says; any other typed total stays said (AH-287, AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "abs(pd.to_numeric(df[r.cols[0]].iat[i]) - pd.to_numeric(df[next(o for o in x.cols if o != r.cols[0])][above]).sum()) < 0.005",
+  "new": "True",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_second_slip_in_a_trial_balance_total_is_kept_beside_the_gap",
+   "backend/tests/test_ledger_checks.py::test_a_wrong_total_in_another_column_is_kept_beside_a_trial_balance_gap"
+  ]
+ },
+ {
+  "id": "typed-total-and-trial-balance-tighten",
+  "guard": "A typed total equal to the other side's rows is the gap trial_balance already says; any other typed total stays said (AH-287, AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "abs(pd.to_numeric(df[r.cols[0]].iat[i]) - pd.to_numeric(df[next(o for o in x.cols if o != r.cols[0])][above]).sum()) < 0.005",
+  "new": "False",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_trial_balance_total_off_by_a_credit_is_said_once"
+  ]
+ },
+ {
+  "id": "owed-carried-fold-loosen",
+  "guard": "A balance that does not carry is one of the balance reasons the row says (AH-292, merged with AH-287's owed)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "owed = [o + t + c for o, t, c in zip(owed, ledger, carry, strict=True)]",
+  "new": "owed = [o + t for o, t in zip(owed, ledger, strict=True)]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_an_opening_that_is_not_the_closing_above_it_is_the_slip_and_the_first_month_is_not"
   ]
  },
  {
@@ -10978,11 +12478,506 @@
   "id": "balance-sheet-total-row-loosen",
   "guard": "A totals row the engine skips still says a balance sheet does not balance (AH-290)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "and not jump[i] and not bal[i] and not ledger[i]:",
-  "new": "and not jump[i] and not ledger[i]:",
+  "old": "and not jump[i] and not bal[i] and not ledger[i] and not said_total[i]:",
+  "new": "and not jump[i] and not ledger[i] and not said_total[i]:",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_balance_sheet.py::test_total_assets_that_is_not_liabilities_plus_equity_is_flagged_on_the_total_assets_row"
+  ]
+ },
+ {
+  "id": "homework-records-loosen",
+  "guard": "A Debit and Credit journal of 5+ entries, whole-number entry numbers too, is balanced entry by entry (AH-306)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "HOMEWORK_RECORDS = 5\n",
+  "new": "HOMEWORK_RECORDS = 4\n",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_five_entries_are_enough_to_read_a_debit_and_credit_journal_and_four_are_not"
+  ]
+ },
+ {
+  "id": "homework-records-tighten",
+  "guard": "A Debit and Credit journal of 5+ entries, whole-number entry numbers too, is balanced entry by entry (AH-306)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "HOMEWORK_RECORDS = 5\n",
+  "new": "HOMEWORK_RECORDS = 6\n",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_five_entries_are_enough_to_read_a_debit_and_credit_journal_and_four_are_not"
+  ]
+ },
+ {
+  "id": "homework-needs-debit-credit-loosen",
+  "guard": "A Debit and Credit journal of 5+ entries, whole-number entry numbers too, is balanced entry by entry (AH-306)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "return HOMEWORK_RECORDS if ledger_pair(column_types) else RECORDS",
+  "new": "return HOMEWORK_RECORDS",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_sheet_whose_two_number_columns_are_not_named_debit_and_credit_is_no_journal_whatever_the_entry_numbers"
+  ]
+ },
+ {
+  "id": "homework-whole-number-entries-loosen",
+  "guard": "A Debit and Credit journal of 5+ entries, whole-number entry numbers too, is balanced entry by entry (AH-306)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "or t == \"number\" and pair and c not in pair]",
+  "new": "or t == \"number\" and c not in pair]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_sheet_whose_two_number_columns_are_not_named_debit_and_credit_is_no_journal_whatever_the_entry_numbers",
+   "backend/tests/test_ledger_checks.py::test_twenty_five_orders_with_whole_number_order_numbers_and_no_debit_or_credit_are_no_journal_either"
+  ]
+ },
+ {
+  "id": "homework-whole-number-entries-tighten",
+  "guard": "A Debit and Credit journal of 5+ entries, whole-number entry numbers too, is balanced entry by entry (AH-306)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "or t == \"number\" and pair and c not in pair]",
+  "new": "or False]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_six_entry_homework_journal_with_whole_number_entry_numbers_names_the_entry_that_is_90_short"
+  ]
+ },
+ {
+  "id": "homework-pair-only-loosen",
+  "guard": "A Debit and Credit journal of 5+ entries, whole-number entry numbers too, is balanced entry by entry (AH-306)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "for a, b in [ledger_pair(column_types)] if need < RECORDS else itertools.combinations(cols, 2):",
+  "new": "for a, b in itertools.combinations(cols, 2):",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_in_a_balanced_homework_journal_two_other_number_columns_that_agree_in_all_but_one_entry_are_not_a_pair_to_read"
+  ]
+ },
+ {
+  "id": "bare-top-row-loosen",
+  "guard": "a top row of only numbers or dates is the first record, named Column A, B...; a text header is still the header (AH-298)",
+  "file": "frontend/utils/sheet.js",
+  "old": "if (looksLikeData(values[h], formats?.[h], formats?.[h + 1])) {",
+  "new": "if (false) {",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js",
+   "e2e"
+  ],
+  "modes": "flow2"
+ },
+ {
+  "id": "bare-top-row-tighten",
+  "guard": "a top row of only numbers or dates is the first record, named Column A, B...; a text header is still the header (AH-298)",
+  "file": "frontend/utils/sheet.js",
+  "old": "if (looksLikeData(values[h], formats?.[h], formats?.[h + 1])) {",
+  "new": "if (true) {",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "bare-start-row-scan-loosen",
+  "guard": "a table with no header row starts one row above the sheet (start_row -1) and no higher, on /scan and on /fix (AH-298)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "type(start_row) is int and -1 <= start_row < EXCEL_ROWS",
+  "new": "type(start_row) is int and -2 <= start_row < EXCEL_ROWS",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_hostile_input.py::test_a_table_with_no_header_row_in_row_1_starts_at_minus_1_and_one_row_higher_is_a_clear_400"
+  ]
+ },
+ {
+  "id": "bare-start-row-scan-tighten",
+  "guard": "a table with no header row starts one row above the sheet (start_row -1) and no higher, on /scan and on /fix (AH-298)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "type(start_row) is int and -1 <= start_row < EXCEL_ROWS",
+  "new": "type(start_row) is int and 0 <= start_row < EXCEL_ROWS",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_hostile_input.py::test_a_table_with_no_header_row_in_row_1_starts_at_minus_1_and_one_row_higher_is_a_clear_400"
+  ]
+ },
+ {
+  "id": "bare-start-row-fix-loosen",
+  "guard": "a table with no header row starts one row above the sheet (start_row -1) and no higher, on /scan and on /fix (AH-298)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "nat(\"start_row\", EXCEL_ROWS, -1)",
+  "new": "nat(\"start_row\", EXCEL_ROWS, -2)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_hostile_input.py::test_a_table_with_no_header_row_in_row_1_starts_at_minus_1_and_one_row_higher_is_a_clear_400"
+  ]
+ },
+ {
+  "id": "bare-start-row-fix-tighten",
+  "guard": "a table with no header row starts one row above the sheet (start_row -1) and no higher, on /scan and on /fix (AH-298)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "nat(\"start_row\", EXCEL_ROWS, -1)",
+  "new": "nat(\"start_row\", EXCEL_ROWS)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_hostile_input.py::test_a_table_with_no_header_row_in_row_1_starts_at_minus_1_and_one_row_higher_is_a_clear_400"
+  ]
+ },
+ {
+  "id": "bare-values-loosen",
+  "guard": "a top row that holds a value no label is (46028, 2.5), or only numbers, is the first record; years, weeks and months over numbers stay a header (AH-298)",
+  "file": "frontend/utils/sheet.js",
+  "old": "return row.some((v, j) => typeof v === \"number\" && !((Number.isInteger(v) && v >= 0 && v <= 2100)",
+  "new": "return row.some((v, j) => false && typeof v === \"number\" && !((Number.isInteger(v) && v >= 0 && v <= 2100)",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "bare-values-tighten",
+  "guard": "a top row that holds a value no label is (46028, 2.5), or only numbers, is the first record; years, weeks and months over numbers stay a header (AH-298)",
+  "file": "frontend/utils/sheet.js",
+  "old": "(Number.isInteger(v) && v >= 0 && v <= 2100)",
+  "new": "(Number.isInteger(v) && v >= 0 && v <= 20)",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "bare-month-header-tighten",
+  "guard": "a top row that holds a value no label is (46028, 2.5), or only numbers, is the first record; years, weeks and months over numbers stay a header (AH-298)",
+  "file": "frontend/utils/sheet.js",
+  "old": "(isDateFormat(fmts?.[j] ?? \"\") && !isDateFormat(below?.[j] ?? \"\"))",
+  "new": "false",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "bare-year-loosen",
+  "guard": "a whole number up to 2100 beside a label is a year, so the row is a header",
+  "file": "frontend/utils/sheet.js",
+  "old": "v <= 2100",
+  "new": "v <= 1e9",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "bare-year-tighten",
+  "guard": "a whole number up to 2100 beside a label is a year, so the row is a header",
+  "file": "frontend/utils/sheet.js",
+  "old": "v <= 2100",
+  "new": "v <= 2099",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "bare-zero-loosen",
+  "guard": "a whole number from 0 beside a label is a header, a negative one is a record",
+  "file": "frontend/utils/sheet.js",
+  "old": "v >= 0 &&",
+  "new": "v >= -1e9 &&",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "bare-zero-tighten",
+  "guard": "a whole number from 0 beside a label is a header, a negative one is a record",
+  "file": "frontend/utils/sheet.js",
+  "old": "v >= 0 &&",
+  "new": "v >= 1 &&",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "bare-date-below-loosen",
+  "guard": "a date over plain numbers is a header, a date over dates is a record",
+  "file": "frontend/utils/sheet.js",
+  "old": " && !isDateFormat(below?.[j] ?? \"\"))",
+  "new": ")",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "bare-rising-loosen",
+  "guard": "whole numbers going strictly up from left to right (periods, years, account codes) are a header",
+  "file": "frontend/utils/sheet.js",
+  "old": "v > nums[k - 1]",
+  "new": "v >= nums[k - 1]",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "bare-rising-tighten",
+  "guard": "whole numbers going strictly up from left to right (periods, years, account codes) are a header",
+  "file": "frontend/utils/sheet.js",
+  "old": "nums.length > 1 &&",
+  "new": "nums.length > 2 &&",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "bare-rising-whole-loosen",
+  "guard": "whole numbers going strictly up from left to right (periods, years, account codes) are a header",
+  "file": "frontend/utils/sheet.js",
+  "old": "Number.isInteger(v) && (k === 0",
+  "new": "(k === 0",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "bare-empty-row-loosen",
+  "guard": "an empty top row is no record",
+  "file": "frontend/utils/sheet.js",
+  "old": "  if (!filled.length) return false;\n",
+  "new": "",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "bare-twin-row-loosen",
+  "guard": "a duplicate's row number is said as the sheet counts it",
+  "file": "frontend/features/scan.js",
+  "old": "`Duplicate of row ${+r + shift}`",
+  "new": "`Duplicate of row ${+r}`",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "bare-twin-row-list-loosen",
+  "guard": "a duplicate's row number is said as the sheet counts it",
+  "file": "frontend/components/row-item.js",
+  "old": "startRow + (place(state.lastScan, r.i)?.o || 0)",
+  "new": "0",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "flow2"
+ },
+ {
+  "id": "practice-write-loosen",
+  "guard": "the practice table is written only on a tab with no data",
+  "file": "frontend/services/excel.js",
+  "old": "if (active.id !== id || !used.isNullObject) return false;",
+  "new": "if (active.id !== id) return false;",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js",
+   "e2e"
+  ],
+  "modes": "web2 apply"
+ },
+ {
+  "id": "practice-write-tighten",
+  "guard": "the practice table is written on an empty tab",
+  "file": "frontend/services/excel.js",
+  "old": "if (active.id !== id || !used.isNullObject) return false;",
+  "new": "if (true) return false;",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js",
+   "e2e"
+  ],
+  "modes": "web2 apply"
+ },
+ {
+  "id": "practice-tab-loosen",
+  "guard": "the practice table is written only to the tab the button was shown for, still in front",
+  "file": "frontend/services/excel.js",
+  "old": "if (active.id !== id || !used.isNullObject) return false;",
+  "new": "if (!used.isNullObject) return false;",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js",
+   "e2e"
+  ],
+  "modes": "web2 apply"
+ },
+ {
+  "id": "practice-tab-tighten",
+  "guard": "the practice table is written when that tab is still in front",
+  "file": "frontend/services/excel.js",
+  "old": "if (active.id !== id || !used.isNullObject) return false;",
+  "new": "if (active.id === id || !used.isNullObject) return false;",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js",
+   "e2e"
+  ],
+  "modes": "web2 apply"
+ },
+ {
+  "id": "practice-show-loosen",
+  "guard": "the practice button shows only on an empty tab",
+  "file": "frontend/features/practice.js",
+  "old": "show(\"practice\", !!id);",
+  "new": "show(\"practice\", true);",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js",
+   "e2e"
+  ],
+  "modes": "web2 apply"
+ },
+ {
+  "id": "practice-show-tighten",
+  "guard": "the practice button shows on an empty tab",
+  "file": "frontend/features/practice.js",
+  "old": "show(\"practice\", !!id);",
+  "new": "show(\"practice\", false);",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js",
+   "e2e"
+  ],
+  "modes": "web2 apply"
+ },
+ {
+  "id": "practice-used-loosen",
+  "guard": "a tab with only formatting or validation is not empty",
+  "file": "frontend/services/excel.js",
+  "old": "const used = sheet.getUsedRangeOrNullObject().load(\"isNullObject\");\n    await ctx.sync();\n    return used.isNullObject ? sheet.id : null;",
+  "new": "const used = sheet.getUsedRangeOrNullObject(true).load(\"isNullObject\");\n    await ctx.sync();\n    return used.isNullObject ? sheet.id : null;",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js",
+   "e2e"
+  ],
+  "modes": "web2 apply"
+ },
+ {
+  "id": "practice-late-loosen",
+  "guard": "only the latest look at the tab changes the button",
+  "file": "frontend/features/practice.js",
+  "old": "if (me !== latest) return;",
+  "new": "if (false) return;",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js",
+   "e2e"
+  ],
+  "modes": "web2 apply"
+ },
+ {
+  "id": "practice-late-tighten",
+  "guard": "the latest look at the tab changes the button",
+  "file": "frontend/features/practice.js",
+  "old": "if (me !== latest) return;",
+  "new": "if (true) return;",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js",
+   "e2e"
+  ],
+  "modes": "web2 apply"
+ },
+ {
+  "id": "small-pair-holds-loosen",
+  "guard": "A product or a sum is a rule on a small sheet where it holds on 7+ other rows, one slip allowed (AH-311)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "PAIR_HOLDS = 7\n",
+  "new": "PAIR_HOLDS = 6\n",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_sheet_arithmetic.py::test_no_rule_is_believed_where_it_holds_on_only_6_other_rows"
+  ]
+ },
+ {
+  "id": "small-pair-holds-tighten",
+  "guard": "A product or a sum is a rule on a small sheet where it holds on 7+ other rows, one slip allowed (AH-311)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "PAIR_HOLDS = 7\n",
+  "new": "PAIR_HOLDS = 8\n",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_sheet_arithmetic.py::test_a_slip_is_flagged_where_the_rule_holds_on_exactly_7_other_rows"
+  ]
+ },
+ {
+  "id": "small-pair-rows-tighten",
+  "guard": "A product or a sum is a rule on a small sheet where it holds on 7+ other rows, one slip allowed (AH-311)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "len(a) <= PAIR_HOLDS:",
+  "new": "len(a) < 20:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_sheet_arithmetic.py::test_a_slip_is_flagged_where_the_rule_holds_on_exactly_7_other_rows"
+  ]
+ },
+ {
+  "id": "small-fitted-rate-loosen",
+  "guard": "A fitted rate keeps its 20-row floor on a small sheet (AH-311)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "else RATE_HOLDS if rated else SMALL",
+  "new": "else SMALL",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_sheet_arithmetic.py::test_a_fuel_price_that_barely_moves_is_no_rate_when_one_trip_paid_another_days_price"
+  ]
+ },
+ {
+  "id": "small-rate-holds-loosen",
+  "guard": "A fitted rate keeps its 20-row floor on a small sheet (AH-311)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "RATE_HOLDS = 20\n",
+  "new": "RATE_HOLDS = 19\n",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_sheet_arithmetic.py::test_a_fixed_rate_holding_on_only_19_other_rows_judges_nothing"
+  ]
+ },
+ {
+  "id": "small-rate-holds-tighten",
+  "guard": "A fitted rate keeps its 20-row floor on a small sheet (AH-311)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "RATE_HOLDS = 20\n",
+  "new": "RATE_HOLDS = 21\n",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_sheet_arithmetic.py::test_a_fixed_rate_judges_a_slip_once_it_holds_on_20_other_rows"
+  ]
+ },
+ {
+  "id": "small-one-miss-tighten",
+  "guard": "A small sheet's rule survives its one slip (AH-311)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "live.sum() - max(1, 0.05 * live.sum())",
+  "new": "live.sum() - 0.05 * live.sum()",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_sheet_arithmetic.py::test_a_slip_is_flagged_where_the_rule_holds_on_exactly_7_other_rows"
+  ]
+ },
+ {
+  "id": "small-sum-left-to-small-sums-loosen",
+  "guard": "On a sheet under 20 rows a sum is small_sums' rule, so pairs does not say the same slip again (AH-311 with AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "SMALL if op is np.add else PAIR_HOLDS",
+  "new": "PAIR_HOLDS",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_a_flat_rate_never_says_a_slip_the_sheets_other_rule_already_says"
   ]
  }
 ]
