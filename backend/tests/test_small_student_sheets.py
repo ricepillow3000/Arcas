@@ -334,6 +334,13 @@ def test_a_relation_needs_9_rows_and_exactly_one_that_breaks_it():
     assert sure(scan(VAT, two)) == {}
 
 
+def test_rows_of_all_zeros_are_not_rows_a_relation_holds_on():
+    unused = [[f"Spare {i}", 0.0, 0.2, 0.0, 0.0] for i in range(4)]
+    assert sure(scan(VAT, vat(8, net=15.19) + unused)) == {}
+    assert list(sure(scan(VAT, vat(9, net=15.19) + unused))) == [1]
+    assert list(sure(scan(VAT, vat(8, net=15.19) + [["Gift card", 25.0, 0.0, 25.0, 0.0]] + unused))) == [1]
+
+
 def test_ten_rows_of_unrelated_numbers_get_no_arithmetic_flag():
     import random
     for seed in range(40):

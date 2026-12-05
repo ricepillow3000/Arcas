@@ -1310,7 +1310,7 @@ def small_sums(df, column_types, skip, grid=None, held=None):
         signs = signs.T  # each way of adding or taking off the parts
         for combo in itertools.combinations(range(len(cols)), size):
             *parts, t = combo
-            ok = np.isfinite(a[:, combo]).all(axis=1)
+            ok = np.isfinite(a[:, combo]).all(axis=1) & (a[:, combo] != 0).any(axis=1)
             if ok.sum() < RELATION_ROWS or (a[ok][:, combo] != 0).sum(axis=0).min() < 3:
                 continue
             y, got = a[ok, t][:, None], a[ok][:, parts] @ signs
