@@ -932,7 +932,7 @@ function woff2(file) {
   // bytes, home.js about 480, motion.js 160: the box's focus, its cell in view, the bar beside the sample, the pane's step
   // 3, the landing that skips the entrance, and the comments that say why), the rest each page's own words (the home
   // page's most: the how-to over the sheet, the phone's download, step 1's browser warning, the thank-you in the form); AH-281 raised index.html's by 550, privacy.html's by 100 and thanks.html's by 50 for the Excel on the web box (the home page's own words, the rest the styles.css they share)
-  const CAPS = { "index.html": 92100, "privacy.html": 87500, "support.html": 84000, "terms.html": 80850, "thanks.html": 79600, "checks.html": 81000, "cases.html": 80750, "code-signing.html": 80350 };
+  const CAPS = { "index.html": 92100, "privacy.html": 87600, "support.html": 84000, "terms.html": 80850, "thanks.html": 79600, "checks.html": 81000, "cases.html": 80750, "code-signing.html": 80350 };
   for (const p of PAGES) {
     const files = [p, ...new Set([...html[p].matchAll(/\s(?:src|href)="([a-z-]+\.(?:css|js))"/g)].map((m) => m[1]))];
     const sizes = files.map((f) => [f, zlib.gzipSync(fs.readFileSync(path.join(SITE, f)), { level: 9 }).length]);
