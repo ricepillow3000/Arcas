@@ -306,3 +306,30 @@ def test_a_year_typed_as_a_number_starts_a_year_to_date_again():
     rows = [[r[0][-4:], k % 12 + 1, r[1], r[2]] for k, r in enumerate(year_to_date())]
     rows = [[int(y), m, s, t] for y, m, s, t in rows]
     assert drifts(scan(rows, ["Year", "Month", "Sales", "YTD"])) == {}
+
+
+def cycle(labels, laps):
+    rows = []
+    for lap in range(laps):
+        total = 0
+        for k, label in enumerate(labels):
+            amount = 600 + 13 * k + 7 * lap
+            total += amount
+            rows.append([label, amount, total])
+    return rows
+
+
+def test_a_year_to_date_beside_months_with_no_year_starts_again_when_the_months_come_round():
+    months = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
+    for laps in (2, 3):
+        assert drifts(scan(cycle(months, laps), ["Month", "Sales", "YTD Sales"])) == {}
+        assert drifts(scan(cycle(list(range(1, 13)), laps), ["Month", "Sales", "YTD Sales"])) == {}
+        assert drifts(scan(cycle([f"Week {w}" for w in range(1, 14)], laps), ["Week", "Units", "QTD Units"])) == {}
+    assert drifts(scan(cycle("Mon Tue Wed Thu Fri".split(), 2), ["Day", "Sales", "WTD Sales"])) == {}
+
+
+def test_a_balance_that_forgot_the_balance_above_is_caught_though_its_label_repeats_the_first_rows():
+    rows = [[f"R{k}" if k != 7 else "R0", *r[2:]] for k, r in enumerate(ledger(drift_at=()))]
+    for r in rows[7:]:
+        r[3] -= rows[6][3]
+    assert list(drifts(scan(rows, ["Ref", "Debit", "Credit", "Balance"]))) == [7]
