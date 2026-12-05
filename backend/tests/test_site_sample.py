@@ -293,7 +293,7 @@ def test_the_checks_table_says_what_the_sample_shows_or_that_it_has_none():
     Since AH-159 the table is on checks.html, its links to the home page's sample (index.html#r17)."""
     _, home = page()
     _, root = page(CHECKS)
-    rows, body = sample(), scan(sample())
+    body = scan(sample())
     flagged = {i + 2: r for i, r in enumerate(body["rows"]) if r["severity"]}
     table = root.one("table", cls="checks-table")
     assert [th.text() for th in table.one("thead").all("th")] == ["Check", "What it catches", "In the sample"]
@@ -322,7 +322,7 @@ def test_the_checks_table_says_what_the_sample_shows_or_that_it_has_none():
             assert cell.one("span", cls="nil").text().startswith(("None in this sample", "Not run on this sample")), name
     # the three checks the sample no longer shows keep their example, said as another sheet's and held to the engine's
     # answer on the sales sheet the home page used to show
-    sales, sales_out = orders(), scan(orders(), ["OrderDate", "Region", "Units", "UnitCost", "Total"])
+    sales_out = scan(orders(), ["OrderDate", "Region", "Units", "UnitCost", "Total"])
     sold = {i + 2: r for i, r in enumerate(sales_out["rows"]) if r["severity"]}
     other = lambda name: checks[name].one("span", cls="other-sheet").text()
     assert other("Typing slips") == f"On another sheet: Units 7777, usual limit {js(sales_out['limits']['Units'][3])}" and f"Units weird limit is {js(sales_out['limits']['Units'][3])}; this is 7777" in sold[22]["reason"]
