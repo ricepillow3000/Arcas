@@ -2966,6 +2966,31 @@ def repeated_columns(df, column_types, skip, grid=None):
     return out
 
 
+SLIP_COLS, SLIP_EQUAL, SLIP_DISTINCT = 40, 8, 5
+
+
+def posting_slips(df, column_types, skip):
+    """AH-314: two number columns equal on every filled row but one (a journal amount 350 posted as 530 in the ledger).
+    8+ rows agree with 5+ distinct values (a 0/1 flag pair agrees by chance); two rows apart is two different columns.
+    Medium on that row, both cells named: which of the two is wrong is unknown, so never a fix. A Total row is never
+    posted, so one apart alone is a wrong total for the totals checks (a two-year balance sheet's Total Assets, AH-290). The first 40 number
+    columns, in sheet order (pairs grow with the square of the width)."""
+    out = [[] for _ in range(len(df))]
+    cols = list(numbers(column_types))[:SLIP_COLS]
+    total = df.index.isin(df.attrs.get("total_rows", ()))
+    x = {c: np.where(skip, np.nan, pd.to_numeric(df[c], errors="coerce").to_numpy(float)) for c in cols}
+    for a, b in itertools.combinations(cols, 2):
+        filled, both = ~np.isnan(x[a]) | ~np.isnan(x[b]), ~np.isnan(x[a]) & ~np.isnan(x[b])
+        same = both & (x[a] == x[b])
+        apart = np.flatnonzero(filled & ~same)
+        if len(apart) != 1 or total[apart[0]] or not both[apart[0]] or same.sum() < SLIP_EQUAL or len(np.unique(x[a][same])) < SLIP_DISTINCT:
+            continue
+        i = int(apart[0])
+        swapped = " (the digits look swapped)" if x[b][i] in _swaps(x[a][i]) else ""
+        out[i].append(Why(f"{b} {say(x[b][i])} is not {a} {say(x[a][i])}, though the two match on every other row{swapped}", a, b))
+    return out
+
+
 COUNTED = 0.95
 GAPS_SHOWN = 5
 
@@ -3185,7 +3210,8 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
            ("spelling", proven), ("spelling", look), ("key", keyed), ("own_scale", own), ("blank", gaps), ("subtotal", tot),
            ("validation", outside_list(df, skip, errors_log, invalid)), ("group", wrong_group(df, column_types, skip)),
            ("series", jumps), ("type", text_numbers(df, column_types, skip)),
-           ("ledger", accounts(df, column_types, skip))] + (
+           ("ledger", accounts(df, column_types, skip)),
+           ("sum", posting_slips(df, column_types, skip))] + (
               [("rule", ruled)] if ruled else [])
     # all "worth a check" (Low): a lone top value (AH-29), one its row's arithmetic confirms (AH-74), a placeholder code
     # (AH-45), many repeats (AH-48), a date column of many forms (AH-76), a column pasted twice (AH-182)

@@ -7,7 +7,7 @@ APP = create_app().test_client()
 SURE = ("High", "Medium")
 
 SCORECARD = {
-    "journal_amount_transposed_in_the_ledger": "missed",
+    "journal_amount_transposed_in_the_ledger": "caught",
     "running_balance_that_drifts": "missed",
     "debit_typed_in_the_credit_column": "caught",
     "typed_total_a_little_off": "caught",

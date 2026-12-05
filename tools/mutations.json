@@ -11829,5 +11829,105 @@
   "tests": [
    "backend/tests/test_ledger_checks.py::test_in_a_balanced_homework_journal_two_other_number_columns_that_agree_in_all_but_one_entry_are_not_a_pair_to_read"
   ]
+ },
+ {
+  "id": "slip-equal-loosen",
+  "guard": "Two number columns equal on every filled row but one: 8+ agreeing rows, 5+ distinct values, exactly one row apart with both cells filled, the first 40 number columns (AH-314)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "SLIP_COLS, SLIP_EQUAL, SLIP_DISTINCT = 40, 8, 5",
+  "new": "SLIP_COLS, SLIP_EQUAL, SLIP_DISTINCT = 40, 7, 5",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_posting_slips.py::test_eight_agreeing_rows_are_enough_and_seven_are_not"
+  ]
+ },
+ {
+  "id": "slip-equal-tighten",
+  "guard": "Two number columns equal on every filled row but one: 8+ agreeing rows, 5+ distinct values, exactly one row apart with both cells filled, the first 40 number columns (AH-314)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "SLIP_COLS, SLIP_EQUAL, SLIP_DISTINCT = 40, 8, 5",
+  "new": "SLIP_COLS, SLIP_EQUAL, SLIP_DISTINCT = 40, 9, 5",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_posting_slips.py::test_eight_agreeing_rows_are_enough_and_seven_are_not"
+  ]
+ },
+ {
+  "id": "slip-distinct-loosen",
+  "guard": "Two number columns equal on every filled row but one: 8+ agreeing rows, 5+ distinct values, exactly one row apart with both cells filled, the first 40 number columns (AH-314)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "SLIP_COLS, SLIP_EQUAL, SLIP_DISTINCT = 40, 8, 5",
+  "new": "SLIP_COLS, SLIP_EQUAL, SLIP_DISTINCT = 40, 8, 4",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_posting_slips.py::test_five_distinct_values_are_enough_and_four_are_not"
+  ]
+ },
+ {
+  "id": "slip-distinct-tighten",
+  "guard": "Two number columns equal on every filled row but one: 8+ agreeing rows, 5+ distinct values, exactly one row apart with both cells filled, the first 40 number columns (AH-314)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "SLIP_COLS, SLIP_EQUAL, SLIP_DISTINCT = 40, 8, 5",
+  "new": "SLIP_COLS, SLIP_EQUAL, SLIP_DISTINCT = 40, 8, 6",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_posting_slips.py::test_five_distinct_values_are_enough_and_four_are_not"
+  ]
+ },
+ {
+  "id": "slip-cap-loosen",
+  "guard": "Two number columns equal on every filled row but one: 8+ agreeing rows, 5+ distinct values, exactly one row apart with both cells filled, the first 40 number columns (AH-314)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "SLIP_COLS, SLIP_EQUAL, SLIP_DISTINCT = 40, 8, 5",
+  "new": "SLIP_COLS, SLIP_EQUAL, SLIP_DISTINCT = 41, 8, 5",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_posting_slips.py::test_the_pairs_are_looked_for_among_the_first_40_number_columns_only"
+  ]
+ },
+ {
+  "id": "slip-cap-tighten",
+  "guard": "Two number columns equal on every filled row but one: 8+ agreeing rows, 5+ distinct values, exactly one row apart with both cells filled, the first 40 number columns (AH-314)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "SLIP_COLS, SLIP_EQUAL, SLIP_DISTINCT = 40, 8, 5",
+  "new": "SLIP_COLS, SLIP_EQUAL, SLIP_DISTINCT = 39, 8, 5",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_posting_slips.py::test_the_pairs_are_looked_for_among_the_first_40_number_columns_only"
+  ]
+ },
+ {
+  "id": "slip-apart-loosen",
+  "guard": "Two number columns equal on every filled row but one: 8+ agreeing rows, 5+ distinct values, exactly one row apart with both cells filled, the first 40 number columns (AH-314)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if len(apart) != 1 or",
+  "new": "if len(apart) not in (1, 2) or",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_posting_slips.py::test_two_rows_apart_is_two_different_columns_not_a_slip"
+  ]
+ },
+ {
+  "id": "slip-blank-loosen",
+  "guard": "Two number columns equal on every filled row but one: 8+ agreeing rows, 5+ distinct values, exactly one row apart with both cells filled, the first 40 number columns (AH-314)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": " or not both[apart[0]] or same.sum()",
+  "new": " or same.sum()",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_posting_slips.py::test_a_blank_on_one_side_is_a_blank_not_a_slip_and_a_row_blank_on_both_sides_is_no_difference"
+  ]
+ },
+ {
+  "id": "slip-total-loosen",
+  "guard": "Two number columns equal on every filled row but one: 8+ agreeing rows, 5+ distinct values, exactly one row apart with both cells filled, the first 40 number columns (AH-314)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": " or total[apart[0]] or",
+  "new": " or",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_posting_slips.py::test_a_total_row_that_is_the_only_row_apart_is_a_wrong_total_not_a_posting_slip",
+   "backend/tests/test_balance_sheet.py::test_a_two_year_sheet_flags_only_the_year_that_is_off"
+  ]
  }
 ]

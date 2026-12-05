@@ -1,0 +1,103 @@
+"""AH-314: a posting slip. Two number columns that agree on every filled row but one (a journal amount 350 typed as 530
+in the ledger) flag that row (Medium) naming both cells, as a hand-checked homework sheet would. Needs 8+ agreeing rows
+and 5+ distinct values among them (a flag column of 0 and 1 agrees with its twin by chance), and exactly one row apart
+(two rows apart is two different columns). Synthetic sheets only."""
+from anomaly_hunter.server import create_app
+
+APP = create_app().test_client()
+NAMES = ["Date", "Account", "Journal Amount", "Ledger Amount"]
+ACCOUNTS = ["Cash", "Supplies", "Rent Expense", "Wages Expense", "Utilities Expense", "Accounts Receivable"]
+
+
+def sheet(n=10, slips=(5,), amounts=None):
+    amounts = amounts or [100 + 50 * k for k in range(n)]
+    rows = [[f"2026-09-{k + 1:02d}", ACCOUNTS[k % 6], a, a] for k, a in enumerate(amounts)]
+    for k in slips:
+        rows[k][3] = int(str(rows[k][2])[::-1]) + 1
+    return rows
+
+
+def scan(rows, columns=NAMES):
+    r = APP.post("/scan", json={"columns": columns, "rows": rows, "strength": 5})
+    assert r.status_code == 200, r.get_json()
+    return r.get_json()["rows"]
+
+
+def slips(out):
+    return {i: r for i, r in enumerate(out) if "though the two match on every other row" in r["reason"]}
+
+
+def test_a_ledger_amount_off_on_one_row_is_flagged_naming_both_cells_and_the_swap():
+    rows = sheet(slips=())
+    rows[5][3] = 530
+    found = slips(scan(rows))
+    assert list(found) == [5]
+    assert found[5]["severity"] == "Medium" and found[5]["cells"] == ["Journal Amount", "Ledger Amount"]
+    assert "Ledger Amount 530 is not Journal Amount 350, though the two match on every other row" in found[5]["reason"]
+    assert "digits look swapped" in found[5]["reason"]
+
+
+def test_a_slip_that_is_no_swap_is_flagged_without_the_swap_words():
+    rows = sheet(slips=())
+    rows[5][3] = 355
+    found = slips(scan(rows))
+    assert list(found) == [5] and "swapped" not in found[5]["reason"]
+
+
+def test_meaningless_headers_change_nothing():
+    rows = sheet(slips=())
+    rows[5][3] = 530
+    found = slips(scan(rows, ["c1", "c2", "c3", "c4"]))
+    assert list(found) == [5] and found[5]["cells"] == ["c3", "c4"]
+    assert "c4 530 is not c3 350" in found[5]["reason"]
+
+
+def test_the_same_sheet_with_both_columns_right_has_no_slip():
+    assert slips(scan(sheet(slips=()))) == {}
+
+
+def test_eight_agreeing_rows_are_enough_and_seven_are_not():
+    for n, said in ((9, True), (8, False)):
+        rows = sheet(n, slips=())
+        rows[5][3] = 530
+        assert (list(slips(scan(rows))) == [5]) == said, n
+
+
+def test_five_distinct_values_are_enough_and_four_are_not():
+    for distinct, said in ((5, True), (4, False)):
+        rows = sheet(amounts=[100 + 50 * (k % distinct) for k in range(10)], slips=())
+        rows[5][3] = 1
+        assert (list(slips(scan(rows))) == [5]) == said, distinct
+
+
+def test_two_rows_apart_is_two_different_columns_not_a_slip():
+    rows = sheet(slips=())
+    rows[5][3], rows[7][3] = 530, 1
+    assert slips(scan(rows)) == {}
+
+
+def test_a_blank_on_one_side_is_a_blank_not_a_slip_and_a_row_blank_on_both_sides_is_no_difference():
+    rows = sheet(slips=())
+    rows[5][3] = None
+    assert slips(scan(rows)) == {}
+    rows = sheet(slips=())
+    rows[2][2] = rows[2][3] = None
+    rows[5][3] = 530
+    assert list(slips(scan(rows))) == [5]
+
+
+def test_the_pairs_are_looked_for_among_the_first_40_number_columns_only():
+    for width, said in ((40, True), (41, False)):
+        names = [f"n{k}" for k in range(width)]
+        rows = [[(7 * i + 3 * k) % 97 + 100 * k for k in range(width)] for i in range(10)]
+        for r in rows:
+            r[width - 1] = r[0]
+        rows[5][width - 1] += 1
+        assert (list(slips(scan(rows, names))) == [5]) == said, width
+
+
+def test_a_total_row_that_is_the_only_row_apart_is_a_wrong_total_not_a_posting_slip():
+    rows = sheet(slips=())
+    total = sum(r[2] for r in rows)
+    rows.append(["2026-09-30", "Total", total, total + 90])
+    assert slips(scan(rows)) == {}
