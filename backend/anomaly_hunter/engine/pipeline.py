@@ -1582,10 +1582,12 @@ def _half(x):
     return 0.0 if d == 0 else 0.5 * 10.0 ** -d
 
 
-FLAT_ROWS = 10  # rows a pair rule with a column that never changes (a flat rate) needs, where every other holds on SMALL
+FLAT_ROWS = 10
 FLAT_COLS = 8  # such columns read, in sheet order: a crafted wide sheet stays fast
 
 RATES = 64
+PAIR_HOLDS = 7
+RATE_HOLDS = 20
 RATE_SPREAD = 0.05
 
 
@@ -1617,7 +1619,7 @@ def _rates(a, vary):
 
 
 def pairs(df, column_types, skip, limits=None, held=None, grid=None):
-    """A column that is two others multiplied or added in >= 95% of rows (Line Total = Qty x Unit Price, Net New =
+    """A column that is two others multiplied or added in >= 95% of rows, or multiplied in all but one on 8-19 (Line Total = Qty x Unit Price, Net New =
     New + Churned), or two multiplied after a 0-1 discount (Units x Unit Price x (1 - Discount)): the other rows don't
     add up. Tried pair by pair, so a x10 typo elsewhere can't bend it the way it
     bends sums' least squares, and small sheets (48 months) are checked too. To the cent, like sums; both columns must
@@ -1635,14 +1637,12 @@ def pairs(df, column_types, skip, limits=None, held=None, grid=None):
     a = df[cols][~skip].to_numpy(dtype=float)
     index = df.index[~skip]
     restated = _restated(grid, list(df.columns), cols, ~skip)
-    if len(cols) < 2 or len(a) < FLAT_ROWS:
+    if len(cols) < 2 or len(a) <= PAIR_HOLDS:
         return out, fix, fits, picks, rate
     bounds = lambda j: (limits or {}).get(cols[j]) or (None, None, None, None)
     usual = lambda j, v: (bounds(j)[0] is None or v >= bounds(j)[0]) and (bounds(j)[1] is None or v <= bounds(j)[1])
     # the first 64 varying columns: pairs x fractions grows with the cube of the width (160 columns took 20 s, 2026-10-16)
     vary = [j for j in range(len(cols)) if len(np.unique(a[:, j][~np.isnan(a[:, j])])) >= 3][:64]
-    # a rate that is the same on every row is still the column Amount = Miles x Rate reads (AH-292): a factor of products only,
-    # never 0 or 1 (x 1 is no rule), and a rule with one holds from FLAT_ROWS rows where others need SMALL
     fixed = [j for j in range(len(cols)) if len(np.unique(a[:, j][~np.isnan(a[:, j])])) == 1 and abs(np.nanmax(a[:, j])) not in (0, 1)][:FLAT_COLS]
     real = len(cols)
     rates = [(x, r) for x, r in _rates(a, vary) if not any(abs(r - np.nanmax(a[:, f])) <= 1e-5 for f in fixed)]
@@ -1697,7 +1697,7 @@ def pairs(df, column_types, skip, limits=None, held=None, grid=None):
             full = ok & np.all([a[:, c] != 0 for c in cs], axis=0) if op is np.add else live
             rated = cs[-1] >= real
             alike = (np.abs(y[ok] - np.median(y[ok])) <= cent[t]).mean() if rated and ok.any() else 0
-            need = FLAT_ROWS if set(cs) & set(fixed) else SMALL
+            need = FLAT_ROWS if set(cs) & set(fixed) else RATE_HOLDS if rated else SMALL if op is np.add else PAIR_HOLDS
             holds = lambda good: (alike < 0.95 and (good & (y != 0)).sum() >= need and (good & live).sum() >= live.sum() - max(1, 0.05 * live.sum())
                                   and (good & full).sum() >= 5 and (full & ~good).sum() <= max(1, 0.05 * full.sum()))
             good, loose = ok & near(y, got, cent[t]), False
