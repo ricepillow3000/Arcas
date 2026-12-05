@@ -32,7 +32,7 @@
       shadow.append(sheet, top);
     };
     document.addEventListener("readystatechange", draw, { once: true });
-    box.addEventListener("animationstart", (e) => { if (e.target === box && e.animationName === "hold") for (const a of box.getAnimations()) a.currentTime = Math.max(+a.currentTime || 0, performance.now()); });
+    box.addEventListener("animationstart", (e) => { if (e.target === box && e.animationName === "hold") for (const a of box.getAnimations()) a.currentTime = Math.max(+a.currentTime || 0, document.timeline.currentTime); });
     box.addEventListener("animationstart", (e) => { if (e.target === box && e.animationName === "out") { box.setAttribute("data-out", ""); document.dispatchEvent(new Event("ah:lifted")); } });
     box.addEventListener("animationend", (e) => { if (e.target !== box) return; if (e.animationName === "out") box.remove(); else { held = true; lift(); } });
     addEventListener("load", () => { loaded = true; lift(); });

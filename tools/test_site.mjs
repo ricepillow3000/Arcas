@@ -4658,13 +4658,14 @@ const SK_UP = () => { const el = document.getElementById("loading"), b = el && e
 // blocked store never get it, and it never takes the focus ----
 {
   const WATCH = () => {
-    const w = window.__load = { shown: null, lift: null, gone: null, first: null, shift: 0, focus: [], opened: 0 };
+    const w = window.__load = { shown: null, lift: null, hold: null, gone: null, first: null, shift: 0, focus: [], opened: 0 };
     const now = () => Math.round(performance.now());
     new MutationObserver((list) => { for (const m of list) {
       for (const n of m.addedNodes) if (n.id === "loading") { w.shown ??= now(); w.opened++; }
       for (const n of m.removedNodes) if (n.id === "loading") w.gone ??= now();
     } }).observe(document, { subtree: true, childList: true });
     addEventListener("animationstart", (e) => { if (e.animationName === "out" && e.target.id === "loading") w.lift ??= now(); }, true);
+    addEventListener("animationstart", (e) => { if (e.animationName === "hold" && e.target.id === "loading") w.hold ??= Math.round(e.target.getAnimations().find((x) => x.animationName === "hold").startTime * 1000) / 1000; });
     new PerformanceObserver((l) => { for (const e of l.getEntries()) if (e.name === "first-paint" && !w.first) {
       const el = document.getElementById("loading"), r = el && el.getBoundingClientRect(), cs = el && getComputedStyle(el);
       w.first = { there: !!el, covers: !!r && r.width >= innerWidth && r.height >= innerHeight && cs.position === "fixed", opacity: el ? +cs.opacity : 0, shadow: !!(el && el.shadowRoot), hidden: el ? el.getAttribute("aria-hidden") : null }; } }).observe({ type: "paint", buffered: true });
@@ -4686,7 +4687,8 @@ const SK_UP = () => { const el = document.getElementById("loading"), b = el && e
     assert.ok(sh.moving === 0 && !sh.radius, `${file} at ${width}px: something in the skeleton moves or has a rounded corner (${JSON.stringify(sh)})`);
     await over(p);
     const w = await state(p);
-    assert.ok(w.lift >= 590 && w.lift <= 1300, `${file} at ${width}px: the screen lifted ${w.lift} ms after the page was asked for (it holds 600 ms and lets go by 1200 ms)`);
+    assert.ok(w.hold >= 0, `${file} at ${width}px: the screen's 600 ms hold started ${-w.hold} ms before the page was asked for, so it lifts early`);
+    assert.ok(w.lift >= 600 && w.lift <= 1300, `${file} at ${width}px: the screen lifted ${w.lift} ms after the page was asked for (it holds 600 ms and lets go by 1200 ms)`);
     assert.ok(w.gone - w.lift <= 800 && !w.there, `${file} at ${width}px: the screen is still there ${w.gone - w.lift} ms after it lifted`);
     assert.deepEqual([w.focus, w.shift, w.opened], [[], 0, 1], `${file} at ${width}px: the screen took the focus, shifted the layout or showed twice (${JSON.stringify([w.focus, w.shift, w.opened])})`);
     await done(t, `AH-300 ${file} at ${width}px`, [API]);
