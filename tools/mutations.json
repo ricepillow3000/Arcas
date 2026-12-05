@@ -13521,7 +13521,8 @@
   "new": "):",
   "kind": "loosen",
   "tests": [
-   "backend/tests/test_small_student_sheets.py::test_a_row_written_as_one_formula_across_its_total_and_factors_is_never_said_to_not_add_up"
+   "backend/tests/test_small_student_sheets.py::test_a_row_written_as_one_formula_across_its_total_and_factors_is_never_said_to_not_add_up",
+   "backend/tests/test_small_student_sheets.py::test_a_row_written_as_one_formula_across_its_total_and_factors_is_never_said_to_not_add_up_on_24_rows"
   ]
  },
  {
@@ -13543,7 +13544,8 @@
   "new": "                    if False:\n",
   "kind": "loosen",
   "tests": [
-   "backend/tests/test_small_student_sheets.py::test_a_row_said_to_not_add_up_on_a_small_sheet_is_never_also_said_to_add_up"
+   "backend/tests/test_small_student_sheets.py::test_a_row_said_to_not_add_up_on_a_small_sheet_is_never_also_said_to_add_up",
+   "backend/tests/test_small_student_sheets.py::test_a_row_said_to_not_add_up_as_a_product_is_never_held_as_adding_up_by_a_sum_of_the_same_columns"
   ]
  },
  {
@@ -13708,7 +13710,8 @@
   "new": "t < RELATION_COLS",
   "kind": "tighten",
   "tests": [
-   "backend/tests/test_small_sheet_arithmetic.py::test_a_variance_that_is_not_budget_times_its_percent_is_flagged_on_12_rows_where_the_total_is_left_of_a_factor"
+   "backend/tests/test_small_sheet_arithmetic.py::test_a_variance_that_is_not_budget_times_its_percent_is_flagged_on_12_rows_where_the_total_is_left_of_a_factor",
+   "backend/tests/test_small_sheet_arithmetic.py::test_a_line_total_listed_left_of_its_qty_and_price_has_its_slip_flagged_on_12_rows"
   ]
  },
  {

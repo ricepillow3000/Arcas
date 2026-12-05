@@ -756,6 +756,22 @@ def test_a_row_written_as_one_formula_across_its_total_and_factors_is_never_said
     assert all("does not add up" not in o["reason"] for o in scan(LINES, rows, formulas=formulas))
 
 
+def test_a_row_written_as_one_formula_across_its_total_and_factors_is_never_said_to_not_add_up_on_24_rows():
+    rows = lines([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], slip=3)
+    rows = [[f"INV-{i}", "Item", q, p, q * p] for i, (q, p) in enumerate((r[2], r[3]) for r in rows * 3)][:24]
+    rows[3][4] += 7
+    formulas = [[None] * 5 for _ in rows]
+    formulas[3][2:] = ["=R[-1]C"] * 3
+    assert "does not add up" in scan(LINES, rows)[3]["reason"]
+    assert all("does not add up" not in o["reason"] for o in scan(LINES, rows, formulas=formulas))
+
+
+def test_a_row_said_to_not_add_up_as_a_product_is_never_held_as_adding_up_by_a_sum_of_the_same_columns():
+    rows = [[f"A{i}", 2, 2, 4] for i in range(9)] + [["A9", 1000, 6, 1006], ["A10", 3, 5, 15]]
+    reason = scan(["Id", "Qty", "Price", "Total"], rows)[9]["reason"]
+    assert "Total 1006 does not add up: Qty × Price = 6000" in reason and "but the row adds up" not in reason
+
+
 # -- fix round 2 --------------------------------------------------------------------------------------------------
 def formula_lines():
     qty = [3, 5, 2, 7, 4, 6, 60, 8, 3, 5, 2, 9, 4]

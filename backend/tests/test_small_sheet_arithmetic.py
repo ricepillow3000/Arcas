@@ -207,6 +207,12 @@ def test_a_variance_that_is_not_budget_times_its_percent_is_flagged_on_12_rows_w
     assert "Variance" in out[5]
 
 
+def test_a_line_total_listed_left_of_its_qty_and_price_has_its_slip_flagged_on_12_rows():
+    rows, cols = invoice(slip=4)
+    rows, cols = [[row[0], row[3], row[1], row[2]] for row in rows], ["Invoice", "Line total", "Qty", "Unit price"]
+    assert "Line total" in medium_up(asked(cols, rows))[4]
+
+
 def test_a_line_total_off_by_its_own_rows_shipping_is_never_a_medium_on_19_rows():
     rows, cols = shipped(19)
     assert medium_up(asked(cols, rows)) == {}
