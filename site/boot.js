@@ -13,11 +13,25 @@
   addEventListener("load", () => { if (!window.AH) html.removeAttribute("data-js"); });
   // AH-300: the loading screen's clock is CSS (held 600 ms, gone by 1200 ms); here it fades once it is held and loaded
   if (!document.referrer.startsWith(new URL(".", location.href).href) && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    const box = document.createElement("div"), crest = new Image(64, 64), word = document.createElement("b");
+    const box = document.createElement("div"), shadow = box.attachShadow({ mode: "open" });
     let held = false, loaded = false;
     const lift = () => held && loaded && box.setAttribute("data-lift", "");
-    box.id = "loading"; box.setAttribute("aria-hidden", "true"); crest.alt = ""; crest.src = "assets/crest4-192.png"; word.textContent = "Loading";
-    box.append(crest, ...Array.from({ length: 5 }, () => document.createElement("i")), word);
+    box.id = "loading"; box.setAttribute("aria-hidden", "true");
+    const draw = () => {
+      if (!box.isConnected) return;
+      const sheet = document.createElement("link"), top = html.cloneNode(false), copy = document.body.cloneNode(false), page = document.getElementById("page");
+      for (const a of Array.from(top.attributes)) if (a.name !== "data-js") top.removeAttribute(a.name);
+      sheet.rel = "stylesheet"; sheet.href = "styles.css"; copy.inert = true;
+      copy.append(document.querySelector("aside.notice-bar").cloneNode(true), document.querySelector("header.bar").cloneNode(true));
+      const main = page.cloneNode(false);
+      main.append(...Array.from(page.children).slice(0, 2).map((n) => n.cloneNode(true)));
+      copy.append(main);
+      top.append(copy);
+      copy.style.visibility = "hidden";
+      sheet.addEventListener("load", () => { copy.style.visibility = ""; });
+      shadow.append(sheet, top);
+    };
+    document.addEventListener("readystatechange", draw, { once: true });
     box.addEventListener("animationstart", (e) => { if (e.target === box && e.animationName === "hold") for (const a of box.getAnimations()) a.currentTime = Math.max(+a.currentTime || 0, performance.now()); });
     box.addEventListener("animationstart", (e) => { if (e.target === box && e.animationName === "out") { box.setAttribute("data-out", ""); document.dispatchEvent(new Event("ah:lifted")); } });
     box.addEventListener("animationend", (e) => { if (e.target !== box) return; if (e.animationName === "out") box.remove(); else { held = true; lift(); } });

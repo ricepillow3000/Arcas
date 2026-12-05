@@ -777,18 +777,17 @@ details.form-card h2 { padding-right: 0; border-bottom: 0; }
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  #loading { position: fixed; inset: 0; z-index: 30; display: grid; grid-template-columns: min(280px, 100vw - 2 * var(--margin)); place-content: center; gap: 14px; background: var(--grain), var(--grid), var(--paper);
+  #loading { position: fixed; inset: 0; z-index: 30; overflow: hidden; background: var(--grain), var(--grid), var(--paper);
     animation: hold 600ms, out var(--land-fade) var(--ease-out) 1200ms both; }
   #loading[data-lift] { animation: out var(--land-fade) var(--ease-out) both; pointer-events: none; }
-  #loading img, #loading b { justify-self: center; }
-  #loading img { margin-bottom: var(--s2); }
-  #loading i { height: 10px; background: var(--tint-bar); transform-origin: 0 0; animation: draw 360ms var(--ease-out) both; }
-  #loading i:nth-child(3) { width: 72%; animation-delay: 80ms; }
-  #loading i:nth-child(4) { width: 90%; animation-delay: 160ms; }
-  #loading i:nth-child(5) { width: 60%; animation-delay: 240ms; background: linear-gradient(90deg, var(--tint-bar) 70%, var(--wine) 70%); }
-  #loading i:nth-child(6) { width: 82%; animation-delay: 320ms; }
-  #loading b { margin-top: var(--s1); color: var(--muted); font: 600 var(--fs--1)/1 var(--sans); }
 }
+:host body *, :host body *::before, :host body *::after, :host body ::placeholder, :host body ::marker { color: transparent !important; }
+:host body * { animation: none !important; }
+:host body .reveal-item { opacity: 1 !important; transform: none !important; }
+:host :is(p, h1, h2, h3, a, button, b, span, em, strong, small, li, td, th, label, figcaption, summary, dt, dd) { text-decoration-line: line-through !important; text-decoration-color: var(--tint-bar) !important; text-decoration-thickness: .6em !important; text-decoration-skip-ink: none !important; }
+:host :is(:is(.notice-bar, .ws-top) :is(p, h1, h2, h3, a, button, b, span, em, strong, small, li, td, th, label, figcaption, summary, dt, dd), .btn-trim, .btn-trim :is(p, h1, h2, h3, a, button, b, span, em, strong, small, li, td, th, label, figcaption, summary, dt, dd)) { text-decoration-color: var(--rule-dark) !important; }
+:host :is(td.flag, .btn-primary, .btn-primary :is(p, h1, h2, h3, a, button, b, span, em, strong, small, li, td, th, label, figcaption, summary, dt, dd)) { text-decoration-color: var(--tint-flag-hover) !important; }
+:host :has(> .btn-primary) { text-decoration-line: none !important; }
 @keyframes hold { from, to { opacity: 1; } }
 @keyframes out { to { opacity: 0; } }
 @keyframes sweep { from { transform: translate3d(-100%, 0, 0); } to { transform: translate3d(100%, 0, 0); } }

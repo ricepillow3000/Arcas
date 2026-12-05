@@ -632,8 +632,10 @@ resize or the fonts arriving re-place it at once; under reduced motion it jumps;
 ## The loading screen (AH-300)
 
 John, 2026-12-04: "give the entire thing a loading screen so it looks like it's loading data, not just the sample chart."
-The first page of a visit opens behind a paper screen: the crest, five ledger rows that fill in (`draw`, 360 ms, 80 ms
-apart) and the word "Loading". `boot.js` builds it before the first paint, on every page that loads it, unless the visitor came from a page of this site
+The first page of a visit opens behind a paper screen. Since AH-318 (John, 2026-12-05: "a loading skeleton that matches the
+dimensions and designs of our website") that screen is the page's own first screen as still bars: a shadow copy of the notice line, the
+header and the first two sections, laid out by `styles.css` linked inside it, so its notice line, logo, menu, headline, first paragraph, buttons and sample top bar sit within 2 px of the real ones
+(`tools/test_site.mjs`). Nothing in the copy moves. `boot.js` builds it before the first paint, on every page that loads it, unless the visitor came from a page of this site
 (`document.referrer` starts with `location.origin`), so only a fresh arrival or a reload from elsewhere sees it. Nothing is
 stored: privacy.html promises no cookie, no local storage and no session storage, and a static check keeps every script
 of the site off them. It is held 600 ms at the soonest (once the page has

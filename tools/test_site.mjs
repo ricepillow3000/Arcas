@@ -984,7 +984,7 @@ for (const f of SCRIPTS) assert.ok(!/sessionStorage|localStorage|indexedDB|docum
 // AH-300: the loading screen is drawn by boot.js (every page's first script) and styled by styles.css; neither may round a corner
 {
   const boot = read("boot.js"), css = read("styles.css");
-  assert.ok(/document\.referrer/.test(boot) && /"loading"/.test(boot) && /Loading/.test(boot), "boot.js does not draw the loading screen");
+  assert.ok(/document\.referrer/.test(boot) && /"loading"/.test(boot) && /attachShadow/.test(boot), "boot.js does not draw the loading screen as a shadow copy of the page");
   assert.ok(/animation: hold 600ms, out [^;]*1200ms/.test(css), "styles.css does not hold the loading screen 600 ms and fade it out by 1200 ms");
   assert.ok(/#loading\b/.test(css) && !/border-radius/.test(css.slice(css.indexOf("#loading"), css.indexOf("#loading") + 1500).split("\n\n")[0]), "styles.css does not style the loading screen with square corners");
 }
@@ -4651,9 +4651,9 @@ console.log(`page transitions: ${measured.moving} ms of motion on screen (${meas
   assert.deepEqual(miss, [], `AH-302:\n${miss.join("\n")}`);
   console.log("AH-302: after Scanning or the hero's link the first probably wrong row (row 3) is in view and outlined, one line over the table counts the marked rows, nothing is folded away, and with no script all of it shows (1440 and 390, motion and reduced)");
 }
+const SK_UP = () => { const el = document.getElementById("loading"), b = el && el.shadowRoot && el.shadowRoot.querySelector("body"); return !!b && getComputedStyle(b).visibility === "visible"; };
 // ---- AH-300 (John, 2026-12-04: "give the entire thing a loading screen so it looks like it's loading data, not just the
-// sample chart"): the first page of a visit opens behind a paper screen, the crest, ledger rows that fill in and the word
-// "Loading". boot.js draws it before the first paint and lifts it by the clock, 0.6 s after it showed at the soonest (once
+// sample chart"): the first page of a visit opens behind a paper screen. boot.js draws it before the first paint and lifts it by the clock, 0.6 s after it showed at the soonest (once
 // the page has loaded) and 1.2 s at the latest, load or no load. A visit that has seen it, reduced motion, no script and a
 // blocked store never get it, and it never takes the focus ----
 {
@@ -4667,7 +4667,7 @@ console.log(`page transitions: ${measured.moving} ms of motion on screen (${meas
     addEventListener("animationstart", (e) => { if (e.animationName === "out" && e.target.id === "loading") w.lift ??= now(); }, true);
     new PerformanceObserver((l) => { for (const e of l.getEntries()) if (e.name === "first-paint" && !w.first) {
       const el = document.getElementById("loading"), r = el && el.getBoundingClientRect(), cs = el && getComputedStyle(el);
-      w.first = { there: !!el, covers: !!r && r.width >= innerWidth && r.height >= innerHeight && cs.position === "fixed", opacity: el ? +cs.opacity : 0, crest: !!(el && el.querySelector("img")), text: el ? el.textContent.trim() : "", hidden: el ? el.getAttribute("aria-hidden") : null }; } }).observe({ type: "paint", buffered: true });
+      w.first = { there: !!el, covers: !!r && r.width >= innerWidth && r.height >= innerHeight && cs.position === "fixed", opacity: el ? +cs.opacity : 0, shadow: !!(el && el.shadowRoot), hidden: el ? el.getAttribute("aria-hidden") : null }; } }).observe({ type: "paint", buffered: true });
     new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) w.shift += e.value; }).observe({ type: "layout-shift", buffered: true });
     addEventListener("focusin", (e) => w.focus.push(e.target.id || e.target.tagName), true);
   };
@@ -4679,13 +4679,11 @@ console.log(`page transitions: ${measured.moving} ms of motion on screen (${meas
     const p = t.page;
     await p.waitForFunction(() => window.__load && window.__load.first, null, { polling: "raf", timeout: 8000 });
     const first = await p.evaluate(() => window.__load.first);
-    assert.deepEqual([first.there, first.covers, first.opacity, first.crest, first.hidden], [true, true, 1, true, "true"], `${file} at ${width}px: the loading screen is not covering the page at the first paint: ${JSON.stringify(first)}`);
-    assert.match(first.text, /^Loading$/, `${file} at ${width}px: the loading screen does not say Loading`);
-    const sh = await p.evaluate(() => { const el = document.getElementById("loading"), rows = [...el.querySelectorAll("i")];
-      return { rows: rows.length, moving: el ? el.getAnimations({ subtree: true }).length : 0, crest: el.querySelector("img").getAttribute("src"), radius: [el, ...el.querySelectorAll("*")].some((e) => parseFloat(getComputedStyle(e).borderTopLeftRadius) > 0), bg: getComputedStyle(el).backgroundColor }; });
-    assert.ok(sh.rows >= 4 && sh.moving >= sh.rows, `${file} at ${width}px: the ledger rows do not fill in (${JSON.stringify(sh)})`);
-    assert.ok(/^assets\/crest4-\d+\.png$/.test(sh.crest) && !sh.radius, `${file} at ${width}px: the crest or the corners are wrong (${JSON.stringify(sh)})`);
-    await p.waitForFunction(() => { const i = document.querySelector("#loading img"); return !i || (i.complete && i.naturalWidth > 0); }, null, { polling: "raf", timeout: 8000 });
+    assert.deepEqual([first.there, first.covers, first.opacity, first.shadow, first.hidden], [true, true, 1, true, "true"], `${file} at ${width}px: the loading screen is not covering the page at the first paint: ${JSON.stringify(first)}`);
+    await p.waitForFunction(SK_UP, null, { polling: "raf", timeout: 8000 });
+    const sh = await p.evaluate(() => { const el = document.getElementById("loading"), all = [...el.shadowRoot.querySelectorAll("*")];
+      return { moving: all.reduce((n, e) => n + e.getAnimations().length, 0), radius: [el, ...all].some((e) => parseFloat(getComputedStyle(e).borderTopLeftRadius) > 0) }; });
+    assert.ok(sh.moving === 0 && !sh.radius, `${file} at ${width}px: something in the skeleton moves or has a rounded corner (${JSON.stringify(sh)})`);
     await over(p);
     const w = await state(p);
     assert.ok(w.lift >= 590 && w.lift <= 1300, `${file} at ${width}px: the screen lifted ${w.lift} ms after the page was asked for (it holds 600 ms and lets go by 1200 ms)`);
@@ -4742,7 +4740,83 @@ console.log(`page transitions: ${measured.moving} ms of motion on screen (${meas
     assert.equal((await state(t.page)).opened, 1, "a reload of a page reached from elsewhere does not show the loading screen");
     await done(t, "AH-300 a reload", [API]);
   }
-  console.log("AH-300: every page's first visit opens behind the loading screen (crest, ledger rows, Loading), lifted 0.6 to 1.2 s after it showed with no focus taken and no layout shift; not when the visit comes from a page of the site, not with reduced motion or no script");
+  console.log("AH-300: every page's first visit opens behind the loading screen (the page's own first screen in bars), lifted 0.6 to 1.2 s after it showed with no focus taken and no layout shift; not when the visit comes from a page of the site, not with reduced motion or no script");
+}
+{
+  const PARTS = (rootIs) => {
+    const root = rootIs === "shadow" ? document.getElementById("loading").shadowRoot : document;
+    const rect = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map((n) => Math.round(n * 10) / 10); };
+    const shown = (e) => e && getComputedStyle(e).display !== "none";
+    const first = root.querySelector("main#page section");
+    const menu = root.querySelector(".bar .menu-btn"), nav = root.querySelector(".bar nav.links");
+    const out = { "notice line": rect(root.querySelector(".notice-bar")), "logo": rect(root.querySelector(".bar .brand")),
+      [shown(menu) ? "menu button" : "menu links"]: rect(shown(menu) ? menu : nav), "headline": rect(root.querySelector("main#page h1")),
+      "first paragraph": rect(first && first.querySelector("p")), "sample's top bar": rect(root.querySelector(".ws-top")) };
+    [...(first ? first.querySelectorAll(".btn") : [])].forEach((b, i) => { out[`button ${i + 1}`] = rect(b); });
+    return { out, ink: root.querySelector("main#page h1") ? getComputedStyle(root.querySelector("main#page h1")).color : null };
+  };
+  const INK = () => {
+    const copy = document.getElementById("loading").shadowRoot.querySelector("body"), words = [], rims = [];
+    const name = (e) => e.tagName.toLowerCase() + (e.className && typeof e.className === "string" ? "." + e.className.trim().split(/\s+/).join(".") : "");
+    const clear = "rgba(0, 0, 0, 0)";
+    for (const e of copy.querySelectorAll("*")) {
+      const c = getComputedStyle(e);
+      if (c.color !== clear && !(e instanceof SVGElement)) words.push(`${name(e)} is ${c.color}`);
+      if (e.getClientRects().length && (c.opacity !== "1" || c.transform !== "none")) words.push(`${name(e)} is faded or shifted (opacity ${c.opacity}, ${c.transform}) so its bars would not show where the page puts them`);
+      for (const q of ["::before", "::after"]) { const x = getComputedStyle(e, q); if (!["none", "normal"].includes(x.content) && x.color !== clear) words.push(`${name(e)}${q} says ${x.content} in ${x.color}`); }
+      if (e.tagName === "LI" && getComputedStyle(e, "::marker").color !== clear) words.push(`${name(e)}::marker is ${getComputedStyle(e, "::marker").color}`);
+      if (e.placeholder && getComputedStyle(e, "::placeholder").color !== clear) words.push(`${name(e)}::placeholder is ${getComputedStyle(e, "::placeholder").color}`);
+      if (!c.textDecorationLine.includes("line-through")) continue;
+      for (let a = e.parentElement; a && a !== copy.parentNode; a = a.parentElement) {
+        const d = getComputedStyle(a);
+        if (d.textDecorationLine.includes("line-through") && d.textDecorationColor !== c.textDecorationColor) { rims.push(`${name(e)} draws ${c.textDecorationColor} under ${name(a)} drawing ${d.textDecorationColor}`); break; }
+      }
+    }
+    const wine = copy.querySelector(".btn-primary"), cell = copy.querySelector("td.flag");
+    const cellBar = wine && cell ? [getComputedStyle(cell).textDecorationColor, getComputedStyle(wine).textDecorationColor] : null;
+    return { words: words.slice(0, 5), rims: rims.slice(0, 5), cellBar };
+  };
+  for (const [file, width, height] of [["index.html", 1280, 800], ["index.html", 1440, 900], ["index.html", 390, 844], ["index.html", 320, 640], ["checks.html", 1280, 800], ["checks.html", 390, 844]]) {
+    const where = `AH-318 at ${width} x ${height} on ${file}`;
+    const t = await open(file, { width, height, until: "commit", loading: true });
+    const p = t.page;
+    await p.waitForFunction(SK_UP, null, { polling: "raf", timeout: 8000 })
+      .catch(() => assert.fail(`${where}: the loading screen has no shadow copy of the page with a notice line to look at`));
+    const skeleton = await p.evaluate(PARTS, "shadow");
+    const guard = await p.evaluate(() => { const el = document.getElementById("loading"); return { hidden: el.getAttribute("aria-hidden"), hostInert: el.inert, copyInert: el.shadowRoot.querySelector("body").inert }; });
+    assert.deepEqual([guard.hidden, guard.hostInert, guard.copyInert], ["true", false, true], `${where}: the skeleton must be hidden from screen readers, its copy inert and the full-screen box itself catching the pointer, but is ${JSON.stringify(guard)}`);
+    const go = skeleton.out["button 1"];
+    if (go) {
+      const at = [go[0] + go[2] / 2, go[1] + go[3] / 2], before = p.url();
+      const top = await p.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return e ? e.id || e.tagName : null; }, at);
+      await p.mouse.click(at[0], at[1]);
+      assert.deepEqual([top, p.url()], ["loading", before], `${where}: a click on the skeleton's first button reached ${top} under it and the address went from ${before} to ${p.url()}`);
+    }
+    assert.equal(skeleton.ink, "rgba(0, 0, 0, 0)", `${where}: the skeleton's headline is drawn as words (colour ${skeleton.ink}); it should be bars, no text`);
+    const ink = await p.evaluate(INK);
+    assert.deepEqual(ink.words, [], `${where}: these skeleton parts still show their text colour instead of a bar: ${ink.words.join("; ")}`);
+    assert.deepEqual(ink.rims, [], `${where}: a bar of one colour shows a rim of another round it: ${ink.rims.join("; ")}`);
+    if (ink.cellBar) assert.equal(ink.cellBar[0], ink.cellBar[1], `${where}: the wine cell's bar is ${ink.cellBar[0]} but the wine button's is ${ink.cellBar[1]}`);
+    await p.waitForFunction(() => !document.getElementById("loading"), null, { polling: "raf", timeout: 8000 });
+    await p.waitForFunction((sel) => [...document.querySelectorAll(sel)].every((e) => { const c = getComputedStyle(e); return c.transform === "none" && c.translate === "none" && c.opacity === "1"; }) && scrollY === 0, "[data-enter], .notice-bar p, .bar .brand", { polling: "raf", timeout: 8000 });
+    const real = await p.evaluate(PARTS, "document");
+    for (const [part, at] of Object.entries(real.out)) {
+      if (!at) continue;
+      const sk = skeleton.out[part];
+      assert.ok(sk && sk.every((n, i) => Math.abs(n - at[i]) <= 2), `${where}: the skeleton's ${part} sits at ${sk ? `x ${sk[0]}, y ${sk[1]}, ${sk[2]} wide, ${sk[3]} tall` : "nowhere (it is missing)"} but the real ${part} lands at x ${at[0]}, y ${at[1]}, ${at[2]} wide, ${at[3]} tall`);
+    }
+    await done(t, where, [API]);
+  }
+  for (const [file, width, height] of [["privacy.html", 390, 844], ["support.html", 1280, 800]]) {
+    const where = `AH-318 at ${width} x ${height} on ${file}`;
+    const t = await open(file, { width, height, until: "commit", loading: true });
+    await t.page.waitForFunction(SK_UP, null, { polling: "raf", timeout: 8000 });
+    const ink = await t.page.evaluate(INK);
+    assert.deepEqual(ink.words, [], `${where}: these skeleton parts still show their text colour instead of a bar: ${ink.words.join("; ")}`);
+    assert.deepEqual(ink.rims, [], `${where}: a bar of one colour shows a rim of another round it: ${ink.rims.join("; ")}`);
+    await done(t, where, [API]);
+  }
+  console.log("AH-318: the loading screen is the page's own skeleton, every part within 2 px of where the real one lands (index at 1280, 1440, 390, 320; checks at 1280, 390)");
 }
 await browser.close();
 server.close();
