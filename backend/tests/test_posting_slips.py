@@ -88,7 +88,7 @@ def test_a_blank_on_one_side_is_a_blank_not_a_slip_and_a_row_blank_on_both_sides
 def test_the_pairs_are_looked_for_among_the_first_40_number_columns_only():
     for width, said in ((40, True), (41, False)):
         names = [f"n{k}" for k in range(width)]
-        rows = [[(7 * i + 3 * k) % 97 + 100 * k for k in range(width)] for i in range(10)]
+        rows = [[(7 * i + 3 * k) % 97 + 100 * (k + 1) for k in range(width)] for i in range(10)]
         for r in rows:
             r[width - 1] = r[0]
         rows[5][width - 1] *= 10
@@ -154,3 +154,41 @@ def test_small_counts_years_and_price_points_one_digit_apart_are_left_alone():
                           one_digit_off(300, "List", "Price", 9.99, 1, -5),
                           one_digit_off(5000, "Opening", "Closing", 10436, 5, 500)):
         assert slips(scan(rows, columns)) == {}, (columns, [r for r in rows if r[0] != r[1]])
+
+
+def counts(n, first, second, ordered, shipped):
+    rows = [[k % 37 + 1, k % 37 + 1] for k in range(n)]
+    rows[n // 2] = [ordered, shipped]
+    return rows, [first, second]
+
+
+def test_a_backorder_on_a_small_count_is_left_alone_though_it_reads_like_a_dropped_digit():
+    for ordered, shipped in ((10, 0), (12, 2), (15, 5), (3, 13), (1, 11), (10, 1), (20, 2)):
+        assert slips(scan(*counts(40, "Qty Ordered", "Qty Shipped", ordered, shipped))) == {}, (ordered, shipped)
+
+
+def test_a_dropped_digit_needs_three_digits_left_so_100_for_1000_is_a_slip_and_10_for_100_is_not():
+    rows = sheet(amounts=[1050 + 100 * k for k in range(10)], slips=())
+    rows[5][2], rows[5][3] = 1000, 100
+    assert list(slips(scan(rows))) == [5]
+    rows[5][2], rows[5][3] = 100, 10
+    assert slips(scan(rows)) == {}
+
+
+def test_a_flipped_sign_is_not_a_dropped_digit():
+    rows = sheet(slips=())
+    rows[5][3] = -350
+    assert slips(scan(rows)) == {}
+
+
+def test_a_decimal_point_moved_in_a_value_with_cents_is_a_slip():
+    rows = sheet(amounts=[round(2.199 + 0.1 * k, 3) for k in range(10)], slips=())
+    rows[8][3] = 29.99
+    assert list(slips(scan(rows))) == [8]
+
+
+def test_a_dropped_zero_is_never_called_swapped_digits():
+    rows = sheet(amounts=[1050 + 100 * k for k in range(10)], slips=())
+    rows[5][2], rows[5][3] = 2000, 200
+    found = slips(scan(rows))
+    assert list(found) == [5] and "swapped" not in found[5]["reason"]

@@ -2968,14 +2968,22 @@ def repeated_columns(df, column_types, skip, grid=None):
 
 SLIP_COLS, SLIP_EQUAL, SLIP_DISTINCT = 40, 8, 5
 SLIP_SCALES = (10, 100, 1000)
+SLIP_DIGITS = 3
+
+
+def _digits_swapped(a, b):
+    return b in _swaps(a) and len(say(a)) == len(say(b))
 
 
 def _typo(a, b):
     """b as a slip typing a: two neighbouring digits swapped, one digit dropped or doubled, or the decimal point moved.
     Anything else is an honest difference (a budget's variance, a backorder, a discount: AH-314 review), and so is one
-    digit wrong: 2 vs 3 shipped, 2013 vs 2014, 29.99 vs 24.99 differ that way honestly (John ruled, AH-314 round 3)."""
+    digit wrong: 2 vs 3 shipped, 2013 vs 2014, 29.99 vs 24.99 differ that way honestly (John ruled, AH-314 round 3).
+    Both need 3+ digits and one sign: ordered 10, shipped 0 or 2 is a backorder, -350 for 350 a flipped sign (round 4)."""
     s, t = say(a), say(b)
-    if b in _swaps(a) or any(b == a * k or a == b * k for k in SLIP_SCALES):
+    if a * b < 0 or min(sum(c.isdigit() for c in v) for v in (s, t)) < SLIP_DIGITS:
+        return False
+    if _digits_swapped(a, b) or any(t == say(a * k) or s == say(b * k) for k in SLIP_SCALES):
         return True
     short, long = sorted((s, t), key=len)
     return len(long) == len(short) + 1 and any(long[:k] + long[k + 1:] == short for k in range(len(long)))
@@ -3001,7 +3009,7 @@ def posting_slips(df, column_types, skip, computed=()):
                 or not _typo(x[a][apart[0]], x[b][apart[0]]):
             continue
         i = int(apart[0])
-        swapped = " (the digits look swapped)" if x[b][i] in _swaps(x[a][i]) else ""
+        swapped = " (the digits look swapped)" if _digits_swapped(x[a][i], x[b][i]) else ""
         out[i].append(Why(f"{b} {say(x[b][i])} is not {a} {say(x[a][i])}, though the two match on every other row{swapped}", a, b))
     return out
 
