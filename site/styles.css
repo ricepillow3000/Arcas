@@ -45,14 +45,9 @@
   --s1: 8px; --s2: 16px; --s3: 24px; --s4: 32px; --s5: 48px; --s6: 64px; --s7: 96px; --s8: 128px;
   /* the grid: 12 columns, fixed gutters, a fixed margin; 4 columns on a phone */
   --cols: 12; --gutter: 24px; --margin: 32px; --wrap: 1280px;
-  /* motion (AH-83): the one source of every timing; motion.js, home.js and transition.js read these with
-     getComputedStyle. --ease-out starts fast and lands slowly. --stagger is the gap between items of a group that rise
-     together (raise it for a slower cascade); --stagger-cap the step after which later items start together;
-     --reveal-rise how far an item slides up into place. John, 2026-11-02: "when loading into the website, the transition
-     feels very fast, which seems like I'm rushing the user": the entrance went from 900 to 1400 ms, its steps from 90 to
-     160 ms, the reveal from 700 to 1100 ms and the stagger from 50 to 90 ms (AH-90) */
+  /* motion (AH-83, AH-90): the one source of every timing, read by the scripts with getComputedStyle; why each value: docs/design/motion.md */
   --ease-out: cubic-bezier(.16, 1, .3, 1);
-  --ease-in-out: cubic-bezier(.65, 0, .35, 1); /* a glide and a page turn: soft at both ends, since they start from rest */
+  --ease-in-out: cubic-bezier(.65, 0, .35, 1); /* a glide: soft at both ends, since they start from rest */
   --enter-dur: 1400ms; --enter-step: 160ms; --enter-shift: 120px; /* the hero's entrance */
   --enter-bar-step: 75ms; --enter-lead: 120ms; /* the bar's blocks start this far apart, the hero this long after them:
      350 ms put a slow phone's headline (4x CPU, slow 4G) past AH-87's 2.5 s budget; 120 ms keeps the bar first */
@@ -60,11 +55,8 @@
   --lift-dur: 1200ms; --ease-lift: cubic-bezier(.33, 1, .68, 1); /* the checks' heading turned face up (AH-91) */
   --skeleton-dur: 1300ms; --land-step: 30ms; --land-fade: 280ms; /* the sample sheet loading (AH-89); its rows land on the
      list rows' 30 ms rhythm (AH-138, was 32) */
-  --turn-dur: 700ms; --fill-dur: 350ms; --podium-dur: 250ms; /* the sample sheet's page turn, button fill, raised cell (AH-92) */
-  /* AH-138 (John, 2026-11-06): list rows stagger 30 ms (headings, ledes and blocks keep --stagger); a press settles to
-     .97; a popover (the phone's menu, a row's detail box) grows from .95 at its trigger in 200 ms and goes back to it in
-     160 ms, an exit 20% shorter than its entrance; the tabs' one mark slides in 300 ms and stretches 12% on the way; the
-     page catches up with a wheel on a 150 ms time constant; a success pulses once over 600 ms */
+  --fill-dur: 350ms; --podium-dur: 250ms; /* button fill, raised cell (AH-92) */
+  /* AH-138 (John, 2026-11-06): list rows, press, popover, tab mark, wheel and pulse; docs/design/motion.md */
   --stagger-row: 30ms; --press: .97; --press-dur: 120ms; --pop-in: 200ms; --pop-out: 160ms; --pop-from: .95;
   --slide-dur: 300ms; --stretch: 1.12; --scroll-weight: 150ms; --pulse-dur: 600ms;
 
@@ -79,7 +71,6 @@
   --tint-hover: #F3EDE1;       /* a hovered finding's row: the paper warmed a tenth toward the light gold */
   --tint-flag-hover: #551623;  /* ... and its flagged cells: the wine 15% darker, its hue kept (white on it 14:1) */
   --tint-bar: #DED5C2;         /* a skeleton bar: the panel a fifth of the way to the dark gold */
-  --shade-from: rgba(12, 25, 56, .08); --shade-to: rgba(12, 25, 56, .45); /* the turning page's shade, the navy */
   --tint-select: #DFD6C2;     /* a text selection: the paper a quarter of the way to the dark gold, under navy text (AH-193) */
   /* the measure of running text (AH-148, John: "line length"): this font's zero is 0.732 em wide and its average letter
      0.464 em (fontTools, over the pages' own text), so 1ch holds 1.58 letters: 68ch would be ~107 letters a line. 40ch is
@@ -89,7 +80,6 @@
 @supports (color: color-mix(in oklch, red, blue)) {
   :root { --tint-hover: color-mix(in oklch, var(--paper) 90%, var(--gold-hi)); --tint-flag-hover: color-mix(in oklch, var(--wine) 85%, black);
     --tint-bar: color-mix(in oklch, var(--paper-2) 80%, var(--gold));
-    --shade-from: color-mix(in oklch, var(--ink) 8%, transparent); --shade-to: color-mix(in oklch, var(--ink) 45%, transparent);
     --tint-select: color-mix(in oklch, var(--gold) 25%, var(--paper)); }
 }
 * { box-sizing: border-box; }
@@ -132,7 +122,6 @@ body { overflow-wrap: break-word; }
    sxHeight), so a code beside a word is as tall as the word's small letters. Said again after each font shorthand below
    (.val, the facts' and steps' code), which resets it */
 code { font-size-adjust: .536; font-family: var(--mono); font-size: .88em; background: var(--paper-2); border: 1px solid var(--rule); padding: 1px 5px; word-break: break-word; color: var(--ink); }
-.label { display: block; font: 700 var(--fs--1)/1.3 var(--sans); color: var(--ink); }
 
 /* the grid every block snaps to */
 .wrap { max-width: calc(var(--wrap) + 2 * var(--margin)); margin: 0 auto;
@@ -186,11 +175,15 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 @keyframes ring-a { from { transform: rotate(-180deg); } 50%, to { transform: rotate(0deg); } }
 @keyframes ring-b { from, 50% { transform: rotate(-180deg); } to { transform: rotate(0deg); } }
 @keyframes ring-whole { from, 99% { opacity: 0; } to { opacity: 1; } }
-.links { grid-column: 5 / -1; display: flex; justify-content: flex-end; align-items: center; gap: var(--s3); flex-wrap: wrap; }
+.links { position: relative; grid-column: 5 / -1; display: flex; justify-content: flex-end; align-items: center; gap: var(--s3); flex-wrap: wrap; }
 .links a { color: var(--ink); text-decoration: none; font: 600 var(--fs--1)/1 var(--sans); padding: 10px 0; border-bottom: 2px solid transparent; }
 .links a:is(:hover, :focus-visible) { border-bottom-color: var(--ink); }
 .links a:active { border-bottom-color: var(--wine); }
 .links a[aria-current="page"] { border-bottom-color: var(--wine); }
+/* AH-283: the laptop's one wine line (transition.js); once placed (data-marked) the link's own border steps aside, so with no script it shows as ever */
+.nav-mark { position: absolute; left: 0; top: 0; width: 1px; height: 2px; background: var(--wine); transform-origin: 0 0; pointer-events: none; }
+.links[data-marked] a[aria-current="page"] { border-bottom-color: transparent; }
+.links:not([data-marked]) > .nav-mark { visibility: hidden; } /* a 1 x 2 px speck at the nav's corner until it is posed */
 .links .btn-trim { padding: 12px 16px; background: var(--ink); color: var(--paper); border: 0; }
 .links .btn-trim:hover { background: var(--wine); color: var(--on-wine); }
 /* AH-227 W-01: its ring was currentColor, the paper, on the bar's paper: no ring a keyboard could see */
@@ -249,7 +242,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 /* the dark band */
 .band-dark { background: var(--grain-dark), var(--grid-dark), var(--dark); color: var(--on-dark-2); border-top-color: var(--dark); overflow-x: clip; } /* a heading lying face down (.lift) reaches past the screen's edge in perspective: never a sideways scroll */
 .band-dark h2, .band-dark h3 { color: var(--on-dark); }
-.band-dark .label, .band-dark .fact { color: var(--gold-hi); }
+.band-dark .fact { color: var(--gold-hi); }
 .band-dark :is(.sec-lede, .proof-note) { color: var(--on-dark-2); }
 /* AH-193: checks.html opened on its heading, a lede and an empty navy field (the lede alone on row 1, the fact alone on
    row 2, the table at 846 px of 800): fact and lede share a row and the band starts closer, so a check is on the first screen */
@@ -280,25 +273,12 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
   .hero-cta > :not(.btn-primary) { order: 2; margin-top: var(--s2); }
 }
 
-/* the sample workspace: an ink frame, an ink title bar, the filters over three columns, the sheet beside them */
+/* the sample workspace: an ink frame, an ink title bar, the sheet under it */
 .ws { grid-column: 1 / -1; position: relative; margin: var(--s6) 0 0; background: var(--grain), var(--paper-2); border: 1px solid var(--ink); text-align: left; color: var(--ink-2); }
 .ws-top { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s3); align-items: center; padding: 0 var(--s3); min-height: 52px; background: var(--ink); color: var(--paper); }
 .ws-top b { font: 800 var(--fs-0)/1.3 var(--sans); letter-spacing: normal; }
 .ws-top > span { font-size: var(--fs--1); color: var(--on-dark-2); font-variant-numeric: tabular-nums; }
 .ws-how { font-size: var(--fs--1); color: var(--on-dark); } /* AH-227 W-06: the how-to was under the table, 1,165 px down */
-/* AH-183 (John, 2026-11-17: "add the fun stuff, keep the colours and look"): the whole sheet at a glance, one mark a row on
-   a strip of the sheet's own paper, beside its title (the title's line has the room: the bar keeps its height). A flagged
-   row's colour is its ::before, wine filled or outlined as the key says, and shows while the row is flagged
-   (data-kind): a filter that leaves the row out, After fixes for a row it mends, the skeleton and an Accept fade it */
-.sheet-map { flex: 1 1 0; min-width: 60px; max-width: 300px; height: 14px; padding: 2px; display: grid; grid-template-columns: repeat(60, minmax(0, 1fr)); gap: 1px; background: var(--paper-2); }
-.sheet-map i { position: relative; background: var(--rule); }
-.sheet-map i::before { content: ""; position: absolute; inset: 0; opacity: 0; }
-.sheet-map i.w::before { background: var(--wine); }
-.sheet-map i.q::before { background: var(--paper-2); box-shadow: inset 0 0 0 1px var(--wine); }
-.sheet-map i[data-kind]::before { opacity: 1; }
-.ws[data-state="clean"] .sheet-map i.w::before, html[data-js] #preview[data-loading] .sheet-map i::before,
-.ws[data-filter="recon"] .sheet-map i:not([data-kind~="recon"])::before, .ws[data-filter="keying"] .sheet-map i:not([data-kind~="keying"])::before,
-.ws[data-filter="label"] .sheet-map i:not([data-kind~="label"])::before, .ws[data-filter="time"] .sheet-map i:not([data-kind~="time"])::before { opacity: 0; }
 html:not([data-js]) .tabs { display: none; }
 .tabs { position: relative; display: flex; flex-wrap: wrap; margin-left: auto; align-self: stretch; } /* text at 200% wraps them, never past the screen (AH-112) */
 .tabs button { position: relative; font: 600 var(--fs--1)/1 var(--sans); color: var(--on-dark-2); background: none; border: 0; border-bottom: 3px solid transparent; border-radius: 0; padding: 3px 16px 0; cursor: pointer; }
@@ -313,89 +293,44 @@ html:not([data-js]) .tabs { display: none; }
    tab's place and width); the chosen tab's own line steps aside for it, and a hovered tab keeps its fainter sweep */
 .tab-mark { position: absolute; left: 0; top: 0; width: 1px; height: 3px; background: var(--gold-hi); transform-origin: 0 50%; pointer-events: none; }
 .tabs[data-mark] button[aria-selected="true"]::after { transform: scaleX(0); opacity: 0; transition-duration: 0s; }
-/* the filter column ends where the page's third column does: (12 columns - 11 gutters) / 4, plus its gutters */
-.ws-body { position: relative; display: grid; grid-template-columns: calc((100% - 11 * var(--gutter)) / 4 + 2.5 * var(--gutter)) minmax(0, 1fr); }
-.typology { display: grid; align-content: start; border-right: 1px solid var(--ink); }
-.typology .label { padding: var(--s2) var(--s2) 12px; color: var(--ink-2); }
-.typology button { position: relative; isolation: isolate; display: flex; justify-content: space-between; gap: var(--s1); text-align: left; font: 600 var(--fs--1)/1.3 var(--sans);
-  color: var(--ink); background: var(--grain), var(--paper-2); border: 0; border-top: 1px solid var(--rule); border-radius: 0; padding: 13px var(--s2); cursor: pointer; }
-/* John, 2026-11-02: "when I hover over it, it turns to navy blue but not instantly... fills up blue from the left side
-   to the right side at a relatively fast pace" (AH-92). A colour can't move on the GPU, so the fill is a layer that
-   grows by scaleX. It lies over the label in difference mode: #E3D3AC less the paper (#EFECE4) is the navy #0C1938
-   exactly, and less the navy text it is a light gold, so the label reads at every frame of the sweep, half on paper and
-   half on navy. The button isolates the blend to its own paper; the layer sits above the count (z-index 1), which is
-   positioned for the skeleton's bar */
-.typology button::before { content: ""; position: absolute; inset: 0; z-index: 1; background: #E3D3AC; mix-blend-mode: difference; transform: scaleX(0); transform-origin: 0 50%; pointer-events: none; }
-.typology button:is(:hover, :focus-visible, [aria-pressed="true"])::before { transform: scaleX(1); }
-.typology .n { position: relative; font-weight: 700; font-variant-numeric: tabular-nums; }
-/* the counts overlap: All findings 7 beside types adding to 10 read as a mistake (AH-148 final pass) */
-.typology .overlap { margin: 0; padding: 12px var(--s2); border-top: 1px solid var(--rule); font-size: var(--fs--1); color: var(--ink-2); }
-.typology .key { margin: 0; padding: 14px var(--s2); border-top: 1px solid var(--rule); display: grid; gap: 6px; font-size: var(--fs--1); color: var(--ink-2); }
-.key .kcount { font-weight: 700; font-variant-numeric: tabular-nums; }
-.key span { position: relative; }
-.key i, td.why i { display: inline-block; width: 10px; height: 10px; background: var(--wine); margin-right: 8px; vertical-align: -1px; }
-.key i.q, td.why i.q { background: transparent; box-shadow: inset 0 0 0 2px var(--wine); }
+.ws-body { position: relative; }
+td.why i { display: inline-block; width: 10px; height: 10px; background: var(--wine); margin-right: 8px; vertical-align: -1px; }
 .ws-main { position: relative; min-width: 0; }
 /* home.js: the tallest tab's height, held by every tab on a wide screen, so "See every check" stays put. Not on a phone,
-   where After fixes' verdict and note lie over the table: held there, the findings ended ~150 px of empty paper above
-   the caption (AH-148 final pass), and a phone's tab brings its panel on screen instead (home.js) */
+   where a phone's tab brings its panel on screen instead (home.js) */
 @media (min-width: 761px) { .ws-main > .panel { min-height: var(--panel-h, 0); } }
 .scroll { overflow-x: auto; }
-table.grid { width: 100%; border-collapse: collapse; font: 400 var(--fs--1)/1.3 var(--sans); font-variant-numeric: tabular-nums; min-width: 640px; color: var(--ink); }
+table.grid { width: 100%; border-collapse: collapse; font: 400 var(--fs--1)/1.3 var(--sans); font-variant-numeric: tabular-nums; color: var(--ink); }
 .grid th, .grid td { position: relative; padding: 9px 12px; border-bottom: 1px solid var(--rule); border-right: 1px solid var(--rule); text-align: right; white-space: nowrap; }
 .grid th:last-child, .grid td:last-child { border-right: 0; }
 .grid thead th { background: var(--paper); color: var(--ink); font: 700 var(--fs--2)/1 var(--sans); letter-spacing: .1em; text-transform: uppercase; border-bottom-color: var(--ink); }
-.grid thead th:last-child { text-align: left; }
-/* every column but the Finding as narrow as its widest cell, the Finding taking the rest: the same widths on every tab
-   (AH-148 fix round 2: the columns grew and shrank with the Finding's words between Findings and After fixes) */
+.grid thead th:first-child { text-align: center; }
+.grid thead th:is(:nth-child(2), :last-child) { text-align: left; }
+/* every column but the Finding as narrow as its widest cell, the Finding taking the rest */
 @media (min-width: 761px) { .grid thead th:not(:last-child) { width: 1px; } }
 .grid tbody th { background: var(--paper); color: var(--ink-2); font-weight: 600; text-align: center; width: 48px; padding: 0; }
 .grid tbody th:not(:has(button)) { padding: 9px 0; }
 .grid td.t { text-align: left; }
 .grid td.flag { background: var(--wine); color: var(--on-wine); font-weight: 800; }
-.grid td.q { box-shadow: inset 0 0 0 2px var(--wine); font-weight: 800; }
 /* John, 2026-11-02: "when I hover over the highlighted data... it enlarges up, not too much, but at a fairly noticeable
    size... like stepping up to a podium" (AH-92): a coloured cell steps up 3 px and grows 13%, over its neighbours, and a
    shadow under it fades in (a layer's opacity: a box-shadow itself never moves) */
-.grid td:is(.flag, .q):hover { z-index: 2; transform: translate3d(0, -3px, 0) scale(1.13); }
-.grid td:is(.flag, .q)::before { content: ""; position: absolute; inset: 0; box-shadow: 0 8px 18px rgba(12, 25, 56, .32), 0 2px 5px rgba(12, 25, 56, .22); opacity: 0; pointer-events: none; }
-.grid td:is(.flag, .q):hover::before { opacity: 1; }
+.grid td.flag:hover { z-index: 2; transform: translate3d(0, -3px, 0) scale(1.13); }
+.grid td.flag::before { content: ""; position: absolute; inset: 0; box-shadow: 0 8px 18px rgba(12, 25, 56, .32), 0 2px 5px rgba(12, 25, 56, .22); opacity: 0; pointer-events: none; }
+.grid td.flag:hover::before { opacity: 1; }
 .grid td.why { text-align: left; color: var(--ink-2); }
 .grid td.why b { color: var(--ink); }
-/* only a finding opens a detail box: an After fixes row carries data-kind for the filters alone */
-#p-found .grid tr[data-kind] { cursor: pointer; }
+/* only a flagged row (it has an id) opens a detail box */
+#p-found .grid tr[id] { cursor: pointer; }
 /* the whole row answers the pointer (AH-148, John: "affordance"): its plain cells take the warm tint and its flagged
-   cells a darker wine, so the row reads as one thing to press. A row a filter leaves out keeps its marks off (the rules
-   below outrank this one) */
-#p-found .grid tr[data-kind]:hover > :is(th, td):not(.flag) { background: var(--tint-hover); }
-.grid tr[data-kind]:hover > td.flag { background: var(--tint-flag-hover); }
+   cells a darker wine, so the row reads as one thing to press */
+#p-found .grid tr[id]:hover > :is(th, td):not(.flag) { background: var(--tint-hover); }
+.grid tr[id]:hover > td.flag { background: var(--tint-flag-hover); }
 .rowbtn { width: 100%; min-height: 36px; font: 800 var(--fs--1)/1 var(--sans); color: var(--ink); background: none; border: 0; border-radius: 0; cursor: pointer;
   text-decoration: underline; text-decoration-color: var(--wine); text-decoration-thickness: 2px; text-underline-offset: 4px; font-variant-numeric: tabular-nums; }
 .rowbtn[aria-expanded="true"] { background: var(--ink); color: var(--paper); text-decoration: none; }
-.grid tr.skip td, .grid tr.skip th { padding: 2px 12px; background: var(--paper); color: var(--ink-2); }
 .grid tbody tr:last-child td, .grid tbody tr:last-child th { border-bottom: 0; }
-/* a filter dims the rows it does not cover; the sheet keeps its shape */
-/* a row the filter leaves out steps back, but stays readable: at .3 its body text was 1.8:1; .7 is the least that keeps
-   every cell over 4.5:1, the wine cell's white figure included (measured in Chromium, tools/test_site.mjs, AH-87) */
-.ws:not([data-filter="all"]) .grid tbody tr:not(.skip) { opacity: .7; }
-.ws[data-filter="recon"] .grid tbody tr[data-kind~="recon"], .ws[data-filter="keying"] .grid tbody tr[data-kind~="keying"],
-.ws[data-filter="label"] .grid tbody tr[data-kind~="label"], .ws[data-filter="time"] .grid tbody tr[data-kind~="time"] { opacity: 1; }
-/* ... and loses its marks: its coloured cells read as plain ones and its key square goes, so only the chosen check's rows
-   still look flagged (AH-138 review: under "Totals that don't add up" all 7 rows still looked flagged). Its values stay */
-:is(.ws[data-filter="recon"] .grid tbody tr:not([data-kind~="recon"]), .ws[data-filter="keying"] .grid tbody tr:not([data-kind~="keying"]),
-  .ws[data-filter="label"] .grid tbody tr:not([data-kind~="label"]), .ws[data-filter="time"] .grid tbody tr:not([data-kind~="time"])) :is(td.flag, td.q, td.mended) {
-  background: transparent; color: var(--ink); font-weight: 400; box-shadow: none; outline: none; border-bottom-color: var(--rule); --mended-line: 0; }
-:is(.ws[data-filter="recon"] .grid tbody tr:not([data-kind~="recon"]), .ws[data-filter="keying"] .grid tbody tr:not([data-kind~="keying"]),
-  .ws[data-filter="label"] .grid tbody tr:not([data-kind~="label"]), .ws[data-filter="time"] .grid tbody tr:not([data-kind~="time"])) td.why i { visibility: hidden; }
 /* the detail box under its row */
-/* the page turn (AH-92, home.js): a copy of the panel as it was, over the real one, turning away from its left edge while
-   the real panel already shows the new state underneath. The copy is clipped to the sheet */
-.ws-main:has(> [data-turn]) { overflow: clip; }
-[data-turn] { position: absolute; z-index: 3; margin: 0; background: var(--grain), var(--paper-2); transform-origin: 0 50%; backface-visibility: hidden; pointer-events: none; }
-/* the copy is a still picture of the panel: a CSS animation in it (the scan meter's fill) restarted from its first frame
-   (AH-138 review: the bar refilled from 20% under "100%"); turn() writes each meter's pose onto the copy */
-[data-turn] * { animation: none !important; }
-[data-turn-shade] { position: absolute; inset: 0; background: linear-gradient(90deg, var(--shade-from), var(--shade-to)); opacity: 0; }
 /* a box's closing copy (home.js, AH-138) wears the box's looks without its class, so nothing that counts the open boxes
    ever counts it */
 /* raised off the sheet: a still shadow under it, never animated (AH-138 review: flat on the table it did not read as a popover) */
@@ -403,8 +338,7 @@ table.grid { width: 100%; border-collapse: collapse; font: 400 var(--fs--1)/1.3 
 .matrix, [data-pop-copy] { position: absolute; left: var(--s2); z-index: 2; width: min(440px, calc(100% - 32px)); background: var(--paper); border: 1px solid var(--ink); font-size: var(--fs--1); color: var(--ink); }
 .m-head { display: flex; justify-content: space-between; align-items: center; gap: var(--s2); padding: 8px 12px; background: var(--ink); color: var(--paper); }
 .m-head b { font: 700 var(--fs--1)/1.3 var(--sans); }
-.m-head .btn-primary:focus-visible { outline-color: var(--gold-hi); } /* AH-227 W-02: navy on the navy head showed no ring */
-.m-head button { flex: none; white-space: nowrap; } /* AH-200: a button keeps its word whole and its width: squeezed by the title, "Close" broke as "Clos" over "e" on any phone, and Accept, held to 44 px at 200% text, laid its word on the title */
+.m-head button { flex: none; white-space: nowrap; } /* AH-200: a button keeps its word whole and its width: squeezed by the title, "Close" broke as "Clos" over "e" on any phone */
 .m-close { min-height: 28px; font: 700 var(--fs--1)/1 var(--sans); color: var(--paper); background: none; border: 1px solid var(--paper); border-radius: 0; padding: 6px 8px; cursor: pointer; } /* 28 px: its height before the trim (AH-148) */
 .m-close:hover { background: var(--paper); color: var(--ink); }
 [data-pop-copy] { pointer-events: none; }
@@ -417,9 +351,7 @@ table.grid { width: 100%; border-collapse: collapse; font: 400 var(--fs--1)/1.3 
 /* each of the pane's reasons on its own line, as the pane shows them (AH-149: it joins them with a line break, under
    white-space: pre-line); index.html writes the break as a newline in the quote */
 .m-said { padding: 8px 12px; border-top: 1px solid var(--ink); background: var(--paper-2); color: var(--ink-2); white-space: pre-line; }
-.iso-date { white-space: nowrap; } /* AH-201: a date in the pane's words never breaks at its hyphen, as in the pane (AH-170): "2026-01-" over "09" at 390 px */
-.m-accept { margin-left: auto; min-height: 28px; padding: 6px 10px; } /* AH-171: the sample's Accept, beside Close in the box's head: under its words it made row 22's box too tall for a phone's sheet, and it lay on the row's cells */
-/* the scanning state, in the pane's own words; the after-fixes state is the sheet itself, corrected */
+/* the scanning state, in the pane's own words */
 .busy { min-height: 440px; display: grid; align-content: center; justify-items: start; gap: var(--s2); padding: var(--s5); }
 .meter { width: min(360px, 100%); height: 12px; border: 1px solid var(--ink); }
 /* the bar fills by scaleX from its left edge, not by width: a width is laid out again every frame */
@@ -428,43 +360,19 @@ table.grid { width: 100%; border-collapse: collapse; font: 400 var(--fs--1)/1.3 
 .stages { margin: 0; padding: 0; list-style: none; display: grid; width: min(360px, 100%); border-top: 1px solid var(--ink); font-size: var(--fs--1); }
 .stages li { padding: 8px 0; border-bottom: 1px solid var(--rule); }
 /* the step the Scanning run is on, and the ones it has done (home.js, AH-147): a square before each, outlined while it
-   runs and filled once done, as the key's squares are */
+   runs and filled once done */
 .stages li::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 8px; vertical-align: -1px; }
 .stages li[aria-current="step"] { font-weight: 700; color: var(--ink); }
 .stages li[aria-current="step"]::before { box-shadow: inset 0 0 0 2px var(--ink); }
 .stages li[data-done]::before { background: var(--ink); }
 .stages .small { margin-left: 6px; }
 .small { font-size: var(--fs--1); color: var(--muted); }
-/* after the fixes: the verdict and the pane's sentence (below), a fixed cell kept bold over a dark gold underline (the
-   wine fill is gone, the change still shows), the rows worth a check still outlined */
-.verdict { display: flex; align-items: flex-start; gap: 10px; margin: 0; padding: 12px var(--s3); border-bottom: 1px solid var(--ink); font: 800 var(--fs--1)/1.4 var(--sans); font-variant-numeric: tabular-nums; color: var(--ink); background: var(--paper); }
-.verdict::before { content: ""; flex: none; width: 10px; height: 10px; margin-top: calc(.7em - 5px); box-shadow: inset 0 0 0 2px var(--wine); }
-.grid td.mended { font-weight: 800; }
-/* its line is a bar (AH-183: it was an inset shadow), so an Accept in the findings draws it from the left (home.js) */
-.grid td.mended::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--gold); transform-origin: 0 50%; opacity: var(--mended-line, 1); pointer-events: none; }
-/* an Accept's old value over its cell as it lifts away (home.js, AH-183): the old cell's paint, clipped to the cell */
-.roll { position: absolute; z-index: 1; overflow: clip; white-space: nowrap; pointer-events: none; }
-.roll > span { display: block; }
-/* the sheet's Totals in a jump's box (AH-183): the line navy, its row's dot wine, a paper mask over it that home.js slides
-   off once as the box opens (at rest it is gone: scaleX(0), so nothing is hidden without the script) */
-.m-chart { position: relative; color: var(--ink); }
-.m-chart svg { display: block; width: 100%; max-width: 240px; height: auto; overflow: visible; }
-.m-chart circle { fill: var(--wine); stroke: var(--paper); stroke-width: 1.5; }
-.m-chart::after { content: ""; position: absolute; inset: 0; background: var(--paper); transform: scaleX(0); transform-origin: 100% 50%; pointer-events: none; }
-td.why i.ok { display: inline-block; width: 10px; height: 10px; margin-right: 8px; vertical-align: -1px; background: var(--gold); }
-.after-note { margin: 0; padding: 0 var(--s3) 12px 44px; font-size: var(--fs--1); color: var(--ink-2); }
-/* the verdict and its note, one block over the sheet; on a wide screen it lies in the filters' column under the key
-   (right of it: the column's own width, (the sheet's width - a gutter) / 3 of .ws-main's, past the column's 1 px rule),
-   so After fixes is the findings' height and the glide still frames the sheet and "See every check" at 1440 x 900
-   (AH-148 fix round 2: in the panel it was 110 px taller and moved everything below it) */
-.clean-sum { background: var(--paper); border-bottom: 1px solid var(--ink); }
-.clean-sum .verdict { border-bottom: 0; background: none; }
-@media (min-width: 1101px) {
-  .clean-sum { position: absolute; right: calc(100% + 1px); bottom: 0; width: calc((100% - var(--gutter)) / 3 - 1px); background: none; border-bottom: 0; border-top: 1px solid var(--rule); }
-  .clean-sum .verdict { padding: 14px var(--s2) 8px; }
-  .clean-sum .after-note { padding: 0 var(--s2) 14px; }
-}
-.swipe { display: none; } /* a phone only (below): the sample scrolls sideways there */
+/* AH-302 (John, 2026-12-04: "try to really simplify this down"): one plain line over the findings, and the first probably
+   wrong row outlined where the eye lands. Nothing here moves */
+.sum { margin: 0; padding: 10px var(--s3); border-bottom: 1px solid var(--ink); font: 700 var(--fs-0)/1.4 var(--sans); color: var(--ink); }
+.grid tbody tr[data-lead] > * { box-shadow: inset 0 3px 0 var(--ink), inset 0 -3px 0 var(--ink); }
+.grid tbody tr[data-lead] > :first-child { box-shadow: inset 3px 0 0 var(--ink), inset 0 3px 0 var(--ink), inset 0 -3px 0 var(--ink); }
+.grid tbody tr[data-lead] > :last-child { box-shadow: inset -3px 0 0 var(--ink), inset 0 3px 0 var(--ink), inset 0 -3px 0 var(--ink); }
 .ws-foot { padding: 12px var(--s3); border-top: 1px solid var(--ink); font-size: var(--fs--1); color: var(--ink-2); }
 /* the way on to the checks, right under the sheet (AH-91) */
 .next-up { grid-column: 1 / -1; margin-top: var(--s3); display: flex; justify-content: center; }
@@ -518,14 +426,17 @@ td.why i.ok { display: inline-block; width: 10px; height: 10px; margin-right: 8p
 .it-ledger dt { font: 700 var(--fs-0)/1.3 var(--sans); color: var(--ink); margin-bottom: 8px; }
 .it-ledger dd { margin: 0; font-size: var(--fs--1); color: var(--ink-2); }
 
-/* the download, on a panel: the logo and the button over five columns, the facts from column 7, then the steps */
+/* the download, on a panel: the Excel on the web box over six columns, the title, lede, logo and button from column 7, then the steps */
 .band-panel { background: var(--grain), var(--grid), var(--paper-2); }
-#download .sec-lede { grid-column: 1 / span 5; grid-row: 3; }
-#download .wrap { grid-template-rows: auto auto auto 1fr; } /* AH-227: steps taller than the lede and the download take their extra height under the download, never between them */
+#download .sec-title { grid-column: 7 / -1; grid-row: 1; font-size: var(--fs-1); line-height: 1.2; }
+.web-install h3 { font-size: var(--fs-1); line-height: 1.2; }
+#download .sec-lede { grid-column: 7 / -1; grid-row: 2; margin-top: var(--s3); font-size: var(--fs-0); }
+#download.section { padding-block: var(--s6); }
+#download .wrap { grid-template-rows: auto auto auto 1fr; row-gap: 0; } /* AH-227: steps taller than the lede and the download take their extra height under the download, never between them */
 /* the logo rises beside the lede and the facts, not under them */
-.stage { grid-column: 1 / span 5; grid-row: 4; margin-top: var(--s4); display: grid; gap: var(--s3); justify-items: start; }
-.logo-lg { width: auto; height: 157px; aspect-ratio: 1; margin-block-end: 3px; color: var(--ink); } /* coin-157.svg, 1 unit a pixel */
-.stage .btn { min-height: 64px; width: min(100%, 22rem); font-size: var(--fs-0); }
+.stage { grid-column: 7 / -1; grid-row: 3; margin-top: var(--s3); display: grid; gap: var(--s2); justify-items: start; }
+.logo-lg { width: auto; height: 80px; aspect-ratio: 1; color: var(--ink); } /* coin-80.svg, 1 unit a pixel (coin-157 until AH-303) */
+.stage .btn { min-height: 52px; width: min(100%, 22rem); font-size: var(--fs-0); }
 /* the MIT License, right under the download it covers (AH-159, John: "the MIT License is under the wrong spot") */
 /* AH-227 W-09: a phone can't run Arcas.exe: there the download section's main button emails the link, as the dock does */
 .phone-dl { display: none; }
@@ -565,18 +476,23 @@ dl.anchor { position: relative; margin: 0; display: grid; grid-template-columns:
 #sha a { word-break: normal; overflow-wrap: normal; }
 #sha::before { content: "0000000000000000000000000000000000000000000000000000000000000000"; float: left; width: 100%; margin-right: -100%; visibility: hidden; }
 #rel { font-variant-numeric: tabular-nums; }
-/* the steps beside the download, from column 7 under the lede (AH-159: they were a row of four under it), two by two,
-   then the file's details for IT, closed, and the code signing line */
-.steps { grid-column: 7 / -1; grid-row: 3 / span 2; margin-top: var(--s4); display: grid; grid-template-columns: minmax(0, 1fr); row-gap: var(--s4); }
+/* the steps beside the download, from column 7 under the button: the install steps and the file's details for IT,
+   each one closed box (AH-303) */
+.steps { grid-column: 7 / -1; grid-row: 4; margin-top: var(--s3); display: grid; grid-template-columns: minmax(0, 1fr); row-gap: var(--s4); }
 .steps > * { grid-column: 1 / -1; }
-.web-install { grid-column: 1 / -1; grid-row: 1; margin-bottom: var(--s5); display: grid; gap: var(--s3); padding-bottom: var(--s5); border-bottom: 1px solid var(--rule); }
+.web-install { grid-column: 1 / span 6; grid-row: 1 / span 4; display: grid; gap: var(--s3); padding-right: var(--s4); }
 .web-btns { display: flex; flex-wrap: wrap; gap: var(--s2); margin: 0; }
-.web-install ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.web-install img { display: block; width: 100%; max-width: 420px; height: auto; border: 1px solid var(--rule); }
-.web-install small { font-size: var(--fs--1); }
-.steps ol, .web-install ol { margin: 0; padding: 0; list-style: none; counter-reset: step; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s4) var(--gutter); }
-.steps li, .web-install li { position: relative; counter-increment: step; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--s2); padding-top: var(--s2); font-size: var(--fs-0); color: var(--ink-2); } /* AH-227 W-12 */
-.steps li::before, .web-install li::before { content: counter(step, decimal-leading-zero); font: 800 var(--fs-5)/.9 var(--sans); letter-spacing: normal; color: var(--wine); font-variant-numeric: tabular-nums; }
+.web-install small { display: block; font-size: var(--fs--1); }
+/* each step's picture a small fixed box that opens the full one (AH-303: the download was 4,089 px on a phone); the box keeps its size, so nothing moves as it loads */
+.thumbs { display: flex; gap: var(--s1); }
+.thumb { display: block; flex: none; width: 96px; height: 96px; background: var(--paper); border: 1px solid var(--rule); }
+.thumb img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.steps ol, .web-install ol { margin: 0; padding: 0; list-style: none; counter-reset: step; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s2); }
+.steps li, .web-install li { position: relative; counter-increment: step; display: grid; grid-template-columns: 1.5rem minmax(0, 1fr) auto; align-items: start; column-gap: var(--s1); padding-top: var(--s2); font-size: var(--fs-0); color: var(--ink-2); } /* AH-227 W-12 */
+.steps li > div { grid-column: 2 / -1; }
+.install-steps ol { padding-bottom: var(--s2); }
+.install-steps li { padding-top: var(--s1); }
+.steps li::before, .web-install li::before { content: counter(step); font: 800 var(--fs-0)/1.55 var(--sans); letter-spacing: normal; color: var(--wine); font-variant-numeric: tabular-nums; }
 .steps li b, .web-install li b { color: var(--ink); }
 .steps .line { display: block; margin-top: 12px; font-size: var(--fs--1); word-break: normal; overflow-x: auto; white-space: nowrap; }
 /* the PowerShell line's Copy button (AH-138): home.js shows it (hidden with no script). Copied, its two icons trade places
@@ -605,10 +521,10 @@ dl.anchor { position: relative; margin: 0; display: grid; grid-template-columns:
 }
 @keyframes pulse { from { opacity: .6; transform: scale(1); } to { opacity: 0; transform: scale(var(--ring-to, 1.35)); } }
 /* the file's facts, the checksum and the Unblock route, closed under the steps (AH-135, AH-159): IT opens them */
-.check-file { align-self: start; border-top: 1px solid var(--rule); font-size: var(--fs--1); color: var(--ink-2); }
-.check-file summary { list-style: none; display: flex; align-items: center; justify-content: space-between; gap: var(--s2); min-height: 44px; cursor: pointer; font-weight: 700; color: var(--ink); }
-.check-file summary::-webkit-details-marker { display: none; }
-.check-file summary:active { background: var(--paper); }
+:is(.check-file, .install-steps) { align-self: start; border-top: 1px solid var(--rule); font-size: var(--fs--1); color: var(--ink-2); }
+:is(.check-file, .install-steps) summary { list-style: none; display: flex; align-items: center; justify-content: space-between; gap: var(--s2); min-height: 44px; cursor: pointer; font-weight: 700; color: var(--ink); }
+:is(.check-file, .install-steps) summary::-webkit-details-marker { display: none; }
+:is(.check-file, .install-steps) summary:active { background: var(--paper); }
 /* one column that may shrink below the PowerShell line's width (it scrolls in its own box): an auto track took the
    line's full width, and open at 320 px with text at 200% the page scrolled 321 px sideways (found by AH-138's check) */
 .check-file > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s2); padding-bottom: var(--s2); }
@@ -667,17 +583,17 @@ table.card { grid-column: 1 / -1; margin-top: var(--s7); width: 100%; border-col
 .faq details { border-bottom: 1px solid var(--rule); }
 .faq details:last-child { border-bottom: 0; }
 .faq summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: var(--s2); min-height: 44px; padding: 16px var(--s3); font-weight: 700; color: var(--ink); }
-.faq summary::-webkit-details-marker { display: none; }
+:is(.faq, .form-card) summary::-webkit-details-marker { display: none; }
 .faq summary:hover { background: var(--paper); }
 /* "Want to check the file first?" opens the same way, so it wears the same chevron (AH-148 fix round 2: it had no sign
    that it opens) */
-:is(.faq, .check-file) summary::after { content: ""; flex: none; width: 8px; height: 8px; margin: 0 4px 4px 0; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
-:is(.faq details, .check-file)[open] > summary::after { transform: translateY(3px) rotate(-135deg); }
+:is(.faq, .check-file, .install-steps, details.form-card) summary::after { content: ""; flex: none; width: 8px; height: 8px; margin: 0 4px 4px 0; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+:is(.faq details, .check-file, .install-steps, details.form-card)[open] > summary::after { transform: translateY(3px) rotate(-135deg); }
 .faq .a { padding: 0 var(--s3) var(--s3); color: var(--ink-2); font-size: var(--fs-0); }
 .faq .a p { margin: 0 0 8px; }
 .faq .a ol { margin: 0 0 8px; padding-left: 1.4em; }
 .faq .a b { color: var(--ink); }
-@media (prefers-reduced-motion: no-preference) { :is(.faq, .check-file) summary::after { transition: transform var(--pop-in) var(--ease-out); } }
+@media (prefers-reduced-motion: no-preference) { :is(.faq, .check-file, .install-steps) summary::after { transition: transform var(--pop-in) var(--ease-out); } }
 /* the home page's form is twice as tall as its five questions, and stood beside them alone with a column of nothing
    under them (AH-148 fix round 1): on a wide screen the form starts at the section's top, beside the heading and the
    lede, which take the questions' seven columns. The room the form leaves stays under the questions (pushed down to the
@@ -687,7 +603,12 @@ table.card { grid-column: 1 / -1; margin-top: var(--s7); width: 100%; border-col
   #faq :is(.sec-title, .sec-lede) { grid-column: 1 / span 7; }
   #faq .form-card { grid-row: 1 / span 3; margin-top: 0; }
 }
+.form-region { display: contents; }
 .form-card { grid-column: 8 / -1; min-width: 0; border: 1px solid var(--ink); background: var(--grain), var(--grid), var(--paper-2); }
+.form-card > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: var(--s1); padding-right: var(--s2); background: var(--paper); min-height: 44px; }
+.form-card > summary:hover { background: var(--paper-2); }
+details.form-card[open] > summary { border-bottom: 1px solid var(--ink); }
+details.form-card h2 { padding-right: 0; border-bottom: 0; }
 .form-card h2 { font-size: var(--fs-2); padding: 18px var(--s3); background: var(--paper); border-bottom: 1px solid var(--ink); letter-spacing: normal; line-height: 1.1; }
 .form-card form { display: grid; gap: 20px; padding: var(--s3); }
 .notice { font-size: var(--fs--1); color: var(--ink); padding: 12px 14px; }
@@ -790,11 +711,11 @@ table.card { grid-column: 1 / -1; margin-top: var(--s7); width: 100%; border-col
    mode. John, 2026-11-06 (AH-138): "buttons scale to 0.97 on press": with motion it also settles to --press, over
    --press-dur on --ease-out, around its centre, and back when let go. None of these has a transform of its own to lose
    (the fills and lines are their ::before and ::after). Under reduced motion the line alone, nothing moves */
-.btn:active, .links .btn-trim:active, .typology button:active, .tabs button:active, .rowbtn:active, .m-close:active, .faq summary:active, .menu-btn:active, .copy-btn:active {
+.btn:active, .links .btn-trim:active, .tabs button:active, .rowbtn:active, .m-close:active, .faq summary:active, .menu-btn:active, .copy-btn:active {
   outline: 2px solid var(--gold); outline-offset: -5px; }
 @media (prefers-reduced-motion: no-preference) {
-  .btn, .links .btn-trim, .typology button, .tabs button, .rowbtn, .m-close, .faq summary, .menu-btn, .copy-btn { transition: transform var(--press-dur) var(--ease-out); }
-  .btn:active, .links .btn-trim:active, .typology button:active, .tabs button:active, .rowbtn:active, .m-close:active, .faq summary:active, .menu-btn:active, .copy-btn:active {
+  .btn, .links .btn-trim, .tabs button, .rowbtn, .m-close, .faq summary, .menu-btn, .copy-btn { transition: transform var(--press-dur) var(--ease-out); }
+  .btn:active, .links .btn-trim:active, .tabs button:active, .rowbtn:active, .m-close:active, .faq summary:active, .menu-btn:active, .copy-btn:active {
     transform: scale(var(--press)); }
 }
 
@@ -818,25 +739,19 @@ table.card { grid-column: 1 / -1; margin-top: var(--s7); width: 100%; border-col
   /* on --ease-out the card was 80% turned in its first 300 ms, which read as a snap, not a presentation: a cubic
      ease-out spreads the turn over the whole --lift-dur */
   html[data-js] .reveal-item.lift[data-revealed] { transition-duration: var(--lift-dur), var(--lift-dur); transition-timing-function: var(--ease-lift), var(--ease-lift); }
-  .typology button::before { transition: transform var(--fill-dur) var(--ease-out); }
   .tabs button::after { transition: transform var(--fill-dur) var(--ease-out), opacity var(--fill-dur) var(--ease-out); }
-  .grid td:is(.flag, .q) { transition: transform var(--podium-dur) var(--ease-out); }
-  .grid td:is(.flag, .q)::before { transition: opacity var(--podium-dur) var(--ease-out); }
-  .sheet-map i::before { transition: opacity var(--fill-dur) var(--ease-out); }
+  .grid td.flag { transition: transform var(--podium-dur) var(--ease-out); }
+  .grid td.flag::before { transition: opacity var(--podium-dur) var(--ease-out); }
 
-  /* the skeleton (AH-89, home.js). John, 2026-11-02: "a skeleton loader... perfectly aligns with the geometric shapes in
-     design placements of our website... very noticeable". It is the real sheet: while #preview[data-loading] every value
-     keeps its place but no colour, and a bar the size of its text (home.js measures it into --sk-x/y/w/h) sits exactly
-     where it will land, so nothing moves when the data arrives (CLS 0). One band of light sweeps across, once; then the
-     rows land one by one: each row's bars fade off its values as the row settles the last few pixels */
-  html[data-js] #preview[data-loading] :is(tbody tr:not([data-in]) :is(td, th, td *, th *), .n:not([data-in]), .key span:not([data-in])) { color: transparent; text-decoration-color: transparent; }
+  /* the skeleton (AH-89, home.js; John, 2026-11-02): the real sheet with a bar the size of each text (measured into --sk-x/y/w/h) where it will land, so
+     nothing moves (CLS 0); one band of light sweeps across, once, then the rows land one by one. docs/design/motion.md */
+  html[data-js] #preview[data-loading] :is(tbody tr:not([data-in]) :is(td, th, td *, th *)) { color: transparent; text-decoration-color: transparent; }
   html[data-js] #preview[data-loading] tbody tr:not([data-in]) td.flag { background: transparent; }
-  html[data-js] #preview[data-loading] tbody tr:not([data-in]) td.q { box-shadow: none; }
-  html[data-js] #preview[data-loading] :is(tbody tr:not([data-in]) i, .key span:not([data-in]) i) { visibility: hidden; }
-  html[data-js] #preview[data-loading] :is(tbody tr > td, tbody tr > th, .n, .key span)::after,
+  html[data-js] #preview[data-loading] tbody tr:not([data-in]) i { visibility: hidden; }
+  html[data-js] #preview[data-loading] :is(tbody tr > td, tbody tr > th)::after,
   html[data-js] dl.anchor[data-loading] :is(#sha, #rel)::after { content: ""; position: absolute; left: var(--sk-x, 0); top: var(--sk-y, 0); width: var(--sk-w, 0); height: var(--sk-h, 0);
     background: var(--tint-bar); pointer-events: none; transition: opacity var(--land-fade) var(--ease-out); }
-  html[data-js] #preview[data-loading] :is(tbody tr[data-in] > td, tbody tr[data-in] > th, .n[data-in], .key span[data-in])::after { opacity: 0; }
+  html[data-js] #preview[data-loading] :is(tbody tr[data-in] > td, tbody tr[data-in] > th)::after { opacity: 0; }
   html[data-js] #preview[data-loading] tbody tr[data-in] { animation: land 360ms var(--ease-out) both; }
   html[data-js] #preview[data-loading] .ws-body, html[data-js] dl.anchor[data-loading] { overflow: clip; }
   html[data-js] #preview[data-loading="play"] .ws-body::after, html[data-js] dl.anchor[data-loading]::after { content: ""; position: absolute; inset: 0; z-index: 4; pointer-events: none;
@@ -844,26 +759,47 @@ table.card { grid-column: 1 / -1; margin-top: var(--s7); width: 100%; border-col
     animation: sweep var(--skeleton-dur) var(--ease-in-out) both; }
   html[data-js] dl.anchor[data-loading]::after { animation-iteration-count: infinite; }
   html[data-js] dl.anchor[data-loading] :is(#sha, #sha *, #rel) { color: transparent; text-decoration-color: transparent; }
-  /* the phone's menu is a dropdown from its button (AH-138, John 2026-11-06: "popovers start at scale 0.95, come in from
-     their trigger and go out to it"): it grows from --pop-from at the Menu button's centre (--menu-x, set by
-     transition.js as it opens) and the links' top over --pop-in, and shrinks back there over --pop-out while
-     data-closing keeps it shown (transition.js); its links settled 8 px down over 350 ms before (AH-126) */
-  html[data-js] .bar .links { transform-origin: var(--menu-x, 50%) 0; }
-  html[data-js] .menu-btn[aria-expanded="true"] + .links { animation: pop-in var(--pop-in) var(--ease-out); }
-  html[data-js] .menu-btn + .links[data-closing] { animation: pop-out var(--pop-out) var(--ease-out) forwards; }
 }
-@keyframes pop-in { from { opacity: 0; transform: scale(var(--pop-from)); } to { opacity: 1; transform: none; } }
-@keyframes pop-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: scale(var(--pop-from)); } }
+/* the phone's menu grows out of the bar (AH-283, John 2026-12-03): the surface slides down from behind it over --pop-in, the links arrive
+   with it (no blank panel), the first at once and the rest 30 ms apart over --press-dur; the way back takes --pop-out. Transitions, so a press mid-way goes on from the pose it has; a closed menu is
+   display: none, so @starting-style gives the first opening its closed pose */
+@media (max-width: 760px) and (prefers-reduced-motion: no-preference) {
+  html[data-js] .menu-btn + .links::before { transform: translateY(-100%); transition: transform var(--pop-out) var(--ease-in-out); } /* leaving it starts slowly, so the links (fading together) are gone before the paper passes them; coming in it is ease-out (below), ahead of the links */
+  html[data-js] .menu-btn + .links::after { opacity: 0; transition: opacity var(--stagger-row) var(--ease-out); } /* the line shows once the paper is down: on a capped menu it would ride above the paper's edge */
+  html[data-js] .menu-btn + .links a { opacity: 0; translate: 0 -6px; transition: opacity var(--press-dur) var(--ease-out), translate var(--press-dur) var(--ease-out), transform var(--press-dur) var(--ease-out); }
+  html[data-js] .menu-btn[aria-expanded="true"] + .links::before { transform: none; transition-duration: var(--pop-in); transition-timing-function: var(--ease-out); }
+  html[data-js] .menu-btn[aria-expanded="true"] + .links::after { opacity: 1; transition-delay: var(--pop-in); }
+  html[data-js] .menu-btn[aria-expanded="true"] + .links a { --d: calc(var(--i, 0) * var(--stagger-row)); opacity: 1; translate: none; transition-delay: var(--d), var(--d), 0ms; }
+  @starting-style {
+    html[data-js] .menu-btn[aria-expanded="true"] + .links::before { transform: translateY(-100%); }
+    html[data-js] .menu-btn[aria-expanded="true"] + .links::after { opacity: 0; }
+    html[data-js] .menu-btn[aria-expanded="true"] + .links a { opacity: 0; translate: 0 -6px; }
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #loading { position: fixed; inset: 0; z-index: 30; overflow: hidden; background: var(--grain), var(--grid), var(--paper);
+    animation: hold 600ms, out var(--land-fade) var(--ease-out) 1200ms both; }
+  #loading[data-lift] { animation: out var(--land-fade) var(--ease-out) both; pointer-events: none; }
+}
+:host body *, :host body *::before, :host body *::after, :host body ::placeholder, :host body ::marker { color: transparent !important; }
+:host body * { animation: none !important; }
+:host body .reveal-item { opacity: 1 !important; transform: none !important; }
+:host :is(p, h1, h2, h3, a, button, b, span, em, strong, small, li, td, th, label, figcaption, summary, dt, dd) { text-decoration-line: line-through !important; text-decoration-color: var(--tint-bar) !important; text-decoration-thickness: .6em !important; text-decoration-skip-ink: none !important; }
+:host :is(:is(.notice-bar, .ws-top) :is(p, h1, h2, h3, a, button, b, span, em, strong, small, li, td, th, label, figcaption, summary, dt, dd), .btn-trim, .btn-trim :is(p, h1, h2, h3, a, button, b, span, em, strong, small, li, td, th, label, figcaption, summary, dt, dd)) { text-decoration-color: var(--rule-dark) !important; }
+:host :is(td.flag, .btn-primary, .btn-primary :is(p, h1, h2, h3, a, button, b, span, em, strong, small, li, td, th, label, figcaption, summary, dt, dd)) { text-decoration-color: var(--tint-flag-hover) !important; }
+:host :has(> .btn-primary) { text-decoration-line: none !important; }
+@keyframes hold { from, to { opacity: 1; } }
+@keyframes out { to { opacity: 0; } }
 @keyframes sweep { from { transform: translate3d(-100%, 0, 0); } to { transform: translate3d(100%, 0, 0); } }
 @keyframes land { from { transform: translate3d(0, 5px, 0); } to { transform: translate3d(0, 0, 0); } }
-@media print { .reveal-item, [data-enter] { opacity: 1 !important; transform: none !important; } }
+@media print { .reveal-item, [data-enter] { opacity: 1 !important; transform: none !important; } #loading { display: none; } }
 /* a hairline item rule, drawn across by the scroll; without JS it is simply the item's top rule. --col staggers a row's
    hairlines left to right, like a sentence */
 .rule { position: absolute; top: 0; left: 0; right: 0; height: 1px; background: var(--gold); transform-origin: 0 50%; } /* B3, gold is for lines (AH-193): navy is kept for frames */
 .checks-table .rule { top: -1px; background: var(--gold-hi); } /* drawn over the row's own top hairline */
-.steps li:nth-child(2) .rule, .it-ledger > div:nth-child(4n + 2) .rule { --col: 1; }
-.steps li:nth-child(3) .rule, .it-ledger > div:nth-child(4n + 3) .rule { --col: 2; }
-.steps li:nth-child(4) .rule, .it-ledger > div:nth-child(4n + 4) .rule { --col: 3; }
+.it-ledger > div:nth-child(4n + 2) .rule { --col: 1; }
+.it-ledger > div:nth-child(4n + 3) .rule { --col: 2; }
+.it-ledger > div:nth-child(4n + 4) .rule { --col: 3; }
 /* labels and headlines drift at their own rate (data-depth) for layered depth: zero where they sit mid-screen */
 /* .03: at .05 a two-line headline near the top of the screen came 26 px down, its glyphs 4 px into the lede under it and
    onto the fact's hairline (AH-132, 1440 x 900); data-depth in index.html says the same number, which motion.js reads */
@@ -916,36 +852,23 @@ html[data-moving] #field { z-index: 2; }
 .row-mark { position: absolute; z-index: 1; border: 2px solid var(--gold); opacity: 0; pointer-events: none; }
 .row-mark[data-on] { opacity: 1; }
 @media (prefers-reduced-motion: no-preference) { .row-mark { transition: opacity var(--pop-out) var(--ease-out); } }
-/* a figure that counts to its value (AH-148, John: "alive"): the proof strip's when it rises into view, a filter's count
-   when a tab changes it. Its real text stays in the page the whole time, see-through, keeping its box, so a reader, a
+/* a figure that counts to its value (AH-148, John: "alive"): the proof strip's, when it rises into view. Its real text stays in the page the whole time, see-through, keeping its box, so a reader, a
    find or a copy meets the final value; the counting figure is drawn over it, with an empty alternative text (after the
-   "/") so a screen reader never reads it. home.js counts by the clock, ~900 and 250 ms, never under reduced motion */
+   "/") so a screen reader never reads it. home.js counts by the clock, ~900 ms, never under reduced motion */
 [data-tick] { position: relative; color: transparent; }
 [data-tick]::before { content: attr(data-tick) / ""; position: absolute; left: 0; top: 0; white-space: pre; }
 .proof dt[data-tick]::before { color: var(--wine); }
-.typology .n[data-tick]::before { color: var(--ink); }
-.key .kcount[data-tick]::before { color: var(--ink-2); }
 
 /* Windows High Contrast (AH-113): forced colours drop every fill and shadow, and those were the only marks of a flagged
-   cell, a cell worth a check, a fixed one, the key's squares and the bar's Download box. Here each keeps a mark the theme
-   draws in its own colours, and the kinds stay apart: a flagged cell and its square filled with the highlight, one worth a
-   check outlined dashed, a fixed one underlined solid and its square outlined solid */
+   cell, its square and the bar's Download box. Here each keeps a mark the theme draws in its own colours: a flagged cell
+   and its square filled with the highlight */
 @media (forced-colors: active) {
-  .grid td.flag, .key i:not(.q), td.why i:not(.q, .ok) { forced-color-adjust: none; background: Highlight; color: HighlightText; }
-  .grid td.q { outline: 2px dashed CanvasText; outline-offset: -4px; }
-  .key i.q, td.why i.q { border: 2px dashed CanvasText; }
-  .grid td.mended { border-bottom: 3px solid CanvasText; }
-  .sheet-map { forced-color-adjust: none; background: Canvas; border: 1px solid CanvasText; }
-  .sheet-map i { background: Canvas; }
-  .sheet-map i.w::before { background: Highlight; }
-  .sheet-map i.q::before { background: Canvas; box-shadow: inset 0 0 0 1px CanvasText; }
-  td.why i.ok { border: 2px solid CanvasText; }
+  .grid td.flag, td.why i { forced-color-adjust: none; background: Highlight; color: HighlightText; }
   .links .btn-trim { border: 1px solid ButtonText; }
-  .typology button[aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -4px; }
   /* the chosen tab's line is its ::after, whose gold the theme would paint over with the page colour; a tab's own
      transparent border would show on every tab */
   .tabs button { border-bottom-color: Canvas; }
-  .tabs button::after, .tab-mark { forced-color-adjust: none; background: CanvasText; }
+  .tabs button::after, .tab-mark, .nav-mark { forced-color-adjust: none; background: CanvasText; }
   /* a counting figure's real text is drawn in the theme's colour here (its see-through colour is forced), so the copy over
      it would double it (AH-148) */
   [data-tick]::before { content: none; }
@@ -983,68 +906,50 @@ html[data-moving] #field { z-index: 2; }
   /* ... with the title's row at the top of that room from the first paint, where it lands once the tabs show: centred in
      it, the row rose 26 px at load, inside a 375 x 667 first screen since AH-193 left out the hero's note */
   html[data-js] .ws-top { min-height: calc(44px + var(--s1) + 1.3 * var(--fs-0)); align-content: flex-start; }
-  /* at 320 px the three tabs did not fit beside 24 px of padding, and "After fixes" wrapped onto a line of its own, each
-     tab 22 px tall (AH-132): 16 px, the filters' own, and 12 px between the tabs leave them room on one line */
+  /* at 320 px the tabs did not fit beside 24 px of padding (AH-132): 16 px and 12 px between them leave them room on one line */
   .ws-top { padding-inline: var(--s2); }
   .tabs button { padding-inline: 12px; }
   .tabs button:first-child { padding-left: 0; }
-  .ws-body { grid-template-columns: minmax(0, 1fr); }
-  .swipe { display: block; padding: 10px var(--s2) 0; font-size: var(--fs--1); color: var(--ink-2); }
-  .ws:not([data-state="found"]) .swipe { display: none; } /* on the findings only (AH-148 final pass: Scanning has no table, and over After fixes' verdict it read as noise) */
-  /* the sample on a phone (AH-148 fix round 2): pinned to the right as a column, the Finding cut Region to "Ce" and "Ea"
-     and pushed the flagged cells off screen. Now each row is a grid of fixed columns (em, so they grow with the text),
-     its Finding a full-width line under it, the Row number pinned at the left beside both, and home.js starts the table
-     scrolled to its end: Row, Units, UnitCost and Total whole on screen, OrderDate and Region a swipe away. The three
-     flagged columns share what the screen has left, so the end of the scroll lands on a column's edge and no cell is
-     cut; 1em past the last one leaves room for a hovered cell's lift */
-  .scroll { container-type: inline-size; padding-bottom: 8px; } /* the hovered cell's lift (1.13, 3 px up) stays inside the box */
-  table.grid { display: block; width: max-content; min-width: 0; }
+  /* the sample on a phone: each row is a grid of columns, Row, Account, Debit and Credit, its Finding a full-width line under
+     it. The Account takes what the screen leaves and wraps ("Sales Returns and Allowances" on two lines), so no cell is cut and
+     nothing scrolls sideways; 1em past the last column leaves room for a hovered cell's lift */
+  .scroll { padding-bottom: 8px; } /* the hovered cell's lift (1.13, 3 px up) stays inside the box */
+  table.grid { display: block; }
   .grid :is(thead, tbody) { display: block; }
-  .grid tr { --more: max(0px, (100cqw - 23em) / 3); display: grid; grid-template-columns: 4.4em 8.1em 6em calc(5em + var(--more)) calc(7.2em + var(--more)) calc(5.4em + var(--more)); padding-right: 1em; }
+  .grid tr { display: grid; grid-template-columns: 3.6em minmax(0, 1fr) 4.6em 4.6em; padding-right: 1em; }
   .grid tr > :is(th, td) { width: auto; } /* each cell fills its column (the Row's 48 px was the table's) */
-  .grid tr > :first-child { position: sticky; left: 0; z-index: 1; }
-  .grid tr > td:nth-child(6) { border-right: 0; }
+  .grid tr > td:nth-child(4) { border-right: 0; }
   .grid tr:has(> td.why:not(:empty)) > th { grid-row: span 2; }
-  .grid td.why { grid-column: 2 / -1; position: sticky; left: 4.4em; width: calc(100cqw - 5.4em); white-space: normal; }
+  .grid td.t { white-space: normal; }
+  .grid td.why { grid-column: 2 / -1; white-space: normal; }
   .grid td.why:empty { display: none; }
-  .grid tr.skip > td:last-child { grid-column: 2 / -1; }
   /* the Finding's head names the lines for a reader, unseen: each line says what it is */
   .grid thead th:last-child { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
-  /* two columns of filters, or one when the text is so large (200%, AH-112) that two 8rem columns don't fit */
-  .typology { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); border-right: 0; border-bottom: 1px solid var(--ink); }
-  .typology .label, .typology .overlap, .typology .key { grid-column: 1 / -1; }
-  /* AH-227 W-28: on a phone the key is one line and the note on overlaps goes (the filters' counts are under it) */
-  .typology .overlap { display: none; }
-  .typology .key { display: flex; flex-wrap: wrap; gap: 6px var(--s3); }
-  .typology button:nth-of-type(even) { border-left: 1px solid var(--rule); }
   .busy { min-height: 320px; padding: var(--s3); }
-  /* a phone's map has under 2 px a row: no gaps, and a row worth a check as a half-height mark (an outline needs 3 px) */
-  .sheet-map { gap: 0; }
-  .sheet-map i.q::before { background: var(--wine); box-shadow: none; inset: 25% 0; }
   .it-ledger, .steps ol, .web-install ol { grid-template-columns: minmax(0, 1fr); gap: var(--s4); margin-top: var(--s5); }
-  .proof { grid-template-columns: minmax(0, 1fr); gap: var(--s4); margin-top: var(--s5); }
-  .maker { grid-template-columns: minmax(0, 1fr); margin-top: var(--s5); }
-  /* on a phone his photo stays a third of the width, so his phone and email come up with it (AH-135); the box keeps
-     the picture's own 4:5 from the start (CLS 0) */
-  .maker img { width: min(33%, 240px); height: auto; aspect-ratio: 4 / 5; }
+  .proof { gap: var(--s2); }
+  .maker { grid-template-columns: 88px minmax(0, 1fr); align-items: center; column-gap: var(--s2); }
+  .maker img { width: 88px; height: 110px; }
   .phone-dl { display: inline-flex; }
   #download .stage > a.btn-primary:not(.phone-dl) { display: none; }
   .hero .note { display: none; } /* AH-193: the notice bar and the phone line already say Windows; a third time was noise */
-  .ask { margin-top: var(--s5); }
-  /* the home form's gaps on a phone (AH-192: its public-post box and every footer's trademark line put the page 51 px past
-     ten screens; John chose tightening over a bigger budget). Its two buttons stay stacked: at 390 px they need 428 of 308 */
+  /* its two buttons stay stacked: at 390 px they need 428 of 308 */
   #contact form { gap: 10px; padding-block: var(--s2); }
-  .stage, .steps, .web-install, #download .sec-lede, .shot, .hero-copy, #checks .sec-title, .check-list, .all-checks { grid-row: auto; }
-  /* each step's number beside its words (AH-159: the home page in ten phone screens); the pane over its caption, 300 px
-     wide in one set column (AH-171: the phone's home page within its 8,397 px) */
+  .stage, .steps, .web-install, #download :is(.sec-title, .sec-lede), .shot, .hero-copy, #checks .sec-title, .check-list, .all-checks { grid-row: auto; }
+  #download :is(.sec-title, .sec-lede), .web-install { grid-column: 1 / -1; }
+  .web-install { padding: 0 0 var(--s4); margin-bottom: var(--s4); border-bottom: 1px solid var(--rule); }
+  .thumbs { flex-direction: column; }
+  .thumb { width: 64px; height: 64px; }
+  .web-btns { gap: var(--s1); }
+  .web-btns .btn { flex: 1 1 auto; padding-inline: 12px; }
+  .web-install li { padding-top: var(--s1); }
   .shot { grid-template-columns: minmax(0, 1fr); }
   /* AH-227 W-35: a window of the pane at 1:1, its left edge kept (at 300 px wide it was drawn at 83%) */
-  .shot img { width: calc(100% - 2px); max-width: 360px; height: 364px; aspect-ratio: auto; object-fit: none; object-position: 0 45%; }
+  .shot img { width: calc(100% - 2px); max-width: 360px; height: 150px; aspect-ratio: auto; object-fit: none; object-position: 0 45%; }
   .steps li { grid-template-columns: auto minmax(0, 1fr); column-gap: var(--s2); }
   .steps ol, .web-install ol { margin-top: 0; gap: var(--s2); } /* AH-227 W-12 */
-  .stage { margin-top: var(--s5); }
-  .shot { margin-top: var(--s5); }
-  .check-list { grid-template-columns: minmax(0, 1fr); gap: var(--s2); }
+  .check-list, #checks .sec-title { grid-column: 1 / -1; }
+  .check-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s1) var(--s2); }
   .maker-text { font-size: var(--fs-0); }
   #home .sec-lede { font-size: var(--fs-0); }
   /* the checks table on a phone: each row a block, the check's name, what it catches, then the sample's row */
@@ -1054,12 +959,8 @@ html[data-moving] #field { z-index: 2; }
   .checks-table tbody :is(th, td) { display: block; padding: 0; border: 0; }
   .checks-table tbody td.in-sample { margin-top: 4px; padding-top: 10px; border-top: 1px solid var(--rule-dark); }
   .checks-table .rule { top: -1px; }
-  .steps { margin-top: var(--s6); }
-  /* AH-227 W-12: the home page's reading text at body size, paid for on a phone by 8 to 16 px less between its blocks */
-  #home :is(.proof, .maker, .ask, .stage, .shot, .ws) { margin-top: var(--s4); }
-  #home .proof { gap: var(--s3); }
-  #home .check-list { gap: var(--s1); }
-  #home .steps { margin-top: var(--s5); }
+  #home :is(.proof, .maker, .ask, .stage, .shot, .ws, .steps) { margin-top: var(--s3); }
+  #home :is(.check-list, .proof-note, .to-cases, .all-checks) { margin-top: var(--s2); }
   .toc { position: relative; margin-bottom: var(--s5); }
   /* the field's paper under the text reaches only as far as the 16 px margin, so it never makes the page scroll sideways */
   .calm::before { inset: -24px -16px; mask-image: linear-gradient(90deg, transparent, #000 16px, #000 calc(100% - 16px), transparent), linear-gradient(transparent, #000 24px, #000 calc(100% - 24px), transparent); }
@@ -1073,17 +974,33 @@ html[data-moving] #field { z-index: 2; }
      it twice */
   .card td[data-label]::before { content: attr(data-label) / ""; display: block; margin-bottom: 4px; font: 700 var(--fs--2)/1.2 var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-2); }
   .foot nav { justify-content: flex-start; }
-  /* the phone's menu (AH-126): the brand and the Menu button share the bar's first row, the links open in full width
-     below them */
-  html[data-js] .bar .cols { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: var(--s2); }
-  /* open, the links lie over the page under the bar (AH-138 review: in the flow they pushed the page down 85 px, and
-     "Checks" landed 85 px off when the menu closed and the page moved back up) */
-  html[data-js] .bar .links { position: absolute; top: calc(100% + 1px); left: 0; right: 0; z-index: 2; flex: none; background: var(--grain), var(--paper);
-    border-bottom: 1px solid var(--ink); padding: 8px max(var(--margin), env(safe-area-inset-right, 0px)) 12px max(var(--margin), env(safe-area-inset-left, 0px));
-    box-shadow: 0 12px 32px rgba(12, 25, 56, .18); } /* a still shadow: it lies over the page */
-  html[data-js] .bar .links a { display: flex; align-items: center; min-height: 44px; } /* a thumb's target (AH-138 review: 36 px) */
-  html[data-js] .menu-btn { display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--s2); font: 700 var(--fs--1)/1 var(--sans); color: var(--ink);
-    background: var(--paper); border: 1px solid var(--ink); border-radius: 0; cursor: pointer; }
+  /* the phone's menu (AH-126; AH-283): the brand and the Menu button share one row (59 px with its line) that stays at the top, so
+     anchors land under it (scroll-padding-top is its height and 8 px) */
+  html[data-js] .bar { position: sticky; }
+  html[data-js] { scroll-padding-top: calc(env(safe-area-inset-top, 0px) + 67px); }
+  html[data-js] .bar .cols { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: var(--s2); min-height: 0; padding-block: 7px; }
+  /* open, the nav lies over the page flush under the bar (AH-138 review: in the flow it pushed the page down 85 px); its ::before is
+     the bar's paper with the ink line at its bottom, so the bar reads as grown taller and its own line steps aside. One 48 px row a link */
+  html[data-js] .bar:has(.menu-btn[aria-expanded="true"], .links[data-closing]) { border-bottom-color: transparent; }
+  html[data-js] .bar .links { position: absolute; top: calc(100% + 1px); left: 0; right: 0; z-index: 2; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(5, auto); gap: 0;
+    --pr: max(var(--margin), env(safe-area-inset-right, 0px)); --pl: max(var(--margin), env(safe-area-inset-left, 0px)); padding: 8px var(--pr) 0 var(--pl);
+    max-height: calc(100vh - var(--under, 59px)); max-height: calc(100dvh - var(--under, 59px)); overflow: hidden auto; overscroll-behavior: contain; }
+  /* capped to the room under the bar (transition.js writes --under) and scrolling inside itself on a short screen; hidden, not clip, for iOS
+     before 16. The surface is a grid item over every row, so the paper scrolls with the links; the 1 px ink line is a second one, sticky
+     to the scrollport's bottom, so the menu's visible bottom edge always has it (a line on the surface sat at the end of the content) */
+  html[data-js] .bar .links::before { content: ""; grid-area: 1 / 1 / 6 / 2; align-self: stretch; z-index: -1; margin: -8px calc(-1 * var(--pr)) 0 calc(-1 * var(--pl)); background: var(--grain), var(--paper); }
+  html[data-js] .bar .links::after { content: ""; grid-area: 1 / 1 / 6 / 2; align-self: end; position: sticky; bottom: 0; height: 1px; margin: 0 calc(-1 * var(--pr)) 0 calc(-1 * var(--pl)); background: var(--ink); pointer-events: none; }
+  html[data-js] .links a { grid-row: calc(var(--i, 0) + 1); grid-column: 1; }
+  html[data-js] .links a:nth-child(2) { --i: 1; }
+  html[data-js] .links a:nth-child(3) { --i: 2; }
+  html[data-js] .links a:nth-child(4) { --i: 3; }
+  html[data-js] .links a:nth-child(5) { --i: 4; }
+  html[data-js] .bar .links a { display: flex; align-items: center; min-height: 48px; padding: 0; border: 0; font: 600 var(--fs-0)/1.3 var(--sans); }
+  html[data-js] .bar .links a[aria-current="page"] { text-decoration: underline 2px var(--wine); text-underline-offset: 6px; }
+  html[data-js] .bar .links .btn-trim { justify-content: center; margin-block: 8px 12px; padding: 0 var(--s2); }
+  .nav-mark { display: none; }
+  html[data-js] .menu-btn { display: inline-flex; align-items: center; justify-content: center; min-width: calc(3.5em + 2 * var(--s2) + 2px); min-height: 44px; padding: 0 var(--s2); font: 700 var(--fs--1)/1 var(--sans); color: var(--ink);
+    background: var(--paper); border: 1px solid var(--ink); border-radius: 0; cursor: pointer; } /* the label swap must not move the brand: "Close" and "Menu" take one width */
   html[data-js] .menu-btn[aria-expanded="true"] { background: var(--ink); color: var(--paper); }
   html[data-js] .menu-btn[aria-expanded="false"] + .links:not([data-closing]) { display: none; }
   /* the open menu hangs below the bar: Safari on iPhone cut it off at the bar's overflow-x clip once its pop-in was over,
@@ -1096,15 +1013,26 @@ html[data-moving] #field { z-index: 2; }
      alone on a line of text (the notice's Download, the footer's, the checks' "Row 22") grows its box by padding that an
      equal negative margin takes back, so no line around it moves (as AH-115's 24 px did) */
   .rowbtn, .copy-btn, .brand, .confirm { min-height: 44px; } /* .confirm: each form's box, pressed on its label */
-  .m-close, .m-accept { min-height: 44px; min-width: 44px; }
+  .m-close { min-height: 44px; min-width: 44px; }
   .toc a { padding-block: 11.5px; }
   .notice-bar p a { padding-block: 12px; margin-block: -12px; }
   .foot nav a, .in-sample .to-row { padding-block: 11.5px; margin-block: -11.5px; }
+  #home .section { padding-block: var(--s3); line-height: 1.45; }
+  #home .sec-title { font-size: var(--fs-2); }
+  .faq summary { padding-block: 12px; }
+  #home .check-list li { align-content: start; padding-top: var(--s1); }
+  #home .proof dt { font-size: var(--fs-1); margin-bottom: var(--s1); }
+  #home .maker { grid-template-columns: 88px minmax(0, 1fr); align-items: center; column-gap: var(--s2); }
+  #home .profiles { gap: var(--s1); }
+  #home .profiles .btn { padding-inline: 10px; }
+  #home .maker img { width: 88px; height: 110px; }
+  #home .maker-text { display: contents; }
+  #home .maker-text > :not(.sec-title) { grid-column: 1 / -1; }
 }
 @media (min-width: 761px) { .dock { display: none; } }
 /* AH-227 W-23: on the narrowest phones (320 px, text at 200%) the notice line took 3 lines and Menu wrapped under the
-   brand: the line says less, and the bar's gap and Menu's padding give up 16 px */
-@media (max-width: 359px) { .wide-only { display: none; } html[data-js] .bar .cols { column-gap: var(--s1); } html[data-js] .menu-btn { padding: 0 var(--s1); } }
+   brand: the line says less, and the bar's gap and Menu's padding give up 16 px (AH-283: Close is wider than Menu, so 4 px a side) */
+@media (max-width: 359px) { .wide-only { display: none; } html[data-js] .bar .cols { column-gap: var(--s1); } html[data-js] .menu-btn { padding: 0 4px; min-width: calc(3.5em + 10px); } }
 /* the measure in the two tables of running text (AH-148): a cell cannot take a max-width, so its right padding grows to
    leave the text --measure wide. A cell's percentage padding is of the table's width: the checks' second column is 42.45%
    of it, privacy's middle one 50% (its first and last are 25%). Their columns stay where they are. The checks' text runs
