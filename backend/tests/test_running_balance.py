@@ -1,6 +1,8 @@
 """AH-315: a running balance that drifts. A balance column that is the balance above plus one column minus another (or
 plus a signed amount) on 8+ rows, and breaks that on exactly one row, flags that row (Medium) naming the balance and its
 parts: a student's ledger whose Balance gained 100 from nowhere on one line. Synthetic sheets only."""
+import random
+
 from anomaly_hunter.server import create_app
 
 APP = create_app().test_client()
@@ -32,7 +34,7 @@ def test_a_balance_that_gains_100_from_nowhere_on_one_row_is_flagged_there_namin
     found = drifts(scan(ledger()))
     assert list(found) == [7]
     assert found[7]["severity"] == "Medium"
-    assert set(found[7]["cells"]) == {"Balance", "Debit", "Credit"}
+    assert set(found[7]["cells"]) == {"Balance", "Debit"}
     assert "Balance 2440 is not 1900 + Debit 440 = 2340" in found[7]["reason"]
 
 
@@ -116,3 +118,85 @@ def test_the_balance_is_looked_for_among_the_first_12_number_columns_only():
         rows = [[r[2], r[3]] + [(37 * i + 11 * k) % 89 + 1000 * (k + 1) for k in range(width - 3)] + [r[4]]
                 for i, r in enumerate(ledger())]
         assert (list(drifts(scan(rows, names))) == [7]) == said, width
+
+
+def test_a_drift_in_the_second_of_two_accounts_is_flagged_and_the_switch_between_them_is_not():
+    rows = ledger(drift_at=(), account="Cash") + ledger(account="Supplies", start=200)
+    assert list(drifts(scan(rows))) == [19]
+
+
+def student(drift_at=(7,)):
+    rows = [["2026-08-31", "Opening balance", None, None, 1000]] + ledger(drift_at=drift_at)
+    return rows + [["", "Totals", sum(r[2] or 0 for r in rows), sum(r[3] or 0 for r in rows), rows[-1][4]]]
+
+
+def test_a_totals_row_that_carries_the_last_balance_down_is_a_totals_row_not_a_step_or_a_slip():
+    assert {i: r["reason"] for i, r in enumerate(scan(student(drift_at=()))) if r["severity"] in ("High", "Medium")} == {}
+    assert list(drifts(scan(student()))) == [8]
+
+
+def test_a_totals_row_with_a_wrong_sum_beside_the_carried_balance_is_still_checked():
+    rows = student(drift_at=())
+    rows[13][3] += 10
+    assert "Credit Totals 790 is not the sum of the rows above (780)" in scan(rows)[13]["reason"]
+
+
+def test_without_the_word_total_a_row_of_sums_that_repeats_the_balance_is_still_a_record():
+    rows = student(drift_at=())
+    rows[13][1] = ""
+    assert scan(rows)[13]["reason"] != "Totals/summary row - not checked"
+
+
+def test_a_fee_that_shows_up_once_in_its_own_column_is_no_drift():
+    rows, balance = [], 5000
+    for k in range(14):
+        deposit, withdrawal, fee = (None, None, 15) if k == 9 else (400 + 30 * k, None, None) if k % 2 else (None, 120 + 11 * k, None)
+        balance += (deposit or 0) - (withdrawal or 0) - (fee or 0)
+        rows.append([f"2026-09-{k + 1:02d}", deposit, withdrawal, fee, balance])
+    assert drifts(scan(rows, ["Date", "Deposits", "Withdrawals", "Fees", "Balance"])) == {}
+
+
+def test_a_balance_that_moved_with_nothing_beside_it_names_only_the_balance():
+    rows = ledger(drift_at=())
+    rows[7][2] = None
+    found = drifts(scan(rows))
+    assert list(found) == [7]
+    assert found[7]["cells"] == ["Balance"]
+    assert found[7]["reason"].startswith("Balance 2340 is not 1900, though")
+
+
+def test_small_rates_are_judged_to_the_decimals_they_are_typed_in():
+    for seed in range(10):
+        draw = random.Random(seed).uniform
+        rows = [[f"R{k}", round(draw(0.001, 0.004), 5), round(draw(0.001, 0.004), 5)] for k in range(15)]
+        assert drifts(scan(rows, ["Ref", "Rate1", "Rate2"])) == {}, seed
+
+
+def cents(drift=0.0):
+    rows, balance = [], 1000.1
+    for k in range(12):
+        debit, credit = (300.1 + 20.2 * k, None) if k % 3 else (None, 150.3 + 10.7 * k)
+        balance += (debit or 0) - (credit or 0) + (drift if k == 7 else 0)
+        rows.append([f"2026-09-{k + 1:02d}", "Cash", debit, credit, round(balance, 2)])
+    return rows
+
+
+def test_a_cent_of_drift_in_a_ledger_kept_in_cents_is_caught_and_its_honest_cents_are_not():
+    assert drifts(scan(cents())) == {}
+    assert list(drifts(scan(cents(drift=0.01)))) == [7]
+
+
+def test_one_balance_cell_typed_wrong_is_flagged_on_its_row_and_the_next_row_is_not():
+    rows = ledger(drift_at=())
+    rows[7][4] += 100
+    found = drifts(scan(rows))
+    assert list(found) == [7]
+    assert "Balance 2440 is not 1900 + Debit 440 = 2340" in found[7]["reason"]
+
+
+def test_two_breaks_in_a_row_that_do_not_cancel_are_no_drift():
+    rows = ledger(drift_at=())
+    rows[7][4] += 100
+    for r in rows[8:]:
+        r[4] += 40
+    assert drifts(scan(rows)) == {}

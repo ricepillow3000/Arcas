@@ -43,7 +43,9 @@ def summary_rows(df):
             continue
         above = run[i] - run[start]
         have = ~np.isnan(x[i]) & (above != 0)
-        if i - start >= 2 and have.any() and (np.abs(x[i][have] - above[have]) <= (0.005 if sparse[i] and unlabelled[i] else 1e-9 if total[i] else -1) * np.abs(above[have])).all():
+        adds = np.abs(x[i] - above) <= (0.005 if sparse[i] and unlabelled[i] else 1e-9 if total[i] else -1) * np.abs(above)
+        carried = total[i] & (x[i] == x[i - 1])  # AH-315: a ledger's Totals row brings its last balance down
+        if i - start >= 2 and (adds & have).any() and (adds | carried)[have].all():
             mask[i], start = True, i + 1
     return mask
 
@@ -3021,30 +3023,36 @@ def running_drift(df, column_types):
     """AH-315: a balance that is the balance above plus one column minus another (or plus or minus one signed amount)
     on 8+ rows that move it, and breaks that on exactly one row (a student's Balance gained 100 from nowhere): Medium on
     that row, the balance and its parts named; which of them is wrong is unknown, so never a fix. Two rows that break
-    the run are two different columns; a row where a group column changes (a new account, on at most a fifth of rows)
-    starts its own balance. Totals and parameter rows come blanked (`score`), so no step reads them. The first 12 number
-    columns, in sheet order (a try is a column and an ordered pair)."""
+    the run are two different columns, unless they cancel: one balance cell typed wrong breaks its row and the next. A row
+    where a group column changes (a new account, on at most a fifth of rows) starts its own balance, and a row with a
+    number in a column blank on every row that adds up (a one-off Fee) is explained by it. Equal means to float noise:
+    a rate's 0.0011 is never 0.0038 plus 0.0037. Totals and parameter rows come blanked (`score`), so no step reads
+    them. The first 12 number columns, in sheet order (a try is a column and an ordered pair)."""
     out = [[] for _ in range(len(df))]
     cols = numbers(column_types)[:RUN_COLS]
     if len(df) < RUN_HOLD + 1:
         return out
     v = {c: pd.to_numeric(df[c], errors="coerce").to_numpy(float) for c in cols}
     changed = [g[1:] != g[:-1] for g in (df[c].astype(str).to_numpy() for c, t in column_types.items() if t in ("text", "id"))]
-    groups = [g for g in changed if g.mean() <= RESET]
+    reset = np.any([g for g in changed if g.mean() <= RESET] or [np.zeros(len(df) - 1, bool)], axis=0)
     moved = {c: np.nan_to_num(v[c][1:]) for c in cols} | {None: np.zeros(len(df) - 1)}
     for b in cols:
-        step, known = np.diff(v[b]), ~np.isnan(v[b][1:]) & ~np.isnan(v[b][:-1])
+        step, known = np.diff(v[b]), ~np.isnan(v[b][1:]) & ~np.isnan(v[b][:-1]) & ~reset
         others = [c for c in cols if c != b]
         for plus, minus in [(a, None) for a in others] + [(None, a) for a in others] + list(itertools.permutations(others, 2)):
             move = moved[plus] - moved[minus]
-            fit = np.isclose(step, move, rtol=1e-9, atol=0.005)
+            fit = np.isclose(step, move, rtol=1e-9, atol=0)
             held, broke = known & fit & (move != 0), np.flatnonzero(known & ~fit)
-            if held.sum() < RUN_HOLD or len(broke) != 1 or any(g[broke[0]] for g in groups):
+            if len(broke) == 2 and broke[1] == broke[0] + 1 and np.isclose(step[broke[0]] - move[broke[0]], move[broke[1]] - step[broke[1]], rtol=1e-9, atol=0):
+                broke = broke[:1]
+            if held.sum() < RUN_HOLD or len(broke) != 1:
                 continue
             k = int(broke[0]) + 1
-            terms = "".join(f" {sign} {c} {say(v[c][k])}" for sign, c in (("+", plus), ("-", minus)) if c and not np.isnan(v[c][k]))
-            text = f"{b} {say(v[b][k])} is not {say(v[b][k - 1])}{terms} = {say(v[b][k - 1] + move[k - 1])}, though every other row's {b} adds up that way"
-            out[k].append(Why(text, b, *[c for c in (plus, minus) if c]))
+            if any(not np.isnan(v[c][k]) and np.isnan(v[c][1:][held]).all() for c in cols if c not in (b, plus, minus)):
+                continue
+            parts = [(sign, c) for sign, c in (("+", plus), ("-", minus)) if c and not np.isnan(v[c][k])]
+            terms = "".join(f" {sign} {c} {say(v[c][k])}" for sign, c in parts) + (f" = {say(v[b][k - 1] + move[k - 1])}" if parts else "")
+            out[k].append(Why(f"{b} {say(v[b][k])} is not {say(v[b][k - 1])}{terms}, though every other row's {b} adds up that way", b, *[c for _, c in parts]))
             break
     return out
 
