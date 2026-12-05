@@ -225,7 +225,9 @@ must be "Selected branches" with `main` only** (and branch protection on `main`)
 What else is shared: the pane runs on `https://ricepillow3000.github.io`, an origin it shares with every other GitHub Pages
 site of this account. `'self'` in its policy, and its localStorage, are those of the whole origin, so another Pages site of the
 account could read what the pane keeps, and the pane's policy would let it load that site's scripts. That is acceptable while
-every Pages site there is the owner's; a custom domain for Arcas (its own origin) would end it.
+every Pages site there is the owner's; a custom domain for Arcas (its own origin) would end it. Another Pages site on that
+origin could also register a service worker at the origin root that controls `/Arcas/app/` and serves it other pane files; the
+custom domain ends that too.
 What a planted value can do was tried (AH-284): a planted remembered fix shows as a "your earlier fix" card that is
 written only when the person presses Accept, and a planted auto-fix switch turns on only the fixes the engine proved
 (capitals, spacing), each shown and undoable. Neither writes a value the planter chose (e2e mode flow3 `AH-284`).

@@ -15,6 +15,7 @@ import urllib.request
 from collections import Counter
 from pathlib import Path
 
+import numpy as np
 from flask import Flask, abort, request
 from flask.json.provider import DefaultJSONProvider
 from werkzeug.exceptions import HTTPException
@@ -165,13 +166,41 @@ class _NoKeys(logging.Filter):
 _NO_KEYS = _NoKeys()
 
 
+_ESCAPES = re.compile(r"\\.", re.DOTALL)
+_STRINGS = re.compile(r'"[^"]*(?:"|\Z)')
+_NOT_BRACKETS = re.compile(r"[^\[\]{}]+")
+MAX_DEPTH = 32
+_SLICE = 1 << 20
+
+
+def _too_deep(text):
+    """Counts levels a slice of the body at a time, so the count needs memory by the slice, not by the body (AH-312)."""
+    depth, inside, carry = 0, False, ""
+    for start in range(0, len(text), _SLICE):
+        part = carry + text[start:start + _SLICE]
+        carry = "\\" if (len(part) - len(part.rstrip("\\"))) % 2 else ""
+        part = _ESCAPES.sub("", part[:len(part) - len(carry)])
+        if inside:
+            part = '"' + part
+        inside = part.count('"') % 2 == 1
+        shape = np.frombuffer(_NOT_BRACKETS.sub("", _STRINGS.sub("", part)).encode(), np.uint8)
+        if shape.size:
+            levels = np.cumsum((shape & 2).astype(np.int8) - 1, dtype=np.int32) + depth
+            if levels.max() > MAX_DEPTH:
+                return True
+            depth = int(levels[-1])
+    return False
+
+
 class _JSON(DefaultJSONProvider):
     def loads(self, s, **kw):
-        """A body nested too deep for Python's parser is a bad body like any other (400), not a RecursionError (500)."""
-        try:
-            return super().loads(s, **kw)
-        except RecursionError:
-            raise ValueError("JSON nested too deeply") from None
+        """A body nested past MAX_DEPTH is a bad body (400). Counted here, not caught from the parser: Python's parser
+        overflows at a depth that follows the stack under it, and Pyodide's JS stack died at 10,000 levels with a 500 (AH-312)."""
+        if isinstance(s, (bytes, bytearray)):
+            s = s.decode(json.detect_encoding(s), "surrogatepass")
+        if _too_deep(s):
+            raise ValueError("JSON nested too deeply")
+        return super().loads(s, **kw)
 
 
 def _strength(body):

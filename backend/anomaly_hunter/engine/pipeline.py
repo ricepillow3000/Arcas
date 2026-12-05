@@ -1367,7 +1367,7 @@ def small_sums(df, column_types, skip, grid=None, held=None):
             out[index[ok][row]].append(Why(f"{cols[t]} {say(y[row, 0])} does not add up: {rule} = {got[row, way]:.10g}", *named[-1:], *named[:-1]))
     for combo in itertools.combinations(range(len(cols)), 3):  # a product too: Qty x Unit price = Line total (AH-292, problem P)
         p, q, t = combo
-        ok = np.isfinite(a[:, combo]).all(axis=1)
+        ok = np.isfinite(a[:, combo]).all(axis=1) & (a[:, combo] != 0).any(axis=1)
         if ok.sum() < RELATION_ROWS or (a[ok][:, combo] != 0).sum(axis=0).min() < 3 or min(len(np.unique(a[ok, j])) for j in (p, q)) < 3:  # x 1 or x a flag is no rule
             continue
         y, got = a[ok, t], a[ok, p] * a[ok, q]
@@ -1386,6 +1386,10 @@ def small_sums(df, column_types, skip, grid=None, held=None):
                             and (np.abs(a[ok][:, [j]] - a[ok][:, combo]) <= cent[t]).any(axis=1).mean() <= 0.5
                             for j in range(len(cols)) if j not in combo):  # a discount or fee in the row is the gap, never a copy of its product or factors or of a column that copies them
             out[index[ok][row]].append(Why(f"{cols[t]} {say(y[row])} does not add up: {cols[p]} × {cols[q]} = {say(got[row])}", *named))
+            for c in named:
+                for mask, text in (held or {}).get(c, ()):
+                    if all(n in text for n in named):
+                        mask[index[ok][row]] = False
     return out
 
 
@@ -1638,10 +1642,12 @@ def _half(x):
     return 0.0 if d == 0 else 0.5 * 10.0 ** -d
 
 
-FLAT_ROWS = 10  # rows a pair rule with a column that never changes (a flat rate) needs, where every other holds on SMALL
+FLAT_ROWS = 10
 FLAT_COLS = 8  # such columns read, in sheet order: a crafted wide sheet stays fast
 
 RATES = 64
+PAIR_HOLDS = 7
+RATE_HOLDS = 20
 RATE_SPREAD = 0.05
 
 
@@ -1673,7 +1679,7 @@ def _rates(a, vary):
 
 
 def pairs(df, column_types, skip, limits=None, held=None, grid=None):
-    """A column that is two others multiplied or added in >= 95% of rows (Line Total = Qty x Unit Price, Net New =
+    """A column that is two others multiplied or added in >= 95% of rows, or multiplied in all but one on 8-19 (Line Total = Qty x Unit Price, Net New =
     New + Churned), or two multiplied after a 0-1 discount (Units x Unit Price x (1 - Discount)): the other rows don't
     add up. Tried pair by pair, so a x10 typo elsewhere can't bend it the way it
     bends sums' least squares, and small sheets (48 months) are checked too. To the cent, like sums; both columns must
@@ -1691,14 +1697,12 @@ def pairs(df, column_types, skip, limits=None, held=None, grid=None):
     a = df[cols][~skip].to_numpy(dtype=float)
     index = df.index[~skip]
     restated = _restated(grid, list(df.columns), cols, ~skip)
-    if len(cols) < 2 or len(a) < FLAT_ROWS:
+    if len(cols) < 2 or len(a) <= PAIR_HOLDS:
         return out, fix, fits, picks, rate
     bounds = lambda j: (limits or {}).get(cols[j]) or (None, None, None, None)
     usual = lambda j, v: (bounds(j)[0] is None or v >= bounds(j)[0]) and (bounds(j)[1] is None or v <= bounds(j)[1])
     # the first 64 varying columns: pairs x fractions grows with the cube of the width (160 columns took 20 s, 2026-10-16)
     vary = [j for j in range(len(cols)) if len(np.unique(a[:, j][~np.isnan(a[:, j])])) >= 3][:64]
-    # a rate that is the same on every row is still the column Amount = Miles x Rate reads (AH-292): a factor of products only,
-    # never 0 or 1 (x 1 is no rule), and a rule with one holds from FLAT_ROWS rows where others need SMALL
     fixed = [j for j in range(len(cols)) if len(np.unique(a[:, j][~np.isnan(a[:, j])])) == 1 and abs(np.nanmax(a[:, j])) not in (0, 1)][:FLAT_COLS]
     real = len(cols)
     rates = [(x, r) for x, r in _rates(a, vary) if not any(abs(r - np.nanmax(a[:, f])) <= 1e-5 for f in fixed)]
@@ -1753,7 +1757,7 @@ def pairs(df, column_types, skip, limits=None, held=None, grid=None):
             full = ok & np.all([a[:, c] != 0 for c in cs], axis=0) if op is np.add else live
             rated = cs[-1] >= real
             alike = (np.abs(y[ok] - np.median(y[ok])) <= cent[t]).mean() if rated and ok.any() else 0
-            need = FLAT_ROWS if set(cs) & set(fixed) else SMALL
+            need = FLAT_ROWS if set(cs) & set(fixed) else RATE_HOLDS if rated else SMALL if op is np.add else PAIR_HOLDS
             holds = lambda good: (alike < 0.95 and (good & (y != 0)).sum() >= need and (good & live).sum() >= live.sum() - max(1, 0.05 * live.sum())
                                   and (good & full).sum() >= 5 and (full & ~good).sum() <= max(1, 0.05 * full.sum()))
             good, loose = ok & near(y, got, cent[t]), False
@@ -1773,13 +1777,14 @@ def pairs(df, column_types, skip, limits=None, held=None, grid=None):
                 # a cell is pinned where no change to it alone keeps the rule: every cell of a sum; the total of a product,
                 # and a factor only where the other factors are not 0 (0 x anything is 0: Qty 0 says nothing of the price)
                 rule, named = f"{cols[t]} = {said}", [cols[t], *(cols[c] for c in cs)]
+                typed = np.array([grid[i][list(df.columns).index(cols[t])] is None for i in index]) if grid and len(a) < SMALL else np.ones(len(index), dtype=bool)
                 confirm(held, len(df), index[np.flatnonzero(good & live)], rule, named if op is np.add else named[:1])
                 if op is not np.add:  # the factors of Units x Price x (1 - Discount): Units, Price, 1 - Discount
                     f = [a[:, c] if k < 2 else 1 - a[:, c] for k, c in enumerate(cs)]
                     for k, c in enumerate(cs):
                         if c < real:
                             others = np.all([g != 0 for m, g in enumerate(f) if m != k], axis=0)
-                            confirm(held, len(df), index[np.flatnonzero(good & live & others)], rule, [cols[c]])
+                            confirm(held, len(df), index[np.flatnonzero(good & live & others & typed)], rule, [cols[c]])
             def answer(i, j):  # what cell j of row i must be for the rule to hold
                 with np.errstate(divide="ignore", invalid="ignore"):
                     if j == t:
@@ -1814,7 +1819,8 @@ def pairs(df, column_types, skip, limits=None, held=None, grid=None):
                 return exactly(i, j) or bool(loose and np.isfinite(v) and usual(j, np.round(v, _decimals(a[:, j]))) and fits_with(i, j, np.round(v, _decimals(a[:, j]))))
 
             flat = bool(set(cs) & set(fixed))
-            for i in np.flatnonzero(ok & ~good & ~_left_out(a, y - got, [t, *cs]) & ~restated((t, *(c for c in cs if c < real)))):
+            across = _across(grid, list(df.columns), [cols[t], *(cols[c] for c in cs if c < real)])
+            for i in np.flatnonzero(ok & ~good & ~_left_out(a, y - got, [t, *cs]) & ~restated((t, *(c for c in cs if c < real))) & ~np.isin(index, list(across))):
                 shown = np.round(got[i], _decimals(y)) if rated or flat else got[i]
                 (rate if flat else out)[index[i]].append(Why(f"{cols[t]} {say(y[i])} does not add up: {said} = {shown:.10g}", cols[t], *(cols[c] for c in cs if c < real)))
                 if flat:  # said, never solved: a VAT of 3.16 for a net of 15.83 gives 15.8, rounded off

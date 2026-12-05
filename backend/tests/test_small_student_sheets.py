@@ -707,6 +707,12 @@ def test_a_total_five_over_a_product_of_six_billion_is_said_not_held_as_adding_u
     assert "Total 6250000005 does not add up: Qty × Price = 6250000000" in out[9]["reason"]
 
 
+def test_a_row_said_to_not_add_up_on_a_small_sheet_is_never_also_said_to_add_up():
+    rows = [list(r) for r in BIG]
+    rows[9][3] += 5
+    assert "but the row adds up" not in scan(["Id", "Qty", "Price", "Total"], rows)[9]["reason"]
+
+
 def test_a_product_is_quoted_to_the_digit_it_is_never_in_e_notation():
     rows = [["A%d" % i, q, p, round(q * p, 2)] for i, (q, p) in enumerate([(3, 24.0), (10, 6.25), (2, 38.0), (4, 14.5), (1, 24.0), (5, 6.25), (6, 38.0),
                                                                            (2, 18.5), (2, 24.0), (3, 250000001.48), (3, 18.5), (1, 38.0), (4, 24.0), (8, 6.25)])]
@@ -809,3 +815,35 @@ def wrong_total(label):
 def test_a_label_naming_every_value_of_the_column_is_judged_against_every_row():
     hit = sure(scan(["Date", "Description", "Status", "Amount"], wrong_total("Grand total (Status: Paid and Unpaid)")))
     assert "rows above add up to 1131.24" in hit[13]
+
+
+def test_a_big_honest_line_stays_held_on_a_small_sheet_where_another_row_is_said_not_to_add_up():
+    rows = lines([1, 2, 3, 4, 5, 6, 7, 8, 9, 900], slip=3)
+    assert "the row adds up" in scan(LINES, rows)[9]["reason"]
+
+
+def sparse(extra=None, slip=0.0):
+    rows = lines([0] * 5 + [2, 3, 4, 5, 6])
+    rows[8][4] += slip
+    return [r + [extra(i, r)] for i, r in enumerate(rows)] if extra else rows
+
+
+def test_a_big_honest_line_on_a_sheet_of_mostly_zero_quantities_is_held_by_the_rule():
+    rows = lines([0] * 5 + [2, 3, 4, 5, 900])
+    assert scan(LINES, rows)[9]["severity"] not in SURE
+
+
+def test_a_total_two_cents_off_on_a_sheet_of_mostly_zero_quantities_is_flagged():
+    assert "does not add up" in scan(LINES, sparse(slip=0.02))[8]["reason"]
+
+
+def test_a_gap_that_is_no_other_cell_of_the_row_is_said_where_few_quantities_are_not_0():
+    assert "does not add up" in scan(LINES + ["Fee"], sparse(lambda i, r: 3.0, slip=7.0))[8]["reason"]
+
+
+def test_a_gap_equal_to_the_rows_own_quantity_is_no_excuse_where_few_quantities_are_not_0():
+    assert "does not add up" in scan(LINES + ["Copy"], sparse(lambda i, r: 5.0 if i == 8 else i + 1.0, slip=5.0))[8]["reason"]
+
+
+def test_a_gap_equal_to_a_column_that_copies_the_total_on_most_rows_is_no_excuse_where_few_quantities_are_not_0():
+    assert "Line total 82 does not add up" in scan(LINES + ["Paid"], sparse(lambda i, r: 7.0 if i == 8 else r[4], slip=7.0))[8]["reason"]
