@@ -12979,5 +12979,27 @@
   "tests": [
    "backend/tests/test_forum_round_two.py::test_a_flat_rate_never_says_a_slip_the_sheets_other_rule_already_says"
   ]
+ },
+ {
+  "id": "opening-date-loosen",
+  "guard": "A first row (of the first 2) whose words say it opens the books (Opening balance, Beginning balance, Owner's capital) is not called a blank date: it carries a balance in. Only its date: its other blanks, and a later entry's blank date, are still each a slip (AH-325)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "        if column_types[c] == \"date\":\n            blank[:, j] &= ~opening",
+  "new": "        if True:\n            blank[:, j] &= ~opening",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_an_opening_balance_row_is_excused_only_its_date_and_a_blank_in_another_column_is_still_flagged"
+  ]
+ },
+ {
+  "id": "opening-date-tighten",
+  "guard": "A first row (of the first 2) whose words say it opens the books (Opening balance, Beginning balance, Owner's capital) is not called a blank date: it carries a balance in. Only its date: its other blanks, and a later entry's blank date, are still each a slip (AH-325)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "        if column_types[c] == \"date\":\n            blank[:, j] &= ~opening",
+  "new": "        if column_types[c] == \"never\":\n            blank[:, j] &= ~opening",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_an_opening_balance_row_with_no_date_is_not_called_a_blank_date"
+  ]
  }
 ]
