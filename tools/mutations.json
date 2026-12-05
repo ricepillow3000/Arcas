@@ -163,7 +163,117 @@
   "new": "    app.json = DefaultJSONProvider(app)\n",
   "kind": "loosen",
   "tests": [
+   "backend/tests/test_server.py::test_the_app_itself_refuses_a_body_nested_past_the_limit"
+  ]
+ },
+ {
+  "id": "json-depth-cap-loosen",
+  "guard": "a body nested past MAX_DEPTH is refused (AH-312)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "MAX_DEPTH = 32",
+  "new": "MAX_DEPTH = 1000",
+  "kind": "loosen",
+  "tests": [
    "backend/tests/test_server.py::test_a_body_nested_too_deep_is_a_clear_400"
+  ]
+ },
+ {
+  "id": "json-depth-cap-tighten",
+  "guard": "a body nested exactly MAX_DEPTH is still read (AH-312)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "MAX_DEPTH = 32",
+  "new": "MAX_DEPTH = 31",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_server.py::test_a_body_nested_exactly_to_the_limit_is_still_read_and_brackets_in_text_are_not_levels"
+  ]
+ },
+ {
+  "id": "json-depth-text-tighten",
+  "guard": "brackets inside a text are not levels (AH-312)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "_STRINGS.sub(\"\", part)",
+  "new": "part",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_server.py::test_a_body_nested_exactly_to_the_limit_is_still_read_and_brackets_in_text_are_not_levels"
+  ]
+ },
+ {
+  "id": "json-depth-bytes-loosen",
+  "guard": "a body read as bytes is counted too (AH-312)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "            s = s.decode(json.detect_encoding(s), \"surrogatepass\")\n",
+  "new": "            return super().loads(s, **kw)\n",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_server.py::test_a_body_nested_too_deep_is_a_clear_400"
+  ]
+ },
+ {
+  "id": "json-depth-escape-tighten",
+  "guard": "an escaped quote does not end a text (AH-312)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "_ESCAPES.sub(\"\", part[:len(part) - len(carry)])",
+  "new": "part[:len(part) - len(carry)]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_server.py::test_a_body_nested_exactly_to_the_limit_is_still_read_and_brackets_in_text_are_not_levels"
+  ]
+ },
+ {
+  "id": "json-depth-carry-tighten",
+  "guard": "a backslash ending a slice goes with its quote into the next (AH-312)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "carry = \"\\\\\" if (len(part) - len(part.rstrip(\"\\\\\"))) % 2 else \"\"",
+  "new": "carry = \"\"",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_server.py::test_brackets_in_a_text_are_not_levels_when_a_slice_ends_inside_the_text_or_between_a_backslash_and_its_quote"
+  ]
+ },
+ {
+  "id": "json-depth-inside-tighten",
+  "guard": "a text open at a slice's end is still open in the next (AH-312)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "        if inside:\n",
+  "new": "        if False:\n",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_server.py::test_brackets_in_a_text_are_not_levels_when_a_slice_ends_inside_the_text_or_between_a_backslash_and_its_quote"
+  ]
+ },
+ {
+  "id": "json-depth-open-tail-tighten",
+  "guard": "a text still open at the end of a slice is removed whole (AH-312)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "(?:\"|\\Z)'",
+  "new": "\"'",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_server.py::test_brackets_in_a_text_are_not_levels_when_a_slice_ends_inside_the_text_or_between_a_backslash_and_its_quote"
+  ]
+ },
+ {
+  "id": "json-depth-slice-loosen",
+  "guard": "the count reads the body a slice at a time, never whole (AH-312)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "_SLICE = 1 << 20",
+  "new": "_SLICE = 1 << 40",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_server.py::test_the_depth_count_needs_memory_by_the_slice_not_by_the_body"
+  ]
+ },
+ {
+  "id": "json-depth-carry-depth-loosen",
+  "guard": "the depth carries from one slice to the next (AH-312)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "            depth = int(levels[-1])\n",
+  "new": "            depth = 0\n",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_server.py::test_a_body_nested_past_the_limit_across_slices_is_refused"
   ]
  },
  {
@@ -10973,8 +11083,8 @@
   "id": "flat-rows-loosen",
   "guard": "A product with a column that is the same on every row (a flat rate, never 0 or 1) is a rule from 10 rows holding on all but max(1, 5%), said only where no other rule of the row says it, never a fix (AH-292)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "FLAT_ROWS = 10  # rows",
-  "new": "FLAT_ROWS = 9  # rows",
+  "old": "FLAT_ROWS = 10\n",
+  "new": "FLAT_ROWS = 9\n",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_forum_round_two.py::test_ten_rows_that_hold_are_enough_to_read_a_flat_rate_and_nine_are_not"
@@ -10984,8 +11094,8 @@
   "id": "flat-rows-tighten",
   "guard": "A product with a column that is the same on every row (a flat rate, never 0 or 1) is a rule from 10 rows holding on all but max(1, 5%), said only where no other rule of the row says it, never a fix (AH-292)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "FLAT_ROWS = 10  # rows",
-  "new": "FLAT_ROWS = 11  # rows",
+  "old": "FLAT_ROWS = 10\n",
+  "new": "FLAT_ROWS = 11\n",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_forum_round_two.py::test_ten_rows_that_hold_are_enough_to_read_a_flat_rate_and_nine_are_not"
@@ -11614,8 +11724,8 @@
   "id": "rate-two-columns-tighten",
   "guard": "A column is the fixed rate of another (Tax = 8.25% x Net) on 95% of rows: the rows that break it are flagged, the fix is the rate of the row's net (AH-288)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "if len(cols) < 2 or len(a) < FLAT_ROWS:",
-  "new": "if len(cols) < 3 or len(a) < FLAT_ROWS:",
+  "old": "if len(cols) < 2 or len(a) <= PAIR_HOLDS:",
+  "new": "if len(cols) < 3 or len(a) <= PAIR_HOLDS:",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_tax_and_gaps.py::test_a_tax_that_is_not_the_rate_of_its_net_is_flagged_without_a_gross_column_too"
@@ -12781,6 +12891,94 @@
    "e2e"
   ],
   "modes": "web2 apply"
+ },
+ {
+  "id": "small-pair-holds-loosen",
+  "guard": "A product or a sum is a rule on a small sheet where it holds on 7+ other rows, one slip allowed (AH-311)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "PAIR_HOLDS = 7\n",
+  "new": "PAIR_HOLDS = 6\n",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_sheet_arithmetic.py::test_no_rule_is_believed_where_it_holds_on_only_6_other_rows"
+  ]
+ },
+ {
+  "id": "small-pair-holds-tighten",
+  "guard": "A product or a sum is a rule on a small sheet where it holds on 7+ other rows, one slip allowed (AH-311)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "PAIR_HOLDS = 7\n",
+  "new": "PAIR_HOLDS = 8\n",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_sheet_arithmetic.py::test_a_slip_is_flagged_where_the_rule_holds_on_exactly_7_other_rows"
+  ]
+ },
+ {
+  "id": "small-pair-rows-tighten",
+  "guard": "A product or a sum is a rule on a small sheet where it holds on 7+ other rows, one slip allowed (AH-311)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "len(a) <= PAIR_HOLDS:",
+  "new": "len(a) < 20:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_sheet_arithmetic.py::test_a_slip_is_flagged_where_the_rule_holds_on_exactly_7_other_rows"
+  ]
+ },
+ {
+  "id": "small-fitted-rate-loosen",
+  "guard": "A fitted rate keeps its 20-row floor on a small sheet (AH-311)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "else RATE_HOLDS if rated else SMALL",
+  "new": "else SMALL",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_sheet_arithmetic.py::test_a_fuel_price_that_barely_moves_is_no_rate_when_one_trip_paid_another_days_price"
+  ]
+ },
+ {
+  "id": "small-rate-holds-loosen",
+  "guard": "A fitted rate keeps its 20-row floor on a small sheet (AH-311)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "RATE_HOLDS = 20\n",
+  "new": "RATE_HOLDS = 19\n",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_sheet_arithmetic.py::test_a_fixed_rate_holding_on_only_19_other_rows_judges_nothing"
+  ]
+ },
+ {
+  "id": "small-rate-holds-tighten",
+  "guard": "A fitted rate keeps its 20-row floor on a small sheet (AH-311)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "RATE_HOLDS = 20\n",
+  "new": "RATE_HOLDS = 21\n",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_sheet_arithmetic.py::test_a_fixed_rate_judges_a_slip_once_it_holds_on_20_other_rows"
+  ]
+ },
+ {
+  "id": "small-one-miss-tighten",
+  "guard": "A small sheet's rule survives its one slip (AH-311)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "live.sum() - max(1, 0.05 * live.sum())",
+  "new": "live.sum() - 0.05 * live.sum()",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_sheet_arithmetic.py::test_a_slip_is_flagged_where_the_rule_holds_on_exactly_7_other_rows"
+  ]
+ },
+ {
+  "id": "small-sum-left-to-small-sums-loosen",
+  "guard": "On a sheet under 20 rows a sum is small_sums' rule, so pairs does not say the same slip again (AH-311 with AH-292)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "SMALL if op is np.add else PAIR_HOLDS",
+  "new": "PAIR_HOLDS",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_a_flat_rate_never_says_a_slip_the_sheets_other_rule_already_says"
+  ]
  },
  {
   "id": "ledger-side-hint-loosen",
