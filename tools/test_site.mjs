@@ -3,6 +3,7 @@
 // GitHub's API is answered by stand-ins, and the support form must build its link without sending anything.
 import assert from "node:assert";
 import fs from "node:fs";
+import os from "node:os";
 import http from "node:http";
 import path from "node:path";
 import vm from "node:vm";
@@ -123,7 +124,7 @@ for (const p of ALL) {
 // has marked the page (boot.js's data-js), so with no script they show
 for (const p of PAGES) assert.ok(html[p].includes('<button class="menu-btn" type="button" aria-expanded="false" aria-controls="main-nav">Menu</button><nav class="links" id="main-nav" aria-label="Main">'), `${p}: no Menu button before the links`);
 // the home page: the hero's main button goes to the download, and the phone's download bar waits hidden for home.js
-assert.ok(/<div class="hero-cta"><a class="btn btn-primary" href="#download">Download for Windows<\/a>/.test(html["index.html"]), "the hero has no main download button");
+assert.ok(/<div class="hero-cta"><a class="btn btn-primary" href="#download">Use it in Excel on the web<\/a>/.test(html["index.html"]), "the hero has no main button to the Excel on the web box");
 // ... which, on a phone (the only screen it shows on), can't download a Windows app: since AH-171 it emails the visitor the
 // page's own download, a mailto with no address (their own email app, to themselves), the canonical address + #download
 const SELF_MAIL = `mailto:?subject=Arcas%20for%20Excel&amp;body=${encodeURIComponent(SITE_URL + "#download")}`;
@@ -201,7 +202,7 @@ for (const f of fs.readdirSync(path.join(SITE, "assets")).filter((f) => /\.(png|
 // every image is described or marked as decoration, every inline drawing is hidden from readers or named, no
 // placeholder is left in what a user reads, and every outside link goes to a host the site already uses
 {
-  const HOSTS = ["github.com", "aistudio.google.com", "988lifeline.org", "findahelpline.com", "signpath.io", "signpath.org", "ricepillow3000.github.io", "www.goatcounter.com",
+  const HOSTS = ["github.com", "excel.new", "aistudio.google.com", "988lifeline.org", "findahelpline.com", "signpath.io", "signpath.org", "ricepillow3000.github.io", "www.goatcounter.com",
     "www.linkedin.com", "app.joinhandshake.com", // John's profiles beside his photo (AH-133): plain links, nothing loaded from them
     "creativecommons.org"]; // the case studies' licence (AH-133)
   // on github.com: this project's own pages, and the FiveThirtyEight tables the case studies credit (AH-133)
@@ -541,6 +542,29 @@ for (const f of SCRIPTS) {
   const stage = (/<div class="stage[\s\S]*?<\/div>/.exec(dl) || [""])[0];
   // ... with the MIT sentence right under the button since AH-159 (John: "the MIT License is under the wrong spot")
   assert.ok(/Download for Windows<\/a>\s*<p class="license-line">Free for any number of people\. Open source under the <a href="https:\/\/github\.com\/ricepillow3000\/Arcas\/blob\/main\/LICENSE">MIT License<\/a>\.<\/p>\s*$/.test(stage.slice(0, -"</div>".length)), "the MIT sentence is not the last thing under the download button");
+  // AH-281: Excel on the web, no download: the first option in the download, above the Windows words, its file saved by the browser
+  const web = (/<div class="web-install[^"]*">([\s\S]*?)<\/div>/.exec(dl) || [])[1] || "";
+  const webSteps = [...web.matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/g)].map((m) => text(m[1]));
+  assert.equal(text((/<h3\b[^>]*>([\s\S]*?)<\/h3>/.exec(web) || [])[1] || ""), "Use Arcas in Excel on the web, no download", "the web box has no heading");
+  assert.deepEqual(webSteps, [
+    "Download arcas.xml (a small file that tells Excel where Arcas is).",
+    "Click Open Excel on the web (a blank workbook opens). Click Home \u2192 Add-ins \u2192 More Add-ins.",
+    "Click Manage My Add-ins \u2192 Upload My Add-in, then Browse, pick arcas.xml, and click Upload. Can\u2019t find the file? It\u2019s in your Downloads folder.",
+    "Click Arcas on the Home tab (in a small window it\u2019s under \u22ef), then Find problems.",
+  ], "the web box's steps");
+  assert.ok(/<li\b[^>]*>[^]*?<a href="arcas\.xml" download><b>arcas\.xml<\/b><\/a>/.test(web), "the web box's first step does not link arcas.xml with a download attribute");
+  const webBtns = [...((/<p class="web-btns">([\s\S]*?)<\/p>/.exec(web) || [])[1] || "").matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)].map((m) => [m[1], m[2]]);
+  assert.equal(webBtns.length, 2, "the web box has not two buttons");
+  assert.ok(/class="btn btn-primary" href="arcas\.xml" download/.test(webBtns[0][0]) && webBtns[0][1] === "Download arcas.xml", "the web box's first button");
+  assert.ok(/class="btn [^"]*" href="https:\/\/excel\.new" target="_blank" rel="noopener"/.test(webBtns[1][0]) && webBtns[1][1] === "Open Excel on the web", "the web box's second button");
+  const webImgs = [...web.matchAll(/<img\b([^>]*)>/g)].map((m) => m[1]);
+  assert.equal(webImgs.length, 4, "the web box has not four step pictures");
+  for (const a of webImgs) {
+    const src = /src="(assets\/web-step-[a-z-]+\.webp)"/.exec(a);
+    assert.ok(src && fs.existsSync(path.join(SITE, src[1])), `a web step picture is missing its file: ${a}`);
+    assert.ok(/alt="[^"]{20,}"/.test(a) && /loading="lazy"/.test(a) && /width="\d+" height="\d+"/.test(a), `a web step picture has no alt text, lazy loading or size: ${a}`);
+  }
+  assert.ok(dl.indexOf('class="web-install') > -1 && dl.indexOf('class="web-install') < dl.indexOf('id="download-title"') && dl.indexOf('class="web-install') < dl.indexOf('class="stage'), "the web box is not the first option in the download");
   const steps = [...((/<div class="steps[\s\S]*?<\/ol>/.exec(dl) || [""])[0]).matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/g)].map((m) => text(m[1]));
   assert.equal(steps.length, 4, `the install has ${steps.length} steps, not 4`);
   // AH-227 W-11: the browser's warning, the first hurdle, was a note beside the button and outside the steps; it is step 1
@@ -562,11 +586,8 @@ for (const f of SCRIPTS) {
   const faq = sections["faq"] || "";
   assert.ok(text(faq).includes("To check, open Excel and click File > Account. If it says Microsoft 365 under Product information, you have the right Excel. Click About Excel: the first line ends with 64-bit or 32-bit."), "the FAQ does not say how to check which Excel you have");
   assert.ok(text(faq).includes("No, not when it checks your sheet. Arcas does all its checking on your own computer and sends nothing. Part of your sheet leaves your computer only when you click Ask AI, Check words with AI or Check subject rules with AI. Then it goes to Google, through John's own server first unless you saved your own Google key. The privacy page lists exactly what goes."), "the FAQ's data answer");
-  // a phone can't install it: said under the hero's download, on narrow screens only
-  // ... with the same email to oneself (AH-171): a shared link mostly opens on a phone, where it was a dead end
-  const phoneLine = /<div class="hero-cta">[\s\S]*?<\/div>\s*<p class="phone-only">Arcas runs on a Windows computer\. Open this page on that computer to download it, or <a href="([^"]+)">email yourself the link<\/a>\.<\/p>/.exec(home);
-  assert.ok(phoneLine && phoneLine[1] === SELF_MAIL, "no phone line under the hero's download, with the email to oneself");
-  assert.ok(/\.phone-only\s*\{\s*display:\s*none;?\s*\}/.test(css) && /@media \(max-width: 760px\)[\s\S]*\.phone-only\s*\{\s*display:\s*block;?\s*\}/.test(css), "the phone line is not shown on narrow screens only");
+  // AH-281: the hero's buttons lead to the web box, so the phone line under them about Windows is gone
+  assert.ok(!/phone-only/.test(home + css), "the hero still has the phone-only line about Windows");
   // the uninstall in numbered steps, its command as it was
   const un = (/<details[^>]*id="uninstall"[\s\S]*?<\/details>/.exec(sup) || [""])[0];
   // AH-136: first where people look, Settings' Installed apps, which now lists Arcas; the command only for an older install
@@ -578,7 +599,6 @@ for (const f of SCRIPTS) {
   assert.ok([...sup.matchAll(/<summary>([\s\S]*?)<\/summary>/g)].some((m) => text(m[1]).includes(ADMIN)), "support.html has no question for the installer's administrator message");
   // the hero says what changes and what is further down
   // AH-227 W-21: what it costs and where it opens, in that order
-  assert.ok(text((/<span class="note">([\s\S]*?)<\/span>/.exec(home) || [])[1] || "") === "Free. It opens inside desktop Excel on Windows.", "the hero's note");
   // the IT section is named for who reads it, and says a person can skip it (on the support page since AH-159)
   const it = (/<section\b[^>]*\sid="it"[\s\S]*?<\/section>/.exec(sup) || [""])[0];
   assert.equal(text((/<h2\b[^>]*>([\s\S]*?)<\/h2>/.exec(it) || [])[1] || ""), "For your IT team", "the IT section's heading");
@@ -744,15 +764,14 @@ function woff2(file) {
 {
   const home = html["index.html"], words = (s) => s.replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
   const section = (id) => ([...home.matchAll(/<section\b[^>]*\sid="([\w-]+)"[\s\S]*?<\/section>/g)].find((m) => m[1] === id) || [""])[0];
-  assert.equal((/<h1 class="hero-head"[^>]*>([\s\S]*?)<\/h1>/.exec(home) || [])[1], "Every cell, <em>consistent</em>", "the hero's headline");
-  // one sentence, the coordinator's words for John: 26 words, the length of what Arcas catches
+  assert.equal((/<h1 class="hero-head"[^>]*>([\s\S]*?)<\/h1>/.exec(home) || [])[1], "Your books, <em>right</em>. In one tap", "the hero's headline");
   const lead = words((/<div class="hero-copy"[^>]*>\s*<p>([\s\S]*?)<\/p>/.exec(home) || ["", ""])[1]);
-  assert.ok(lead.split(/(?<=[.?!])\s+/).length === 1 && lead.split(/\s+/).length <= 26 && /typo/.test(lead) && /formula/.test(lead) && /add up/.test(lead), `the hero's lead is not one short sentence: "${lead}"`);
-  // AH-234: the research picked small businesses (price lists, orders, budgets) as the main user, so the lead says so
-  assert.ok(/small business/i.test(lead), `the hero's lead does not name who it is for: "${lead}"`);
+  assert.equal(lead, "Open your journal, trial balance or invoice list in Excel. Arcas fixes what it can prove: entries that don't balance, swapped digits, tax off by a cent, a check typed twice. It shows you every change and how to undo it.", "the hero's lead");
   // the page's title and descriptions say the same idea
-  for (const k of ["description", "og:description"]) assert.ok(/consistent/.test(metaOf(home, k.startsWith("og:") ? "property" : "name", k)[0] || ""), `index.html: its ${k} does not say consistent`);
-  assert.ok(/consistent/i.test(TITLE["index.html"]), `index.html: its title "${TITLE["index.html"]}"`);
+  const BLURB = "Arcas fixes what it can prove in your journal, trial balance or invoice list in Excel: entries that don't balance, swapped digits, tax off by a cent, a check typed twice.";
+  for (const k of ["description", "og:description"]) assert.equal((metaOf(home, k.startsWith("og:") ? "property" : "name", k)[0] || "").replace(/&#39;|&apos;/g, "'"), BLURB, `index.html: its ${k}`);
+  assert.equal(TITLE["index.html"], "Arcas: your books, right in one tap", "index.html: its title");
+  assert.equal(words((/<span class="note">([\s\S]*?)<\/span>/.exec(home) || ["", ""])[1]), "Free. Works in Excel on the web, no download.", "the hero's note");
   // the MIT License in the download, nowhere in the proof strip
   const mit = "Free for any number of people. Open source under the MIT License.";
   assert.ok(words(section("download")).includes(mit) && !words(section("proof")).includes("MIT License"), "the MIT sentence is not in the download, or is still in the proof strip");
@@ -772,7 +791,7 @@ function woff2(file) {
   assert.ok(/<h1 [^>]*id="checks-title"[^>]*>Every mistake Arcas finds<\/h1>/.test(html["checks.html"]) && !/<h2\b/.test((/<main[\s\S]*<\/main>/.exec(html["checks.html"]) || [""])[0]), "checks.html: the h1 is not the table's one heading");
   // AH-257 (John, 2026-11-30: "make Arcas not a tool anymore but the result"): the pages say what you get first
   assert.ok(/<h2 [^>]*id="checks-title">What it finds<\/h2>/.test(html["index.html"]) && />See what it finds<\/a>/.test(html["index.html"]) && /id="download-title">Get Arcas on your Windows PC</.test(html["index.html"]), "index.html: the checks heading, the sample button or the download heading still say the old words");
-  for (const [p, want] of [["index.html", /a consistent Excel sheet/], ["checks.html", /kinds of mistake Arcas looks for/]]) for (const k of ["description", "og:description"]) assert.ok(want.test(metaOf(html[p], k.startsWith("og:") ? "property" : "name", k)[0] || ""), `${p}: its ${k} does not say what you get`);
+  for (const [p, want] of [["index.html", /fixes what it can prove/], ["checks.html", /kinds of mistake Arcas looks for/]]) for (const k of ["description", "og:description"]) assert.ok(want.test(metaOf(html[p], k.startsWith("og:") ? "property" : "name", k)[0] || ""), `${p}: its ${k} does not say what you get`);
   // AH-196 (John, 2026-11-18): the Fairness note is one line under the table, word for word, never in a row: inside the
   // Fairness row (#123) it took the table from 866 to 923 px, past the 1440 x 900 screen its nine rows fit
   const FAIR_NOTE = "This is a data-quality signal, not a legal or compliance finding about discrimination: it says whether the numbers in this sheet look even, and nothing about whether anything is fair or lawful.";
@@ -822,7 +841,7 @@ function woff2(file) {
   const stage = (/<div class="stage[\s\S]*?<\/div>/.exec(sectionOf(home, "download")) || [""])[0];
   want(stage.includes(`<a class="btn btn-primary phone-dl" href="${SELF_MAIL}">Email yourself the link</a>`), "W-09 #download: no Email yourself the link for a phone");
   want(/@media \(max-width: 760px\)[\s\S]*#download \.stage > a\.btn-primary:not\(\.phone-dl\) \{ display: none; \}/.test(css) && /(?:^|\})\s*\.phone-dl \{ display: none; \}/.test(css), "W-09 styles.css: the phone's and the computer's download buttons are not each shown on their own screen");
-  want(/<div class="hero-cta"><a class="btn btn-primary" href="#download">Download for Windows<\/a>/.test(home), "W-09: the hero's buttons changed");
+  want(/<div class="hero-cta"><a class="btn btn-primary" href="#download">Use it in Excel on the web<\/a>/.test(home), "W-09: the hero's buttons changed");
   // W-03, W-14: Email John first; a thank-you inside the form, the page and what was typed kept
   want(/<p id="c-thanks" role="status" hidden>Thanks\. [^<]+<\/p>/.test(home), "W-14 index.html: no thank-you status inside the contact form");
   // W-15: an empty form is told what to do, in a sentence
@@ -846,7 +865,8 @@ function woff2(file) {
   want(home.includes("<figcaption>The Arcas pane after a scan of a longer sales sheet of 300 rows, not the sample above: it lists the rows to check, worst first.</figcaption>"), "W-20 the pane's caption does not say it is another, longer sheet");
   // W-23, W-29: the notice line holds no link (the hero and the header have Download); under 360 px it is one short line
   for (const p of [...PAGES, MISSING]) { const n = (/<aside class="notice-bar"[\s\S]*?<\/aside>/.exec(p === MISSING ? read(MISSING) : html[p]) || [""])[0];
-    want(n && !/<a\b/.test(n) && words(n) === "Free for Windows · a scan never leaves your PC" && n.includes('<span class="wide-only"> · a scan never leaves your PC</span>'), `W-29 ${p}: the notice line ${words(n)}`); }
+    want(n && !/<a\b/.test(n) && words(n) === "Free in Excel on the web · a scan never leaves your PC" && n.includes('<p>Free in Excel<span class="wide-only"> on the web · a scan never leaves your PC</span>'), `W-29 ${p}: the notice line ${words(n)}`); }
+  for (const p of PAGES) want((/<a class="btn-trim" [^>]*>([^<]*)<\/a>/.exec(html[p]) || [])[1] === "Get Arcas", `AH-281 ${p}: the header's button does not say Get Arcas`);
   want(/@media \(max-width: 359px\)[^{]*\{[^}]*\.wide-only \{ display: none; \}/.test(css), "W-23 styles.css: the notice line is not shorter under 360 px");
   // W-24, W-33: eight checks; Ask AI runs only when asked; the part that names the sample, as a phone shows it too
   const lede = words((/<section class="page-head">[\s\S]*?<p class="calm"[^>]*>([\s\S]*?)<\/p>/.exec(checks) || ["", ""])[1]);
@@ -911,11 +931,11 @@ function woff2(file) {
   // AH-227 raised each cap by 1,350 to 1,650: the UX study's fixes, most of it shared by every page (styles.css about 700
   // bytes, home.js about 480, motion.js 160: the box's focus, its cell in view, the bar beside the sample, the pane's step
   // 3, the landing that skips the entrance, and the comments that say why), the rest each page's own words (the home
-  // page's most: the how-to over the sheet, the phone's download, step 1's browser warning, the thank-you in the form)
+  // page's most: the how-to over the sheet, the phone's download, step 1's browser warning, the thank-you in the form); AH-281 raised index.html's by 550, privacy.html's by 100 and thanks.html's by 50 for the Excel on the web box (the home page's own words, the rest the styles.css they share)
   // AH-276 raised support.html's by 50: the same Store version's removal steps, 21 bytes gzipped over
   // AH-276 raised privacy.html's by 100: the twins' two lines on the Microsoft Store version (the folder and the Excel
   // setting it leaves, a link to how to remove them), 61 bytes gzipped over, held word for word by test_store_package.py
-  const CAPS = { "index.html": 91550, "privacy.html": 87500, "support.html": 83950, "terms.html": 80850, "thanks.html": 79550, "checks.html": 80900, "cases.html": 80650, "code-signing.html": 80250 };
+  const CAPS = { "index.html": 92100, "privacy.html": 87600, "support.html": 84050, "terms.html": 80850, "thanks.html": 79600, "checks.html": 81000, "cases.html": 80750, "code-signing.html": 80350 };
   for (const p of PAGES) {
     const files = [p, ...new Set([...html[p].matchAll(/\s(?:src|href)="([a-z-]+\.(?:css|js))"/g)].map((m) => m[1]))];
     const sizes = files.map((f) => [f, zlib.gzipSync(fs.readFileSync(path.join(SITE, f)), { level: 9 }).length]);
@@ -923,6 +943,52 @@ function woff2(file) {
     want(total <= CAPS[p], `${p}: ${total} bytes gzipped, over its cap of ${CAPS[p]} (${sizes.map(([f, b]) => `${f} ${b}`).join(", ")})`);
   }
   assert.deepEqual(miss, [], `AH-193:\n${miss.join("\n")}`);
+}
+// ---- AH-269: the pane and its engine are published under /app/, and the site's pages stay as strict as before ----
+// The site's pages run no WebAssembly and no worker: the engine does, in the pane only, under the pane's own policy
+// (its <meta>, since Pages sends no headers). Nothing on a site page may gain 'wasm-unsafe-eval' or a worker.
+{
+  for (const p of ALL) assert.ok(!/wasm-unsafe-eval|unsafe-eval|unsafe-inline|worker-src|blob:/.test(allHtml[p].match(/<meta http-equiv="Content-Security-Policy" content="([^"]*)"/)[1]), `${p}: the site's policy gained eval, WebAssembly, a worker or inline code`);
+  const paneProblems = (csp, engine = true) => {
+    const rule = Object.fromEntries(csp.split(";").map((d) => d.trim().split(/\s+/)).filter((d) => d[0]).map(([k, ...v]) => [k, v]));
+    const bad = [];
+    if ((rule["script-src"] || []).includes("'wasm-unsafe-eval'")) bad.push("script-src has 'wasm-unsafe-eval', which the page never needs: its worker keeps its own policy");
+    if (engine && JSON.stringify(rule["worker-src"]) !== '["\'self\'"]') bad.push("worker-src is not exactly 'self'");
+    if (!engine && (rule["script-src"] || rule["worker-src"])) bad.push("a page with no script names script-src or worker-src");
+    for (const [k, v] of Object.entries(rule)) for (const w of v) {
+      if (/unsafe-inline|^'unsafe-eval'$|^\*$|^data:$|^blob:$|^http:/.test(w) && !(k === "img-src" && w === "data:")) bad.push(`${k} allows ${w}`);
+      if (/^https:\/\//.test(w) && !(k === "script-src" && w === "https://appsforoffice.microsoft.com")) bad.push(`${k} names ${w}`);
+    }
+    if (!rule["default-src"] || !(engine ? ["'none'", "'self'"] : ["'none'"]).includes(rule["default-src"].join())) bad.push(`default-src is ${rule["default-src"]}`);
+    return bad;
+  };
+  const GOOD = "default-src 'none'; script-src 'self' https://appsforoffice.microsoft.com; worker-src 'self'; style-src 'self'; connect-src 'self'; font-src 'self'; img-src 'self'";
+  assert.deepEqual(paneProblems(GOOD), [], "the pane's policy check refuses a good policy");
+  for (const [csp, why] of [[GOOD.replace("script-src 'self'", "script-src 'self' 'wasm-unsafe-eval'"), "wasm on the page"], [GOOD.replace("worker-src 'self'", "worker-src 'self' blob:"), "blob worker"], [GOOD.replace("worker-src 'self';", ""), "no worker-src"], [GOOD.replace("script-src 'self'", "script-src 'self' 'unsafe-eval'"), "eval"], [GOOD.replace("style-src 'self'", "style-src 'self' 'unsafe-inline'"), "inline style"], [GOOD.replace("connect-src 'self'", "connect-src 'self' https://evil.example"), "another host"], [GOOD.replace("default-src 'none'", "default-src *"), "default open"]]) assert.ok(paneProblems(csp).length, `the pane's policy check lets this through: ${why}`);
+  const LEGAL = "default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'";
+  assert.deepEqual(paneProblems(LEGAL, false), [], "the policy check refuses a good policy for a page with no script");
+  for (const [csp, why] of [[LEGAL + "; script-src 'self'", "a script on a page with none"], [LEGAL.replace("'none'", "'self'"), "default open"], [LEGAL.replace("style-src 'self'", "style-src 'self' 'unsafe-inline'"), "inline style"]]) assert.ok(paneProblems(csp, false).length, `the policy check lets this through for a page with no script: ${why}`);
+  // every page of frontend/ goes out under /app/ and Pages sends no headers: each carries its own policy, and a page with none fails here
+  // a policy inside a comment is no policy, and a page at any depth goes out under /app/ (a suffix in any case is a page to the browser)
+  const policyOf = (src) => (/<meta http-equiv="Content-Security-Policy" content="([^"]*)"/.exec(src.replace(/<!--[\s\S]*?-->/g, "")) || [])[1];
+  const htmlUnder = (dir) => fs.readdirSync(dir, { withFileTypes: true, recursive: true }).filter((e) => e.isFile() && /\.html$/i.test(e.name)).map((e) => path.relative(dir, path.join(e.parentPath, e.name)).split(path.sep).join("/"));
+  assert.equal(policyOf(`<head><!-- <meta http-equiv="Content-Security-Policy" content="default-src 'none'"> --></head>`), undefined, "a policy inside a comment counted");
+  assert.equal(policyOf(`<!-- x --><meta http-equiv="Content-Security-Policy" content="default-src 'none'">`), "default-src 'none'", "a live policy after a comment was not read");
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "arcas-pages-"));
+  try {
+    fs.mkdirSync(path.join(tmp, "pages", "deeper"), { recursive: true });
+    for (const f of ["a.html", "pages/b.html", "pages/deeper/C.HTML", "pages/d.js"]) fs.writeFileSync(path.join(tmp, f), "x");
+    assert.deepEqual(htmlUnder(tmp).sort(), ["a.html", "pages/b.html", "pages/deeper/C.HTML"], "the page walk misses a deeper page or one in capitals");
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+  const FRONT = path.join(SITE, "..", "frontend"), pages = htmlUnder(FRONT);
+  assert.ok(pages.includes("taskpane.html") && pages.length >= 3, `frontend/ pages: ${pages}`);
+  for (const f of pages) {
+    const csp = policyOf(fs.readFileSync(path.join(FRONT, f), "utf8"));
+    assert.ok(csp, `frontend/${f} has no <meta> policy and goes out under /app/ with none`);
+    assert.deepEqual(paneProblems(csp, f === "taskpane.html"), [], `frontend/${f}: its own policy`);
+  }
+  // the add-in file (AH-269) sits at the site's top for the Microsoft Store package and a manual upload; the download offers it for Excel on the web (AH-281)
+  assert.ok(fs.existsSync(path.join(SITE, "arcas.xml")) && !PAGES.includes("arcas.xml"), "site/arcas.xml is missing");
 }
 console.log(`website static check passed (${PAGES.length} pages, ${SCRIPTS.length} scripts)`);
 if (!process.argv.includes("--browser")) process.exit(0);
@@ -1693,7 +1759,10 @@ const onTop = (page) => page.evaluate(async () => {
   assert.equal(await behind(), "rgb(247, 245, 240)");
   await p.evaluate(() => scrollTo(0, document.getElementById("checks").offsetTop)); await p.waitForTimeout(100);
   assert.equal(await behind(), "rgb(12, 25, 56)");
-  await p.evaluate(() => scrollTo(0, document.getElementById("download").offsetTop + 60 - innerHeight / 2)); await p.waitForTimeout(100);
+  await p.evaluate(() => scrollTo(0, document.querySelector("#download .stage").getBoundingClientRect().top + scrollY - innerHeight / 2));
+  await p.waitForFunction(() => { let e = document.elementFromPoint(2, innerHeight / 2);
+    while (e && getComputedStyle(e).backgroundColor === "rgba(0, 0, 0, 0)") e = e.parentElement;
+    return getComputedStyle(e || document.body).backgroundColor === "rgb(239, 236, 228)"; }, null, { timeout: 3000 }).catch(() => {});
   assert.equal(await behind(), "rgb(239, 236, 228)");
   // ... and the logo above the Download button is whole once its stage has risen into place: every tile and its gold
   // cell drawn, in their colors, opaque and in place
@@ -4074,7 +4143,7 @@ console.log(`page transitions: ${measured.moving} ms of motion on screen (${meas
     const t = await open("index.html", { width, height, motion: "reduce" });
     await t.page.evaluate(() => document.fonts.ready);
     const h = await t.page.evaluate(() => document.documentElement.scrollHeight);
-    want(h <= (width > 760 ? 6 : 10) * height, `AH-159 the home page at ${width} x ${height} is ${h} px tall, ${(h / height).toFixed(1)} screens (at most ${width > 760 ? 6 : 10})`);
+    want(h <= (width > 760 ? 6670 : 11050), `AH-159 the home page at ${width} x ${height} is ${h} px tall, ${(h / height).toFixed(1)} screens (at most ${width > 760 ? 6670 : 11050} px; AH-281 raised them from 6 and 10 screens for the Excel on the web box)`);
     console.log(`AH-159 the home page at ${width} x ${height}: ${h} px, ${(h / height).toFixed(1)} screens`);
     await done(t, `AH-159 the home page's length at ${width}`, [API]);
   }
@@ -4353,7 +4422,7 @@ console.log(`page transitions: ${measured.moving} ms of motion on screen (${meas
     const r = await p.evaluate(() => { const n = document.querySelector(".notice-bar p"), g = document.createRange(); g.selectNodeContents(n);
       const b = document.querySelector(".bar .brand").getBoundingClientRect(), m = document.querySelector(".menu-btn").getBoundingClientRect();
       return { said: n.innerText.trim(), lines: new Set([...g.getClientRects()].map((x) => Math.round(x.top))).size, menu: Math.round(m.top), brand: [Math.round(b.top), Math.round(b.bottom)] }; });
-    want(r.lines === 1 && r.said === "Free for Windows" && r.menu < r.brand[1] && r.menu + 1 >= r.brand[0] - 10, `W-23 ${file} at 320 px, text 200%: ${JSON.stringify(r)}`);
+    want(r.lines === 1 && r.said === "Free in Excel" && r.menu < r.brand[1] && r.menu + 1 >= r.brand[0] - 10, `W-23 ${file} at 320 px, text 200%: ${JSON.stringify(r)}`);
     await done(t, `AH-227 notice and menu on ${file}`, [API]);
   }
   // W-08: on a phone a box's flagged cell is scrolled into the table's view (row 31's Region sat 192 px off to the left)
@@ -4372,7 +4441,7 @@ console.log(`page transitions: ${measured.moving} ms of motion on screen (${meas
   for (const width of [390, 1280]) {
     const t = await open("index.html", { width, height: 844, motion: "reduce" });
     const p = t.page;
-    const shown = await p.$$eval("#download .btn-primary", (as) => as.filter((a) => a.getClientRects().length).map((a) => [a.textContent.trim(), a.getAttribute("href").slice(0, 7)]));
+    const shown = await p.$$eval("#download .stage .btn-primary", (as) => as.filter((a) => a.getClientRects().length).map((a) => [a.textContent.trim(), a.getAttribute("href").slice(0, 7)]));
     want(JSON.stringify(shown) === JSON.stringify(width < 761 ? [["Email yourself the link", "mailto:"]] : [["Download for Windows", "https:/"]]), `W-09 #download at ${width}px shows ${JSON.stringify(shown)}`);
     if (width < 761) {
       const bar = async (y) => { await p.evaluate((y) => scrollTo(0, y), y); await p.waitForTimeout(250); return p.evaluate(() => document.getElementById("dock").hidden); };

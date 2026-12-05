@@ -1,4 +1,5 @@
 """API security checks CI runs on every push: what a generic scanner (ZAP) can't know about this engine."""
+import base64
 import json
 
 import pytest
@@ -39,10 +40,50 @@ def test_every_post_route_answers_a_hostile_body_with_a_clear_4xx(path, monkeypa
 
 
 @pytest.mark.parametrize("path", ["/../pyproject.toml", "/%2e%2e/pyproject.toml", "/..%2fpyproject.toml",
-                                  "/../backend/anomaly_hunter/ai/client.py", "/C:/Windows/win.ini"])
+                                  "/../backend/anomaly_hunter/ai/client.py", "/C:/Windows/win.ini",
+                                  "/admin", "/debug", "/console", "/login", "/users/1", "/.env", "/.git/config",
+                                  "/server.log", "/gemini-key.txt", "/invite-code.txt"])
 def test_no_file_outside_the_pane_is_served(path):
     r = APP.test_client().get(path)
     assert r.status_code in (400, 404) and b"dependencies" not in r.data and b"GEMINI" not in r.data
+
+
+# AH-284: nothing the caller writes (a link, a cookie, a token, a forwarding header) makes it the admin or the pane
+FAKE_JWT = ".".join(base64.urlsafe_b64encode(json.dumps(p).encode()).rstrip(b"=").decode()
+                    for p in ({"alg": "none", "typ": "JWT"}, {"sub": "admin", "role": "admin"})) + "."
+SHEET = {"columns": ["Name", "Qty"], "rows": [["a", 1], ["b", 2], ["c", 3], ["d", 2], ["e", 1], ["f", 2]]}
+MAGIC = "?admin=1&debug=true&role=admin"
+ADMIN_LOOKING = dict.fromkeys(["role", "is_admin", "admin", "user_id", "debug"], "admin") | {"is_admin": 1}
+
+
+@pytest.mark.parametrize("path,method", ROUTES)
+def test_no_magic_word_gets_another_website_in(path, method):
+    c = APP.test_client()
+    claims = {"Cookie": "session=admin; role=admin", "Authorization": f"Bearer {FAKE_JWT}"}
+    forwarded = {"X-Forwarded-Host": "127.0.0.1:5055", "X-Forwarded-For": "127.0.0.1"}
+    tries = [(path + MAGIC, {"Origin": "https://evil.example"}),
+             (path, {"Origin": "https://evil.example", **claims}),
+             (path, {"Origin": "https://evil.example", **forwarded}),
+             (path, {"Host": "evil.example", "X-Forwarded-Host": "127.0.0.1:5055"})]
+    for url, headers in tries:
+        assert c.open(url, method=method, headers=headers, json=SHEET).status_code == 403, (url, headers)
+    r = c.open(path, method=method, headers={"Origin": "https://evil.example"}, json={**SHEET, **ADMIN_LOOKING})
+    assert r.status_code == 403, "a body that says is_admin"
+
+
+@pytest.mark.parametrize("path,method", ROUTES)
+def test_the_pane_gets_the_same_answer_whatever_admin_looking_extras_come_along(path, method):
+    def ask(url, headers=None, extra=None):
+        r = APP.test_client().open(url, method=method, headers=headers or {}, json={**SHEET, **(extra or {})})
+        assert "Set-Cookie" not in r.headers, url
+        return r.status_code, r.get_data()
+    plain = ask(path)
+    for url, headers, extra in [(path + MAGIC, None, None),
+                                (path, {"Cookie": "session=admin; role=admin"}, None),
+                                (path, {"Authorization": f"Bearer {FAKE_JWT}"}, None),
+                                (path, {"X-HTTP-Method-Override": "DELETE", "X-Original-URL": "/admin"}, None),
+                                (path, None, ADMIN_LOOKING)]:
+        assert ask(url, headers, extra) == plain, (url, headers, extra)
 
 
 @pytest.mark.parametrize("status", [400, 401, 403, 404, 429, 500])
@@ -796,3 +837,24 @@ def test_a_mutant_that_plants_nothing_is_an_error_never_a_survivor():
     # and a mutant whose text is not in the file is loud, never a quiet survivor
     with pytest.raises(RuntimeError, match="nothing was planted"):
         mutate.plant(windows, "    if not y.size:\n", "", "decimals-empty-loosen")
+
+
+def test_the_pane_page_under_the_pcs_header_is_never_looser_than_the_header():
+    """AH-268: taskpane.html carries its own policy for a static host that sends none. The PC's engine still sends its
+    header, and a page under two policies obeys both: so the meta must not name a place, scheme or keyword the header does
+    not allow (a wasm keyword in it once did nothing but loosen the page: a worker takes its policy from its own response)."""
+    import re
+    from pathlib import Path
+    meta = re.search(r'<meta http-equiv="Content-Security-Policy" content="([^"]*)">',
+                     (Path(__file__).resolve().parents[2] / "frontend" / "taskpane.html").read_text(encoding="utf-8")).group(1)
+    header = APP.test_client().get("/taskpane.html").headers["Content-Security-Policy"]
+
+    def parts(policy):
+        return {d.split()[0]: set(d.split()[1:]) for d in policy.split("; ")}
+    h, m = parts(header), parts(meta)
+    assert "unsafe" not in header and "unsafe" not in meta, "neither policy lets in inline script, eval or wasm"
+    for name, sources in m.items():
+        allowed = h.get(name) or h.get("default-src", set())
+        assert sources <= allowed or name in ("worker-src", "connect-src"), (name, sources, allowed)
+    assert m["worker-src"] == m["connect-src"] == {"'self'"} == h["default-src"]
+    assert not any(w in meta for w in ("'unsafe-inline'", "'unsafe-eval'", "*", "data:", "blob:", "http:"))

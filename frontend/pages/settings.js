@@ -4,6 +4,7 @@ import { forgetWorkbook } from "../features/forget.js";
 import { act } from "../hooks/use-action.js";
 import { clearAll } from "../features/memory.js";
 import { sayLastScan } from "../features/scan.js";
+import { inPage } from "../services/api.js";
 
 // One /key at a time: a double click on Save sent two, and each Google key is tried with Google for up to 15 s (AH-87).
 // Not act(): it would put "AI help is on/off" over the words the engine sent back about the key
@@ -30,7 +31,7 @@ export function initSettings() {
   $("remove-key").onclick = once(() => saveKey(""));
   $("forget-ai").addEventListener("click", () => { // AH-143: every fix Ask AI remembers on this PC, in every workbook
     clearAll();
-    $("forget-ai-state").textContent = "Done. Ask AI no longer knows any fix you accepted before.";
+    $("forget-ai-state").textContent = inPage ? "Done. Arcas no longer knows any fix you accepted before." : "Done. Ask AI no longer knows any fix you accepted before.";
   });
   $("forget-book").onclick = act(async () => {
     $("forget-state").textContent = "";

@@ -3,6 +3,7 @@ import { esc } from "../utils/text.js";
 import { post } from "../services/api.js";
 import { readSheet } from "../services/excel.js";
 import { biggest } from "../utils/layout.js";
+import { state } from "../hooks/use-state.js";
 
 // AH-169 (John, 2026-11-16, "on the PC only"): before Find problems, what the sheet looks like and what the scan will
 // check, worked out by the engine on this PC (/profile: no AI, no network). It reads the header and the first 500 rows
@@ -11,7 +12,13 @@ import { biggest } from "../utils/layout.js";
 const ROWS = 500, TOP = 10; // tableFromGrid looks for the header in the first 10 rows
 let asked = 0; // only the newest ask lands; a scan begun since wins over it
 
-export async function sayProfile() {
+// AH-268: in a page it is asked for at once, while the engine loads, and again when the engine answers: one ask at a time
+let reading = null;
+// never while a scan or an action is running: the engine answers one at a time, so it would wait behind the scan, and say
+// "Reading your sheet…" over the scan's own progress
+export const sayProfile = () => (state.working ? Promise.resolve() : (reading ??= read().finally(() => { reading = null; })));
+
+async function read() {
   const me = ++asked, box = $("before-scan"), lines = $("before-scan-lines");
   box.toggleAttribute("data-reading", true);
   lines.textContent = "Reading your sheet…"; // nothing waits in silence (AH-157)

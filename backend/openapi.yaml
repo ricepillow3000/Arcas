@@ -18,7 +18,7 @@ paths:
                 - $ref: "#/components/schemas/Sheet"
                 - type: object
                   properties:  # where the table sits, for the Power BI copy's "Excel Row" and "Sheet"
-                    start_row: {type: integer, minimum: 0, maximum: 1048575, nullable: true}
+                    start_row: {type: integer, minimum: -1, maximum: 1048575, nullable: true}  # -1: a table with no header row, its first record on sheet row 1
                     sheet: {type: string, maxLength: 31, nullable: true}
                     # each row's decision, kept in the workbook by the pane (Power BI's Status); the route also
                     # checks it is exactly as long as rows
@@ -103,7 +103,7 @@ paths:
                   required: [row_index, start_row, start_col]
                   properties:
                     row_index: {type: integer, minimum: 0}
-                    start_row: {type: integer, minimum: 0, maximum: 1048575}  # a row inside the sheet, as /scan's is (AH-185)
+                    start_row: {type: integer, minimum: -1, maximum: 1048575}  # a row inside the sheet, as /scan's is (AH-185); -1: a table with no header row (AH-298)
                     start_col: {type: integer, minimum: 0}
                     intent: {type: string, maxLength: 2000}
                     formulas: {type: array, nullable: true}

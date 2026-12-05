@@ -1,5 +1,5 @@
 """AH-213: a value outside its cell's drop-down list. Excel itself knows which cells break their data validation
-(Range.getDataValidationInvalidCellsOrNullObject, ExcelApi 1.9); the pane sends them with /scan as `off_list`, [row,
+(Range.dataValidation.getInvalidCellsOrNullObject, ExcelApi 1.9); the pane sends them with /scan as `off_list`, [row,
 column] of the table, and the engine says each one, its value as typed, never a fix ("Reciept" among Receipt, Issue
 and Return; 5 planted on the complex bench's tuning episodes, all missed). Synthetic sheets only."""
 from anomaly_hunter.server import create_app

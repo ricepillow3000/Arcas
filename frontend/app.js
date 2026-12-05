@@ -4,7 +4,7 @@
 import { state } from "./hooks/use-state.js";
 import { $, show, only } from "./utils/dom.js";
 import { act, oneClickEach } from "./hooks/use-action.js";
-import { getHealth } from "./services/api.js";
+import { getHealth, inPage, restartEngine } from "./services/api.js";
 import { activeSheet, saveLimits } from "./services/excel.js";
 import { otherTabSaid, powerBiOn, runScan, sayLastScan, setPowerBi, stopScan } from "./features/scan.js";
 import { toggleHighlights } from "./features/highlight.js";
@@ -25,6 +25,7 @@ import { initLive } from "./features/live.js";
 import { applyAll, provenOn, setProven, undoAll } from "./features/ready.js";
 import { initHistory } from "./features/history.js";
 import { initStopped } from "./features/learned.js";
+import { showPractice, writePractice } from "./features/practice.js";
 
 const CARD = "#fix-view"; // what a card does turns off only the card's buttons (AH-149)
 // AH-170: focus goes to the button that took the pressed one's place (Accept's Undo, Undo's Accept): the pressed one was
@@ -46,11 +47,13 @@ else {
     if (info.host !== Office.HostType.Excel) return away();
     initMotion();
     oneClickEach();
+    if (inPage) webPane();
     // held: the skeleton stays long enough to be seen. AH-228 P-06: the button was turned off while it ran, and focus fell to
     // the page: it lands on the list's title, or back on Find problems when nothing is listed
     $("scan").onclick = thenFocus(act(() => runScan(true, true)), () => (document.activeElement === document.body || !document.activeElement)
       && ($("list-title").checkVisibility() ? $("list-title") : $("scan")));
-    $("retry-health").onclick = () => checkHealth();
+    $("practice").onclick = act(async () => { if (await writePractice()) await runScan(true, true); });
+    $("retry-health").onclick = () => { if (inPage) restartEngine(); checkHealth(); };
     $("clear-highlights").onclick = act(toggleHighlights); // AH-228 P-38: Remove highlights, then Show highlights again
     $("stop-scan").onclick = stopScan; // AH-228 P-28
     $("edit-limits").onclick = act(openLimitsEditor); // AH-170: like every action, it clears the last one's notice
@@ -107,6 +110,7 @@ else {
     initHistory(); // AH-218: the fixes accepted in this workbook, each with its Undo
     initStopped(); // AH-228: the checks stopped, each with Check again
     only("empty-state");
+    showPractice();
     sayLastScan(); // AH-157: the workbook's last check, there the moment the pane shows
     checkHealth();
   });
@@ -126,9 +130,14 @@ async function checkHealth(auto = false) {
     show("server-down", false);
   }
   try {
+    if (inPage) {
+      show("main-ui");
+      show("server-down", false);
+      if (state.view === "empty-state" && !state.lastScan) sayProfile();
+    }
     const h = await getHealth();
     if (me !== asked) return;
-    setAi(h.ai_available, h.ai_provider);
+    if (!inPage) setAi(h.ai_available, h.ai_provider);
     // which engine answers: an old one gave 2 of 279 on a credit sheet and looked just like a new one (2026-10-15)
     $("engine-version").textContent = versionSaid(h.version); // AH-228 P-31: in plain words
     // AH-169: what a scan will check, before it. The main view waits for its lines, a second at most, the start-up
@@ -144,10 +153,25 @@ async function checkHealth(auto = false) {
     if (me !== asked) return;
     show("main-ui", false);
     show("server-down");
-    show("retrying", Date.now() < until); // only while it does (AH-228 P-24)
+    show("retrying", !inPage && Date.now() < until); // only while it does (AH-228 P-24)
     moveTo("retry-health");
-    if (Date.now() < until) again = setTimeout(() => checkHealth(true), AGAIN);
+    if (!inPage && Date.now() < until) again = setTimeout(() => checkHealth(true), AGAIN);
   }
+}
+
+function webPane() {
+  $("ai-off").textContent = "AI help is not in this version of Arcas.";
+  show("power-bi-box", false);
+  show("web-note");
+  const section = $("settings");
+  section.querySelector("summary").textContent = "What Arcas remembers";
+  for (const e of [...section.children]) {
+    if (e.id === "ai-state" || e.id === "own-key" || /^(Optional\.|Google's free tier)/.test(e.textContent)) e.hidden = true;
+    if (e.textContent.startsWith("Ask AI remembers")) e.textContent = "Arcas remembers up to 200 fixes you accepted, in this browser and for every workbook: each one's column name, the kind of fix, and the old and new values. Undo takes a fix back out.";
+  }
+  $("forget-ai").textContent = "Forget what Arcas learned";
+  $("down-title").textContent = "Arcas could not start.";
+  $("down-help").textContent = "Arcas could not load its checker in this browser. Check that you are online, then press Try again.";
 }
 
 // AH-228 P-24: a call that found Arcas stopped asks /health at once. Still down, the pane says so the one way, #server-down,
@@ -173,6 +197,7 @@ async function tabShown(e) {
   }).catch(() => null);
   if (!name) return;
   $("sheet-name").textContent = name;
+  showPractice();
   const was = $("notice").textContent, said = state.view === "results" && state.lastScan ? otherTabSaid(state.lastScan.sheet, name) : "";
   if (said) notice(said);
   else if (was.startsWith("This list is for ")) notice("");

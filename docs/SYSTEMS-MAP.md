@@ -46,12 +46,14 @@ Add a piece only when its "add it when" signal shows up in a measurement, and sa
 | N+1 calls | every Excel loop batches `context.sync()` (10 syncs read 2M cells) | `services/excel.js`, `highlight.js` | a new per-row Excel call |
 | Database indexing, connection pooling | not applicable: no database; every answer closes its connection | | a database |
 | Cold start | 2.6 s to the first `/health`; the exe unpacks in 10-30 s once at logon | stress test, `app.py` | |
+| Engine in a page (AH-267) | a Web Worker runs the real Flask app in Pyodide: 12.9 s cold to ready, a 50,000-row scan 10 s with the page's frames never waiting over 17 ms; 38.7 MB folder, fetched once and cached by the browser | `frontend/engine/worker.js`, `tools/web_engine.py`, `tools/web_parity.mjs` | a measurement says the cold start or the folder's size loses people (AH-268 wired it: the pane opens at once and a scan waits for it, counting the seconds; Stop gives a worker up and starts another, since a scan inside Pyodide cannot be interrupted without headers a static host cannot send) |
 
 ## Delivery
 | Piece | Here | Where | Add more when |
 |---|---|---|---|
 | CI/CD | every push: tests, fuzzing, accuracy benches, Semgrep, Bandit, ZAP, pip-audit. Main (a push, or the merge robot's dispatch): build the exe, install it on a fresh Windows PC, release | `.github/workflows/` | |
 | Dependency hell | every package, indirect ones too, is pinned in `constraints.txt` and checked by `tools/pinned.py` (an unpinned scikit-learn 1.9.1 broke every Windows install, 2026-10-11) | `constraints.txt`, `tools/pinned.py` | regenerate when pyproject changes (see `tools/pinned.py`) |
+| Publishing the site, the pane and the engine (AH-269) | `pages.yml` runs `tools/build_site.py`: one folder, every file named (`test_build_site.py`), the engine's files hash-checked against `tools/web_engine.lock.json`, the site and its manifest checked first; only that folder is uploaded to Pages. Nothing is installed in CI (standard library, a pinned Python) | `.github/workflows/pages.yml`, `tools/build_site.py` | a second host or a cache in front of the 37 MB engine folder (a measurement says the first load loses people) |
 | Build caching | pip cache keyed on `pyproject.toml` + `constraints.txt` | workflows | builds get slow |
 | Versioning | release tags `v0.1.<run>`; the pane shows the engine's version. No API versioning: the engine serves its own pane, so they can't disagree | `server.version`, `build-exe.yml` | someone else's code calls the engine |
 | Rollback | every release stays downloadable; mark a good one latest and revert main. An older exe installed over a newer one replaces it, except across the rename: a release before v0.1.263 never stops Arcas.exe, which keeps the port until the user signs out (AH-107) | GitHub Releases, `app.install`, `docs/RUNBOOK.md` (each piece's rollback and what to back up) | |

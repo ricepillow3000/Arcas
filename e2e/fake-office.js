@@ -25,7 +25,7 @@
     const range = (r0, c0, nr, nc) => {
       window.__ranges = (window.__ranges || 0) + 1; // Excel objects made: highlights must only touch flagged rows
       const grid = (fn) => Array.from({ length: nr }, (_, i) => Array.from({ length: nc }, (_, j) => fn(cell(r0 + i, c0 + j), r0 + i, c0 + j)));
-      const set = (vals, asFormula) => { if (ws.locked) throw new Error("The sheet is protected"); tell(); vals.forEach((row, i) => row.forEach((v, j) => {
+      const set = (vals, asFormula) => { window.__valueWrites = (window.__valueWrites || 0) + 1; if (ws.locked) throw new Error("The sheet is protected"); tell(); vals.forEach((row, i) => row.forEach((v, j) => {
         const k = cell(r0 + i, c0 + j);
         if (asFormula && typeof v === "string" && v.startsWith("=")) { k.f = v; k.v = v; }
         else { k.f = null; k.v = k.nf === "@" ? String(v) : typeof v === "string" && v.trim() !== "" && !isNaN(Number(v)) ? Number(v) : v; } // a Text-formatted cell keeps what it is given as text (AH-255)
@@ -46,15 +46,15 @@
         // AH-212: the merged areas inside this range, as Excel 1.13 gives them ("Sheet!A1:F1,Sheet!C3:E3"), set by __merge
         getMergedAreasOrNullObject() { const m = (ws.merged || []).filter((a) => { const [x, y = x] = a.split(":").map(parse); return x[0] >= r0 && x[1] >= c0 && y[0] < r0 + nr && y[1] < c0 + nc; });
           return { isNullObject: !m.length, address: m.map((a) => `${name}!${a}`).join(","), load() { return this; } }; },
-        // AH-213: the cells inside this range that break their drop-down list (set by __validate), as Excel 1.9 gives them
+        // AH-213: the cells inside this range that break their drop-down list (set by __validate), as Excel 1.9 gives them, from range.dataValidation (Range has no such method of its own, AH-282)
         // ("Sheet!D60,Sheet!D61"): a value not in the list, capitals aside; a blank is allowed
-        getDataValidationInvalidCellsOrNullObject() { const bad = [];
+        get dataValidation() { return { getInvalidCellsOrNullObject: () => { const bad = [];
           for (const { range: at, list } of ws.validation || []) { const [x, y = x] = at.split(":").map(parse);
             for (let r = Math.max(x[0], r0); r <= Math.min(y[0], r0 + nr - 1); r++) for (let c = Math.max(x[1], c0); c <= Math.min(y[1], c0 + nc - 1); c++) {
               const v = cell(r, c).v;
               if (v !== "" && v !== null && !list.some((o) => String(o).toLowerCase() === String(v).toLowerCase())) bad.push(`${name}!${L(c)}${r + 1}`);
             } }
-          return { isNullObject: !bad.length, address: bad.join(","), load() { return this; } }; },
+          return { isNullObject: !bad.length, address: bad.join(","), load() { return this; } }; } }; },
         getCellProperties() { return { value: grid((k) => ({ format: { fill: { color: k.fill || "#FFFFFF" } } })) }; },
         get numberFormat() { return grid((k) => k.nf); }, set numberFormat(v) { v.forEach((row, i) => row.forEach((f, j) => (cell(r0 + i, c0 + j).nf = f))); },
         format: { autofitColumns() {}, fill: { load() { return this; }, get color() { const all = grid((k) => k.fill ?? null).flat(); return all.every((x) => x === all[0]) ? all[0] ?? "#FFFFFF" : null; },
@@ -63,11 +63,11 @@
       };
     };
     // window.__usedFromData (AH-255): the used range starts at the first filled cell, as Excel's does, not always at A1
-    const used = () => { let R = -1, C = -1, r0 = 1e9, c0 = 1e9; for (const k in cells) { if (cells[k].v === "" && !cells[k].fill) continue; const [r, c] = k.split(",").map(Number); R = Math.max(R, r); C = Math.max(C, c); r0 = Math.min(r0, r); c0 = Math.min(c0, c); }
+    const used = (valuesOnly) => { let R = -1, C = -1, r0 = 1e9, c0 = 1e9; for (const k in cells) { if (cells[k].v === "" && (valuesOnly || !cells[k].fill)) continue; const [r, c] = k.split(",").map(Number); R = Math.max(R, r); C = Math.max(C, c); r0 = Math.min(r0, r); c0 = Math.min(c0, c); }
       return R < 0 ? null : window.__usedFromData ? range(r0, c0, R - r0 + 1, C - c0 + 1) : range(0, 0, R + 1, C + 1); };
     Object.assign(ws, {
       isNullObject: false, cell, load() { return this; }, activate() { active = name; },
-      getUsedRange: () => used(), getUsedRangeOrNullObject: () => used() || { isNullObject: true, load() { return this; } },
+      getUsedRange: () => used(), getUsedRangeOrNullObject: (valuesOnly) => used(valuesOnly) || { isNullObject: true, load() { return this; } },
       getRangeByIndexes: range, getRange: (a) => { const [r, c] = parse(a); return range(r, c, 1, 1); },
       onChanged: { add: (h) => { ws.changed.push(h); return handle(ws.changed, h); } },
       onSelectionChanged: { add: (h) => { ws.selected.push(h); return handle(ws.selected, h); } },
@@ -75,10 +75,15 @@
     return ws;
   }
   // AH-218: a write of several cells asks Excel once to hold its recalculation until the sync: counted, and logged in order
-  const ctx = { workbook: null, sync: async () => {}, application: { suspendApiCalculationUntilNextSync() { window.__suspended = (window.__suspended || 0) + 1; log.push(["suspend"]); } } };
+  // AH-297: as Office.js resolves "the active tab" again in every batch, never once for a whole call: a proxy that looks it up at each use.
+  // window.__onSync(fn): fn runs (and is awaited) at the next sync only: a tab switched, or a sync held, while a call is in flight
+  let onSync = null;
+  window.__onSync = (fn) => { onSync = fn; };
+  const lazyActive = () => { const p = new Proxy({}, { get: (_, k) => { const w = sheets[active]; if (k === "load") return () => p; const v = w[k]; return typeof v === "function" ? v.bind(w) : v; } }); return p; };
+  const ctx = { workbook: null, sync: async () => { const f = onSync; if (f) { onSync = null; await f(); } }, application: { suspendApiCalculationUntilNextSync() { window.__suspended = (window.__suspended || 0) + 1; log.push(["suspend"]); } } };
   const handle = (list, h) => ({ context: ctx, remove() { list.splice(list.indexOf(h), 1); } });
   ctx.workbook = { worksheets: {
-    getActiveWorksheet: () => sheets[active], getItem: (n) => { if (!sheets[n]) throw Object.assign(new Error("ItemNotFound"), { code: "ItemNotFound" }); return sheets[n]; }, // as Office.js names it
+    getActiveWorksheet: lazyActive, getItem: (n) => { if (!sheets[n]) throw Object.assign(new Error("ItemNotFound"), { code: "ItemNotFound" }); return sheets[n]; }, // as Office.js names it
     getItemOrNullObject: (n) => sheets[n] || { isNullObject: true, load() { return this; } },
     add: (n) => (sheets[n] = makeSheet(n)),
     load() { return this; }, get items() { return Object.values(sheets); }, // in the order the tabs were made
@@ -134,6 +139,7 @@
     const ws = (sheets[name] = makeSheet(name)); active = name;
     rows.forEach((row, r) => row.forEach((v, c) => { const k = ws.cell(r, c); k.v = v; if (r && dateCols.includes(c)) k.nf = "m/d/yyyy"; }));
   };
+  window.__switchTo = (name) => { active = name; };
   window.__edit = (name, a, v) => window.__paste(name, a, [[v]]); // fires onChanged, as the user's edit
   window.__paste = (name, a, grid) => { const [r, c] = parse(a); byUser = true; try { sheets[name].getRangeByIndexes(r, c, grid.length, grid[0].length).values = grid; } finally { byUser = false; } };
   window.__lock = (n, on = true) => { sheets[n].locked = on; }; // AH-255: a protected sheet refuses every write

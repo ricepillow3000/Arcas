@@ -119,6 +119,17 @@ def test_the_sheets_last_row_is_a_fine_start_row_for_a_fix_and_one_past_it_is_a_
     assert past.get_json()["error"] == "'row_index', 'start_row', 'start_col' must be whole numbers inside the sheet"
 
 
+def test_a_table_with_no_header_row_in_row_1_starts_at_minus_1_and_one_row_higher_is_a_clear_400(monkeypatch):
+    monkeypatch.setattr(client, "api_key_configured", lambda: True)
+    monkeypatch.setattr(client, "suggest_fix", lambda *a, **k: {"explanation": "nothing to change", "changes": []})
+    c = server.create_app().test_client()
+    scan = {"columns": ["Column A"], "rows": [[10], [11], [12], [110]]}
+    assert c.post("/scan", json={**scan, "start_row": -1}).status_code == 200
+    assert c.post("/scan", json={**scan, "start_row": -2}).status_code == 400
+    assert c.post("/fix", json=_fix_body(-1)).status_code == 200
+    assert c.post("/fix", json=_fix_body(-2)).status_code == 400
+
+
 # ---------------------------------------------------------------- 4. an invite kit's invite-code.txt
 
 def _kit(tmp_path, text):

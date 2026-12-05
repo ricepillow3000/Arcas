@@ -15,10 +15,6 @@ import urllib.request
 from collections import Counter
 from pathlib import Path
 
-from cryptography import x509
-from cryptography.hazmat.primitives import hashes, serialization
-from cryptography.hazmat.primitives.asymmetric import ec
-from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 from flask import Flask, abort, request
 from flask.json.provider import DefaultJSONProvider
 from werkzeug.exceptions import HTTPException
@@ -235,7 +231,7 @@ def create_app(scan_csv=None):
         order_by = None if body.get("order_by") is None else str(body["order_by"])
         # where the table sits, for the Power BI copy's "Excel Row" (the pane's "Row N") and "Sheet"
         start_row, sheet = body.get("start_row"), body.get("sheet")
-        if not ((start_row is None or type(start_row) is int and 0 <= start_row < EXCEL_ROWS)
+        if not ((start_row is None or type(start_row) is int and -1 <= start_row < EXCEL_ROWS)
                 and (sheet is None or isinstance(sheet, str) and len(sheet) <= 31)):  # Excel's longest sheet name
             return {"error": "'start_row' must be a row inside the sheet, and 'sheet' a sheet name"}, 400
         # each row's Fixed / Dismissed, kept in the workbook by the pane, for the Power BI copy's Status. Only ever our
@@ -344,10 +340,10 @@ def create_app(scan_csv=None):
     @app.post("/fix")
     def fix_route():
         body = _sheet()
-        nat = lambda k, hi=None: type(body.get(k)) is int and 0 <= body[k] and (hi is None or body[k] < hi)
+        nat = lambda k, hi=None, lo=0: type(body.get(k)) is int and lo <= body[k] and (hi is None or body[k] < hi)
         # Excel's last column is XFD (16384): further right is no sheet address
         # start_row is bounded like /scan's (AH-185: it had no upper bound here, so any whole number went through)
-        if not (nat("row_index", len(body["rows"])) and nat("start_row", EXCEL_ROWS) and nat("start_col", 16384 - len(body["columns"]) + 1)):
+        if not (nat("row_index", len(body["rows"])) and nat("start_row", EXCEL_ROWS, -1) and nat("start_col", 16384 - len(body["columns"]) + 1)):
             return {"error": "'row_index', 'start_row', 'start_col' must be whole numbers inside the sheet"}, 400
         intent = body.get("intent") or ""
         if not isinstance(intent, str) or len(intent) > 2000:
@@ -435,6 +431,7 @@ def create_app(scan_csv=None):
 
 
 def _ku(**on):
+    from cryptography import x509  # here and in make_cert, not at the top: the engine in a page has no cryptography (AH-267)
     names = ("digital_signature", "content_commitment", "key_encipherment", "data_encipherment",
              "key_agreement", "key_cert_sign", "crl_sign", "encipher_only", "decipher_only")
     return x509.KeyUsage(**{n: n in on for n in names})
@@ -463,6 +460,10 @@ def make_cert(folder=HOME, days=5 * 365):
                Its key is never saved, so nothing can ever sign another cert with it.
     cert.pem + key.pem = server cert it signed. Stolen key -> can only pretend to be localhost.
     -> True if a new chain was written (installer must trust ca.pem), False if current one has > 60 days left."""
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
     now = datetime.datetime.now(datetime.timezone.utc)
     try:
         if (folder / "ca.pem").exists() and (folder / "key.pem").exists() and x509.load_pem_x509_certificate(

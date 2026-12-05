@@ -3159,7 +3159,7 @@
   "new": "found = found[:1]",
   "kind": "loosen",
   "tests": [
-   "backend/tests/test_balanced_records.py::test_of_two_cells_a_swap_could_mend_neither_is_named_when_neither_is_written_elsewhere"
+   "backend/tests/test_balanced_records.py::test_of_two_cells_a_swap_could_mend_neither_gets_a_fix_when_neither_is_written_elsewhere"
   ]
  },
  {
@@ -5731,8 +5731,8 @@
   "id": "kept-rules-mute-tighten",
   "guard": "A rule the sheet kept is judged again on each scan's rows with /rules' own code, no AI: a row against one that still holds is flagged, Medium; one that no longer holds flags nothing (AH-217)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "         \"validation\", \"group\", \"rule\")",
-  "new": "         \"validation\", \"group\")",
+  "old": "\"validation\", \"group\", \"rule\", \"ledger\", \"number_gap\")",
+  "new": "\"validation\", \"group\", \"ledger\", \"number_gap\")",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_kept_rules.py::test_stop_checking_mutes_a_kept_rule_in_its_column_and_an_accepted_value_never_does"
@@ -6839,7 +6839,7 @@
   "id": "pairs-rounded-solve-tighten",
   "guard": "A factor the row's arithmetic pins within its columns' rounding is solved, not left to a typo pattern (AH-236)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": " or j != t and fit(np.round(v, d))):",
+  "old": " or (j != t or rated) and fit(np.round(v, d))):",
   "new": "):",
   "kind": "tighten",
   "tests": [
@@ -6850,7 +6850,7 @@
   "id": "pairs-rounded-solve-total-loosen",
   "guard": "A factor the row's arithmetic pins within its columns' rounding is solved, not left to a typo pattern (AH-236)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": " or j != t and fit(np.round(v, d))):",
+  "old": " or (j != t or rated) and fit(np.round(v, d))):",
   "new": " or fit(np.round(v, d))):",
   "kind": "loosen",
   "tests": [
@@ -6883,8 +6883,8 @@
   "id": "only-cell-unique-loosen",
   "guard": "A broken row with no odd cell is solved when exactly one cell has a usual answer written like its column (AH-237)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "odd = [j for j in (t, *cs) if written(i, j)]\n",
-  "new": "odd = [j for j in (t, *cs) if written(i, j)][:1]\n",
+  "old": "odd = [j for j in cells if written(i, j)]",
+  "new": "odd = [j for j in cells if written(i, j)][:1]",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_only_one_cell_fits.py::test_a_row_where_two_cells_could_each_be_the_slip_gets_no_fix"
@@ -6927,8 +6927,8 @@
   "id": "only-cell-usual-tighten",
   "guard": "A broken row with no odd cell is solved when exactly one cell has a usual answer written like its column (AH-237)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "return bool(np.isfinite(v) and usual(j, w) and abs(v - w)",
-  "new": "return bool(np.isfinite(v) and abs(v - w)",
+  "old": "return bool(np.isfinite(v) and usual(j, w) and (rated and j == t or abs(v - w)",
+  "new": "return bool(np.isfinite(v) and (rated and j == t or abs(v - w)",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_only_one_cell_fits.py::test_an_answer_outside_the_columns_usual_values_is_no_second_choice"
@@ -8306,6 +8306,3091 @@
   "tests": [
    "node frontend/selfcheck.js"
   ]
+ },
+ {
+  "id": "web-hash-loosen",
+  "guard": "A locked file's bytes must be the locked sha256",
+  "file": "tools/web_engine.py",
+  "old": "    if got != want:",
+  "new": "    if False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_bytes_other_than_the_locked_ones_are_refused_and_the_right_ones_pass"
+  ]
+ },
+ {
+  "id": "web-hash-tighten",
+  "guard": "A locked file's bytes must be the locked sha256",
+  "file": "tools/web_engine.py",
+  "old": "    if got != want:",
+  "new": "    if got == want:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_bytes_other_than_the_locked_ones_are_refused_and_the_right_ones_pass"
+  ]
+ },
+ {
+  "id": "web-cache-trust-loosen",
+  "guard": "A cached file is checked again before it is used",
+  "file": "tools/web_engine.py",
+  "old": "        return checked(url, kept.read_bytes(), want)",
+  "new": "        return kept.read_bytes()",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_a_cached_file_needs_no_network_but_a_changed_one_is_refused"
+  ]
+ },
+ {
+  "id": "web-cache-tighten",
+  "guard": "A cached file is used without the network",
+  "file": "tools/web_engine.py",
+  "old": "    if kept.exists():",
+  "new": "    if False:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_a_cached_file_needs_no_network_but_a_changed_one_is_refused",
+   "backend/tests/test_web_engine.py::test_a_second_build_needs_no_network_and_the_folder_holds_what_the_lock_names"
+  ]
+ },
+ {
+  "id": "web-host-loosen",
+  "guard": "Only https on the locked hosts is downloaded",
+  "file": "tools/web_engine.py",
+  "old": "    if parts.scheme != \"https\" or parts.hostname not in hosts:",
+  "new": "    if False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_only_https_on_the_three_hosts_is_fetched"
+  ]
+ },
+ {
+  "id": "web-scheme-loosen",
+  "guard": "Only https on the locked hosts is downloaded",
+  "file": "tools/web_engine.py",
+  "old": "    if parts.scheme != \"https\" or parts.hostname not in hosts:",
+  "new": "    if parts.hostname not in hosts:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_only_https_on_the_three_hosts_is_fetched"
+  ]
+ },
+ {
+  "id": "web-host-tighten",
+  "guard": "Only https on the locked hosts is downloaded",
+  "file": "tools/web_engine.py",
+  "old": "HOSTS = {\"registry.npmjs.org\", \"cdn.jsdelivr.net\", \"files.pythonhosted.org\"}",
+  "new": "HOSTS = {\"registry.npmjs.org\", \"cdn.jsdelivr.net\"}",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_every_locked_file_is_named_by_exact_version_and_sha256_on_a_host_we_allow"
+  ]
+ },
+ {
+  "id": "web-audit-strict-loosen",
+  "guard": "Every web engine pin is audited strictly",
+  "file": "tools/web_engine.py",
+  "old": "\"--no-deps\", \"--disable-pip\", \"--strict\"]).returncode",
+  "new": "\"--no-deps\", \"--disable-pip\"]).returncode",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_the_audit_reads_every_locked_pin_strictly"
+  ]
+ },
+ {
+  "id": "web-audit-pins-loosen",
+  "guard": "Every web engine pin is audited strictly",
+  "file": "tools/web_engine.py",
+  "old": "for p in (lock or load_lock())[\"packages\"]]",
+  "new": "for p in (lock or load_lock())[\"packages\"][:1]]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_the_audit_reads_every_locked_pin_strictly"
+  ]
+ },
+ {
+  "id": "web-zip-pycache-loosen",
+  "guard": "engine.zip holds no compiled files",
+  "file": "tools/web_engine.py",
+  "old": "if f.is_file() and \"__pycache__\" not in f.parts:",
+  "new": "if f.is_file():",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_engine_zip_is_the_same_bytes_each_time_and_holds_no_pycache"
+  ]
+ },
+ {
+  "id": "web-zip-pycache-tighten",
+  "guard": "engine.zip holds the engine's own files",
+  "file": "tools/web_engine.py",
+  "old": "if f.is_file() and \"__pycache__\" not in f.parts:",
+  "new": "if False:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_engine_zip_is_the_same_bytes_each_time_and_holds_no_pycache"
+  ]
+ },
+ {
+  "id": "web-cryptography-loosen",
+  "guard": "The engine starts without cryptography (the page has none)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "from flask import Flask, abort, request\n",
+  "new": "from cryptography import x509\nfrom flask import Flask, abort, request\n",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_the_engine_starts_without_cryptography"
+  ]
+ },
+ {
+  "id": "web-cryptography-tighten",
+  "guard": "make_cert still imports what it signs with",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "    from cryptography.hazmat.primitives import hashes, serialization\n",
+  "new": "",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_server.py"
+  ]
+ },
+ {
+  "id": "web-diff-status-loosen",
+  "guard": "The parity check fails on a different status",
+  "file": "tools/web_parity.mjs",
+  "old": "if (want[1] !== got[1])",
+  "new": "if (false)",
+  "kind": "loosen",
+  "tests": [
+   "node tools/web_parity.mjs --self-test"
+  ]
+ },
+ {
+  "id": "web-diff-body-loosen",
+  "guard": "The parity check fails on a different body",
+  "file": "tools/web_parity.mjs",
+  "old": "  if (a === b) return null;",
+  "new": "  if (true) return null;",
+  "kind": "loosen",
+  "tests": [
+   "node tools/web_parity.mjs --self-test"
+  ]
+ },
+ {
+  "id": "web-diff-body-tighten",
+  "guard": "The parity check passes identical answers",
+  "file": "tools/web_parity.mjs",
+  "old": "  if (a === b) return null;",
+  "new": "  if (false) return null;",
+  "kind": "tighten",
+  "tests": [
+   "node tools/web_parity.mjs --self-test"
+  ]
+ },
+ {
+  "id": "web-diff-order-loosen",
+  "guard": "The parity check fails on answers out of order",
+  "file": "tools/web_parity.mjs",
+  "old": "g && g[0] !== w[0]",
+  "new": "false",
+  "kind": "loosen",
+  "tests": [
+   "node tools/web_parity.mjs --self-test"
+  ]
+ },
+ {
+  "id": "web-diff-extra-loosen",
+  "guard": "The parity check fails on an answer nobody asked for",
+  "file": "tools/web_parity.mjs",
+  "old": "if (got.length > want.length)",
+  "new": "if (false)",
+  "kind": "loosen",
+  "tests": [
+   "node tools/web_parity.mjs --self-test"
+  ]
+ },
+ {
+  "id": "web-stall-loosen",
+  "guard": "The parity check fails when the page draws no frame for over 1 s",
+  "file": "tools/web_parity.mjs",
+  "old": "export const stalled = (wait) => wait > STALL_MS;",
+  "new": "export const stalled = (wait) => wait > STALL_MS * 100;",
+  "kind": "loosen",
+  "tests": [
+   "node tools/web_parity.mjs --self-test"
+  ]
+ },
+ {
+  "id": "web-stall-tighten",
+  "guard": "The parity check lets a 1 s wait for a frame pass",
+  "file": "tools/web_parity.mjs",
+  "old": "export const stalled = (wait) => wait > STALL_MS;",
+  "new": "export const stalled = (wait) => wait >= STALL_MS;",
+  "kind": "tighten",
+  "tests": [
+   "node tools/web_parity.mjs --self-test"
+  ]
+ },
+ {
+  "id": "web-wait-end-loosen",
+  "guard": "The frame wait counts a page that stops drawing before the work ends",
+  "file": "tools/web_parity.mjs",
+  "old": "f <= end), end];",
+  "new": "f <= end)];",
+  "kind": "loosen",
+  "tests": [
+   "node tools/web_parity.mjs --self-test"
+  ]
+ },
+ {
+  "id": "web-wait-start-loosen",
+  "guard": "The frame wait counts a page that draws nothing from the start",
+  "file": "tools/web_parity.mjs",
+  "old": "const t = [start, ...frames",
+  "new": "const t = [...frames",
+  "kind": "loosen",
+  "tests": [
+   "node tools/web_parity.mjs --self-test"
+  ]
+ },
+ {
+  "id": "web-worker-503-loosen",
+  "guard": "A worker that could not load answers every request in words",
+  "file": "frontend/engine/worker.js",
+  "old": "  if (!answer) out = say(503,",
+  "new": "  if (false) out = say(503,",
+  "kind": "loosen",
+  "tests": [
+   "node tools/web_parity.mjs --broken"
+  ]
+ },
+ {
+  "id": "web-worker-503-tighten",
+  "guard": "A worker that could load answers the requests",
+  "file": "frontend/engine/worker.js",
+  "old": "  if (!answer) out = say(503,",
+  "new": "  if (answer) out = say(503,",
+  "kind": "tighten",
+  "tests": [
+   "node tools/web_parity.mjs --broken"
+  ]
+ },
+ {
+  "id": "web-worker-status-loosen",
+  "guard": "The worker answers with the app's own status",
+  "file": "frontend/engine/worker.js",
+  "old": "      out = { status, body: text };",
+  "new": "      out = { status: 200, body: text };",
+  "kind": "loosen",
+  "tests": [
+   "node tools/web_parity.mjs",
+   "e2e"
+  ]
+ },
+ {
+  "id": "web-worker-body-loosen",
+  "guard": "The worker answers with the app's own body",
+  "file": "frontend/engine/worker.js",
+  "old": "      out = { status, body: text };",
+  "new": "      out = { status, body: text.trim() };",
+  "kind": "loosen",
+  "tests": [
+   "node tools/web_parity.mjs",
+   "e2e"
+  ]
+ },
+ {
+  "id": "web-worker-headers-loosen",
+  "guard": "The worker hands the request's headers to the app",
+  "file": "frontend/engine/worker.js",
+  "old": "JSON.stringify(headers || {})",
+  "new": "\"{}\"",
+  "kind": "loosen",
+  "tests": [
+   "node tools/web_parity.mjs",
+   "e2e"
+  ]
+ },
+ {
+  "id": "web-worker-500-loosen",
+  "guard": "A request the app cannot answer gets a plain 500, never silence",
+  "file": "frontend/engine/worker.js",
+  "old": "    } catch {\n      out = say(500, \"The checker ran into a problem and stopped this check. Try again.\");\n    }",
+  "new": "    } catch (e) {\n      throw e;\n    }",
+  "kind": "loosen",
+  "tests": [
+   "node tools/web_parity.mjs",
+   "e2e"
+  ]
+ },
+ {
+  "id": "web-name-loosen",
+  "guard": "A locked file name stays inside the folder and is the file its address names",
+  "file": "tools/web_engine.py",
+  "old": "        if not re.fullmatch(r\"[A-Za-z0-9][A-Za-z0-9._+-]*\\.whl\", p[\"file\"]) or \"..\" in p[\"file\"]:",
+  "new": "        if False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_a_locked_file_name_that_could_leave_the_folder_is_refused"
+  ]
+ },
+ {
+  "id": "web-name-dots-loosen",
+  "guard": "A locked file name stays inside the folder and is the file its address names",
+  "file": "tools/web_engine.py",
+  "old": "        if not re.fullmatch(r\"[A-Za-z0-9][A-Za-z0-9._+-]*\\.whl\", p[\"file\"]) or \"..\" in p[\"file\"]:",
+  "new": "        if not re.fullmatch(r\"[A-Za-z0-9][A-Za-z0-9._+-]*\\.whl\", p[\"file\"]):",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_a_locked_file_name_that_could_leave_the_folder_is_refused"
+  ]
+ },
+ {
+  "id": "web-name-tighten",
+  "guard": "A locked file name stays inside the folder and is the file its address names",
+  "file": "tools/web_engine.py",
+  "old": "        if not re.fullmatch(r\"[A-Za-z0-9][A-Za-z0-9._+-]*\\.whl\", p[\"file\"]) or \"..\" in p[\"file\"]:",
+  "new": "        if not re.fullmatch(r\"[A-Za-z0-9][A-Za-z0-9_+-]*\\.whl\", p[\"file\"]) or \"..\" in p[\"file\"]:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_every_real_wheel_name_in_the_lock_is_a_plain_file_name"
+  ]
+ },
+ {
+  "id": "web-name-url-loosen",
+  "guard": "A locked file name stays inside the folder and is the file its address names",
+  "file": "tools/web_engine.py",
+  "old": "        if p[\"file\"] != urllib.parse.urlsplit(p[\"url\"]).path.rsplit(\"/\", 1)[-1]:",
+  "new": "        if False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_a_locked_file_name_must_be_the_last_part_of_its_address"
+  ]
+ },
+ {
+  "id": "web-name-url-tighten",
+  "guard": "A locked file name stays inside the folder and is the file its address names",
+  "file": "tools/web_engine.py",
+  "old": "        if p[\"file\"] != urllib.parse.urlsplit(p[\"url\"]).path.rsplit(\"/\", 1)[-1]:",
+  "new": "        if p[\"file\"] != urllib.parse.urlsplit(p[\"url\"]).path.rsplit(\"/\", 1)[0]:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_every_real_wheel_name_in_the_lock_is_a_plain_file_name"
+  ]
+ },
+ {
+  "id": "web-out-loosen",
+  "guard": "The build empties only a folder it built itself",
+  "file": "tools/web_engine.py",
+  "old": "    if out.exists() and (not out.is_dir() or any(out.iterdir())) and not (out / MARKER).is_file():",
+  "new": "    if False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_the_build_never_removes_a_folder_it_did_not_build"
+  ]
+ },
+ {
+  "id": "web-out-tighten",
+  "guard": "The build empties only a folder it built itself",
+  "file": "tools/web_engine.py",
+  "old": "    if out.exists() and (not out.is_dir() or any(out.iterdir())) and not (out / MARKER).is_file():",
+  "new": "    if out.exists() and (not out.is_dir() or any(out.iterdir())):",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_the_build_makes_an_empty_folder_and_rebuilds_its_own"
+  ]
+ },
+ {
+  "id": "web-out-marker-tighten",
+  "guard": "The build empties only a folder it built itself",
+  "file": "tools/web_engine.py",
+  "old": "    (out / MARKER).write_text(\"tools/web_engine.py empties and rebuilds this folder\\n\", encoding=\"utf-8\")\n",
+  "new": "",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_the_build_makes_an_empty_folder_and_rebuilds_its_own"
+  ]
+ },
+ {
+  "id": "web-hop-loosen",
+  "guard": "A download follows a redirect only to https on the allowed hosts",
+  "file": "tools/web_engine.py",
+  "old": "        if parts.scheme != \"https\" or parts.hostname not in self.hosts:",
+  "new": "        if False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_a_redirect_to_http_or_another_host_is_refused"
+  ]
+ },
+ {
+  "id": "web-hop-scheme-loosen",
+  "guard": "A download follows a redirect only to https on the allowed hosts",
+  "file": "tools/web_engine.py",
+  "old": "        if parts.scheme != \"https\" or parts.hostname not in self.hosts:",
+  "new": "        if parts.hostname not in self.hosts:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_a_redirect_to_http_or_another_host_is_refused"
+  ]
+ },
+ {
+  "id": "web-hop-tighten",
+  "guard": "A download follows a redirect only to https on the allowed hosts",
+  "file": "tools/web_engine.py",
+  "old": "        if parts.scheme != \"https\" or parts.hostname not in self.hosts:",
+  "new": "        if True:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_a_redirect_to_https_on_an_allowed_host_is_followed"
+  ]
+ },
+ {
+  "id": "web-hop-opener-loosen",
+  "guard": "A download follows a redirect only to https on the allowed hosts",
+  "file": "tools/web_engine.py",
+  "old": "    with opener(hosts).open(url, timeout=120) as r:",
+  "new": "    with urllib.request.urlopen(url, timeout=120) as r:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_every_download_goes_through_the_redirect_checking_opener"
+  ]
+ },
+ {
+  "id": "web-npm-loosen",
+  "guard": "The pyodide tarball is the one npm published",
+  "file": "tools/web_engine.py",
+  "old": "    if integrity != \"sha512-\" + base64.b64encode(hashlib.sha512(tar).digest()).decode():",
+  "new": "    if False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_the_npm_tarball_must_match_npms_published_integrity"
+  ]
+ },
+ {
+  "id": "web-npm-tighten",
+  "guard": "The pyodide tarball is the one npm published",
+  "file": "tools/web_engine.py",
+  "old": "    if integrity != \"sha512-\" + base64.b64encode(hashlib.sha512(tar).digest()).decode():",
+  "new": "    if integrity != \"sha512-\" + base64.b64encode(hashlib.sha256(tar).digest()).decode():",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_the_npm_tarball_must_match_npms_published_integrity"
+  ]
+ },
+ {
+  "id": "web-relock-check-loosen",
+  "guard": "--relock --check fails on a lock --relock would change, and never writes it",
+  "file": "tools/web_engine.py",
+  "old": "                if text != LOCK.read_text(encoding=\"utf-8\"):",
+  "new": "                if False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_relock_check_fails_when_the_lock_differs_and_never_writes_it"
+  ]
+ },
+ {
+  "id": "web-relock-check-tighten",
+  "guard": "--relock --check fails on a lock --relock would change, and never writes it",
+  "file": "tools/web_engine.py",
+  "old": "                if text != LOCK.read_text(encoding=\"utf-8\"):",
+  "new": "                if True:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_relock_check_fails_when_the_lock_differs_and_never_writes_it"
+  ]
+ },
+ {
+  "id": "web-relock-check-writes-loosen",
+  "guard": "--relock --check fails on a lock --relock would change, and never writes it",
+  "file": "tools/web_engine.py",
+  "old": "            if \"--check\" in argv:",
+  "new": "            if False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_relock_check_fails_when_the_lock_differs_and_never_writes_it"
+  ]
+ },
+ {
+  "id": "web-enough-sheets-loosen",
+  "guard": "The parity check compares every bench sheet and answer",
+  "file": "tools/web_parity.mjs",
+  "old": "export const enough = (sheets, answers) => sheets >= SHEETS && answers >= ANSWERS;",
+  "new": "export const enough = (sheets, answers) => answers >= ANSWERS;",
+  "kind": "loosen",
+  "tests": [
+   "node tools/web_parity.mjs --self-test"
+  ]
+ },
+ {
+  "id": "web-enough-answers-loosen",
+  "guard": "The parity check compares every bench sheet and answer",
+  "file": "tools/web_parity.mjs",
+  "old": "export const enough = (sheets, answers) => sheets >= SHEETS && answers >= ANSWERS;",
+  "new": "export const enough = (sheets, answers) => sheets >= SHEETS;",
+  "kind": "loosen",
+  "tests": [
+   "node tools/web_parity.mjs --self-test"
+  ]
+ },
+ {
+  "id": "web-enough-tighten",
+  "guard": "The parity check compares every bench sheet and answer",
+  "file": "tools/web_parity.mjs",
+  "old": "export const enough = (sheets, answers) => sheets >= SHEETS && answers >= ANSWERS;",
+  "new": "export const enough = (sheets, answers) => sheets > SHEETS && answers > ANSWERS;",
+  "kind": "tighten",
+  "tests": [
+   "node tools/web_parity.mjs --self-test"
+  ]
+ },
+ {
+  "id": "web-worker-routes-loosen",
+  "guard": "The page answers only the routes the pane's checker calls; the rest get the engine's 404",
+  "file": "frontend/engine/worker.js",
+  "old": "    if path not in ROUTES:",
+  "new": "    if False:",
+  "kind": "loosen",
+  "tests": [
+   "node tools/web_parity.mjs",
+   "e2e"
+  ]
+ },
+ {
+  "id": "web-worker-routes-tighten",
+  "guard": "The page answers only the routes the pane's checker calls; the rest get the engine's 404",
+  "file": "frontend/engine/worker.js",
+  "old": "ROUTES = {\"/health\", \"/scan\", \"/profile\", \"/check\"}",
+  "new": "ROUTES = {\"/health\", \"/profile\", \"/check\"}",
+  "kind": "tighten",
+  "tests": [
+   "node tools/web_parity.mjs",
+   "e2e"
+  ]
+ },
+ {
+  "id": "web-build-plain-loosen",
+  "guard": "build() checks the file names of any lock it is given",
+  "file": "tools/web_engine.py",
+  "old": "    lock = plain(lock or load_lock())",
+  "new": "    lock = lock or load_lock()",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_a_lock_handed_to_build_is_checked_too_and_nothing_lands_outside"
+  ]
+ },
+ {
+  "id": "web-wheel-loosen",
+  "guard": "Every locked file is a wheel, never a runtime file's name",
+  "file": "tools/web_engine.py",
+  "old": "        if not re.fullmatch(r\"[A-Za-z0-9][A-Za-z0-9._+-]*\\.whl\", p[\"file\"]) or \"..\" in p[\"file\"]:",
+  "new": "        if not re.fullmatch(r\"[A-Za-z0-9][A-Za-z0-9._+-]*\", p[\"file\"]) or \"..\" in p[\"file\"]:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_a_locked_file_that_is_not_a_wheel_is_refused"
+  ]
+ },
+ {
+  "id": "web-wheel-tighten",
+  "guard": "Every locked file is a wheel, never a runtime file's name",
+  "file": "tools/web_engine.py",
+  "old": "        if not re.fullmatch(r\"[A-Za-z0-9][A-Za-z0-9._+-]*\\.whl\", p[\"file\"]) or \"..\" in p[\"file\"]:",
+  "new": "        if not re.fullmatch(r\"[A-Za-z0-9][A-Za-z0-9._+-]*\\.whl\\.whl\", p[\"file\"]) or \"..\" in p[\"file\"]:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_a_wheel_name_at_its_shortest_is_allowed"
+  ]
+ },
+ {
+  "id": "web-out-file-loosen",
+  "guard": "The build empties only a folder it built itself",
+  "file": "tools/web_engine.py",
+  "old": "    if out.exists() and (not out.is_dir() or any(out.iterdir())) and not (out / MARKER).is_file():",
+  "new": "    if out.exists() and any(out.iterdir()) and not (out / MARKER).is_file():",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_engine.py::test_an_out_that_is_a_file_gets_the_same_plain_refusal"
+  ]
+ },
+ {
+  "id": "site-unlisted-loosen",
+  "guard": "The published folder holds only the files the build names",
+  "file": "tools/build_site.py",
+  "old": "for n in sorted(names - want)]",
+  "new": "for n in sorted(set())]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_build_site.py::test_a_key_a_certificate_an_env_file_or_any_file_nobody_listed_is_reported"
+  ]
+ },
+ {
+  "id": "site-missing-loosen",
+  "guard": "The published folder holds only the files the build names",
+  "file": "tools/build_site.py",
+  "old": "for n in sorted(want - names)]",
+  "new": "for n in sorted(set())]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_build_site.py::test_a_file_that_is_listed_but_missing_is_reported"
+  ]
+ },
+ {
+  "id": "site-hidden-loosen",
+  "guard": "A hidden file never goes out",
+  "file": "tools/build_site.py",
+  "old": "if d.startswith(\".\") or d == \"__pycache__\" or os.path.islink(Path(here) / d):",
+  "new": "if d == \"__pycache__\" or os.path.islink(Path(here) / d):",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_build_site.py::test_what_is_not_for_the_public_stays_out"
+  ]
+ },
+ {
+  "id": "site-pc-manifest-loosen",
+  "guard": "The PC's manifest (127.0.0.1) is not published",
+  "file": "tools/build_site.py",
+  "old": "PANE_SKIP = {\"manifest.xml\", \"selfcheck.js\", \"package.json\"}",
+  "new": "PANE_SKIP = {\"selfcheck.js\", \"package.json\"}",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_build_site.py::test_what_is_not_for_the_public_stays_out"
+  ]
+ },
+ {
+  "id": "site-local-path-loosen",
+  "guard": "No local path in a published file",
+  "file": "tools/build_site.py",
+  "old": "LOCAL = re.compile(r\"/home/|",
+  "new": "LOCAL = re.compile(r\"",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_build_site.py::test_a_local_path_or_a_private_key_inside_a_published_file_is_reported"
+  ]
+ },
+ {
+  "id": "site-key-loosen",
+  "guard": "No private key in a published file",
+  "file": "tools/build_site.py",
+  "old": "|BEGIN [A-Z ]*PRIVATE KEY\")",
+  "new": "\")",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_build_site.py::test_a_local_path_or_a_private_key_inside_a_published_file_is_reported"
+  ]
+ },
+ {
+  "id": "site-text-loosen",
+  "guard": "Pages are scanned for local paths",
+  "file": "tools/build_site.py",
+  "old": "TEXT = {\".html\", \".css\"",
+  "new": "TEXT = {\".css\"",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_build_site.py::test_a_local_path_or_a_private_key_inside_a_published_file_is_reported"
+  ]
+ },
+ {
+  "id": "site-foreign-folder-loosen",
+  "guard": "The build never empties a folder it did not build",
+  "file": "tools/build_site.py",
+  "old": "if out.exists() and any(out.iterdir()) and not (out / MARKER).is_file():",
+  "new": "if False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_build_site.py::test_the_build_never_removes_a_folder_it_did_not_build"
+  ]
+ },
+ {
+  "id": "site-own-folder-tighten",
+  "guard": "The build empties its own folder again",
+  "file": "tools/build_site.py",
+  "old": "and not (out / MARKER).is_file():",
+  "new": "and True:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_build_site.py::test_the_build_rebuilds_its_own_folder_and_a_stale_file_is_gone"
+  ]
+ },
+ {
+  "id": "site-fail-closed-loosen",
+  "guard": "A build with a problem fails",
+  "file": "tools/build_site.py",
+  "old": "    if found:\n        raise Bad(",
+  "new": "    if False:\n        raise Bad(",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_build_site.py::test_a_build_with_anything_to_report_fails_and_says_what"
+  ]
+ },
+ {
+  "id": "web-manifest-https-loosen",
+  "guard": "The add-in file names the pane over https only",
+  "file": "site/arcas.xml",
+  "old": "<SourceLocation DefaultValue=\"https://ricepillow3000.github.io/Arcas/app/taskpane.html\"/>",
+  "new": "<SourceLocation DefaultValue=\"http://ricepillow3000.github.io/Arcas/app/taskpane.html\"/>",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_manifest.py::test_every_address_is_https_on_the_site_and_a_file_the_build_publishes"
+  ]
+ },
+ {
+  "id": "web-manifest-id-loosen",
+  "guard": "The add-in file has an Id of its own",
+  "file": "site/arcas.xml",
+  "old": "<Id>baaeb646-da1b-4c02-a63d-1af904414b02</Id>",
+  "new": "<Id>a64b585c-34c7-4447-b3ae-9aa8b3294bcf</Id>",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_manifest.py::test_it_has_its_own_id_and_the_pc_manifests_name_and_provider"
+  ]
+ },
+ {
+  "id": "web-manifest-domains-loosen",
+  "guard": "The add-in file trusts no other domain",
+  "file": "site/arcas.xml",
+  "old": "<DisplayName DefaultValue=\"Arcas\"/>",
+  "new": "<DisplayName DefaultValue=\"Arcas\"/><AppDomains><AppDomain>https://example.com</AppDomain></AppDomains>",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_web_manifest.py::test_it_has_its_own_id_and_the_pc_manifests_name_and_provider"
+  ]
+ },
+ {
+  "id": "web-manifest-permission-tighten",
+  "guard": "The add-in file asks to read and write the workbook",
+  "file": "site/arcas.xml",
+  "old": "<Permissions>ReadWriteDocument</Permissions>",
+  "new": "<Permissions>ReadDocument</Permissions>",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_web_manifest.py::test_it_has_its_own_id_and_the_pc_manifests_name_and_provider"
+  ]
+ },
+ {
+  "id": "web-manifest-icon-tighten",
+  "guard": "The ribbon icon is a file the build publishes",
+  "file": "site/arcas.xml",
+  "old": "<bt:Image id=\"Icon80\" DefaultValue=\"https://ricepillow3000.github.io/Arcas/app/assets/crest4-80.png\"/>",
+  "new": "<bt:Image id=\"Icon80\" DefaultValue=\"https://ricepillow3000.github.io/Arcas/app/assets/crest5-80.png\"/>",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_web_manifest.py::test_every_address_is_https_on_the_site_and_a_file_the_build_publishes"
+  ]
+ },
+ {
+  "id": "site-engine-scan-tighten",
+  "guard": "The engine runtime's own folder names do not fail the build",
+  "file": "tools/build_site.py",
+  "old": "TEXT = {\".html\", \".css\", \".js\", \".svg\", \".txt\", \".xml\"}",
+  "new": "TEXT = {\".html\", \".css\", \".js\", \".svg\", \".txt\", \".xml\", \".mjs\"}",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_build_site.py::test_the_engines_own_runtime_may_name_its_own_folders_since_the_lock_holds_its_bytes"
+  ]
+ },
+ {
+  "id": "web-seam-loosen",
+  "guard": "AH-268: the pane asks its own engine only when it is not served by the PC's engine",
+  "file": "frontend/services/api.js",
+  "old": "export const inPage = globalThis.location ? location.origin !== SERVER : false;",
+  "new": "export const inPage = false;",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "web"
+ },
+ {
+  "id": "web-seam-tighten",
+  "guard": "AH-268: the pane asks its own engine only when it is not served by the PC's engine",
+  "file": "frontend/services/api.js",
+  "old": "export const inPage = globalThis.location ? location.origin !== SERVER : false;",
+  "new": "export const inPage = true;",
+  "kind": "tighten",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "flow"
+ },
+ {
+  "id": "web-stop-loosen",
+  "guard": "AH-268: a scan or timeout given up takes its engine with it, so the next scan is not queued behind it",
+  "file": "frontend/services/api.js",
+  "old": "  waiting.clear();\n  restartEngine();\n  others.forEach",
+  "new": "  waiting.clear();\n  others.forEach",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "web"
+ },
+ {
+  "id": "web-csp-inline-loosen",
+  "guard": "AH-268: the page's own Content-Security-Policy keeps out inline script and other places",
+  "file": "frontend/taskpane.html",
+  "old": "script-src 'self' https://appsforoffice.microsoft.com;",
+  "new": "script-src 'self' 'unsafe-inline' https://appsforoffice.microsoft.com;",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "web-csp-connect-loosen",
+  "guard": "AH-268: the page's own Content-Security-Policy keeps out inline script and other places",
+  "file": "frontend/taskpane.html",
+  "old": "connect-src 'self'; object-src 'none'",
+  "new": "connect-src *; object-src 'none'",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "web-csp-default-loosen",
+  "guard": "AH-268: the page's own Content-Security-Policy keeps out inline script and other places",
+  "file": "frontend/taskpane.html",
+  "old": "content=\"default-src 'self'; script-src 'self' https",
+  "new": "content=\"default-src 'self' https:; script-src 'self' https",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "web-csp-worker-tighten",
+  "guard": "AH-268: the page's policy lets the pane start its own worker",
+  "file": "frontend/taskpane.html",
+  "old": "worker-src 'self';",
+  "new": "worker-src 'none';",
+  "kind": "tighten",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "web"
+ },
+ {
+  "id": "web-csp-default-tighten",
+  "guard": "AH-268: the page's policy lets the pane load its own files",
+  "file": "frontend/taskpane.html",
+  "old": "content=\"default-src 'self'; script-src",
+  "new": "content=\"default-src 'none'; script-src",
+  "kind": "tighten",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "web"
+ },
+ {
+  "id": "web-pane-powerbi-loosen",
+  "guard": "AH-268: the web pane offers no AI help and no Power BI",
+  "file": "frontend/app.js",
+  "old": "  show(\"power-bi-box\", false);\n",
+  "new": "",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "web"
+ },
+ {
+  "id": "web-pane-powerbi-key-loosen",
+  "guard": "AH-268: a Power BI copy is never asked for from a page",
+  "file": "frontend/features/scan.js",
+  "old": "return !inPage && localStorage",
+  "new": "return localStorage",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "web"
+ },
+ {
+  "id": "web-pane-early-loosen",
+  "guard": "AH-268: the pane is up before its engine, and a failed engine is said in the web's words",
+  "file": "frontend/app.js",
+  "old": "    if (inPage) {\n      show(\"main-ui\");\n      show(\"server-down\", false);",
+  "new": "    if (inPage) {\n      show(\"server-down\", false);",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "web"
+ },
+ {
+  "id": "web-down-retrying-loosen",
+  "guard": "AH-268: the pane is up before its engine, and a failed engine is said in the web's words",
+  "file": "frontend/app.js",
+  "old": "show(\"retrying\", !inPage && Date.now() < until)",
+  "new": "show(\"retrying\", Date.now() < until)",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "web2"
+ },
+ {
+  "id": "web-scan-wait-loosen",
+  "guard": "AH-268: the pane is up before its engine, and a failed engine is said in the web's words",
+  "file": "frontend/features/scan.js",
+  "old": "if (!engineUp()) {",
+  "new": "if (false) {",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "web"
+ },
+ {
+  "id": "web-stop-aborted-loosen",
+  "guard": "AH-268: a call made after Stop is never sent to the engine, even with the engine up",
+  "file": "frontend/services/api.js",
+  "old": "  if (stop?.aborted) throw stopped(); // before the engine-is-up exit: an aborted signal fires no event, so a call let through here would run to its end\n  if (up) return;",
+  "new": "  if (up) return;\n  if (stop?.aborted) throw stopped();",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "web"
+ },
+ {
+  "id": "web-stop-aborted-tighten",
+  "guard": "AH-268: a call made after Stop gives up no engine",
+  "file": "frontend/services/api.js",
+  "old": "  if (stop?.aborted) throw stopped(); // before the engine-is-up exit",
+  "new": "  if (stop?.aborted) { restartEngine(); throw stopped(); } // before the engine-is-up exit",
+  "kind": "tighten",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "web"
+ },
+ {
+  "id": "web-stop-loading-tighten",
+  "guard": "AH-268: Stop while the engine is loading leaves it loading",
+  "file": "frontend/services/api.js",
+  "old": "stop.addEventListener(\"abort\", () => no(stopped()), { once: true })",
+  "new": "stop.addEventListener(\"abort\", () => { restartEngine(); no(stopped()); }, { once: true })",
+  "kind": "tighten",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "web2"
+ },
+ {
+  "id": "web-others-loosen",
+  "guard": "AH-268: a request waiting behind a stopped scan is asked again, never lost",
+  "file": "frontend/services/api.js",
+  "old": "  others.forEach((p) => p.done(null));",
+  "new": "  others.forEach(() => {});",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "web"
+ },
+ {
+  "id": "web-others-continue-loosen",
+  "guard": "AH-268: a request waiting behind a stopped scan is asked again, never lost",
+  "file": "frontend/services/api.js",
+  "old": "    if (!answer) continue;",
+  "new": "    if (!answer) return { status: 0, j: {} };",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "web"
+ },
+ {
+  "id": "web-listener-loosen",
+  "guard": "AH-268: a call that was answered leaves no Stop or timeout behind that could give up the engine",
+  "file": "frontend/services/api.js",
+  "old": "    }).finally(() => { signal.removeEventListener(\"abort\", cut); waiting.delete(id); });",
+  "new": "    }).finally(() => { waiting.delete(id); });",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "web"
+ },
+ {
+  "id": "web-health-ai-loosen",
+  "guard": "AH-268: the web pane never takes the AI help the page's engine reports",
+  "file": "frontend/app.js",
+  "old": "    if (!inPage) setAi(h.ai_available, h.ai_provider);",
+  "new": "    setAi(h.ai_available, h.ai_provider);",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "web"
+ },
+ {
+  "id": "web-tell-loosen",
+  "guard": "AH-268: a failed load tells the pane once, never for ever",
+  "file": "frontend/services/api.js",
+  "old": "    if (tell) document.dispatchEvent(new Event(\"arcas-stopped\"));",
+  "new": "    document.dispatchEvent(new Event(\"arcas-stopped\"));",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "web2"
+ },
+ {
+  "id": "web-down-exe-loosen",
+  "guard": "AH-268: the web pane never names Arcas.exe",
+  "file": "frontend/app.js",
+  "old": "press Try again.\";\n}",
+  "new": "press Try again. If that does not work, double-click Arcas.exe.\";\n}",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "web2"
+ },
+ {
+  "id": "web-down-title-loosen",
+  "guard": "AH-268: the web pane says it could not start",
+  "file": "frontend/app.js",
+  "old": "  $(\"down-title\").textContent = \"Arcas could not start.\";\n",
+  "new": "",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "web2"
+ },
+ {
+  "id": "web-remembers-hidden-loosen",
+  "guard": "AH-268: what the web pane remembers can be seen and forgotten there",
+  "file": "frontend/app.js",
+  "old": "  const section = $(\"settings\");\n",
+  "new": "  const section = $(\"settings\");\n  section.hidden = true;\n",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "web2"
+ },
+ {
+  "id": "web-powerbi-tighten",
+  "guard": "AH-268: the PC pane still keeps a Power BI copy when asked",
+  "file": "frontend/features/scan.js",
+  "old": "return !inPage && localStorage",
+  "new": "return false && localStorage",
+  "kind": "tighten",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "flow"
+ },
+ {
+  "id": "web-wasm-meta-loosen",
+  "guard": "AH-268: the page's policy holds only what the page needs (no wasm keyword)",
+  "file": "frontend/taskpane.html",
+  "old": "script-src 'self' https://appsforoffice.microsoft.com; worker-src",
+  "new": "script-src 'self' https://appsforoffice.microsoft.com 'wasm-unsafe-eval'; worker-src",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js",
+   "backend/tests/test_api_security.py::test_the_pane_page_under_the_pcs_header_is_never_looser_than_the_header"
+  ]
+ },
+ {
+  "id": "site-pane-wasm-loosen",
+  "guard": "AH-269: the published pane's policy may not ask for WebAssembly on the page (its worker keeps its own policy)",
+  "file": "tools/test_site.mjs",
+  "old": "    if ((rule[\"script-src\"] || []).includes(\"'wasm-unsafe-eval'\")) bad.push(",
+  "new": "    if (false) bad.push(",
+  "kind": "loosen",
+  "tests": [
+   "node tools/test_site.mjs"
+  ]
+ },
+ {
+  "id": "web-head-loosen",
+  "guard": "AH-268: only the call the engine is running gives it up when its time is out",
+  "file": "frontend/services/api.js",
+  "old": "if (head || stop?.aborted) giveUp();",
+  "new": "giveUp();",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "web"
+ },
+ {
+  "id": "web-head-tighten",
+  "guard": "AH-268: only the call the engine is running gives it up when its time is out",
+  "file": "frontend/services/api.js",
+  "old": "if (head || stop?.aborted) giveUp();",
+  "new": "if (stop?.aborted) giveUp();",
+  "kind": "tighten",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "web"
+ },
+ {
+  "id": "web-profile-working-loosen",
+  "guard": "AH-268: the pane asks nothing of the engine about the sheet while a scan runs",
+  "file": "frontend/features/profile.js",
+  "old": "state.working ? Promise.resolve() : (reading",
+  "new": "false ? Promise.resolve() : (reading",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "web2"
+ },
+ {
+  "id": "web-profile-working-tighten",
+  "guard": "AH-268: the pane asks nothing of the engine about the sheet while a scan runs",
+  "file": "frontend/features/profile.js",
+  "old": "state.working ? Promise.resolve() : (reading",
+  "new": "true ? Promise.resolve() : (reading",
+  "kind": "tighten",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "flow"
+ },
+ {
+  "id": "site-source-suffix-loosen",
+  "guard": "Only allow-listed suffixes are published",
+  "file": "tools/build_site.py",
+  "old": "elif Path(f).suffix not in ALLOWED:",
+  "new": "elif False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_build_site.py::test_a_tracked_file_whose_suffix_nobody_allowed_stops_the_build"
+  ]
+ },
+ {
+  "id": "site-source-tracked-loosen",
+  "guard": "Only files git tracks are published",
+  "file": "tools/build_site.py",
+  "old": "elif name not in known:",
+  "new": "elif False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_build_site.py::test_a_file_git_does_not_track_stops_the_build_even_with_an_allowed_suffix"
+  ]
+ },
+ {
+  "id": "site-source-symlink-loosen",
+  "guard": "A symlinked file is never published",
+  "file": "tools/build_site.py",
+  "old": "if os.path.islink(base / name):",
+  "new": "if False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_build_site.py::test_a_symlink_stops_the_build_tracked_or_not"
+  ]
+ },
+ {
+  "id": "site-source-symlink-dir-loosen",
+  "guard": "A symlinked folder is never published",
+  "file": "tools/build_site.py",
+  "old": "found.append(f\"{top}/{(rel / d).as_posix()}: a symlink\")",
+  "new": "pass",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_build_site.py::test_a_symlinked_folder_stops_the_build"
+  ]
+ },
+ {
+  "id": "site-source-skip-case-loosen",
+  "guard": "The pane's own files stay out in any case",
+  "file": "tools/build_site.py",
+  "old": "f.lower() in skip",
+  "new": "f in skip",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_build_site.py::test_the_panes_own_files_stay_out_whatever_their_case"
+  ]
+ },
+ {
+  "id": "site-source-policy-loosen",
+  "guard": "Every page under app/ carries its own policy",
+  "file": "tools/build_site.py",
+  "old": "if n.startswith(\"app/\") and Path(n).suffix == \".html\" and not POLICY.search(COMMENT.sub(\"\", t))]",
+  "new": "if False]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_build_site.py::test_a_page_under_app_without_its_own_policy_stops_the_build"
+  ]
+ },
+ {
+  "id": "site-source-webp-tighten",
+  "guard": "The site's pictures are published",
+  "file": "tools/build_site.py",
+  "old": "\".svg\", \".webp\", \".woff2\"",
+  "new": "\".svg\", \".woff2\"",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_build_site.py::test_an_untouched_copy_of_the_source_builds"
+  ]
+ },
+ {
+  "id": "site-deploy-main-loosen",
+  "guard": "Only main deploys",
+  "file": ".github/workflows/pages.yml",
+  "old": "    if: github.ref == 'refs/heads/main'   # the Run workflow button can start any branch: only main may publish\n",
+  "new": "",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_build_site.py::test_only_a_run_on_main_deploys_whatever_branch_a_person_starts_it_on"
+  ]
+ },
+ {
+  "id": "site-python-exact-loosen",
+  "guard": "The site is built with one exact Python",
+  "file": ".github/workflows/pages.yml",
+  "old": "python-version: \"3.14.6\"",
+  "new": "python-version: \"3.14\"",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_build_site.py::test_the_python_that_builds_the_site_is_one_exact_version"
+  ]
+ },
+ {
+  "id": "site-suffix-case-loosen",
+  "guard": "A suffix not in lower case is refused",
+  "file": "tools/build_site.py",
+  "old": "elif Path(f).suffix not in ALLOWED:",
+  "new": "elif Path(f).suffix.lower() not in ALLOWED:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_build_site.py::test_a_tracked_file_whose_suffix_nobody_allowed_stops_the_build"
+  ]
+ },
+ {
+  "id": "site-engine-untracked-loosen",
+  "guard": "Only tracked files reach engine.zip",
+  "file": "tools/build_site.py",
+  "old": "if rel not in known:",
+  "new": "if False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_build_site.py::test_an_untracked_file_in_the_engine_folder_never_reaches_the_zip"
+  ]
+ },
+ {
+  "id": "site-engine-suffix-loosen",
+  "guard": "Only .py and .json reach engine.zip",
+  "file": "tools/build_site.py",
+  "old": "elif Path(rel).suffix not in ENGINE_SUFFIXES or any(part.startswith(\".\") for part in Path(rel).parts):",
+  "new": "elif False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_build_site.py::test_a_tracked_file_that_is_not_python_or_json_never_reaches_the_engine_zip"
+  ]
+ },
+ {
+  "id": "site-engine-hidden-loosen",
+  "guard": "A hidden name never reaches engine.zip",
+  "file": "tools/build_site.py",
+  "old": " or any(part.startswith(\".\") for part in Path(rel).parts):",
+  "new": ":",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_build_site.py::test_a_tracked_file_that_is_not_python_or_json_never_reaches_the_engine_zip"
+  ]
+ },
+ {
+  "id": "site-engine-key-loosen",
+  "guard": "A private key in an engine file stops the build",
+  "file": "tools/build_site.py",
+  "old": "elif KEY.search(z.read(info).decode(\"utf-8\", \"replace\")):",
+  "new": "elif False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_build_site.py::test_a_private_key_inside_an_engine_file_stops_the_build"
+  ]
+ },
+ {
+  "id": "site-engine-symlink-loosen",
+  "guard": "A symlink in the engine folder stops the build",
+  "file": "tools/build_site.py",
+  "old": "for n in dirs + files if os.path.islink(Path(here) / n)]",
+  "new": "for n in dirs + files if False]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_build_site.py::test_a_symlink_in_the_engine_folder_stops_the_build"
+  ]
+ },
+ {
+  "id": "site-engine-pycache-tighten",
+  "guard": "A Python cache folder the engine zip never takes does not stop the build, linked or not",
+  "file": "tools/build_site.py",
+  "old": "        dirs[:] = [d for d in dirs if d != \"__pycache__\"]\n",
+  "new": "",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_build_site.py::test_a_python_cache_folder_linked_from_elsewhere_is_fine_since_the_zip_never_takes_it"
+  ]
+ },
+ {
+  "id": "site-engine-json-tighten",
+  "guard": "The engine's json data is published",
+  "file": "tools/build_site.py",
+  "old": "ENGINE_SUFFIXES = {\".py\", \".json\"}",
+  "new": "ENGINE_SUFFIXES = {\".py\"}",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_build_site.py::test_an_untouched_copy_of_the_source_builds"
+  ]
+ },
+ {
+  "id": "site-policy-comment-loosen",
+  "guard": "A policy inside a comment is no policy",
+  "file": "tools/build_site.py",
+  "old": "not POLICY.search(COMMENT.sub(\"\", t))",
+  "new": "not POLICY.search(t)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_build_site.py::test_a_policy_inside_a_comment_is_no_policy"
+  ]
+ },
+ {
+  "id": "site-policy-default-loosen",
+  "guard": "A policy must start closed",
+  "file": "tools/build_site.py",
+  "old": "default-src \\'(?:none|self)\\'[^\"]*\"",
+  "new": "[^\"]+\"",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_build_site.py::test_a_page_deeper_in_frontend_needs_a_working_policy_too"
+  ]
+ },
+ {
+  "id": "site-js-comment-loosen",
+  "guard": "The page check ignores a policy in a comment",
+  "file": "tools/test_site.mjs",
+  "old": "src.replace(/<!--[\\s\\S]*?-->/g, \"\")",
+  "new": "src",
+  "kind": "loosen",
+  "tests": [
+   "node tools/test_site.mjs"
+  ]
+ },
+ {
+  "id": "site-js-recursive-loosen",
+  "guard": "The page check reads frontend/ at any depth",
+  "file": "tools/test_site.mjs",
+  "old": "withFileTypes: true, recursive: true",
+  "new": "withFileTypes: true, recursive: false",
+  "kind": "loosen",
+  "tests": [
+   "node tools/test_site.mjs"
+  ]
+ },
+ {
+  "id": "drop-down-path-loosen",
+  "guard": "Find problems reads the drop-down cells through range.dataValidation, only where ExcelApi 1.9 is there: Range has no getDataValidationInvalidCellsOrNullObject, and it threw in Excel on the web (AH-282)",
+  "file": "frontend/services/excel.js",
+  "old": ".dataValidation.getInvalidCellsOrNullObject()",
+  "new": ".getInvalidCellsOrNullObject()",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "flow3"
+ },
+ {
+  "id": "drop-down-gate-loosen",
+  "guard": "Find problems reads the drop-down cells through range.dataValidation, only where ExcelApi 1.9 is there: Range has no getDataValidationInvalidCellsOrNullObject, and it threw in Excel on the web (AH-282)",
+  "file": "frontend/services/excel.js",
+  "old": "const broken = Office.context.requirements?.isSetSupported?.(\"ExcelApi\", \"1.9\")",
+  "new": "const broken = true",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "flow3"
+ },
+ {
+  "id": "drop-down-gate-tighten",
+  "guard": "Find problems reads the drop-down cells through range.dataValidation, only where ExcelApi 1.9 is there: Range has no getDataValidationInvalidCellsOrNullObject, and it threw in Excel on the web (AH-282)",
+  "file": "frontend/services/excel.js",
+  "old": "const broken = Office.context.requirements?.isSetSupported?.(\"ExcelApi\", \"1.9\")",
+  "new": "const broken = false && Office.context.requirements?.isSetSupported?.(\"ExcelApi\", \"1.9\")",
+  "kind": "tighten",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "flow3"
+ },
+ {
+  "id": "magic-query-loosen",
+  "guard": "A ?admin=1 in the link never lets another website drive the engine",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "if request.host.split(\":\")[0] not in LOCAL or request.headers.get(\"Origin\") not in ORIGINS:",
+  "new": "if \"admin\" not in request.args and (request.host.split(\":\")[0] not in LOCAL or request.headers.get(\"Origin\") not in ORIGINS):",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_api_security.py::test_no_magic_word_gets_another_website_in"
+  ]
+ },
+ {
+  "id": "forwarded-host-loosen",
+  "guard": "The engine judges the Host it was called with, never X-Forwarded-Host",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "if request.host.split(\":\")[0] not in LOCAL or",
+  "new": "if request.headers.get(\"X-Forwarded-Host\", request.host).split(\":\")[0] not in LOCAL or",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_api_security.py::test_no_magic_word_gets_another_website_in"
+  ]
+ },
+ {
+  "id": "health-query-loosen",
+  "guard": "No query string changes what the engine answers",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "return {\"status\": \"ok\", \"version\": built,",
+  "new": "return {\"debug\": request.args.get(\"debug\"), \"status\": \"ok\", \"version\": built,",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_api_security.py::test_the_pane_gets_the_same_answer_whatever_admin_looking_extras_come_along"
+  ]
+ },
+ {
+  "id": "cookie-set-loosen",
+  "guard": "The engine never sets a cookie",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "        resp.headers[\"X-Content-Type-Options\"] = \"nosniff\"",
+  "new": "        resp.set_cookie(\"session\", \"1\")\n        resp.headers[\"X-Content-Type-Options\"] = \"nosniff\"",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_api_security.py::test_the_pane_gets_the_same_answer_whatever_admin_looking_extras_come_along"
+  ]
+ },
+ {
+  "id": "relay-tokens-cache-loosen",
+  "guard": "An invite switched off stops on its very next call, no list is kept between calls",
+  "file": "relay/worker.js",
+  "old": "tokens = JSON.parse(env.TOKENS || \"{}\");",
+  "new": "tokens = globalThis.cachedTokens ??= JSON.parse(env.TOKENS || \"{}\");",
+  "kind": "loosen",
+  "tests": [
+   "node relay/test.mjs"
+  ]
+ },
+ {
+  "id": "relay-forwarded-ip-loosen",
+  "guard": "X-Forwarded-For never picks the network that is counted",
+  "file": "relay/worker.js",
+  "old": "const ip = req.headers.get(\"CF-Connecting-IP\"); //",
+  "new": "const ip = req.headers.get(\"X-Forwarded-For\") || req.headers.get(\"CF-Connecting-IP\"); //",
+  "kind": "loosen",
+  "tests": [
+   "node relay/test.mjs"
+  ]
+ },
+ {
+  "id": "relay-link-code-loosen",
+  "guard": "A code in the link is no invite",
+  "file": "relay/worker.js",
+  "old": "const pub = !req.headers.has(\"Authorization\");\n    let who;\n    if (!pub) {\n      const code = req.headers.get(\"Authorization\").replace(/^Bearer /, \"\");",
+  "new": "const link = new URL(req.url).searchParams.get(\"invite\");\n    const pub = !req.headers.has(\"Authorization\") && !link;\n    let who;\n    if (!pub) {\n      const code = (req.headers.get(\"Authorization\") ?? `Bearer ${link}`).replace(/^Bearer /, \"\");",
+  "kind": "loosen",
+  "tests": [
+   "node relay/test.mjs"
+  ]
+ },
+ {
+  "id": "autofix-past-fix-loosen",
+  "guard": "auto-fix writes only what the engine proved, never a remembered fix a page planted in localStorage (AH-284)",
+  "file": "frontend/features/autofix.js",
+  "old": "const fixes = exactFixes(state.lastRows, (k) => at(k).columns).filter(",
+  "new": "const { pastFix } = await import(\"./memory.js\");\n  const past = state.lastRows.flatMap((r, k) => (r?.kinds || []).flatMap(([kind, col]) => { const j = at(k).columns.indexOf(col), e = j < 0 ? null : pastFix(col, kind, at(k).rows[k][j]); return e ? [{ k, j, value: e.n }] : []; }));\n  const fixes = [...exactFixes(state.lastRows, (k) => at(k).columns), ...past].filter(",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "flow3"
+ },
+ {
+  "id": "relay-hash-as-code-loosen",
+  "guard": "a stored hash, a name or __proto__ sent as the invite code is a 401: only the hash of the code is looked up (AH-284)",
+  "file": "relay/worker.js",
+  "old": "who = code && tokens[await sha256(code)];",
+  "new": "who = code && (tokens[await sha256(code)] || tokens[code]);",
+  "kind": "loosen",
+  "tests": [
+   "node relay/test.mjs"
+  ]
+ },
+ {
+  "id": "body-admin-loosen",
+  "guard": "a body that says is_admin gets another website nothing (AH-284)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "    def own_panel_only():\n",
+  "new": "    def own_panel_only():\n        if (request.get_json(silent=True) or {}).get(\"is_admin\"):\n            return None\n",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_api_security.py::test_no_magic_word_gets_another_website_in"
+  ]
+ },
+ {
+  "id": "html-sink-trigger-loosen",
+  "guard": "the escaping check covers innerHTML +=, outerHTML and insertAdjacentHTML (AH-284)",
+  "file": "frontend/selfcheck.js",
+  "old": "/\\.(?:inner|outer)HTML\\s*\\+?=(?!=)/g",
+  "new": "/\\.innerHTML\\s*=(?!=)/g",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "html-insert-arg-loosen",
+  "guard": "insertAdjacentHTML's second argument is checked, not the first (AH-284)",
+  "file": "frontend/selfcheck.js",
+  "old": "split(split(src.slice(m.index + m[0].length), \",\")[1] ?? \"?\"",
+  "new": "split(split(src.slice(m.index + m[0].length), \",\")[0] ?? \"?\"",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "html-whole-call-loosen",
+  "guard": "a ${} in HTML is one whole esc()/asNumber() call, not one that merely starts with it (AH-284)",
+  "file": "frontend/selfcheck.js",
+  "old": "return !depth && !v.slice(i).trim();",
+  "new": "return true;",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "html-whole-call-tighten",
+  "guard": "a nested call inside esc() is still one whole call (AH-284)",
+  "file": "frontend/selfcheck.js",
+  "old": "let depth = 1, i = m[0].length;",
+  "new": "let depth = 0, i = m[0].length;",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "html-bare-name-loosen",
+  "guard": "a bare name given to a sink is refused (AH-284)",
+  "file": "frontend/selfcheck.js",
+  "old": "const piece = (p) => markup(p) ||",
+  "new": "const piece = (p) => markup(p) || /^\\w+$/.test(p) ||",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "html-template-no-markup-loosen",
+  "guard": "a ${} in a template is checked even when the template has no < (AH-284)",
+  "file": "frontend/selfcheck.js",
+  "old": "[...p.matchAll(/\\$\\{([^}]*)\\}/g)].every(",
+  "new": "[...p.matchAll(/\\$\\{([^}]*)\\}/g)].filter(() => p.includes(\"<\")).every(",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "html-join-later-pieces-loosen",
+  "guard": "every piece joined with + is checked, not only the first (AH-284)",
+  "file": "frontend/selfcheck.js",
+  "old": "split(src.slice(m.index + m[0].length), \"+\", \";\").filter",
+  "new": "split(src.slice(m.index + m[0].length), \"+\", \";\").slice(0, 1).filter",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "html-map-template-loosen",
+  "guard": "a .map(...).join(\"\") is allowed only when its template is escaped (AH-284)",
+  "file": "frontend/selfcheck.js",
+  "old": "markup(/^[\\w.]+\\.map\\(\\(\\w+\\) => (`[^`]*`)\\)\\.join\\(\"\"\\)$/.exec(p)?.[1] ?? \"\")",
+  "new": "/^[\\w.]+\\.map\\(\\(\\w+\\) => (`[^`]*`)\\)\\.join\\(\"\"\\)$/.test(p)",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "html-map-join-tighten",
+  "guard": "a list's .map of an escaped template joined with \"\" is allowed (profile.js) (AH-284)",
+  "file": "frontend/selfcheck.js",
+  "old": "\\.join\\(\"\"\\)$/.exec(p)?.[1] ?? \"\")",
+  "new": "\\.join\\(\"x\"\\)$/.exec(p)?.[1] ?? \"\")",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ledger-contra-depreciation-tighten",
+  "guard": "Accumulated Depreciation is a credit account (AH-286)",
+  "file": "backend/anomaly_hunter/engine/account_sides.json",
+  "old": "[\"accumulated depreciation\", \"C\"]",
+  "new": "[\"accumulated depreciation\", \"D\"]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_student_ledger.py::test_a_clean_trial_balance_with_contra_accounts_has_no_sure_flag"
+  ]
+ },
+ {
+  "id": "ledger-contra-returns-tighten",
+  "guard": "Sales Returns and Allowances is a debit account (AH-286)",
+  "file": "backend/anomaly_hunter/engine/account_sides.json",
+  "old": "[\"sales returns\", \"D\"]",
+  "new": "[\"sales returns\", \"C\"]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_student_ledger.py::test_a_clean_trial_balance_with_contra_accounts_has_no_sure_flag"
+  ]
+ },
+ {
+  "id": "ledger-contra-drawings-tighten",
+  "guard": "Owner's Drawings is a debit account (AH-286)",
+  "file": "backend/anomaly_hunter/engine/account_sides.json",
+  "old": "[\"drawings\", \"D\"]",
+  "new": "[\"drawings\", \"C\"]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_student_ledger.py::test_a_clean_trial_balance_with_contra_accounts_has_no_sure_flag",
+   "backend/tests/test_student_ledger.py::test_a_clean_journal_with_one_refund_line_has_no_sure_flag"
+  ]
+ },
+ {
+  "id": "ledger-unknown-tighten",
+  "guard": "A name the rules leave open (Cash Over and Short) is never judged (AH-286)",
+  "file": "backend/anomaly_hunter/engine/account_sides.json",
+  "old": "[\"over and short\", \"\"]",
+  "new": "[\"over and short\", \"D\"]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_student_ledger.py::test_cash_over_and_short_with_a_credit_total_is_not_judged"
+  ]
+ },
+ {
+  "id": "ledger-cost-of-tighten",
+  "guard": "Cost of Sales and Cost of Goods Sold are debit accounts, ahead of the word Sales (AH-286)",
+  "file": "backend/anomaly_hunter/engine/account_sides.json",
+  "old": "[\"cost of\", \"D\"]",
+  "new": "[\"cost of\", \"C\"]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_student_ledger.py::test_a_clean_trial_balance_of_cost_sales_tax_interest_and_loss_accounts_has_no_flag"
+  ]
+ },
+ {
+  "id": "summary-total-width-loosen",
+  "guard": "A row labelled Total whose numbers add the rows above is a summary row however many cells it fills (a trial balance's Totals, AH-286)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "else 1e-9 if total[i] else -1",
+  "new": "else -1",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_student_ledger.py::test_a_total_row_that_fills_more_cells_than_the_rows_above_is_still_a_summary_row"
+  ]
+ },
+ {
+  "id": "summary-total-sum-tighten",
+  "guard": "A row labelled Total is a summary row only where its numbers add the rows above (Total Wine is a vendor, AH-286)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "else 1e-9 if total[i] else -1",
+  "new": "else 5 if total[i] else -1",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_student_ledger.py::test_a_vendor_named_total_wine_with_its_own_amounts_stays_a_data_row"
+  ]
+ },
+ {
+  "id": "ledger-side-loosen",
+  "guard": "An account whose total is on the wrong side of its normal balance is flagged (AH-286)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "abs(got) > NOISE * scale and",
+  "new": "abs(got) > scale and",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_student_ledger.py::test_accounts_payable_ending_in_a_debit_is_flagged_on_its_row_naming_the_account_and_the_side",
+   "backend/tests/test_student_ledger.py::test_rent_expense_ending_in_a_credit_is_flagged_on_its_row_naming_the_account_and_the_side"
+  ]
+ },
+ {
+  "id": "ledger-debit-side-loosen",
+  "guard": "A debit-normal account ending in a credit is flagged (AH-286)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "(got > 0) != (normal == \"D\")",
+  "new": "(got > 0) and normal == \"C\"",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_student_ledger.py::test_rent_expense_ending_in_a_credit_is_flagged_on_its_row_naming_the_account_and_the_side"
+  ]
+ },
+ {
+  "id": "ledger-balance-loosen",
+  "guard": "A Debit total that is not the Credit total is flagged naming both (AH-286)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "if abs(debit - credit) > NOISE * scale:",
+  "new": "if abs(debit - credit) > scale:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_student_ledger.py::test_a_trial_balance_whose_debit_total_is_not_its_credit_total_names_both_totals",
+   "backend/tests/test_student_ledger.py::test_a_trial_balance_off_by_one_cent_is_flagged_and_one_off_by_float_noise_is_not"
+  ]
+ },
+ {
+  "id": "ledger-balance-noise-tighten",
+  "guard": "Float noise between the two totals is not a mismatch (AH-286)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "if abs(debit - credit) > NOISE * scale:",
+  "new": "if abs(debit - credit) > 0:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_student_ledger.py::test_a_trial_balance_off_by_one_cent_is_flagged_and_one_off_by_float_noise_is_not"
+  ]
+ },
+ {
+  "id": "ledger-noise-loosen",
+  "guard": "A cent between the two totals is a mismatch, not noise (AH-286)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "NOISE = 1e-9",
+  "new": "NOISE = 1e-3",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_student_ledger.py::test_a_trial_balance_off_by_one_cent_is_flagged_and_one_off_by_float_noise_is_not"
+  ]
+ },
+ {
+  "id": "ledger-totals-row-tighten",
+  "guard": "A Totals row is never an account (AH-286)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "TOTAL = re.compile(r\"\\s*(grand )?totals?\\b\", re.I)",
+  "new": "TOTAL = re.compile(r\"\\s*(grand )?totals?\\b\")",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_student_ledger.py::test_a_totals_row_typed_wrong_is_never_an_account_and_names_the_real_totals_on_its_own_row"
+  ]
+ },
+ {
+  "id": "ledger-known-share-loosen",
+  "guard": "A sheet whose accounts are mostly unknown is no ledger (AH-286)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "KNOWN_SHARE = 0.6",
+  "new": "KNOWN_SHARE = 0.1",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_student_ledger.py::test_a_sheet_whose_account_names_are_just_under_sixty_percent_known_is_not_read"
+  ]
+ },
+ {
+  "id": "ledger-known-share-tighten",
+  "guard": "A sheet with 60% of its account names known is read (AH-286)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "KNOWN_SHARE = 0.6",
+  "new": "KNOWN_SHARE = 0.9",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_student_ledger.py::test_a_sheet_whose_account_names_are_exactly_sixty_percent_known_is_read"
+  ]
+ },
+ {
+  "id": "ledger-trial-balance-amounts-tighten",
+  "guard": "A journal's amounts stay judged by the limits (AH-286)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "return [found[0], found[1]] if found else []",
+  "new": "return [c for c in df.columns if column_types.get(c) == 'number'][:2]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_student_ledger.py::test_a_journal_amount_a_thousand_times_the_rest_is_still_judged_by_its_limits"
+  ]
+ },
+ {
+  "id": "ledger-trial-balance-amounts-loosen",
+  "guard": "A trial balance's one-line-per-account amounts are not one population for the limits (AH-286)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "return [found[0], found[1]] if found else []",
+  "new": "return []",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_student_ledger.py::test_a_correct_trial_balance_has_no_row_flagged_not_even_its_totals_row"
+  ]
+ },
+ {
+  "id": "ledger-dated-sheet-loosen",
+  "guard": "A dated sheet (journal, ledger card, bank statement) is no trial balance (AH-286)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "any(t in (\"date\", \"number\") for c, t in",
+  "new": "any(t in (\"number\",) for c, t in",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_student_ledger.py::test_a_dated_bank_statement_with_an_account_column_is_not_read_as_a_trial_balance"
+  ]
+ },
+ {
+  "id": "ledger-extra-number-loosen",
+  "guard": "A sheet with a Balance column is a ledger card, no trial balance (AH-286)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "any(t in (\"date\", \"number\") for c, t in",
+  "new": "any(t in (\"date\",) for c, t in",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_student_ledger.py::test_a_sheet_with_a_third_amount_column_is_no_trial_balance"
+  ]
+ },
+ {
+  "id": "ledger-known-unique-loosen",
+  "guard": "An account on two rows is no trial balance (AH-286)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "if known.is_unique and equity.any() else None",
+  "new": "if equity.any() else None",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_student_ledger.py::test_an_account_on_two_rows_is_no_trial_balance_even_without_dates"
+  ]
+ },
+ {
+  "id": "ledger-negative-credit-loosen",
+  "guard": "Credits typed as negatives are read as credits (AH-286)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "credit.abs() if negative else credit",
+  "new": "credit",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_student_ledger.py::test_credits_typed_as_negative_numbers_are_read_as_credits"
+  ]
+ },
+ {
+  "id": "ledger-negative-credit-tighten",
+  "guard": "One negative credit among positive ones is not flipped (AH-286)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "credit.abs() if negative else credit",
+  "new": "credit.abs()",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_student_ledger.py::test_one_negative_credit_among_positive_ones_is_not_flipped"
+  ]
+ },
+ {
+  "id": "ledger-skipped-totals-row-loosen",
+  "guard": "A totals row the engine skips still says a trial balance's Debit and Credit differ (AH-286)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "and not bal[i] and not ledger[i]:",
+  "new": "and not bal[i]:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_student_ledger.py::test_a_trial_balance_whose_debit_total_is_not_its_credit_total_names_both_totals"
+  ]
+ },
+ {
+  "id": "ledger-equity-row-loosen",
+  "guard": "A trial balance has an equity row (capital, retained earnings, common stock); one undated journal entry has none (AH-286)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "if known.is_unique and equity.any() else None",
+  "new": "if known.is_unique else None",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_student_ledger.py::test_one_undated_journal_entry_is_not_read_as_a_trial_balance",
+   "backend/tests/test_student_ledger.py::test_undated_adjusting_entries_are_not_read_as_a_trial_balance"
+  ]
+ },
+ {
+  "id": "ledger-equity-retained-tighten",
+  "guard": "A trial balance with Retained Earnings and no capital row is read (AH-286)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "|retained earnings|common stock",
+  "new": "|common stock",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_student_ledger.py::test_a_trial_balance_with_retained_earnings_and_no_capital_row_is_read"
+  ]
+ },
+ {
+  "id": "ledger-equity-stock-tighten",
+  "guard": "A trial balance with Common Stock and no capital row is read (AH-286)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "|retained earnings|common stock",
+  "new": "|retained earnings",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_student_ledger.py::test_a_trial_balance_with_common_stock_and_no_capital_row_is_read"
+  ]
+ },
+ {
+  "id": "summary-total-exact-loosen",
+  "guard": "A labelled total that is not sparse is a summary row only where it adds the rows above exactly: a typed slip of 0.3% is flagged (AH-286)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "1e-9 if total[i] else -1",
+  "new": "0.005 if total[i] else -1",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_student_ledger.py::test_a_total_typed_a_little_off_its_column_s_sum_is_still_flagged_on_a_wide_total_row",
+   "backend/tests/test_student_ledger.py::test_a_totals_cell_typed_off_the_accounts_it_adds_is_flagged_naming_the_cell_and_the_real_sum"
+  ]
+ },
+ {
+  "id": "summary-total-exact-tighten",
+  "guard": "A total typed to the cent over cents amounts is still a summary row (float noise, AH-286)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "1e-9 if total[i] else -1",
+  "new": "0 if total[i] else -1",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_student_ledger.py::test_a_total_typed_to_the_cent_over_cents_amounts_is_still_a_summary_row"
+  ]
+ },
+ {
+  "id": "ledger-total-cell-loosen",
+  "guard": "A totals cell that differs from its column's sum is flagged naming both (AH-286)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "abs(float(typed) - real) > NOISE * scale",
+  "new": "abs(float(typed) - real) > scale",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_student_ledger.py::test_a_totals_cell_typed_off_the_accounts_it_adds_is_flagged_naming_the_cell_and_the_real_sum"
+  ]
+ },
+ {
+  "id": "ledger-account-titles-tighten",
+  "guard": "The plural Account Titles is an account column (AH-286)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "accounts?( names?| titles?)?",
+  "new": "account( name| title)?",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_student_ledger.py::test_account_titles_in_the_plural_is_an_account_column"
+  ]
+ },
+ {
+  "id": "gap-share-loosen",
+  "guard": "A number column that counts up by 1 with a few numbers missing is one note naming the gaps (AH-288)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "COUNTED = 0.95",
+  "new": "COUNTED = 0.94",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_a_register_missing_5_of_100_numbers_is_noted_and_6_of_100_is_not"
+  ]
+ },
+ {
+  "id": "gap-share-tighten",
+  "guard": "A number column that counts up by 1 with a few numbers missing is one note naming the gaps (AH-288)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "COUNTED = 0.95",
+  "new": "COUNTED = 0.96",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_a_register_missing_5_of_100_numbers_is_noted_and_6_of_100_is_not"
+  ]
+ },
+ {
+  "id": "gap-sequence-loosen",
+  "guard": "A number column that counts up by 1 with a few numbers missing is one note naming the gaps (AH-288)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "or not _in_sequence(s):",
+  "new": "or False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_ids_that_are_not_a_sequence_have_no_note",
+   "backend/tests/test_tax_and_gaps.py::test_numbers_that_count_by_ten_have_no_note",
+   "backend/tests/test_tax_and_gaps.py::test_a_register_of_20_numbers_is_judged_and_one_of_19_is_not"
+  ]
+ },
+ {
+  "id": "gap-sequence-tighten",
+  "guard": "A number column that counts up by 1 with a few numbers missing is one note naming the gaps (AH-288)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "or not _in_sequence(s):",
+  "new": "or True:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_a_check_register_with_two_numbers_missing_notes_them_once"
+  ]
+ },
+ {
+  "id": "gap-shown-loosen",
+  "guard": "A number column that counts up by 1 with a few numbers missing is one note naming the gaps (AH-288)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "GAPS_SHOWN = 5",
+  "new": "GAPS_SHOWN = 6",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_six_gaps_are_listed_as_five_and_a_count"
+  ]
+ },
+ {
+  "id": "gap-shown-tighten",
+  "guard": "A number column that counts up by 1 with a few numbers missing is one note naming the gaps (AH-288)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "GAPS_SHOWN = 5",
+  "new": "GAPS_SHOWN = 4",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_six_gaps_are_listed_as_five_and_a_count",
+   "backend/tests/test_tax_and_gaps.py::test_a_single_missing_check_is_named_alone_and_several_gaps_are_listed"
+  ]
+ },
+ {
+  "id": "rate-cap-loosen",
+  "guard": "A column is the fixed rate of another (Tax = 8.25% x Net) on 95% of rows: the rows that break it are flagged, the fix is the rate of the row's net (AH-288)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "return list(found)[:RATES]",
+  "new": "return list(found)[:RATES + 1]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_only_the_first_rates_in_sheet_order_are_tried"
+  ]
+ },
+ {
+  "id": "rate-cap-tighten",
+  "guard": "A column is the fixed rate of another (Tax = 8.25% x Net) on 95% of rows: the rows that break it are flagged, the fix is the rate of the row's net (AH-288)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "return list(found)[:RATES]",
+  "new": "return list(found)[:RATES - 1]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_only_the_first_rates_in_sheet_order_are_tried"
+  ]
+ },
+ {
+  "id": "rate-spread-loosen",
+  "guard": "A column is the fixed rate of another (Tax = 8.25% x Net) on 95% of rows: the rows that break it are flagged, the fix is the rate of the row's net (AH-288)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "RATE_SPREAD = 0.05",
+  "new": "RATE_SPREAD = 0.5",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_a_column_that_only_roughly_follows_another_does_not_use_up_the_rates_tried"
+  ]
+ },
+ {
+  "id": "rate-spread-tighten",
+  "guard": "A column is the fixed rate of another (Tax = 8.25% x Net) on 95% of rows: the rows that break it are flagged, the fix is the rate of the row's net (AH-288)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "RATE_SPREAD = 0.05",
+  "new": "RATE_SPREAD = 0.00001",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_a_tax_that_is_not_the_rate_of_its_net_is_flagged_with_the_rate_as_the_fix"
+  ]
+ },
+ {
+  "id": "rate-sample-loosen",
+  "guard": "A column is the fixed rate of another (Tax = 8.25% x Net) on 95% of rows: the rows that break it are flagged, the fix is the rate of the row's net (AH-288)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "<= RATE_SPREAD * m).mean() < 0.8:",
+  "new": "<= RATE_SPREAD * m).mean() < 0.05:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_a_column_that_only_roughly_follows_another_does_not_use_up_the_rates_tried"
+  ]
+ },
+ {
+  "id": "rate-sample-tighten",
+  "guard": "A column is the fixed rate of another (Tax = 8.25% x Net) on 95% of rows: the rows that break it are flagged, the fix is the rate of the row's net (AH-288)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "<= RATE_SPREAD * m).mean() < 0.8:",
+  "new": "<= RATE_SPREAD * m).mean() < 0.99:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_the_rate_holds_with_5_of_100_rows_off_and_each_of_them_is_flagged"
+  ]
+ },
+ {
+  "id": "rate-below-one-loosen",
+  "guard": "A column is the fixed rate of another (Tax = 8.25% x Net) on 95% of rows: the rows that break it are flagged, the fix is the rate of the row's net (AH-288)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "not 0 < (m := float(np.median(r))) < 1",
+  "new": "not 0 < (m := float(np.median(r))) <= 1",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_a_commission_of_sixty_percent_is_a_rate_but_a_column_copied_whole_is_not"
+  ]
+ },
+ {
+  "id": "rate-below-one-tighten",
+  "guard": "A column is the fixed rate of another (Tax = 8.25% x Net) on 95% of rows: the rows that break it are flagged, the fix is the rate of the row's net (AH-288)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "not 0 < (m := float(np.median(r))) < 1",
+  "new": "not 0 < (m := float(np.median(r))) < 0.5",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_a_commission_of_sixty_percent_is_a_rate_but_a_column_copied_whole_is_not"
+  ]
+ },
+ {
+  "id": "rate-two-columns-tighten",
+  "guard": "A column is the fixed rate of another (Tax = 8.25% x Net) on 95% of rows: the rows that break it are flagged, the fix is the rate of the row's net (AH-288)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if len(cols) < 2 or len(a) < 20:",
+  "new": "if len(cols) < 3 or len(a) < 20:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_a_tax_that_is_not_the_rate_of_its_net_is_flagged_without_a_gross_column_too"
+  ]
+ },
+ {
+  "id": "rate-decimals-tighten",
+  "guard": "A column is the fixed rate of another (Tax = 8.25% x Net) on 95% of rows: the rows that break it are flagged, the fix is the rate of the row's net (AH-288)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "np.median(a[big, t] / a[big, x])), 5)",
+  "new": "np.median(a[big, t] / a[big, x])), 3)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_a_rate_written_to_five_decimals_is_found"
+  ]
+ },
+ {
+  "id": "rate-zero-tax-loosen",
+  "guard": "A column is the fixed rate of another (Tax = 8.25% x Net) on 95% of rows: the rows that break it are flagged, the fix is the rate of the row's net (AH-288)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "j == t and y[i] == 0 or any(m[index[i]]",
+  "new": "False and y[i] == 0 or any(m[index[i]]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_a_row_with_no_tax_at_all_is_flagged_but_never_given_a_fix"
+  ]
+ },
+ {
+  "id": "rate-zero-tax-tighten",
+  "guard": "A column is the fixed rate of another (Tax = 8.25% x Net) on 95% of rows: the rows that break it are flagged, the fix is the rate of the row's net (AH-288)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "j == t and y[i] == 0 or any(m[index[i]]",
+  "new": "j == t and y[i] < 100 or any(m[index[i]]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_a_tax_that_is_not_the_rate_of_its_net_is_flagged_with_the_rate_as_the_fix"
+  ]
+ },
+ {
+  "id": "rate-confirmed-loosen",
+  "guard": "A column is the fixed rate of another (Tax = 8.25% x Net) on 95% of rows: the rows that break it are flagged, the fix is the rate of the row's net (AH-288)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "or any(m[index[i]] for m, _ in (held or {})",
+  "new": "or any(False and m[index[i]] for m, _ in (held or {})",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_a_row_whose_gross_agrees_with_its_odd_tax_is_flagged_but_never_given_a_fix"
+  ]
+ },
+ {
+  "id": "rate-confirmed-tighten",
+  "guard": "A column is the fixed rate of another (Tax = 8.25% x Net) on 95% of rows: the rows that break it are flagged, the fix is the rate of the row's net (AH-288)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "or any(m[index[i]] for m, _ in (held or {})",
+  "new": "or any(True for m, _ in (held or {})",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_a_tax_that_is_not_the_rate_of_its_net_is_flagged_with_the_rate_as_the_fix"
+  ]
+ },
+ {
+  "id": "rate-written-tighten",
+  "guard": "A column is the fixed rate of another (Tax = 8.25% x Net) on 95% of rows: the rows that break it are flagged, the fix is the rate of the row's net (AH-288)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "(rated and j == t or abs(v - w) < 0.01",
+  "new": "(False and j == t or abs(v - w) < 0.01",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_a_tax_only_half_off_and_inside_the_columns_usual_range_still_gets_its_fix"
+  ]
+ },
+ {
+  "id": "rate-total-fix-tighten",
+  "guard": "A column is the fixed rate of another (Tax = 8.25% x Net) on 95% of rows: the rows that break it are flagged, the fix is the rate of the row's net (AH-288)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "or (j != t or rated) and fit(np.round(v, d))):",
+  "new": "or (j != t) and fit(np.round(v, d))):",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_a_tax_that_is_not_the_rate_of_its_net_is_flagged_with_the_rate_as_the_fix"
+  ]
+ },
+ {
+  "id": "gap-id-loosen",
+  "guard": "A number column that counts up by 1 with a few numbers missing is one note naming the gaps (AH-288)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if t == \"id\" and pd.api.types.is_numeric_dtype(df[col]) else ()",
+  "new": "if t in (\"id\", \"number\") and pd.api.types.is_numeric_dtype(df[col]) else ()",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_a_column_of_decimals_counting_up_has_no_gap_note"
+  ]
+ },
+ {
+  "id": "rate-alike-loosen",
+  "guard": "A column is the fixed rate of another (Tax = 8.25% x Net) on 95% of rows: the rows that break it are flagged, the fix is the rate of the row's net (AH-288)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "holds = lambda good: (alike < 0.95 and",
+  "new": "holds = lambda good: (alike < 0.96 and",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_a_column_that_is_its_usual_value_on_95_of_100_rows_is_no_rate_and_94_is"
+  ]
+ },
+ {
+  "id": "rate-alike-tighten",
+  "guard": "A column is the fixed rate of another (Tax = 8.25% x Net) on 95% of rows: the rows that break it are flagged, the fix is the rate of the row's net (AH-288)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "holds = lambda good: (alike < 0.95 and",
+  "new": "holds = lambda good: (alike < 0.94 and",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_a_column_that_is_its_usual_value_on_95_of_100_rows_is_no_rate_and_94_is"
+  ]
+ },
+ {
+  "id": "gap-numeric-loosen",
+  "guard": "A number column that counts up by 1 with a few numbers missing is one note naming the gaps (AH-288)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if t == \"id\" and pd.api.types.is_numeric_dtype(df[col]) else ()",
+  "new": "if t == \"id\" and True else ()",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_tax_and_gaps.py::test_ids_written_as_text_with_leading_zeros_have_no_gap_note"
+  ]
+ },
+ {
+  "id": "doc-repeats-cap-loosen",
+  "guard": "A document number is a code used once on almost every row, 20+ rows, a few repeats, never a whole-row copy (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "0 < extra <= max(1, DOC_OFF * len(known))",
+  "new": "0 < extra <= max(1, 99 * len(known))",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_number_used_by_three_rows_in_forty_is_how_the_sheet_is_but_two_is_a_slip"
+  ]
+ },
+ {
+  "id": "doc-repeats-cap-tighten",
+  "guard": "A document number is a code used once on almost every row, 20+ rows, a few repeats, never a whole-row copy (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "0 < extra <= max(1, DOC_OFF * len(known))",
+  "new": "0 < extra <= 0",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_number_used_by_three_rows_in_forty_is_how_the_sheet_is_but_two_is_a_slip",
+   "backend/tests/test_ledger_checks.py::test_two_different_invoices_with_one_invoice_number_are_a_double_payment_to_check"
+  ]
+ },
+ {
+  "id": "doc-min-rows-loosen",
+  "guard": "A document number is a code used once on almost every row, 20+ rows, a few repeats, never a whole-row copy (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "len(known) < MANY or not 0",
+  "new": "len(known) < 1 or not 0",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_twenty_invoices_are_enough_to_tell_and_nineteen_are_not"
+  ]
+ },
+ {
+  "id": "doc-min-rows-tighten",
+  "guard": "A document number is a code used once on almost every row, 20+ rows, a few repeats, never a whole-row copy (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "len(known) < MANY or not 0",
+  "new": "len(known) < MANY + 1 or not 0",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_twenty_invoices_are_enough_to_tell_and_nineteen_are_not"
+  ]
+ },
+ {
+  "id": "doc-digits-loosen",
+  "guard": "A document number is a code used once on almost every row, 20+ rows, a few repeats, never a whole-row copy (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "known.str.contains(r\"\\d\").mean() < 0.9",
+  "new": "known.str.contains(r\"\\d\").mean() < 0.0",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_column_of_words_with_no_digits_that_repeats_is_no_document_number"
+  ]
+ },
+ {
+  "id": "doc-digits-tighten",
+  "guard": "A document number is a code used once on almost every row, 20+ rows, a few repeats, never a whole-row copy (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "known.str.contains(r\"\\d\").mean() < 0.9",
+  "new": "known.str.contains(r\"\\d\").mean() < 1.1",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_two_different_invoices_with_one_invoice_number_are_a_double_payment_to_check"
+  ]
+ },
+ {
+  "id": "doc-spaces-loosen",
+  "guard": "A document number is a code used once on almost every row, 20+ rows, a few repeats, never a whole-row copy (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "known.str.contains(r\"\\s\").mean() > 0.1",
+  "new": "known.str.contains(r\"\\s\").mean() > 1.1",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_name_or_an_address_that_repeats_is_no_document_number"
+  ]
+ },
+ {
+  "id": "doc-spaces-tighten",
+  "guard": "A document number is a code used once on almost every row, 20+ rows, a few repeats, never a whole-row copy (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "known.str.contains(r\"\\s\").mean() > 0.1",
+  "new": "known.str.contains(r\"\\s\").mean() > -1",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_two_different_invoices_with_one_invoice_number_are_a_double_payment_to_check"
+  ]
+ },
+ {
+  "id": "doc-whole-row-copy-loosen",
+  "guard": "A document number is a code used once on almost every row, 20+ rows, a few repeats, never a whole-row copy (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "dup = [d or n for d, n in",
+  "new": "dup = [d + n for d, n in",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_whole_row_typed_twice_is_the_duplicate_rows_and_not_a_second_sentence"
+  ]
+ },
+ {
+  "id": "doc-whole-row-copy-tighten",
+  "guard": "A document number is a code used once on almost every row, 20+ rows, a few repeats, never a whole-row copy (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "dup = [d or n for d, n in",
+  "new": "dup = [d for d, n in",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_two_different_invoices_with_one_invoice_number_are_a_double_payment_to_check"
+  ]
+ },
+ {
+  "id": "gap-nines-loosen",
+  "guard": "A gap that is a whole number of cents dividing by 9 says two digits may be swapped (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "round(cents) % 9 == 0",
+  "new": "True",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_an_entry_off_by_250_is_flagged_with_both_totals_and_the_gap_and_no_fix"
+  ]
+ },
+ {
+  "id": "gap-nines-tighten",
+  "guard": "A gap that is a whole number of cents dividing by 9 says two digits may be swapped (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "round(cents) % 9 == 0",
+  "new": "False",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_an_entry_off_by_a_gap_that_divides_by_9_says_two_digits_may_be_swapped"
+  ]
+ },
+ {
+  "id": "gap-whole-cents-loosen",
+  "guard": "A gap that is a whole number of cents dividing by 9 says two digits may be swapped (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "abs(cents - round(cents)) < 1e-6",
+  "new": "True",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_gap_that_is_not_a_whole_number_of_cents_has_no_swap_hint"
+  ]
+ },
+ {
+  "id": "gap-whole-cents-tighten",
+  "guard": "A gap that is a whole number of cents dividing by 9 says two digits may be swapped (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "abs(cents - round(cents)) < 1e-6",
+  "new": "False",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_gap_of_a_few_cents_that_divides_by_9_in_cents_says_it_too"
+  ]
+ },
+ {
+  "id": "entry-off-by-any-amount-tighten",
+  "guard": "An entry whose debits and credits differ is said off by its gap even where no swap mends it (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "            else:\n                out[rows[0]].append",
+  "new": "            elif False:\n                out[rows[0]].append",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_an_entry_off_by_250_is_flagged_with_both_totals_and_the_gap_and_no_fix"
+  ]
+ },
+ {
+  "id": "sides-one-each-loosen",
+  "guard": "A trial balance's Debit and Credit sums must agree: one of each, no date column, the gap at least half a cent (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if all(len(s) == 1 for s in sides) else None",
+  "new": "if all(len(s) >= 1 for s in sides) else None",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_two_debit_columns_are_no_pair_to_balance"
+  ]
+ },
+ {
+  "id": "sides-one-each-tighten",
+  "guard": "A trial balance's Debit and Credit sums must agree: one of each, no date column, the gap at least half a cent (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if all(len(s) == 1 for s in sides) else None",
+  "new": "if all(len(s) == 2 for s in sides) else None",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_trial_balance_whose_debit_total_is_250_over_its_credit_total_is_flagged_on_the_total_row"
+  ]
+ },
+ {
+  "id": "sides-no-date-loosen",
+  "guard": "A trial balance's Debit and Credit sums must agree: one of each, no date column, the gap at least half a cent (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "\"date\" in column_types.values()",
+  "new": "False",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_dated_statement_whose_debits_and_credits_differ_is_a_ledger_not_a_trial_balance"
+  ]
+ },
+ {
+  "id": "sides-no-date-tighten",
+  "guard": "A trial balance's Debit and Credit sums must agree: one of each, no date column, the gap at least half a cent (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "\"date\" in column_types.values()",
+  "new": "True",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_trial_balance_whose_debit_total_is_250_over_its_credit_total_is_flagged_on_the_total_row"
+  ]
+ },
+ {
+  "id": "sides-half-cent-loosen",
+  "guard": "A trial balance's Debit and Credit sums must agree: one of each, no date column, the gap at least half a cent (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if abs(d) >= 0.005 and len(held)",
+  "new": "if abs(d) >= 0 and len(held)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_balanced_trial_balance_is_not_flagged",
+   "backend/tests/test_ledger_checks.py::test_a_trial_balance_off_by_less_than_half_a_cent_is_balanced"
+  ]
+ },
+ {
+  "id": "sides-half-cent-tighten",
+  "guard": "A trial balance's Debit and Credit sums must agree: one of each, no date column, the gap at least half a cent (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if abs(d) >= 0.005 and len(held)",
+  "new": "if abs(d) >= 1e9 and len(held)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_trial_balance_whose_debit_total_is_250_over_its_credit_total_is_flagged_on_the_total_row"
+  ]
+ },
+ {
+  "id": "sides-total-row-tighten",
+  "guard": "A trial balance's Debit and Credit sums must agree: one of each, no date column, the gap at least half a cent (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "and not jump[i] and not bal[i] and",
+  "new": "and not jump[i] and",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_total_row_the_scan_leaves_out_of_every_check_still_says_the_sides_differ"
+  ]
+ },
+ {
+  "id": "tb-steps-aside-loosen",
+  "guard": "A trial balance the account check reads (AH-286) has its gap said once, by that check; any other Debit/Credit sheet with a Total row is still checked (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": " or trial_balance_amounts(df, column_types, skip):\n        return out\n    a, b = pair",
+  "new": ":\n        return out\n    a, b = pair",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_student_trial_balance_the_account_check_reads_says_its_gap_once"
+  ]
+ },
+ {
+  "id": "tb-steps-aside-tighten",
+  "guard": "A trial balance the account check reads (AH-286) has its gap said once, by that check; any other Debit/Credit sheet with a Total row is still checked (AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": " or trial_balance_amounts(df, column_types, skip):\n        return out\n    a, b = pair",
+  "new": " or True:\n        return out\n    a, b = pair",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_trial_balance_whose_debit_total_is_250_over_its_credit_total_is_flagged_on_the_total_row"
+  ]
+ },
+ {
+  "id": "tb-both-sides-loosen",
+  "guard": "A sheet is judged as a trial balance only with amounts on both sides above its Total row (Total Wine is a vendor, AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": " and len(held) and x[a][rows].notna().any() and x[b][rows].notna().any():",
+  "new": " and len(held):",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_vendor_list_with_no_credits_above_a_total_named_row_is_not_judged_as_a_trial_balance"
+  ]
+ },
+ {
+  "id": "tb-both-sides-tighten",
+  "guard": "A sheet is judged as a trial balance only with amounts on both sides above its Total row (Total Wine is a vendor, AH-287)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "x[a][rows].notna().any() and x[b][rows].notna().any():",
+  "new": "x[a][rows].notna().all() and x[b][rows].notna().all():",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_trial_balance_whose_debit_total_is_250_over_its_credit_total_is_flagged_on_the_total_row"
+  ]
+ },
+ {
+  "id": "balance-sheet-gap-loosen",
+  "guard": "A balance sheet's Total Assets must equal Total Liabilities + Total Equity, judged only with every row it needs, once each (AH-290)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "abs(d) >= 0.005:",
+  "new": "abs(d) >= 0.004:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_balance_sheet.py::test_a_sheet_off_by_exactly_half_a_cent_is_flagged_and_one_just_under_is_not"
+  ]
+ },
+ {
+  "id": "balance-sheet-gap-tighten",
+  "guard": "A balance sheet's Total Assets must equal Total Liabilities + Total Equity, judged only with every row it needs, once each (AH-290)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "abs(d) >= 0.005:",
+  "new": "abs(d) > 0.005:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_balance_sheet.py::test_a_sheet_off_by_exactly_half_a_cent_is_flagged_and_one_just_under_is_not"
+  ]
+ },
+ {
+  "id": "balance-sheet-once-loosen",
+  "guard": "A balance sheet's Total Assets must equal Total Liabilities + Total Equity, judged only with every row it needs, once each (AH-290)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "one = {k: len(v) == 1 for k, v in at.items()}",
+  "new": "one = {k: len(v) >= 1 for k, v in at.items()}",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_balance_sheet.py::test_a_sheet_with_two_total_equity_rows_says_nothing"
+  ]
+ },
+ {
+  "id": "balance-sheet-once-tighten",
+  "guard": "A balance sheet's Total Assets must equal Total Liabilities + Total Equity, judged only with every row it needs, once each (AH-290)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "one = {k: len(v) == 1 for k, v in at.items()}",
+  "new": "one = {k: len(v) == 2 for k, v in at.items()}",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_balance_sheet.py::test_total_assets_that_is_not_liabilities_plus_equity_is_flagged_on_the_total_assets_row"
+  ]
+ },
+ {
+  "id": "balance-sheet-assets-needed-loosen",
+  "guard": "A balance sheet's Total Assets must equal Total Liabilities + Total Equity, judged only with every row it needs, once each (AH-290)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if not one[\"assets\"] or",
+  "new": "if False or",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_balance_sheet.py::test_a_sheet_with_no_total_assets_says_nothing"
+  ]
+ },
+ {
+  "id": "balance-sheet-assets-needed-tighten",
+  "guard": "A balance sheet's Total Assets must equal Total Liabilities + Total Equity, judged only with every row it needs, once each (AH-290)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if not one[\"assets\"] or",
+  "new": "if True or",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_balance_sheet.py::test_total_assets_that_is_not_liabilities_plus_equity_is_flagged_on_the_total_assets_row"
+  ]
+ },
+ {
+  "id": "balance-sheet-both-sides-needed-loosen",
+  "guard": "A balance sheet's Total Assets must equal Total Liabilities + Total Equity, judged only with every row it needs, once each (AH-290)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "one[\"liabilities\"] and one[\"equity\"]):",
+  "new": "one[\"liabilities\"] or one[\"equity\"]):",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_balance_sheet.py::test_a_sheet_with_no_total_equity_says_nothing"
+  ]
+ },
+ {
+  "id": "balance-sheet-both-sides-needed-tighten",
+  "guard": "A balance sheet's Total Assets must equal Total Liabilities + Total Equity, judged only with every row it needs, once each (AH-290)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "one[\"liabilities\"] and one[\"equity\"]):",
+  "new": "one[\"liabilities\"] and one[\"equity\"] and one[\"both\"]):",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_balance_sheet.py::test_total_assets_that_is_not_liabilities_plus_equity_is_flagged_on_the_total_assets_row"
+  ]
+ },
+ {
+  "id": "balance-sheet-combined-row-loosen",
+  "guard": "A balance sheet's Total Assets must equal Total Liabilities + Total Equity, judged only with every row it needs, once each (AH-290)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "parts = at[\"both\"] if one[\"both\"] else",
+  "new": "parts = at[\"both\"] if False else",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_balance_sheet.py::test_a_total_liabilities_and_equity_row_wins_over_the_two_totals_it_sits_below",
+   "backend/tests/test_balance_sheet.py::test_a_total_liabilities_and_equity_row_is_what_total_assets_is_held_against"
+  ]
+ },
+ {
+  "id": "balance-sheet-combined-row-tighten",
+  "guard": "A balance sheet's Total Assets must equal Total Liabilities + Total Equity, judged only with every row it needs, once each (AH-290)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "parts = at[\"both\"] if one[\"both\"] else",
+  "new": "parts = at[\"both\"] if one[\"both\"] and not one[\"liabilities\"] else",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_balance_sheet.py::test_a_total_liabilities_and_equity_row_wins_over_the_two_totals_it_sits_below"
+  ]
+ },
+ {
+  "id": "balance-sheet-blank-cell-loosen",
+  "guard": "A balance sheet's Total Assets must equal Total Liabilities + Total Equity, judged only with every row it needs, once each (AH-290)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if x.iloc[[a, *parts]].isna().any():",
+  "new": "if False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_balance_sheet.py::test_a_year_where_total_equity_is_blank_is_not_judged_but_the_other_year_is"
+  ]
+ },
+ {
+  "id": "balance-sheet-blank-cell-tighten",
+  "guard": "A balance sheet's Total Assets must equal Total Liabilities + Total Equity, judged only with every row it needs, once each (AH-290)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if x.iloc[[a, *parts]].isna().any():",
+  "new": "if True:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_balance_sheet.py::test_a_two_year_sheet_flags_only_the_year_that_is_off"
+  ]
+ },
+ {
+  "id": "balance-sheet-total-row-loosen",
+  "guard": "A totals row the engine skips still says a balance sheet does not balance (AH-290)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "and not jump[i] and not bal[i] and not ledger[i]:",
+  "new": "and not jump[i] and not ledger[i]:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_balance_sheet.py::test_total_assets_that_is_not_liabilities_plus_equity_is_flagged_on_the_total_assets_row"
+  ]
+ },
+ {
+  "id": "homework-records-loosen",
+  "guard": "A Debit and Credit journal of 5+ entries, whole-number entry numbers too, is balanced entry by entry (AH-306)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "HOMEWORK_RECORDS = 5\n",
+  "new": "HOMEWORK_RECORDS = 4\n",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_five_entries_are_enough_to_read_a_debit_and_credit_journal_and_four_are_not"
+  ]
+ },
+ {
+  "id": "homework-records-tighten",
+  "guard": "A Debit and Credit journal of 5+ entries, whole-number entry numbers too, is balanced entry by entry (AH-306)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "HOMEWORK_RECORDS = 5\n",
+  "new": "HOMEWORK_RECORDS = 6\n",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_five_entries_are_enough_to_read_a_debit_and_credit_journal_and_four_are_not"
+  ]
+ },
+ {
+  "id": "homework-needs-debit-credit-loosen",
+  "guard": "A Debit and Credit journal of 5+ entries, whole-number entry numbers too, is balanced entry by entry (AH-306)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "return HOMEWORK_RECORDS if ledger_pair(column_types) else RECORDS",
+  "new": "return HOMEWORK_RECORDS",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_sheet_whose_two_number_columns_are_not_named_debit_and_credit_is_no_journal_whatever_the_entry_numbers"
+  ]
+ },
+ {
+  "id": "homework-whole-number-entries-loosen",
+  "guard": "A Debit and Credit journal of 5+ entries, whole-number entry numbers too, is balanced entry by entry (AH-306)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "or t == \"number\" and pair and c not in pair]",
+  "new": "or t == \"number\" and c not in pair]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_sheet_whose_two_number_columns_are_not_named_debit_and_credit_is_no_journal_whatever_the_entry_numbers",
+   "backend/tests/test_ledger_checks.py::test_twenty_five_orders_with_whole_number_order_numbers_and_no_debit_or_credit_are_no_journal_either"
+  ]
+ },
+ {
+  "id": "homework-whole-number-entries-tighten",
+  "guard": "A Debit and Credit journal of 5+ entries, whole-number entry numbers too, is balanced entry by entry (AH-306)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "or t == \"number\" and pair and c not in pair]",
+  "new": "or False]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_six_entry_homework_journal_with_whole_number_entry_numbers_names_the_entry_that_is_90_short"
+  ]
+ },
+ {
+  "id": "homework-pair-only-loosen",
+  "guard": "A Debit and Credit journal of 5+ entries, whole-number entry numbers too, is balanced entry by entry (AH-306)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "for a, b in [ledger_pair(column_types)] if need < RECORDS else itertools.combinations(cols, 2):",
+  "new": "for a, b in itertools.combinations(cols, 2):",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_in_a_balanced_homework_journal_two_other_number_columns_that_agree_in_all_but_one_entry_are_not_a_pair_to_read"
+  ]
+ },
+ {
+  "id": "bare-top-row-loosen",
+  "guard": "a top row of only numbers or dates is the first record, named Column A, B...; a text header is still the header (AH-298)",
+  "file": "frontend/utils/sheet.js",
+  "old": "if (looksLikeData(values[h], formats?.[h], formats?.[h + 1])) {",
+  "new": "if (false) {",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js",
+   "e2e"
+  ],
+  "modes": "flow2"
+ },
+ {
+  "id": "bare-top-row-tighten",
+  "guard": "a top row of only numbers or dates is the first record, named Column A, B...; a text header is still the header (AH-298)",
+  "file": "frontend/utils/sheet.js",
+  "old": "if (looksLikeData(values[h], formats?.[h], formats?.[h + 1])) {",
+  "new": "if (true) {",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "bare-start-row-scan-loosen",
+  "guard": "a table with no header row starts one row above the sheet (start_row -1) and no higher, on /scan and on /fix (AH-298)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "type(start_row) is int and -1 <= start_row < EXCEL_ROWS",
+  "new": "type(start_row) is int and -2 <= start_row < EXCEL_ROWS",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_hostile_input.py::test_a_table_with_no_header_row_in_row_1_starts_at_minus_1_and_one_row_higher_is_a_clear_400"
+  ]
+ },
+ {
+  "id": "bare-start-row-scan-tighten",
+  "guard": "a table with no header row starts one row above the sheet (start_row -1) and no higher, on /scan and on /fix (AH-298)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "type(start_row) is int and -1 <= start_row < EXCEL_ROWS",
+  "new": "type(start_row) is int and 0 <= start_row < EXCEL_ROWS",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_hostile_input.py::test_a_table_with_no_header_row_in_row_1_starts_at_minus_1_and_one_row_higher_is_a_clear_400"
+  ]
+ },
+ {
+  "id": "bare-start-row-fix-loosen",
+  "guard": "a table with no header row starts one row above the sheet (start_row -1) and no higher, on /scan and on /fix (AH-298)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "nat(\"start_row\", EXCEL_ROWS, -1)",
+  "new": "nat(\"start_row\", EXCEL_ROWS, -2)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_hostile_input.py::test_a_table_with_no_header_row_in_row_1_starts_at_minus_1_and_one_row_higher_is_a_clear_400"
+  ]
+ },
+ {
+  "id": "bare-start-row-fix-tighten",
+  "guard": "a table with no header row starts one row above the sheet (start_row -1) and no higher, on /scan and on /fix (AH-298)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "nat(\"start_row\", EXCEL_ROWS, -1)",
+  "new": "nat(\"start_row\", EXCEL_ROWS)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_hostile_input.py::test_a_table_with_no_header_row_in_row_1_starts_at_minus_1_and_one_row_higher_is_a_clear_400"
+  ]
+ },
+ {
+  "id": "bare-values-loosen",
+  "guard": "a top row that holds a value no label is (46028, 2.5), or only numbers, is the first record; years, weeks and months over numbers stay a header (AH-298)",
+  "file": "frontend/utils/sheet.js",
+  "old": "return row.some((v, j) => typeof v === \"number\" && !((Number.isInteger(v) && v >= 0 && v <= 2100)",
+  "new": "return row.some((v, j) => false && typeof v === \"number\" && !((Number.isInteger(v) && v >= 0 && v <= 2100)",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "bare-values-tighten",
+  "guard": "a top row that holds a value no label is (46028, 2.5), or only numbers, is the first record; years, weeks and months over numbers stay a header (AH-298)",
+  "file": "frontend/utils/sheet.js",
+  "old": "(Number.isInteger(v) && v >= 0 && v <= 2100)",
+  "new": "(Number.isInteger(v) && v >= 0 && v <= 20)",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "bare-month-header-tighten",
+  "guard": "a top row that holds a value no label is (46028, 2.5), or only numbers, is the first record; years, weeks and months over numbers stay a header (AH-298)",
+  "file": "frontend/utils/sheet.js",
+  "old": "(isDateFormat(fmts?.[j] ?? \"\") && !isDateFormat(below?.[j] ?? \"\"))",
+  "new": "false",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "bare-year-loosen",
+  "guard": "a whole number up to 2100 beside a label is a year, so the row is a header",
+  "file": "frontend/utils/sheet.js",
+  "old": "v <= 2100",
+  "new": "v <= 1e9",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "bare-year-tighten",
+  "guard": "a whole number up to 2100 beside a label is a year, so the row is a header",
+  "file": "frontend/utils/sheet.js",
+  "old": "v <= 2100",
+  "new": "v <= 2099",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "bare-zero-loosen",
+  "guard": "a whole number from 0 beside a label is a header, a negative one is a record",
+  "file": "frontend/utils/sheet.js",
+  "old": "v >= 0 &&",
+  "new": "v >= -1e9 &&",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "bare-zero-tighten",
+  "guard": "a whole number from 0 beside a label is a header, a negative one is a record",
+  "file": "frontend/utils/sheet.js",
+  "old": "v >= 0 &&",
+  "new": "v >= 1 &&",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "bare-date-below-loosen",
+  "guard": "a date over plain numbers is a header, a date over dates is a record",
+  "file": "frontend/utils/sheet.js",
+  "old": " && !isDateFormat(below?.[j] ?? \"\"))",
+  "new": ")",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "bare-rising-loosen",
+  "guard": "whole numbers going strictly up from left to right (periods, years, account codes) are a header",
+  "file": "frontend/utils/sheet.js",
+  "old": "v > nums[k - 1]",
+  "new": "v >= nums[k - 1]",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "bare-rising-tighten",
+  "guard": "whole numbers going strictly up from left to right (periods, years, account codes) are a header",
+  "file": "frontend/utils/sheet.js",
+  "old": "nums.length > 1 &&",
+  "new": "nums.length > 2 &&",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "bare-rising-whole-loosen",
+  "guard": "whole numbers going strictly up from left to right (periods, years, account codes) are a header",
+  "file": "frontend/utils/sheet.js",
+  "old": "Number.isInteger(v) && (k === 0",
+  "new": "(k === 0",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "bare-empty-row-loosen",
+  "guard": "an empty top row is no record",
+  "file": "frontend/utils/sheet.js",
+  "old": "  if (!filled.length) return false;\n",
+  "new": "",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "bare-twin-row-loosen",
+  "guard": "a duplicate's row number is said as the sheet counts it",
+  "file": "frontend/features/scan.js",
+  "old": "`Duplicate of row ${+r + shift}`",
+  "new": "`Duplicate of row ${+r}`",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "bare-twin-row-list-loosen",
+  "guard": "a duplicate's row number is said as the sheet counts it",
+  "file": "frontend/components/row-item.js",
+  "old": "startRow + (place(state.lastScan, r.i)?.o || 0)",
+  "new": "0",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "flow2"
+ },
+ {
+  "id": "practice-write-loosen",
+  "guard": "the practice table is written only on a tab with no data",
+  "file": "frontend/services/excel.js",
+  "old": "if (active.id !== id || !used.isNullObject) return false;",
+  "new": "if (active.id !== id) return false;",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js",
+   "e2e"
+  ],
+  "modes": "web2 apply"
+ },
+ {
+  "id": "practice-write-tighten",
+  "guard": "the practice table is written on an empty tab",
+  "file": "frontend/services/excel.js",
+  "old": "if (active.id !== id || !used.isNullObject) return false;",
+  "new": "if (true) return false;",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js",
+   "e2e"
+  ],
+  "modes": "web2 apply"
+ },
+ {
+  "id": "practice-tab-loosen",
+  "guard": "the practice table is written only to the tab the button was shown for, still in front",
+  "file": "frontend/services/excel.js",
+  "old": "if (active.id !== id || !used.isNullObject) return false;",
+  "new": "if (!used.isNullObject) return false;",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js",
+   "e2e"
+  ],
+  "modes": "web2 apply"
+ },
+ {
+  "id": "practice-tab-tighten",
+  "guard": "the practice table is written when that tab is still in front",
+  "file": "frontend/services/excel.js",
+  "old": "if (active.id !== id || !used.isNullObject) return false;",
+  "new": "if (active.id === id || !used.isNullObject) return false;",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js",
+   "e2e"
+  ],
+  "modes": "web2 apply"
+ },
+ {
+  "id": "practice-show-loosen",
+  "guard": "the practice button shows only on an empty tab",
+  "file": "frontend/features/practice.js",
+  "old": "show(\"practice\", !!id);",
+  "new": "show(\"practice\", true);",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js",
+   "e2e"
+  ],
+  "modes": "web2 apply"
+ },
+ {
+  "id": "practice-show-tighten",
+  "guard": "the practice button shows on an empty tab",
+  "file": "frontend/features/practice.js",
+  "old": "show(\"practice\", !!id);",
+  "new": "show(\"practice\", false);",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js",
+   "e2e"
+  ],
+  "modes": "web2 apply"
+ },
+ {
+  "id": "practice-used-loosen",
+  "guard": "a tab with only formatting or validation is not empty",
+  "file": "frontend/services/excel.js",
+  "old": "const used = sheet.getUsedRangeOrNullObject().load(\"isNullObject\");\n    await ctx.sync();\n    return used.isNullObject ? sheet.id : null;",
+  "new": "const used = sheet.getUsedRangeOrNullObject(true).load(\"isNullObject\");\n    await ctx.sync();\n    return used.isNullObject ? sheet.id : null;",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js",
+   "e2e"
+  ],
+  "modes": "web2 apply"
+ },
+ {
+  "id": "practice-late-loosen",
+  "guard": "only the latest look at the tab changes the button",
+  "file": "frontend/features/practice.js",
+  "old": "if (me !== latest) return;",
+  "new": "if (false) return;",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js",
+   "e2e"
+  ],
+  "modes": "web2 apply"
+ },
+ {
+  "id": "practice-late-tighten",
+  "guard": "the latest look at the tab changes the button",
+  "file": "frontend/features/practice.js",
+  "old": "if (me !== latest) return;",
+  "new": "if (true) return;",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js",
+   "e2e"
+  ],
+  "modes": "web2 apply"
  },
  {
   "id": "store-capability-loosen",

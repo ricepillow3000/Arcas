@@ -134,13 +134,65 @@ for (const [f, src] of paneSrc) {
 
 // every value written into HTML goes through esc() (a number through asNumber()), not only the ones that look like they
 // come from the sheet: a row's "done" word and its severity were the last two left bare (AH-87 audit)
-for (const [f, src] of paneSrc) {
-  if (!/\.innerHTML\s*=/.test(src)) continue;
-  for (const [tpl] of src.matchAll(/`[^`]*`/g)) {
-    if (!tpl.includes("<")) continue; // not markup
-    for (const [, v] of tpl.matchAll(/\$\{([^}]*)\}/g)) assert.match(v, /^\s*(?:esc|asNumber)\(/, `${f}: \${${v}} reaches innerHTML without esc()`);
+// "${esc(a) + cell}" started with esc( and still passed, and "<b>" + cell + "</b>" was never looked at (AH-284)
+const wholeCall = (v) => {
+  const m = /^\s*(?:esc|asNumber)\(/.exec(v);
+  if (!m) return false;
+  let depth = 1, i = m[0].length;
+  for (; i < v.length && depth; i++) depth += { "(": 1, ")": -1 }[v[i]] || 0;
+  return !depth && !v.slice(i).trim();
+};
+// a sink's value is read as pieces joined by +, each one a markup string, a template whose every ${} is one whole call,
+// one whole call, or a list's .map of such a template joined with "" (profile.js); a bare name or any other expression
+// is refused, so "${cell}", "<b>" + cell and innerHTML = cell all fail (AH-284 review)
+const split = (s, sep, end) => {
+  const out = [""];
+  let depth = 0, q = "";
+  for (const c of s) {
+    if (q) { if (c === q) q = ""; }
+    else if ("\"'`".includes(c)) q = c;
+    else if ("([{".includes(c)) depth++;
+    else if (")]}".includes(c) && !depth--) break;
+    else if (c === end && !depth) break;
+    else if (c === sep && !depth) { out.push(""); continue; }
+    out[out.length - 1] += c;
   }
-}
+  return out.map((x) => x.trim());
+};
+const markup = (p) => /^(?:"[^"\n]*"|'[^'\n]*')$/.test(p) ||
+  /^`[^`]*`$/.test(p) && [...p.matchAll(/\$\{([^}]*)\}/g)].every(([, v]) => wholeCall(v));
+const piece = (p) => markup(p) || wholeCall(p) || markup(/^[\w.]+\.map\(\(\w+\) => (`[^`]*`)\)\.join\(""\)$/.exec(p)?.[1] ?? "");
+const unescapedHtml = (src) => {
+  const bad = [];
+  for (const m of src.matchAll(/\.(?:inner|outer)HTML\s*\+?=(?!=)/g))
+    bad.push(...split(src.slice(m.index + m[0].length), "+", ";").filter((p) => !piece(p)));
+  for (const m of src.matchAll(/insertAdjacentHTML\(/g))
+    bad.push(...split(split(src.slice(m.index + m[0].length), ",")[1] ?? "?", "+").filter((p) => !piece(p)));
+  return bad;
+};
+for (const [f, src] of paneSrc) assert.deepEqual(unescapedHtml(src), [], `${f}: a value reaches HTML without esc()`);
+for (const bad of [
+  "el.innerHTML += `<b>${cell}</b>`;",
+  "el.outerHTML = `<b>${esc(cell)}</b>${cell}`;",
+  'el.insertAdjacentHTML("beforeend", `<b>${cell}</b>`);',
+  "el.innerHTML = `<b>${esc(a) + cell}</b>`;",
+  'el.innerHTML = "<b>" + cell;',
+  'el.innerHTML = cell + "<b>";',
+  "el.innerHTML = cell;",
+  "el.innerHTML = `${cell}`;",
+  "el.innerHTML = `<b>` + cell;",
+  'el.innerHTML = "<b>" + esc(a) + cell;',
+  'el.insertAdjacentHTML("beforeend", cell);',
+  "el.innerHTML = list.map((x) => `<p>${x}</p>`).join(\"\");",
+]) assert.ok(unescapedHtml(bad).length, `refused: ${bad}`);
+for (const good of [
+  "el.innerHTML = `<b>${esc(a)}</b>${asNumber(n)}`;",
+  'el.innerHTML = "<b>" + esc(cell) + "</b>" + `<i>${esc(f(a, (b)))}</i>`;',
+  'el.innerHTML = "";',
+  "el.innerHTML = '<div class=\"x\">a + b; c</div>';",
+  "el.innerHTML = list.map((x) => `<p>${esc(x)}</p>`).join(\"\");",
+  'el.insertAdjacentHTML("beforeend", esc(cell));',
+]) assert.deepEqual(unescapedHtml(good), [], `allowed: ${good}`);
 
 // every inline <svg> is either a picture with a name (role="img" and a label) or hidden from screen readers
 // (aria-hidden="true", focusable="false" for old Edge): unnamed, a screen reader reads out "image" or its path data (AH-87)
@@ -655,6 +707,52 @@ tg = tableFromGrid([["($mm)", 2024, 2025], ["Revenue", 10, 12]], null, 4, 2);
 assert.deepEqual([tg.columns, tg.startRow, tg.startCol], [["($mm)", 2024, 2025], 4, 2], "a year header is still the header");
 tg = tableFromGrid([["Date", "Units"], [46028, 5]], [["General", "General"], ["m/d/yyyy", "0"]], 0, 0);
 assert.deepEqual(tg.rows, [["2026-01-06", 5]]);
+tg = tableFromGrid([[10], [11], [12], [110]], null, 0, 0);
+assert.deepEqual([tg.columns, tg.rows, tg.startRow], [["Column A"], [[10], [11], [12], [110]], -1], "AH-298: no header row: Column A, every row is data");
+tg = tableFromGrid([[2, 1], [3, 4]], null, 6, 2);
+assert.deepEqual([tg.columns, tg.rows, tg.startRow, tg.startCol], [["Column C", "Column D"], [[2, 1], [3, 4]], 5, 2], "AH-298: letters follow the sheet's columns");
+tg = tableFromGrid([[46028, 5], [46029, 6]], [["m/d/yyyy", "0"], ["m/d/yyyy", "0"]], 0, 0);
+assert.deepEqual([tg.columns, tg.rows], [["Column A", "Column B"], [["2026-01-06", 5], ["2026-01-07", 6]]], "AH-298: a top row of dates is data too");
+tg = tableFromGrid([[10]], null, 0, 0);
+assert.deepEqual([tg.columns, tg.rows], [["Column A"], [[10]]], "AH-298: one number alone is a table of one row");
+assert.deepEqual(tableFromGrid([["Amount"], [10], [11]], null, 0, 0).columns, ["Amount"], "AH-298: a text header is still the header");
+tg = tableFromGrid([[46028, "East", 20, 2.5, 50], [46029, "West", 21, 3, 63]], [["m/d/yyyy", "General", "0", "0.00", "0"], ["m/d/yyyy", "General", "0", "0.00", "0"]], 0, 0);
+assert.deepEqual([tg.columns, tg.rows[0], tg.startRow], [["Column A", "Column B", "Column C", "Column D", "Column E"], ["2026-01-06", "East", 20, 2.5, 50], -1], "AH-298: a first record with text and numbers is data, not the header");
+tg = tableFromGrid([["Item", 2024, 2025], ["Pen", 3, 4]], null, 0, 0);
+assert.deepEqual(tg.columns, ["Item", 2024, 2025], "AH-298: years over numbers are still a header");
+tg = tableFromGrid([["Item", 45292, 45323], ["Pen", 3, 4]], [["General", "mmm-yy", "mmm-yy"], ["General", "0", "0"]], 0, 0);
+assert.equal(tg.columns[0], "Item", "AH-298: month dates over plain numbers are still a header");
+tg = tableFromGrid([["Item", 1, 2, 3], ["Pen", 5, 6, 7]], null, 0, 0);
+assert.deepEqual(tg.columns, ["Item", 1, 2, 3], "AH-298: week numbers over numbers are still a header");
+tg = tableFromGrid([["Account", 202401, 202402, 202403], ["Rent", 1000, 1000, 1000], ["Wages", 5000, 5100, 5200]], null, 0, 0);
+assert.deepEqual([tg.columns, tg.startRow], [["Account", 202401, 202402, 202403], 0], "AH-298: YYYYMM periods over numbers are still a header");
+tg = tableFromGrid([["Dept", 4000, 5000, 6100], ["Sales", 10, 20, 30], ["Ops", 11, 21, 31]], null, 0, 0);
+assert.deepEqual([tg.columns, tg.startRow], [["Dept", 4000, 5000, 6100], 0], "AH-298: account codes over numbers are still a header");
+tg = tableFromGrid([[2022, 2023, 2024], [10, 12, 14], [11, 13, 15], [12, 14, 16]], null, 0, 0);
+assert.deepEqual([tg.columns, tg.startRow], [[2022, 2023, 2024], 0], "AH-298: a header of only years is still a header");
+tg = tableFromGrid([["Item", 2100], ["Pen", 3]], null, 0, 0);
+assert.deepEqual(tg.columns, ["Item", 2100], "AH-298: 2100 is the last year a header can hold");
+tg = tableFromGrid([["Item", 2101], ["Pen", 3]], null, 0, 0);
+assert.deepEqual(tg.columns, ["Column A", "Column B"], "AH-298: 2101 beside a label is a record");
+tg = tableFromGrid([["Item", 0], ["Pen", 3]], null, 0, 0);
+assert.deepEqual(tg.columns, ["Item", 0], "AH-298: 0 is the first whole number a header can hold");
+tg = tableFromGrid([["Item", -1], ["Pen", 3]], null, 0, 0);
+assert.deepEqual(tg.columns, ["Column A", "Column B"], "AH-298: -1 beside a label is a record");
+tg = tableFromGrid([["Item", 45292], ["Pen", 3]], [["General", "mmm-yy"], ["General", "0"]], 0, 0);
+assert.deepEqual(tg.columns, ["Item", 45292], "AH-298: a month date over plain numbers is a header");
+tg = tableFromGrid([["Item", 45292], ["Pen", 45293]], [["General", "mmm-yy"], ["General", "mmm-yy"]], 0, 0);
+assert.deepEqual(tg.columns, ["Column A", "Column B"], "AH-298: a date over dates is a record");
+tg = tableFromGrid([["Item", 3000, 4000], ["Pen", 3, 4]], null, 0, 0);
+assert.deepEqual(tg.columns, ["Item", 3000, 4000], "AH-298: numbers going up are a header");
+tg = tableFromGrid([["Item", 4000, 3000], ["Pen", 3, 4]], null, 0, 0);
+assert.deepEqual(tg.columns, ["Column A", "Column B", "Column C"], "AH-298: numbers going down are a record");
+tg = tableFromGrid([["Item", 3000, 3000], ["Pen", 3, 4]], null, 0, 0);
+assert.deepEqual(tg.columns, ["Column A", "Column B", "Column C"], "AH-298: a repeated number is no period list: a record");
+tg = tableFromGrid([["Item", 3000.5, 4000.5], ["Pen", 3, 4]], null, 0, 0);
+assert.deepEqual(tg.columns, ["Column A", "Column B", "Column C"], "AH-298: numbers with decimals going up are a record");
+assert.equal(tableFromGrid([[""]], null, 0, 0), null, "AH-298: an empty cell is no table");
+assert.equal(plainReason("Flagged by 1 of 4: Duplicate of row 5", {}, "\n", -1), "Duplicate of row 4", "AH-298: a table with no header row says the true sheet row of its twin");
+assert.equal(plainReason("Flagged by 1 of 4: Duplicate of row 5", {}), "Duplicate of row 5", "AH-298: a table with its header in row 1 says the row as the engine counts it");
 assert.equal(tableFromGrid([["Title only"]], null, 0, 0), null);
 assert.equal(tableFromGrid([["A", "B"]], null, 0, 0), null, "header with no data");
 
@@ -885,6 +983,24 @@ assert.ok((fixSk.match(/class="sk-bar /g) || []).length >= 2 && !/\bid=/.test(fi
 assert.ok(/<section id="empty-state"[^>]*>\s*<p>Arcas looks for mistakes in the sheet that is open and lists what it finds\.<\/p>\s*<p id="last-scan" hidden><\/p>/.test(html), "the empty state's heading stays first, the last check under it");
 assert.ok(/toggleAttribute\("data-opening"/.test(file("pages/fix.js")), "a row's card shows its skeleton by data-opening while it opens");
 assert.ok(!/\bstyle=|<style/.test(html), "the pane CSP refuses inline styles");
+// AH-268: a static host sends no headers of ours, so the page carries its own policy: nothing but its own files, office.js
+// and a worker of its own (the worker takes its own policy from its own response, so the page asks for no wasm). No 'unsafe-inline', no 'unsafe-eval', no wildcard. A meta cannot say
+// frame-ancestors (docs/security/SECURITY-LESSONS.md). The PC's engine still sends its stricter header: both apply
+{
+  const meta = /<meta http-equiv="Content-Security-Policy" content="([^"]*)">/.exec(html)?.[1];
+  assert.equal(meta, "default-src 'self'; script-src 'self' https://appsforoffice.microsoft.com; worker-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'",
+    "the pane's own Content-Security-Policy, as a meta in the head");
+  assert.ok(!/unsafe|\*|data:|blob:|frame-ancestors/.test(meta), "the pane's policy has no unsafe keyword, wildcard, data, blob or frame-ancestors");
+  const policyAt = html.indexOf("Content-Security-Policy"), scriptAt = html.search(/<script/);
+  assert.ok(policyAt < scriptAt, "the policy comes before any script");
+}
+// AH-268: the engine in the page is a dedicated worker of the pane's own file, asked by message and nothing else
+{
+  const api = file("services/api.js");
+  assert.ok(api.includes('new Worker(new URL("../engine/worker.js", import.meta.url), { type: "module" })'), "the pane starts its engine as a dedicated module worker of its own file");
+  for (const f of readdirSync(new URL(".", import.meta.url), { recursive: true }).filter((f) => f.endsWith(".js") && !f.endsWith("selfcheck.js") && !f.includes("web-engine")))
+    assert.ok(!/SharedWorker|serviceWorker|BroadcastChannel|indexedDB|document\.cookie|navigator\.sendBeacon|XMLHttpRequest|WebSocket/.test(file(f)), `${f}: no shared worker, service worker, database, cookie, beacon or socket`);
+}
 // the entrance is unhurried (John: "it seems like I'm rushing the user") and still at rest well inside launch's 2 s
 const motion = file("components/motion.js");
 const [, DUR, STEP, MAX_DELAY] = /const DUR = (\d+), STEP = (\d+), MAX_DELAY = (\d+);/.exec(motion).map(Number);
