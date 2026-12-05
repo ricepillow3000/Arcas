@@ -58,6 +58,33 @@ def summary_rows(df):
     return mask
 
 
+def _named_rows(df, column_types, i, rows):
+    """AH-292: the rows a totals row's label names: for each text column holding a value (whole words, any case) the label
+    also says beside the column's own header ("Reconciled = Yes" over a Yes/No column; "Total Sales" alone is the whole sheet), only the rows with it; False when a column's label names several values. -> (mask over the rows above, the values said) or None."""
+    texts = [c for c in column_types if column_types[c] == "text"]
+    label = " ".join(str(df[c].iat[i]) for c in texts if pd.notna(df[c].iat[i])).casefold()
+    named, said = rows.copy(), []
+    for c in (c for c in texts if re.search(rf"(?<!\w){re.escape(str(c).casefold())}(?!\w)", label)):
+        v = df[c].astype(str).str.strip().str.casefold().to_numpy()[:i]
+        word = lambda x: rf"(?<!\w){re.escape(x)}(?!\w)"
+        hit = [x for x in dict.fromkeys(v[rows]) if x and re.search(word(x), label)]
+
+        def alone(x):  # "Yes" inside "Yes (cleared)" is no second value; "Paid" beside "Unpaid" is
+            left = label
+            for y in (y for y in hit if y != x and x in y):
+                left = re.sub(word(y), " ", left)
+            return re.search(word(x), left)
+        hit = [x for x in hit if alone(x)]
+        if len(hit) > 1:
+            if set(hit) >= set(v[rows]) - {""}:
+                continue  # every value of the column: all the rows
+            return False  # "Jan-Mar": which rows the label adds is not known
+        if hit:
+            named &= v == hit[0]
+            said.append(f"{c} is {df[c].astype(str).str.strip()[:i][v == hit[0]].iat[0]}")
+    return (named, said) if said else None
+
+
 def typed_totals(df, column_types, skip, grid=None):
     """A Totals row's typed number that is not what the rows above it add up to (AH-292: a journal's 6680 over rows adding
     to 8680, a bank rec's 138 over -162, a "Total" with no date, which was skipped unread). Only the first labelled one
@@ -77,6 +104,11 @@ def typed_totals(df, column_types, skip, grid=None):
     a = df[cols].to_numpy(dtype=float)
     if (np.isfinite(a[i]) & ~np.isfinite(a[:i][rows]).any(axis=0)).any():  # a number under a column of nothing sums nothing: Total Wine's 5000 Credit is a vendor's row
         return out
+    named = _named_rows(df, column_types, i, rows)
+    if named is False:
+        return out
+    every = rows
+    rows, said = named if named else (rows, [])
     mine = np.isfinite(a[i]) & (np.sum(np.isfinite(a[:i][rows]), axis=0) >= 2) & _reads_as_sum(a[:i][rows], a[i])
     for k in np.flatnonzero(mine):
         if grid and grid[i][list(df.columns).index(cols[k])] is not None:
@@ -84,8 +116,12 @@ def typed_totals(df, column_types, skip, grid=None):
         above, t = np.nansum(a[:i][rows, k]), a[i, k]
         tol = 0.5 * 10.0 ** -_decimals(a[[i], k]) if _decimals(a[[i], k]) < _decimals(a[:i][rows, k]) else 1e-9 * (1 + abs(above))
         if abs(t - above) > tol:
-            out[i].append(Why(f"{cols[k]} {say(t)} on the totals row, but the rows above add up to {say(above)} "
-                              f"(a difference of {say(round(abs(t - above), 9))}): the total or one of those rows may be the slip", cols[k]))
+            where = f"the rows where {' and '.join(said)} add up to" if said else "the rows above add up to"
+            why = Why(f"{cols[k]} {say(t)} on the totals row, but {where} {say(above)} "
+                      f"(a difference of {say(round(abs(t - above), 9))}): the total or one of those rows may be the slip", cols[k])
+            every_sum = np.nansum(a[:i][every, k])
+            why.of = (frozenset() if abs(t - every_sum) <= 1e-9 * (1 + abs(every_sum)) else frozenset(np.flatnonzero(rows))) if said else None  # the gap is the rows it left out, or a flagged row among those it adds
+            out[i].append(why)
     return out
 
 
@@ -1329,6 +1365,27 @@ def small_sums(df, column_types, skip, grid=None, held=None):
                 continue
             rule = said(way)
             out[index[ok][row]].append(Why(f"{cols[t]} {say(y[row, 0])} does not add up: {rule} = {got[row, way]:.10g}", *named[-1:], *named[:-1]))
+    for combo in itertools.combinations(range(len(cols)), 3):  # a product too: Qty x Unit price = Line total (AH-292, problem P)
+        p, q, t = combo
+        ok = np.isfinite(a[:, combo]).all(axis=1)
+        if ok.sum() < RELATION_ROWS or (a[ok][:, combo] != 0).sum(axis=0).min() < 3 or min(len(np.unique(a[ok, j])) for j in (p, q)) < 3:  # x 1 or x a flag is no rule
+            continue
+        y, got = a[ok, t], a[ok, p] * a[ok, q]
+        miss = np.abs(y - got) > np.maximum(1e-12 * np.abs(y), cent[t])
+        if miss.sum() > 1:
+            continue
+        named, across = [cols[t], cols[p], cols[q]], _across(grid, list(df.columns), [cols[j] for j in combo])
+        if held is not None:
+            ct = list(df.columns).index(cols[t])
+            good = [i for i in index[ok][~miss] if not (grid and grid[i][ct] is not None)]  # Excel made that total from the row's own factors
+            confirm(held, len(df), good, f"{cols[t]} = {cols[p]} × {cols[q]}", named[:1])
+            for j, other in ((p, q), (q, p)):  # a factor is pinned only where the other is not 0
+                confirm(held, len(df), [i for i, o in zip(index[ok][~miss], a[ok][~miss, other], strict=True) if o != 0 and i in good], f"{cols[t]} = {cols[p]} × {cols[q]}", [cols[j]])
+        if miss.sum() == 1 and index[ok][(row := np.flatnonzero(miss)[0])] not in across \
+                and not any(abs(abs(a[ok][row, j]) - abs(y[row] - got[row])) <= cent[t] and not np.isclose(a[ok][row, j], [got[row], a[ok][row, p], a[ok][row, q]], atol=cent[t]).any()
+                            and (np.abs(a[ok][:, [j]] - a[ok][:, combo]) <= cent[t]).any(axis=1).mean() <= 0.5
+                            for j in range(len(cols)) if j not in combo):  # a discount or fee in the row is the gap, never a copy of its product or factors or of a column that copies them
+            out[index[ok][row]].append(Why(f"{cols[t]} {say(y[row])} does not add up: {cols[p]} × {cols[q]} = {say(got[row])}", *named))
     return out
 
 
@@ -3425,7 +3482,7 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
     typed_text = {(i, c) for i, c, _ in errors_log}  # a cell typed as text or an error is no blank: it was a value
     for i in range(n):
         # one problem, one flag: a total that is off because a row above it in the same column is already flagged says nothing more (AH-292)
-        said_total[i] = [r for r in said_total[i] if not any(rows[j]["severity"] in ("Medium", "High") and r.cols[0] in rows[j].get("cells", ()) and (pd.notna(df[r.cols[0]].iat[j]) or (df.index[j], r.cols[0]) in typed_text) for j in range(i))]
+        said_total[i] = [r for r in said_total[i] if not any((getattr(r, "of", None) is None or j in r.of) and rows[j]["severity"] in ("Medium", "High") and r.cols[0] in rows[j].get("cells", ()) and (pd.notna(df[r.cols[0]].iat[j]) or (df.index[j], r.cols[0]) in typed_text) for j in range(i))]
         if skip[i] and not tot[i] and not fml[i] and not jump[i] and not bal[i] and not ledger[i] and not said_total[i]:  # a totals row is said only where its own formula is wrong (AH-213, AH-214) or its sheet's two sides differ (AH-287, AH-286)
             rows.append({"severity": None, "bucket": None, "magnitude": 0.0, "reason": "" if empty[i] else
                          "Parameter row (the table's formulas read it) - not checked" if params[i] else "Totals/summary row - not checked"})

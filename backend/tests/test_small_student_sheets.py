@@ -526,3 +526,286 @@ def test_a_far_year_beside_a_sorted_date_column_scans_without_crashing():
     rows = [[f"2024-03-{d:02d}", d] for d in range(1, 11)] + [["2955-03-14", 11], ["2024-03-12", 12]]
     out = scan(["Date", "Amount"], rows)
     assert len(out) == 12
+
+
+# -- N: a totals row whose label names a value a text column holds adds up only the rows with that value ----------
+BANK = ["Date", "Payee", "Withdrawal", "Reconciled"]
+CLEARED = [["2026-03-02", "Office supplies", 84.2, "Yes"], ["2026-03-03", "Fuel card", 61.75, "Yes"], ["2026-03-05", "Phone bill", 129.0, "No"],
+           ["2026-03-07", "Client lunch", 46.3, "Yes"], ["2026-03-09", "Software sub", 39.99, "Yes"], ["2026-03-10", "Printer ink", 58.9, "No"],
+           ["2026-03-12", "Rent transfer", 190.0, "Yes"], ["2026-03-15", "Cleaning", 75.0, "No"]]
+YES_SUM, ALL_SUM = 422.24, 685.14
+
+
+def bank(total, label="Total withdrawals (cleared, Reconciled = Yes)"):
+    return [list(r) for r in CLEARED] + [[None, label, total, None]]
+
+
+def test_a_total_labelled_for_one_value_of_a_text_column_that_adds_up_every_row_is_flagged_naming_the_rows_it_should_add():
+    hit = sure(scan(BANK, bank(ALL_SUM)))
+    assert list(hit) == [8]
+    assert "Withdrawal 685.14" in hit[8] and "422.24" in hit[8] and "Yes" in hit[8]
+
+
+def test_the_same_labelled_total_typed_as_the_sum_of_the_matching_rows_is_quiet():
+    assert sure(scan(BANK, bank(YES_SUM))) == {}
+
+
+def test_a_plain_total_that_adds_up_every_row_stays_quiet():
+    assert sure(scan(BANK, bank(ALL_SUM, label="Total"))) == {}
+
+
+def test_a_label_naming_a_value_no_text_column_holds_still_adds_up_every_row():
+    assert sure(scan(BANK, bank(ALL_SUM, label="Total (approved)"))) == {}
+    assert "rows above add up to 685.14" in sure(scan(BANK, bank(1300.0, label="Total (approved)")))[8]
+
+
+def test_a_value_inside_a_longer_word_of_the_label_is_not_a_condition():
+    assert sure(scan(BANK, bank(ALL_SUM, label="Total Reconciled Yesterday"))) == {}
+
+
+def test_a_flagged_row_among_the_matching_rows_does_not_hide_a_total_that_adds_up_every_row():
+    rows = bank(ALL_SUM + 710.0)
+    rows[6][2] = 900.0
+    hit = sure(scan(BANK, rows))
+    assert 8 in hit and "rows where Reconciled is Yes add up to 1132.24" in hit[8]
+
+
+def test_a_flagged_row_among_the_matching_rows_still_explains_a_total_that_is_neither_sum():
+    rows = bank(1000.0)
+    rows[6][2] = 900.0
+    assert 8 not in sure(scan(BANK, rows))
+
+
+DEPTS = [["2026-03-02", "Pens", 84.2, "Sales"], ["2026-03-03", "Ads", 61.75, "Marketing"], ["2026-03-05", "Pipes", 129.0, "Ops"],
+         ["2026-03-07", "Boxes", 46.3, "Sales"], ["2026-03-09", "Flyers", 39.99, "Marketing"], ["2026-03-10", "Tape", 58.9, "Ops"],
+         ["2026-03-12", "Paper", 90.0, "Sales"], ["2026-03-15", "Signs", 75.0, "Marketing"]]
+
+
+def test_a_total_that_says_a_value_of_a_text_column_but_not_its_header_still_adds_up_every_row():
+    every = round(sum(r[2] for r in DEPTS), 2)
+    rows = [list(r) for r in DEPTS] + [[None, "Total Sales", every, None]]
+    assert sure(scan(["Date", "Item", "Cost", "Department"], rows)) == {}
+
+
+# -- P: a line total is Qty x Unit price on a small sheet too ----------------------------------------------------
+LINES = ["Invoice", "Product", "Qty", "Unit price", "Line total"]
+INVOICE = [["INV-501", "Desk lamp", 3, 24.0, 72.0], ["INV-501", "Paper A4", 10, 6.25, 62.5], ["INV-502", "Chair mat", 2, 38.0, 76.0],
+           ["INV-503", "Stapler", 4, 18.5, 74.0], ["INV-503", "Desk lamp", 1, 24.0, 24.0], ["INV-504", "Paper A4", 5, 6.25, 31.25],
+           ["INV-505", "Chair mat", 6, 38.0, 228.0], ["INV-505", "Stapler", 2, 18.5, 37.0], ["INV-506", "Desk lamp", 2, 24.0, 48.0],
+           ["INV-507", "Paper A4", 12, 6.25, 75.0], ["INV-508", "Stapler", 3, 18.5, 55.5], ["INV-508", "Chair mat", 1, 38.0, 38.0],
+           ["INV-509", "Desk lamp", 4, 24.0, 96.0], ["INV-510", "Paper A4", 8, 6.25, 50.0]]
+
+
+def invoice(price=14.5):
+    rows = [list(r) for r in INVOICE]
+    rows[3][3] = price
+    return rows
+
+
+def test_a_unit_price_pulled_from_the_wrong_column_is_named_with_its_quantity_and_line_total_on_a_small_sheet():
+    hit = sure(scan(LINES, invoice()))
+    assert "Line total 74 does not add up: Qty × Unit price = 58" in hit[3]
+    assert all(k in hit[3] for k in ("Qty", "Unit price"))
+
+
+def test_the_same_invoice_with_the_right_price_has_nothing_flagged_on_that_row():
+    assert 3 not in sure(scan(LINES, invoice(18.5)))
+
+
+def test_an_honest_big_line_whose_row_adds_up_is_held_not_voted_weird_on_a_small_sheet():
+    out = scan(LINES, invoice())
+    assert out[6]["severity"] not in SURE and "weird limit" not in out[6]["reason"] and "but the row adds up" in out[6]["reason"]
+
+
+def test_a_rule_two_rows_break_is_not_proven_so_nothing_is_said_of_them_and_the_big_line_is_not_held():
+    rows = invoice()
+    rows[0][4] = 73.0
+    out = scan(LINES, rows)
+    assert 3 not in sure(out) and 0 not in sure(out) and out[6]["severity"] == "Medium"
+
+
+def test_a_column_that_is_only_ever_1_or_2_is_a_flag_not_a_factor():
+    rows = [[f"INV-{i}", "Item", 1 + i % 2, 10.0 + 3 * i, (1 + i % 2) * (10.0 + 3 * i)] for i in range(12)]
+    rows[4][4] += 5
+    assert 4 not in sure(scan(LINES, rows))
+
+
+STOCK = [(3, 2.5), (10, 6.25), (2, 38.0), (4, 18.5), (1, 24.0), (5, 6.25), (6, 38.0), (2, 18.5), (12, 6.25), (3, 18.5), (1, 38.0), (8, 6.25)]
+
+
+def stock(**edit):
+    rows = [["INV-5%02d" % i, "Item", q, p, round(q * p, 2)] for i, (q, p) in enumerate(STOCK)]
+    for row, (price, total) in edit.items():
+        rows[int(row[1:])][3:] = [price, total]
+    return rows
+
+
+def test_a_line_total_two_cents_off_its_quantity_times_price_is_flagged_on_a_small_sheet():
+    hit = sure(scan(LINES, stock(r4=(24.0, 24.02))))
+    assert "Line total 24.02 does not add up: Qty × Unit price = 24" in hit[4]
+
+
+def test_a_line_total_that_is_its_quantity_times_price_rounded_to_the_cent_is_quiet_on_a_small_sheet():
+    assert 0 not in sure(scan(LINES, stock(r0=(0.333, 1.0))))
+
+
+# -- fix round 1 --------------------------------------------------------------------------------------------------
+STATUS = ["Date", "Customer", "Amount", "Status"]
+BILLS = [("Paid", 120.0), ("Unpaid", 80.5), ("Paid", 45.25), ("Paid", 300.0), ("Unpaid", 99.99), ("Paid", 15.0), ("Paid", 62.4),
+         ("Unpaid", 210.0), ("Paid", 33.3), ("Paid", 48.0)]
+
+
+def bills(label):
+    return [[f"2026-03-{i + 1:02d}", f"Cust {i}", v, s] for i, (s, v) in enumerate(BILLS)] + [[None, label, 1014.44, None]]
+
+
+def test_a_label_naming_two_values_of_a_column_is_not_a_condition_on_it():
+    assert sure(scan(STATUS, bills("Total invoiced (Status: Paid and Unpaid)"))) == {}
+
+
+def test_a_value_that_only_appears_inside_a_longer_value_of_the_label_is_not_a_second_one():
+    rows = bills("Total invoiced (Status = Paid late)")
+    rows[0][3] = rows[2][3] = "Paid late"
+    hit = sure(scan(STATUS, rows))
+    assert "rows where Status is Paid late add up to 165.25" in hit[10]
+
+
+def test_a_label_naming_a_range_of_months_is_judged_against_every_row():
+    months = [("Jan", 100.0), ("Jan", 50.0), ("Feb", 75.0), ("Feb", 25.0), ("Mar", 60.0), ("Mar", 40.0), ("Apr", 90.0), ("Apr", 10.0), ("Apr", 20.0)]
+    rows = [[m, f"Item {i}", v] for i, (m, v) in enumerate(months)] + [[None, "Total Q1 (Month Jan-Mar)", 350.0]]
+    assert sure(scan(["Month", "Item", "Amount"], rows)) == {}
+
+
+DISCOUNT = ["Invoice", "Product", "Qty", "Unit price", "Discount", "Line total"]
+
+
+def discounted(discount=22.8, total=205.2):
+    rows = [[r[0], "x", r[2], r[3], 0.0, r[4]] for r in INVOICE]
+    rows[3][3] = 18.5
+    rows[6][4:] = [discount, total]
+    return rows
+
+
+def test_a_line_whose_gap_is_another_cell_of_its_row_is_not_said_to_not_add_up():
+    out = scan(DISCOUNT, discounted())
+    assert all("does not add up" not in o["reason"] for o in out)
+
+
+def test_a_line_whose_gap_is_no_other_cell_of_its_row_is_still_said():
+    out = scan(DISCOUNT, discounted(22.0))
+    assert "Line total 205.2 does not add up: Qty × Unit price = 228" in out[6]["reason"]
+
+
+BIG = [["A%d" % i, q, p * 1e6, q * p * 1e6] for i, (q, p) in enumerate([(3, 24.0), (10, 6.25), (2, 38.0), (4, 14.5), (1, 24.0), (5, 6.25), (6, 38.0),
+                                                                         (2, 18.5), (2, 24.0), (1000, 6.25), (3, 18.5), (1, 38.0), (4, 24.0), (8, 6.25)])]
+
+
+def test_a_total_five_over_a_product_of_six_billion_is_said_not_held_as_adding_up():
+    rows = [list(r) for r in BIG]
+    rows[9][3] += 5
+    out = scan(["Id", "Qty", "Price", "Total"], rows)
+    assert "Total 6250000005 does not add up: Qty × Price = 6250000000" in out[9]["reason"]
+
+
+def test_a_product_is_quoted_to_the_digit_it_is_never_in_e_notation():
+    rows = [["A%d" % i, q, p, round(q * p, 2)] for i, (q, p) in enumerate([(3, 24.0), (10, 6.25), (2, 38.0), (4, 14.5), (1, 24.0), (5, 6.25), (6, 38.0),
+                                                                           (2, 18.5), (2, 24.0), (3, 250000001.48), (3, 18.5), (1, 38.0), (4, 24.0), (8, 6.25)])]
+    rows[9][3] = 750000000.0
+    assert "Qty × Price = 750000004.44" in scan(["Id", "Qty", "Price", "Total"], rows)[9]["reason"]
+
+
+PRICES = [24.0, 6.25, 38.0, 18.5, 12.0, 9.5, 7.0, 31.0, 15.0, 22.0]
+
+
+def lines(qtys, slip=None):
+    rows = [[f"INV-{i}", "Item", q, PRICES[i], q * PRICES[i]] for i, q in enumerate(qtys)]
+    if slip is not None:
+        rows[slip][4] += 7
+    return rows
+
+
+def test_a_quantity_that_is_not_0_on_three_rows_makes_a_rule_and_its_one_miss_is_said():
+    assert "does not add up" in scan(LINES, lines([0] * 7 + [2, 3, 4], slip=8))[8]["reason"]
+
+
+def test_a_quantity_that_is_not_0_on_two_rows_makes_no_rule():
+    assert all("does not add up" not in o["reason"] for o in scan(LINES, lines([0] * 8 + [2, 3], slip=8)))
+
+
+def test_a_quantity_with_a_price_of_0_is_never_held_by_the_rule():
+    rows = lines([1, 2, 3, 4, 5, 6, 7, 8, 9, 900])
+    rows[9][3:] = [0.0, 0.0]
+    assert scan(LINES, rows)[9]["severity"] == "Medium"
+
+
+def test_a_big_honest_quantity_whose_row_adds_up_is_held():
+    rows = lines([1, 2, 3, 4, 5, 6, 7, 8, 9, 900])
+    assert scan(LINES, rows)[9]["severity"] not in SURE
+
+
+def test_a_row_written_as_one_formula_across_its_total_and_factors_is_never_said_to_not_add_up():
+    rows = lines([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], slip=3)
+    formulas = [[None] * 5 for _ in rows]
+    formulas[3][2:] = ["=R[-1]C"] * 3
+    assert all("does not add up" not in o["reason"] for o in scan(LINES, rows, formulas=formulas))
+
+
+# -- fix round 2 --------------------------------------------------------------------------------------------------
+def formula_lines():
+    qty = [3, 5, 2, 7, 4, 6, 60, 8, 3, 5, 2, 9, 4]
+    price = [2.5, 4.0, 12.0, 1.25, 3.0, 7.5, 20.0, 0.5, 6.0, 2.0, 9.0, 1.5, 4.25]
+    rows = [[f"L{i + 1}", q, p, round(q * p, 2)] for i, (q, p) in enumerate(zip(qty, price, strict=True))]
+    return rows, [[None, None, None, "=RC[-2]*RC[-1]"] for _ in rows]
+
+
+def test_a_line_total_written_as_a_formula_proves_nothing_so_a_wild_quantity_under_it_stays_a_vote():
+    rows, formulas = formula_lines()
+    out = scan(["Item", "Qty", "Unit price", "Line total"], rows, formulas=formulas)
+    assert out[6]["severity"] == "Medium" and "Qty weird limit" in out[6]["reason"]
+
+
+def test_the_same_lines_with_typed_totals_hold_the_big_quantity_as_adding_up():
+    rows, _ = formula_lines()
+    assert "the row adds up" in scan(["Item", "Qty", "Unit price", "Line total"], rows)[6]["reason"]
+
+
+PAID = [(3, 2.5, 7.5, 7.5), (5, 4.0, 20.0, 20.0), (2, 12.0, 24.0, 24.0), (7, 1.25, 17.5, 8.75), (4, 3.0, 12.0, 12.0), (6, 7.5, 45.0, 45.0), (1, 20.0, 20.0, 20.0),
+        (8, 0.5, 4.0, 4.0), (3, 6.0, 18.0, 18.0), (5, 2.0, 10.0, 10.0), (2, 9.0, 18.0, 18.0), (9, 1.5, 13.5, 13.5), (4, 4.25, 17.0, 17.0)]
+
+
+def test_a_gap_equal_to_a_column_that_copies_the_total_on_most_rows_is_no_excuse():
+    out = scan(["Qty", "Unit price", "Line total", "Amount paid"], [list(r) for r in PAID])
+    assert "Line total 17.5 does not add up: Qty × Unit price = 8.75" in out[3]["reason"]
+
+
+def test_a_gap_equal_to_a_column_that_copies_a_factor_on_most_rows_is_no_excuse():
+    rows = [[3, 2.5, 2.5, 7.5], [5, 4.0, 3.6, 18.0], [2, 12.0, 12.0, 24.0], [7, 1.25, 1.25, 8.75], [4, 3.0, 2.7, 10.8], [6, 7.5, 7.5, 45.0], [1, 20.0, 20.0, 40.0],
+            [8, 0.5, 0.5, 4.0], [3, 6.0, 6.0, 18.0], [5, 2.0, 1.8, 9.0], [2, 9.0, 9.0, 18.0], [9, 1.5, 1.5, 13.5], [4, 4.25, 4.25, 17.0]]
+    out = scan(["Qty", "List price", "Unit price", "Line total"], rows)
+    assert "Line total 40 does not add up: Qty × Unit price = 20" in out[6]["reason"]
+
+
+def test_a_gap_equal_to_a_column_that_copies_the_total_only_on_most_rows_is_no_excuse_even_when_the_cell_is_not_the_product():
+    rows = [[q, p, q * p, q * p] for q, p, _, _ in PAID]
+    rows[3][2:] = [12.0, 3.25]
+    out = scan(["Qty", "Unit price", "Line total", "Amount paid"], rows)
+    assert "Line total 12 does not add up: Qty × Unit price = 8.75" in out[3]["reason"]
+
+
+def test_a_gap_equal_to_the_rows_own_product_is_no_excuse():
+    rows = [[q, p, t, round(t * 0.4 + i, 2)] for i, (q, p, t, _) in enumerate(PAID)]
+    rows[3][2:] = [17.5, 8.75]
+    out = scan(["Qty", "Unit price", "Line total", "Fee"], rows)
+    assert "Line total 17.5 does not add up: Qty × Unit price = 8.75" in out[3]["reason"]
+
+
+def wrong_total(label):
+    rows = [[f"2024-01-{i + 1:02d}", f"Inv {i + 1}", s, v] for i, (s, v) in enumerate(
+        [("Paid", 120.5), ("Unpaid", 80.0), ("Paid", 45.25), ("Unpaid", 300.0), ("Paid", 12.0), ("Unpaid", 99.99), ("Paid", 150.0),
+         ("Unpaid", 60.0), ("Paid", 75.5), ("Unpaid", 20.0), ("Paid", 33.0), ("Unpaid", 47.0), ("Paid", 88.0)])]
+    return rows + [[None, label, None, 1231.24]]
+
+
+def test_a_label_naming_every_value_of_the_column_is_judged_against_every_row():
+    hit = sure(scan(["Date", "Description", "Status", "Amount"], wrong_total("Grand total (Status: Paid and Unpaid)")))
+    assert "rows above add up to 1131.24" in hit[13]
