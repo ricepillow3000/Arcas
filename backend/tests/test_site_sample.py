@@ -145,16 +145,21 @@ def plain_reason(reason):  # frontend/features/scan.js plainReason, with its def
                                               and f"{x[:m.start()]} jumped sharply near {m[1]}" in lines))
 
 
-NOTHING = "Nothing here is clearly broken, but the values are unusual together. Check them against the source; if they're right, leave them."
-KNOWN = (r" adds up to a (debit|credit) balance of ", rf": {TOTALS}")
+HINTS = [
+    (r" adds up to a (?:debit|credit) balance of \S+ but an account like it normally has a (?:debit|credit) balance$",
+     "an amount typed in the wrong column (Debit for Credit) is the usual cause"),
+    (r"^\S.* \S+ on the .+ row, but the accounts above add up to \S+$", "a total typed by hand, or a SUM that misses a row, is the usual cause"),
+    (rf"^\S.* adds up to \S+ but .+ adds up to \S+ \(off by \S+\): {TOTALS}$", "an amount in the wrong column or one mistyped amount is the usual cause"),
+]
 
 
 def what_to_check(r):
     """frontend/features/fix.js recommendFix for the parts these reasons have: a sentence the engine says with no fix (no
     likely, exact or maybe value) gives the card's "What to check" text and writes nothing. Any other reason means the
     port no longer covers the row: it fails, never guesses."""
-    assert any(re.search(k, r["reason"]) for k in KNOWN) and not (r["likely"] or r["exact"] or r["maybe"]), f"the port does not cover: {r['reason']}"
-    return NOTHING
+    hint = next((h for rx, h in HINTS if re.search(rx, r["reason"])), None)
+    assert hint and not (r["likely"] or r["exact"] or r["maybe"]), f"the port does not cover: {r['reason']}"
+    return f"{r['reason']}: {hint}. Check it against the source."
 
 
 def shown(v):
