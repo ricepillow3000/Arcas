@@ -13331,5 +13331,38 @@
   "tests": [
    "backend/tests/test_store_package.py::test_the_program_touches_files_only_to_copy_the_one_add_in_file_into_the_one_folder"
   ]
+ },
+ {
+  "id": "ledger-side-hint-loosen",
+  "guard": "a wrong-side account flag says what to check (AH-313)",
+  "file": "frontend/features/fix.js",
+  "old": "[/ adds up to a (?:debit|credit) balance of",
+  "new": "[/ NEVER adds up to a (?:debit|credit) balance of",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ledger-total-hint-loosen",
+  "guard": "a Totals cell that is not the sum says what to check (AH-313)",
+  "file": "frontend/features/fix.js",
+  "old": "[/^\\S.* \\S+ on the .+ row, but",
+  "new": "[/^NEVER \\S+ on the .+ row, but",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ledger-gap-hint-loosen",
+  "guard": "a trial balance that does not balance says what to check (AH-313)",
+  "file": "frontend/features/fix.js",
+  "old": "[/^\\S.* adds up to \\S+ but .+ adds up",
+  "new": "[/^NEVER adds up to \\S+ but .+ adds up",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
  }
 ]
