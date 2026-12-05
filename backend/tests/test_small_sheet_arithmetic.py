@@ -72,16 +72,16 @@ def test_a_fuel_price_that_barely_moves_is_no_rate_when_one_trip_paid_another_da
 
 
 def padded(live, slips, n=12):
-    rows, cols = profit(n=live, slip=None)
+    rows, cols = invoice(n=live, slip=None)
     for i in slips:
-        rows[i][3] = round(rows[i][3] * 0.91, 2)
-    rows += [[2100 + k, 0.0, 0.0, 0.0] for k in range(n - live)]
+        rows[i][3] = round(rows[i][3] + 90, 2)
+    rows += [[f"PAD-{k}", 0, 0.0, 0.0] for k in range(n - live)]
     return rows, cols
 
 
 def test_a_slip_is_flagged_where_the_rule_holds_on_exactly_7_other_rows():
     rows, cols = padded(8, [3])
-    assert "Gross profit" in medium_up(asked(cols, rows))[3]
+    assert "Line total" in medium_up(asked(cols, rows))[3]
 
 
 def test_no_rule_is_believed_where_it_holds_on_only_6_other_rows():
