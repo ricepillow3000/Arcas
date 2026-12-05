@@ -66,7 +66,7 @@ def test_eight_agreeing_rows_are_enough_and_seven_are_not():
 def test_five_distinct_values_are_enough_and_four_are_not():
     for distinct, said in ((5, True), (4, False)):
         rows = sheet(amounts=[100 + 50 * (k % distinct) for k in range(10)], slips=())
-        rows[5][3] = 1
+        rows[5][3] = rows[5][2] * 10
         assert (list(slips(scan(rows))) == [5]) == said, distinct
 
 
@@ -101,3 +101,41 @@ def test_a_total_row_that_is_the_only_row_apart_is_a_wrong_total_not_a_posting_s
     total = sum(r[2] for r in rows)
     rows.append(["2026-09-30", "Total", total, total + 90])
     assert slips(scan(rows)) == {}
+
+
+def honest(n, first, second, row, value, start=100, step=7):
+    rows = [[start + step * (k * 37 % 101), start + step * (k * 37 % 101)] for k in range(n)]
+    rows[row][1] = value
+    return [first, second], rows
+
+
+def test_one_honest_difference_no_typo_explains_is_left_alone():
+    for columns, rows in (honest(2000, "Qty Ordered", "Qty Shipped", 0, 18, start=21, step=1),
+                          honest(30, "Budget", "Actual", 10, 3370, start=3080, step=7),
+                          honest(300, "List Price", "Price", 100, 157.22, start=174.69 - 100 * 0.5, step=0.5),
+                          honest(5000, "Opening", "Closing", 4000, 47556, start=28056, step=5),
+                          honest(400, "Year Built", "Year Renovated", 72, 2015, start=1900, step=1)):
+        assert slips(scan(rows, columns)) == {}, (columns, rows[:3])
+
+
+def test_a_column_of_formula_copies_with_one_value_typed_over_is_left_alone():
+    rows = sheet(slips=())
+    rows[5][3] = 530
+    formulas = [[None, None, None, f"=C{i + 2}"] for i in range(len(rows))]
+    formulas[5][3] = None
+    r = APP.post("/scan", json={"columns": NAMES, "rows": rows, "formulas": formulas, "strength": 5})
+    assert r.status_code == 200, r.get_json()
+    assert slips(r.get_json()["rows"]) == {}
+
+
+def test_a_posting_slip_is_stopped_as_copied_columns_never_as_totals():
+    rows = sheet(slips=())
+    rows[5][3] = 530
+    assert [k for k, _ in slips(scan(rows))[5]["kinds"]] == ["repeated_column"]
+
+
+def test_a_dropped_digit_and_a_moved_decimal_point_are_typos_too():
+    for typed in (150, 15.5):
+        rows = sheet(amounts=[1050 + 100 * k for k in range(10)], slips=())
+        rows[5][3] = typed
+        assert list(slips(scan(rows))) == [5], typed

@@ -2967,23 +2967,39 @@ def repeated_columns(df, column_types, skip, grid=None):
 
 
 SLIP_COLS, SLIP_EQUAL, SLIP_DISTINCT = 40, 8, 5
+SLIP_SCALES = (10, 100, 1000)
 
 
-def posting_slips(df, column_types, skip):
+def _typo(a, b):
+    """b as a slip typing a: two neighbouring digits swapped, one digit wrong, dropped or doubled, or the decimal point
+    moved. Anything else is an honest difference (a budget's variance, a backorder, a discount: AH-314 review)."""
+    s, t = say(a), say(b)
+    if b in _swaps(a) or any(b == a * k or a == b * k for k in SLIP_SCALES):
+        return True
+    if len(s) == len(t):
+        return sum(p != q for p, q in zip(s, t, strict=True)) == 1
+    short, long = sorted((s, t), key=len)
+    return len(long) == len(short) + 1 and any(long[:k] + long[k + 1:] == short for k in range(len(long)))
+
+
+def posting_slips(df, column_types, skip, computed=()):
     """AH-314: two number columns equal on every filled row but one (a journal amount 350 posted as 530 in the ledger).
-    8+ rows agree with 5+ distinct values (a 0/1 flag pair agrees by chance); two rows apart is two different columns.
-    Medium on that row, both cells named: which of the two is wrong is unknown, so never a fix. A Total row is never
-    posted, so one apart alone is a wrong total for the totals checks (a two-year balance sheet's Total Assets, AH-290). The first 40 number
-    columns, in sheet order (pairs grow with the square of the width)."""
+    8+ rows agree with 5+ distinct values (a 0/1 flag pair agrees by chance); two rows apart is two different columns;
+    the one apart must read as a typo of its twin (`_typo`), else it is an honest change. Medium on that row, both
+    cells named: which of the two is wrong is unknown, so never a fix. A Total row is never posted, so one apart alone
+    is a wrong total for the totals checks (a two-year balance sheet's Total Assets, AH-290); a column mostly formulas
+    is a copy by design, one typed over on purpose. The first 40 number columns, in sheet order (pairs grow with the
+    square of the width)."""
     out = [[] for _ in range(len(df))]
-    cols = list(numbers(column_types))[:SLIP_COLS]
+    cols = [c for c in numbers(column_types) if not (c in computed and 2 * computed[c].sum() > len(df))][:SLIP_COLS]
     total = df.index.isin(df.attrs.get("total_rows", ()))
     x = {c: np.where(skip, np.nan, pd.to_numeric(df[c], errors="coerce").to_numpy(float)) for c in cols}
     for a, b in itertools.combinations(cols, 2):
         filled, both = ~np.isnan(x[a]) | ~np.isnan(x[b]), ~np.isnan(x[a]) & ~np.isnan(x[b])
         same = both & (x[a] == x[b])
         apart = np.flatnonzero(filled & ~same)
-        if len(apart) != 1 or total[apart[0]] or not both[apart[0]] or same.sum() < SLIP_EQUAL or len(np.unique(x[a][same])) < SLIP_DISTINCT:
+        if len(apart) != 1 or total[apart[0]] or same.sum() < SLIP_EQUAL or len(np.unique(x[a][same])) < SLIP_DISTINCT \
+                or not _typo(x[a][apart[0]], x[b][apart[0]]):
             continue
         i = int(apart[0])
         swapped = " (the digits look swapped)" if x[b][i] in _swaps(x[a][i]) else ""
@@ -3211,7 +3227,7 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
            ("validation", outside_list(df, skip, errors_log, invalid)), ("group", wrong_group(df, column_types, skip)),
            ("series", jumps), ("type", text_numbers(df, column_types, skip)),
            ("ledger", accounts(df, column_types, skip)),
-           ("sum", posting_slips(df, column_types, skip))] + (
+           ("repeated_column", posting_slips(df, column_types, skip, computed))] + (
               [("rule", ruled)] if ruled else [])
     # all "worth a check" (Low): a lone top value (AH-29), one its row's arithmetic confirms (AH-74), a placeholder code
     # (AH-45), many repeats (AH-48), a date column of many forms (AH-76), a column pasted twice (AH-182)
