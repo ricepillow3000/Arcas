@@ -163,7 +163,117 @@
   "new": "    app.json = DefaultJSONProvider(app)\n",
   "kind": "loosen",
   "tests": [
+   "backend/tests/test_server.py::test_the_app_itself_refuses_a_body_nested_past_the_limit"
+  ]
+ },
+ {
+  "id": "json-depth-cap-loosen",
+  "guard": "a body nested past MAX_DEPTH is refused (AH-312)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "MAX_DEPTH = 32",
+  "new": "MAX_DEPTH = 1000",
+  "kind": "loosen",
+  "tests": [
    "backend/tests/test_server.py::test_a_body_nested_too_deep_is_a_clear_400"
+  ]
+ },
+ {
+  "id": "json-depth-cap-tighten",
+  "guard": "a body nested exactly MAX_DEPTH is still read (AH-312)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "MAX_DEPTH = 32",
+  "new": "MAX_DEPTH = 31",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_server.py::test_a_body_nested_exactly_to_the_limit_is_still_read_and_brackets_in_text_are_not_levels"
+  ]
+ },
+ {
+  "id": "json-depth-text-tighten",
+  "guard": "brackets inside a text are not levels (AH-312)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "_STRINGS.sub(\"\", part)",
+  "new": "part",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_server.py::test_a_body_nested_exactly_to_the_limit_is_still_read_and_brackets_in_text_are_not_levels"
+  ]
+ },
+ {
+  "id": "json-depth-bytes-loosen",
+  "guard": "a body read as bytes is counted too (AH-312)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "            s = s.decode(json.detect_encoding(s), \"surrogatepass\")\n",
+  "new": "            return super().loads(s, **kw)\n",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_server.py::test_a_body_nested_too_deep_is_a_clear_400"
+  ]
+ },
+ {
+  "id": "json-depth-escape-tighten",
+  "guard": "an escaped quote does not end a text (AH-312)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "_ESCAPES.sub(\"\", part[:len(part) - len(carry)])",
+  "new": "part[:len(part) - len(carry)]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_server.py::test_a_body_nested_exactly_to_the_limit_is_still_read_and_brackets_in_text_are_not_levels"
+  ]
+ },
+ {
+  "id": "json-depth-carry-tighten",
+  "guard": "a backslash ending a slice goes with its quote into the next (AH-312)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "carry = \"\\\\\" if (len(part) - len(part.rstrip(\"\\\\\"))) % 2 else \"\"",
+  "new": "carry = \"\"",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_server.py::test_brackets_in_a_text_are_not_levels_when_a_slice_ends_inside_the_text_or_between_a_backslash_and_its_quote"
+  ]
+ },
+ {
+  "id": "json-depth-inside-tighten",
+  "guard": "a text open at a slice's end is still open in the next (AH-312)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "        if inside:\n",
+  "new": "        if False:\n",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_server.py::test_brackets_in_a_text_are_not_levels_when_a_slice_ends_inside_the_text_or_between_a_backslash_and_its_quote"
+  ]
+ },
+ {
+  "id": "json-depth-open-tail-tighten",
+  "guard": "a text still open at the end of a slice is removed whole (AH-312)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "(?:\"|\\Z)'",
+  "new": "\"'",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_server.py::test_brackets_in_a_text_are_not_levels_when_a_slice_ends_inside_the_text_or_between_a_backslash_and_its_quote"
+  ]
+ },
+ {
+  "id": "json-depth-slice-loosen",
+  "guard": "the count reads the body a slice at a time, never whole (AH-312)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "_SLICE = 1 << 20",
+  "new": "_SLICE = 1 << 40",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_server.py::test_the_depth_count_needs_memory_by_the_slice_not_by_the_body"
+  ]
+ },
+ {
+  "id": "json-depth-carry-depth-loosen",
+  "guard": "the depth carries from one slice to the next (AH-312)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "            depth = int(levels[-1])\n",
+  "new": "            depth = 0\n",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_server.py::test_a_body_nested_past_the_limit_across_slices_is_refused"
   ]
  },
  {
