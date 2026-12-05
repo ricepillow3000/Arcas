@@ -8,7 +8,7 @@ SURE = ("High", "Medium")
 
 SCORECARD = {
     "journal_amount_transposed_in_the_ledger": "caught",
-    "running_balance_that_drifts": "missed",
+    "running_balance_that_drifts": "caught",
     "debit_typed_in_the_credit_column": "caught",
     "typed_total_a_little_off": "caught",
     "entry_posted_twice": "caught",

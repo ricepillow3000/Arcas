@@ -12029,5 +12029,104 @@
   "tests": [
    "backend/tests/test_posting_slips.py::test_a_dropped_zero_is_never_called_swapped_digits"
   ]
+ },
+ {
+  "id": "run-hold-loosen",
+  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row: not where a group column (changing on at most a fifth of rows) changes, the first 12 number columns (AH-315)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "RUN_COLS, RUN_HOLD, RESET = 12, 8, 0.2",
+  "new": "RUN_COLS, RUN_HOLD, RESET = 12, 7, 0.2",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_eight_rows_that_add_up_are_enough_and_seven_are_not"
+  ]
+ },
+ {
+  "id": "run-hold-tighten",
+  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row: not where a group column (changing on at most a fifth of rows) changes, the first 12 number columns (AH-315)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "RUN_COLS, RUN_HOLD, RESET = 12, 8, 0.2",
+  "new": "RUN_COLS, RUN_HOLD, RESET = 12, 9, 0.2",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_eight_rows_that_add_up_are_enough_and_seven_are_not"
+  ]
+ },
+ {
+  "id": "run-cap-loosen",
+  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row: not where a group column (changing on at most a fifth of rows) changes, the first 12 number columns (AH-315)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "RUN_COLS, RUN_HOLD, RESET = 12, 8, 0.2",
+  "new": "RUN_COLS, RUN_HOLD, RESET = 13, 8, 0.2",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_the_balance_is_looked_for_among_the_first_12_number_columns_only"
+  ]
+ },
+ {
+  "id": "run-cap-tighten",
+  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row: not where a group column (changing on at most a fifth of rows) changes, the first 12 number columns (AH-315)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "RUN_COLS, RUN_HOLD, RESET = 12, 8, 0.2",
+  "new": "RUN_COLS, RUN_HOLD, RESET = 11, 8, 0.2",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_the_balance_is_looked_for_among_the_first_12_number_columns_only"
+  ]
+ },
+ {
+  "id": "run-reset-loosen",
+  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row: not where a group column (changing on at most a fifth of rows) changes, the first 12 number columns (AH-315)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "RUN_COLS, RUN_HOLD, RESET = 12, 8, 0.2",
+  "new": "RUN_COLS, RUN_HOLD, RESET = 12, 8, 0.25",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_a_column_that_changes_on_a_fifth_of_rows_is_a_group_and_on_more_is_not"
+  ]
+ },
+ {
+  "id": "run-reset-tighten",
+  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row: not where a group column (changing on at most a fifth of rows) changes, the first 12 number columns (AH-315)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "RUN_COLS, RUN_HOLD, RESET = 12, 8, 0.2",
+  "new": "RUN_COLS, RUN_HOLD, RESET = 12, 8, 0.15",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_a_column_that_changes_on_a_fifth_of_rows_is_a_group_and_on_more_is_not"
+  ]
+ },
+ {
+  "id": "run-group-loosen",
+  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row: not where a group column (changing on at most a fifth of rows) changes, the first 12 number columns (AH-315)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": " or any(g[broke[0]] for g in groups):",
+  "new": ":",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_a_new_account_starting_its_own_balance_is_a_reset_not_a_drift"
+  ]
+ },
+ {
+  "id": "run-broke-loosen",
+  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row: not where a group column (changing on at most a fifth of rows) changes, the first 12 number columns (AH-315)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "or len(broke) != 1 or",
+  "new": "or len(broke) not in (1, 2) or",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_two_rows_that_break_the_run_are_no_drift"
+  ]
+ },
+ {
+  "id": "run-move-loosen",
+  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row: not where a group column (changing on at most a fifth of rows) changes, the first 12 number columns (AH-315)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "held, broke = known & fit & (move != 0),",
+  "new": "held, broke = known & fit,",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_rows_that_do_not_move_the_balance_are_not_counted_as_adding_up"
+  ]
  }
 ]

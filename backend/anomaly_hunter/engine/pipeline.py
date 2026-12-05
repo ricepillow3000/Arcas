@@ -3014,6 +3014,41 @@ def posting_slips(df, column_types, skip, computed=()):
     return out
 
 
+RUN_COLS, RUN_HOLD, RESET = 12, 8, 0.2
+
+
+def running_drift(df, column_types):
+    """AH-315: a balance that is the balance above plus one column minus another (or plus or minus one signed amount)
+    on 8+ rows that move it, and breaks that on exactly one row (a student's Balance gained 100 from nowhere): Medium on
+    that row, the balance and its parts named; which of them is wrong is unknown, so never a fix. Two rows that break
+    the run are two different columns; a row where a group column changes (a new account, on at most a fifth of rows)
+    starts its own balance. Totals and parameter rows come blanked (`score`), so no step reads them. The first 12 number
+    columns, in sheet order (a try is a column and an ordered pair)."""
+    out = [[] for _ in range(len(df))]
+    cols = numbers(column_types)[:RUN_COLS]
+    if len(df) < RUN_HOLD + 1:
+        return out
+    v = {c: pd.to_numeric(df[c], errors="coerce").to_numpy(float) for c in cols}
+    changed = [g[1:] != g[:-1] for g in (df[c].astype(str).to_numpy() for c, t in column_types.items() if t in ("text", "id"))]
+    groups = [g for g in changed if g.mean() <= RESET]
+    moved = {c: np.nan_to_num(v[c][1:]) for c in cols} | {None: np.zeros(len(df) - 1)}
+    for b in cols:
+        step, known = np.diff(v[b]), ~np.isnan(v[b][1:]) & ~np.isnan(v[b][:-1])
+        others = [c for c in cols if c != b]
+        for plus, minus in [(a, None) for a in others] + [(None, a) for a in others] + list(itertools.permutations(others, 2)):
+            move = moved[plus] - moved[minus]
+            fit = np.isclose(step, move, rtol=1e-9, atol=0.005)
+            held, broke = known & fit & (move != 0), np.flatnonzero(known & ~fit)
+            if held.sum() < RUN_HOLD or len(broke) != 1 or any(g[broke[0]] for g in groups):
+                continue
+            k = int(broke[0]) + 1
+            terms = "".join(f" {sign} {c} {say(v[c][k])}" for sign, c in (("+", plus), ("-", minus)) if c and not np.isnan(v[c][k]))
+            text = f"{b} {say(v[b][k])} is not {say(v[b][k - 1])}{terms} = {say(v[b][k - 1] + move[k - 1])}, though every other row's {b} adds up that way"
+            out[k].append(Why(text, b, *[c for c in (plus, minus) if c]))
+            break
+    return out
+
+
 COUNTED = 0.95
 GAPS_SHOWN = 5
 
@@ -3234,7 +3269,7 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
            ("validation", outside_list(df, skip, errors_log, invalid)), ("group", wrong_group(df, column_types, skip)),
            ("series", jumps), ("type", text_numbers(df, column_types, skip)),
            ("ledger", accounts(df, column_types, skip)),
-           ("repeated_column", posting_slips(df, column_types, skip, computed))] + (
+           ("repeated_column", posting_slips(df, column_types, skip, computed)), ("balance", running_drift(df, column_types))] + (
               [("rule", ruled)] if ruled else [])
     # all "worth a check" (Low): a lone top value (AH-29), one its row's arithmetic confirms (AH-74), a placeholder code
     # (AH-45), many repeats (AH-48), a date column of many forms (AH-76), a column pasted twice (AH-182)
@@ -3304,7 +3339,8 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
         return bool(limits.get(col)) and unexplained(float(df[col].iat[i]), *limits[col][:4],
                                                      middle=tuple(np.nanquantile(df[col].to_numpy(dtype=float), [0.1, 0.9])))
 
-    tot, fml, jump, bal, ledger = (dict(hyg)[k] for k in ("subtotal", "formula", "series", "balance", "ledger"))  # as learned left them
+    tot, fml, jump, bal, ledger = ([sum((r[i] for kind, r in hyg if kind == k), []) for i in range(n)]
+                                   for k in ("subtotal", "formula", "series", "balance", "ledger"))  # as learned left them, every check of the kind (AH-315: a dict kept only the last "balance")
     line = dict(notes)["subtotal"]
     for i in range(n):
         if skip[i] and not tot[i] and not fml[i] and not jump[i] and not bal[i] and not ledger[i] and not line[i]:  # a totals row is said only where its own formula is wrong (AH-213, AH-214) or its sheet's two sides differ (AH-287, AH-286)
