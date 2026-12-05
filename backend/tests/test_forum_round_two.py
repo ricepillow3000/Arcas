@@ -491,3 +491,175 @@ def test_a_slip_on_the_first_row_of_a_new_price_block_is_a_slip_when_the_next_bl
     cols, rows = on_hand(n=14, sold_off=(5,))
     rows = [r + [5.0 if i < 5 else 6.0 if i < 10 else 7.0] for i, r in enumerate(rows)]
     assert list(reasons(scan(cols + ["Unit Cost"], rows, fair=False)[1])) == [5]
+
+
+PAID = [487.5, 988.0, 520.0, 497.25, 1040.0, 468.0, 539.5, 507.0, 994.5, 520.0, 490.75, 1043.25]
+
+
+def year_to_date(fake=None, restart=None, n=12):
+    rows, ytd = [], 0.0
+    for i in range(n):
+        ytd = PAID[i] if i == restart else ytd + PAID[i]
+        shown = PAID[i] if i == fake else ytd
+        rows.append([f"2026-{i // 2 + 1:02d}-{15 + 14 * (i % 2)}", PAID[i], shown])
+    return ["Pay date", "Current", "Year to date"], rows
+
+
+def test_a_year_to_date_that_equals_its_own_pay_while_the_next_row_carries_on_from_the_real_total_is_the_slip():
+    out = scan(*year_to_date(fake=5), fair=False)[1]
+    hit = reasons(out)
+    assert list(hit) == [5], hit
+    assert "Year to date 468 does not follow the row above" in hit[5] and "carries on from 4000.75" in hit[5], hit[5]
+    assert not out[5]["likely"] and not out[5]["maybe"] and not out[5]["choices"]
+
+
+def test_a_year_to_date_that_starts_again_and_the_next_row_builds_on_it_is_a_new_total_not_a_slip():
+    assert reasons(scan(*year_to_date(restart=5), fair=False)[1]) == {}
+
+
+def test_a_fake_restart_needs_a_row_below_to_show_where_the_total_goes_on():
+    assert list(reasons(scan(*year_to_date(fake=10), fair=False)[1])) == [10]
+    assert reasons(scan(*year_to_date(fake=11), fair=False)[1]) == {}
+
+
+def bank(opening=1000.0, dead=None):
+    rows = [["2026-06-01", "Opening balance", None, None, 1000.0]]
+    steps = [(450.0, None), (None, 600.0), (None, 64.2), (310.0, None), (None, 250.0), (None, 99.0), (58.0, None)]
+    bal = 1000.0
+    for i, (dr, cr) in enumerate(steps):
+        bal += (dr or 0) - (cr or 0)
+        rows.append([f"2026-06-{i + 2:02d}", f"Entry {i}", dr, cr, round(bal, 2)])
+    rows.append(["2026-07-01", "Opening balance (carried from June)", None, None, opening])
+    bal = 804.8
+    for i, (dr, cr) in enumerate([(275.0, None), (None, 38.9), (180.0, None), (None, 22.5), (None, 14.35)]):
+        bal += (dr or 0) - (cr or 0)
+        rows.append([f"2026-07-{i + 2:02d}", f"Item {i}", dr, cr, round(bal, 2)])
+    if dead is not None:
+        rows[dead][2:] = [None, None, None]
+    return ["Date", "Description", "Debit", "Credit", "Balance"], rows
+
+
+def test_a_balance_whose_debit_or_credit_is_blank_on_each_row_is_read_and_a_wrong_opening_is_the_slip():
+    out = scan(*bank(opening=1000.0), fair=False)[1]
+    hit = reasons(out)
+    assert list(hit) == [8], hit
+    assert "Balance 1000 does not follow the row above: this row has no Debit or Credit, so Balance should be 804.8" in hit[8], hit[8]
+    assert "row below starts from 804.8" in hit[8]
+
+
+def test_a_blank_debit_and_credit_balance_that_carries_on_every_row_has_nothing_flagged():
+    assert reasons(scan(*bank(opening=804.8), fair=False)[1]) == {}
+
+
+def test_a_row_with_debit_credit_and_balance_all_blank_is_no_step_and_no_flag():
+    assert reasons(scan(*bank(opening=804.8, dead=4), fair=False)[1]) == {}
+
+
+def test_a_blank_in_a_one_column_rule_is_no_zero_and_the_row_stays_unjudged():
+    rows, held = [], 100.0
+    for i in range(12):
+        add = None if i in (4, 9) else 10.0 + i
+        held += add or 0
+        rows.append([f"2026-05-{i + 1:02d}", add, held + (50.0 if i > 4 else 0) + (50.0 if i > 9 else 0)])
+    assert reasons(scan(["Date", "Added", "Total"], rows, fair=False)[1]) == {}
+
+
+def stacked(unknown=None, below_blank=False, wrong=False):
+    cols, rows = bank(opening=804.8)
+    rows = rows[:8]
+    second = [["2026-07-08", "Opening balance savings", None, None, 1000.0]]
+    bal = 804.8 if wrong else 1000.0
+    for i, (dr, cr) in enumerate([(275.0, None), (None, 38.9), (180.0, None), (None, 22.5), (None, 14.35), (60.0, None)]):
+        bal += (dr or 0) - (cr or 0)
+        second.append([f"2026-07-{i + 9:02d}", f"Item {i}", dr, cr, round(bal, 2)])
+    rows = rows + second
+    if unknown is not None:
+        rows[unknown][2] = None
+    if below_blank:
+        rows[unknown + 1][4] = None
+    return cols, rows
+
+
+def test_a_second_ledger_that_opens_with_no_debit_or_credit_and_builds_on_its_opening_is_a_new_start():
+    assert reasons(scan(*stacked(), fair=False)[1]) == {}
+
+
+def test_an_opening_line_the_row_below_does_not_build_on_is_still_the_slip():
+    assert list(reasons(scan(*stacked(wrong=True), fair=False)[1])) == [8]
+
+
+def test_a_row_with_an_amount_left_out_is_not_blamed_on_its_balance_when_the_row_below_builds_on_it():
+    assert reasons(scan(*stacked(unknown=4), fair=False)[1]) == {}
+
+
+def test_a_row_with_no_move_typed_and_no_row_below_to_prove_it_is_not_blamed_on_its_balance():
+    assert reasons(scan(*stacked(unknown=4, below_blank=True), fair=False)[1]) == {}
+
+
+def test_an_added_amount_left_out_is_not_blamed_on_the_total_when_the_row_below_builds_on_it():
+    added = [10.0, 11.0, 12.0, 13.0, None, 15.0, 16.0, 17.0, 18.0, 19.0, 20.0, 21.0, 22.0, 23.0]
+    taken = {2: 5.0, 7: 5.0, 12: 5.0}
+    rows, total = [], 100.0
+    for i, a in enumerate(added):
+        total += (a if a is not None else 50.0) - taken.get(i, 0.0)
+        rows.append([f"2026-05-{i + 1:02d}", a, taken.get(i), total])
+    assert reasons(scan(["Date", "Added", "Taken", "Total"], rows, fair=False)[1]) == {}
+
+
+def test_an_honest_opening_does_not_use_up_one_of_the_breaks_a_real_slip_in_the_same_ledger_needs():
+    rows = []
+    for opening, entries in ((1000.0, [(450.0, None), (None, 600.0), (None, 64.2), (310.0, None), (None, 250.0), (None, 99.0), (58.0, None)]),
+                             (1000.0, [(275.0, None), (None, 38.9), (180.0, None), (None, 22.5), (40.0, None), (None, 14.35), (60.0, None)])):
+        bal = opening
+        rows.append([f"2026-{len(rows) // 8 + 6:02d}-01", "Opening balance", None, None, bal])
+        for k, (dr, cr) in enumerate(entries):
+            bal = round(bal + (dr or 0) - (cr or 0), 2)
+            rows.append([f"2026-{len(rows) // 8 + 6:02d}-{k + 2:02d}", f"Entry {len(rows)}", dr, cr, bal + (10.0 if len(rows) == 12 else 0)])
+    assert list(reasons(scan(["Date", "Description", "Debit", "Credit", "Balance"], rows, fair=False)[1])) == [12]
+
+
+LONG = [(None, 64.2), (450.0, None), (None, 99.0), (None, 250.0), (None, 38.9), (310.0, None), (None, 22.5), (None, 14.35), (60.0, None),
+        (None, 120.0), (None, 75.5), (275.0, None)]
+
+
+def long_ledger(at=13, wrong=True, memo=None, below=None):
+    rows, bal, entries = [["2026-01-01", "Opening balance", None, None, 1000.0]], 1000.0, []
+    for k in range(24):
+        entries.append(LONG[k % len(LONG)] if k != at else (None, None))
+    if below is not None:
+        entries[at + 1] = below
+    for k, (dr, cr) in enumerate(entries):
+        shown = None
+        if (dr, cr) == (None, None):
+            shown = 1000.0
+            bal = bal if wrong else 1000.0
+        else:
+            bal = round(bal + (dr or 0) - (cr or 0), 2)
+        rows.append([f"2026-01-{k + 2:02d}", f"Entry {k}", dr, cr, bal if shown is None else shown])
+    return ["Date", "Description", "Debit", "Credit", "Balance"], rows
+
+
+def test_a_long_ledger_with_many_credits_still_reads_debit_and_credit_together_and_blames_the_wrong_opening():
+    for below in ((None, 40.0), (40.0, None)):
+        cols, rows = long_ledger(below=below)
+        hit = reasons(scan(cols, rows, fair=False)[1])
+        assert list(hit) == [14], (below, hit)
+        assert "this row has no Debit or Credit" in hit[14] and "Balance should be" in hit[14]
+
+
+def test_a_long_ledger_whose_second_account_opens_with_no_debit_or_credit_and_builds_on_it_is_quiet():
+    assert reasons(scan(*long_ledger(wrong=False, below=(None, 40.0)), fair=False)[1]) == {}
+
+
+def test_a_memo_row_with_a_zero_balance_the_next_row_does_not_build_on_is_said_once():
+    cols, rows = long_ledger(at=99)
+    before = rows[9][4]
+    rows.insert(10, ["2026-01-10", "Memo: phoned bank", None, None, 0.0])
+    hit = reasons(scan(cols, rows, fair=False)[1])
+    assert list(hit) == [10] and "Balance 0 does not follow the row above" in hit[10] and f"carries on from {before:g}" in hit[10], hit
+
+
+def test_a_typo_in_the_last_balance_of_a_long_ledger_is_blamed_though_its_credit_is_blank():
+    cols, rows = long_ledger(at=99)
+    rows[-1][4] += 10.0
+    assert list(reasons(scan(cols, rows, fair=False)[1])) == [24]

@@ -11303,8 +11303,8 @@
   "id": "carry-once-loosen",
   "guard": "A number column that starts each row where a column of the row above left off (an opening stock, a running balance) on 8+ steps, all but 2, and 4 held for each other step: the step that breaks it is the slip; a total starting again from 0 or a new group's first row is no break; one flag a row (AH-292)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "for r in (r for r in rows if not out[r]):",
-  "new": "for r in rows:",
+  "old": "for r in (r for r in rows if not out[r] and not (bare[r - 1] and not fake[r - 1])):",
+  "new": "for r in (r for r in rows if not (bare[r - 1] and not fake[r - 1])):",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_forum_round_two.py::test_a_month_that_breaks_the_stocks_opening_and_its_closing_is_said_once"
@@ -11440,6 +11440,164 @@
   "kind": "tighten",
   "tests": [
    "backend/tests/test_counter_entries.py::test_a_value_mirrored_by_the_other_column_a_few_rows_away_is_no_slip"
+  ]
+ },
+ {
+  "id": "carry-blank-loosen",
+  "guard": "A pair rule (Debit - Credit) reads a blank step as 0: a ledger fills one of the two on each row, and an opening line fills neither, so the balance that does not carry is the slip (AH-292 batch 4)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if len(moves) == 2:",
+  "new": "if moves:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_a_blank_in_a_one_column_rule_is_no_zero_and_the_row_stays_unjudged"
+  ]
+ },
+ {
+  "id": "carry-blank-tighten",
+  "guard": "A pair rule (Debit - Credit) reads a blank step as 0: a ledger fills one of the two on each row, and an opening line fills neither, so the balance that does not carry is the slip (AH-292 batch 4)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if len(moves) == 2:",
+  "new": "if len(moves) == 3:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_a_balance_whose_debit_or_credit_is_blank_on_each_row_is_read_and_a_wrong_opening_is_the_slip",
+   "backend/tests/test_forum_round_two.py::test_a_blank_debit_and_credit_balance_that_carries_on_every_row_has_nothing_flagged"
+  ]
+ },
+ {
+  "id": "carry-fake-loosen",
+  "guard": "A restart is no break only when the row below builds on it: a Year to date that equals its own Current while the row below carries on from the real total is the slip (AH-292 batch 4)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "(np.abs(x[t][2:] - (x[t][:-2] + step[:-1] + step[1:])) <= tol[1:])",
+  "new": "(np.abs(x[t][2:] - (x[t][:-2] + step[:-1] + step[1:])) >= 0)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_a_year_to_date_that_starts_again_and_the_next_row_builds_on_it_is_a_new_total_not_a_slip"
+  ]
+ },
+ {
+  "id": "carry-fake-tighten",
+  "guard": "A restart is no break only when the row below builds on it: a Year to date that equals its own Current while the row below carries on from the real total is the slip (AH-292 batch 4)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "(np.abs(x[t][2:] - (x[t][:-2] + step[:-1] + step[1:])) <= tol[1:])",
+  "new": "(np.abs(x[t][2:] - (x[t][:-2] + step[:-1] + step[1:])) < 0)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_a_year_to_date_that_equals_its_own_pay_while_the_next_row_carries_on_from_the_real_total_is_the_slip"
+  ]
+ },
+ {
+  "id": "carry-fake-after-tighten",
+  "guard": "A restart is no break only when the row below builds on it: a Year to date that equals its own Current while the row below carries on from the real total is the slip (AH-292 batch 4)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "broke[1:] &= ~fake[:-1]\n",
+  "new": "pass\n",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_a_year_to_date_that_equals_its_own_pay_while_the_next_row_carries_on_from_the_real_total_is_the_slip"
+  ]
+ },
+ {
+  "id": "carry-fake-last-loosen",
+  "guard": "A restart is no break only when the row below builds on it: a Year to date that equals its own Current while the row below carries on from the real total is the slip (AH-292 batch 4)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "<= tol[1:]), False)\n",
+  "new": "<= tol[1:]), True)\n",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_a_fake_restart_needs_a_row_below_to_show_where_the_total_goes_on"
+  ]
+ },
+ {
+  "id": "carry-opening-loosen",
+  "guard": "A row whose Debit and Credit are both blank and whose row below builds on its balance is a new opening, not a break; with no row below to prove it a bare row is never blamed (AH-292 batch 4)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "bare[:-1] & held[1:]",
+  "new": "bare[:-1]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_an_opening_line_the_row_below_does_not_build_on_is_still_the_slip",
+   "backend/tests/test_forum_round_two.py::test_a_balance_whose_debit_or_credit_is_blank_on_each_row_is_read_and_a_wrong_opening_is_the_slip"
+  ]
+ },
+ {
+  "id": "carry-opening-tighten",
+  "guard": "A row whose Debit and Credit are both blank and whose row below builds on its balance is a new opening, not a break; with no row below to prove it a bare row is never blamed (AH-292 batch 4)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "bare[:-1] & held[1:]",
+  "new": "bare[:-1] & held[:-1]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_an_honest_opening_does_not_use_up_one_of_the_breaks_a_real_slip_in_the_same_ledger_needs",
+   "backend/tests/test_forum_round_two.py::test_a_second_ledger_that_opens_with_no_debit_or_credit_and_builds_on_its_opening_is_a_new_start",
+   "backend/tests/test_forum_round_two.py::test_a_row_with_an_amount_left_out_is_not_blamed_on_its_balance_when_the_row_below_builds_on_it"
+  ]
+ },
+ {
+  "id": "carry-bare-loosen",
+  "guard": "A row whose Debit and Credit are both blank and whose row below builds on its balance is a new opening, not a break; with no row below to prove it a bare row is never blamed (AH-292 batch 4)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": " and not (bare[r - 1] and not fake[r - 1])):",
+  "new": "):",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_a_row_with_no_move_typed_and_no_row_below_to_prove_it_is_not_blamed_on_its_balance"
+  ]
+ },
+ {
+  "id": "carry-pairfirst-loosen",
+  "guard": "A ledger fills one of Debit and Credit on each row, so a rule that reads the pair is tried before one column: the column with 8+ entries held on those rows alone and hid the pair, blaming the honest row below a wrong opening (AH-292 batch 4 fix round 2)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "    for c, e in itertools.combinations(others, 2):\n        yield from (((c, 1), (e, -1)), ((c, -1), (e, 1)), ((c, 1), (e, 1)))\n    yield from (((c, sign),) for c in others for sign in (1, -1))\n",
+  "new": "    yield from (((c, sign),) for c in others for sign in (1, -1))\n    for c, e in itertools.combinations(others, 2):\n        yield from (((c, 1), (e, -1)), ((c, -1), (e, 1)), ((c, 1), (e, 1)))\n",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_a_long_ledger_with_many_credits_still_reads_debit_and_credit_together_and_blames_the_wrong_opening"
+  ]
+ },
+ {
+  "id": "carry-pairfirst-tighten",
+  "guard": "A ledger fills one of Debit and Credit on each row, so a rule that reads the pair is tried before one column: the column with 8+ entries held on those rows alone and hid the pair, blaming the honest row below a wrong opening (AH-292 batch 4 fix round 2)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "for c, e in itertools.combinations(others, 2):",
+  "new": "for c, e in itertools.combinations(others[:0], 2):",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_a_balance_whose_debit_or_credit_is_blank_on_each_row_is_read_and_a_wrong_opening_is_the_slip"
+  ]
+ },
+ {
+  "id": "carry-bare-tighten",
+  "guard": "A row whose Debit and Credit are both blank and whose row below builds on its balance is a new opening, not a break; with no row below to prove it a bare row is never blamed, unless it is a restart the row below shows is none (AH-292 batch 4)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "bare = np.isnan(parts[0]) & np.isnan(parts[1])",
+  "new": "bare = np.isnan(parts[0]) | np.isnan(parts[1])",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_a_typo_in_the_last_balance_of_a_long_ledger_is_blamed_though_its_credit_is_blank"
+  ]
+ },
+ {
+  "id": "carry-fake-bare-tighten",
+  "guard": "A row whose Debit and Credit are both blank and whose row below builds on its balance is a new opening, not a break; with no row below to prove it a bare row is never blamed, unless it is a restart the row below shows is none (AH-292 batch 4)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "not (bare[r - 1] and not fake[r - 1])",
+  "new": "not bare[r - 1]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_a_memo_row_with_a_zero_balance_the_next_row_does_not_build_on_is_said_once"
+  ]
+ },
+ {
+  "id": "carry-fake-bare-loosen",
+  "guard": "A row whose Debit and Credit are both blank and whose row below builds on its balance is a new opening, not a break; with no row below to prove it a bare row is never blamed, unless it is a restart the row below shows is none (AH-292 batch 4)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "not (bare[r - 1] and not fake[r - 1])",
+  "new": "not (bare[r - 1] and fake[r - 1])",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_a_row_with_no_move_typed_and_no_row_below_to_prove_it_is_not_blamed_on_its_balance"
   ]
  },
  {

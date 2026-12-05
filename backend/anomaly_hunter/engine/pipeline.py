@@ -2619,10 +2619,11 @@ CARRY_COLS = 12  # number columns tried as the rule's parts, in sheet order: a c
 
 
 def _moves(others):
-    """What a row may add to the balance above it: one column either way, or two as a difference or a sum."""
-    yield from (((c, sign),) for c in others for sign in (1, -1))
+    """What a row may add to the balance above it: two columns as a difference or a sum, then one either way. A pair first: a
+    ledger fills one of Debit and Credit on each row, so the one that has 8 credits holds on those rows alone and hid the pair."""
     for c, e in itertools.combinations(others, 2):
         yield from (((c, 1), (e, -1)), ((c, -1), (e, 1)), ((c, 1), (e, 1)))
+    yield from (((c, sign),) for c in others for sign in (1, -1))
 
 
 def carried(df, column_types, skip, computed):
@@ -2654,7 +2655,12 @@ def carried(df, column_types, skip, computed):
         others = [c for c in cols if c != t]
         for src, moves in itertools.chain(((c, ()) for c in others), ((t, m) for m in _moves(others))):
             with np.errstate(invalid="ignore"):
-                step = sum((sign * x[c][1:] for c, sign in moves), np.zeros(n - 1))
+                parts = [sign * x[c][1:] for c, sign in moves]
+                bare = np.zeros(n - 1, bool)
+                if len(moves) == 2:
+                    bare = np.isnan(parts[0]) & np.isnan(parts[1])
+                    parts = [np.where(np.isnan(p), 0.0, p) for p in parts]
+                step = sum(parts, np.zeros(n - 1))
                 gap = x[t][1:] - (x[src][:-1] + step)
                 ok = np.isfinite(gap)
                 held = ok & (np.abs(gap) <= tol)
@@ -2665,7 +2671,11 @@ def carried(df, column_types, skip, computed):
                 for c, ch in changes.items():
                     if c not in {t, src, *(m for m, _ in moves)} and (held & ch).sum() * 2 < (ok & ch).sum():  # never the rule's own columns
                         new |= ch
-                broke = ok & ~held & ~again & ~new
+                fake = np.append(again[:-1] & (np.abs(x[t][2:] - (x[t][:-2] + step[:-1] + step[1:])) <= tol[1:]), False)
+                opening = np.append(bare[:-1] & held[1:], False)
+                broke = ok & ~held & ~again & ~new & ~opening
+                broke[1:] &= ~fake[:-1]
+                broke |= fake
                 if broke.sum() > CARRY_OFF:
                     continue
                 if not (step[held] != 0 if moves else x[t][1:][held] != x[t][:-1][held]).mean() >= 0.5:
@@ -2679,11 +2689,19 @@ def carried(df, column_types, skip, computed):
                 r = rows[0]
                 want = x[src][r - 1] + step[r - 1]
                 if r + 1 < n and abs(x[t][r + 1] - step[r] - want) <= tol[r] and not out[r]:
-                    out[r].append(Why(f"{t} {say(x[t][r])} does not follow the row above: {src} {say(x[src][r - 1])}{said} = {say(want)}, "
+                    lead = f"this row has no {' or '.join(c for c, _ in moves)}, so {t} should be {say(want)}" if bare[r - 1] \
+                        else f"{src} {say(x[src][r - 1])}{said} = {say(want)}"
+                    out[r].append(Why(f"{t} {say(x[t][r])} does not follow the row above: {lead}, "
                                       f"and the row below starts from {say(want)} too ({t} follows the row above on {held.sum()} of {ok.sum()} rows)", t))
                 rows = []
-            for r in (r for r in rows if not out[r]):  # one problem, one flag: the row has said it already
+            for r in (r for r in rows if not out[r] and not (bare[r - 1] and not fake[r - 1])):  # one problem, one flag: the row has said it already
                 above = f"{src} {say(x[src][r - 1])}{said}" if moves else f"the {src} of the row above"
+                if fake[r - 1]:
+                    want = x[src][r - 1] + step[r - 1]
+                    out[r].append(Why(f"{t} {say(x[t][r])} does not follow the row above ({above} = {say(want)}), and the row below carries on "
+                                      f"from {say(want)}, not from {say(x[t][r])}: a total that starts again would have the row below build on it "
+                                      f"(it follows the row above on {held.sum()} of {ok.sum()} rows)", t, *(c for c, _ in moves)))
+                    continue
                 out[r].append(Why(f"{t} {say(x[t][r])} does not follow the row above ({above}"
                                   + (f" = {say(x[src][r - 1] + step[r - 1])}" if moves else f", {say(x[src][r - 1])}")
                                   + f"), where it does on {held.sum()} of {ok.sum()} rows", t, *(c for c, _ in moves)))
