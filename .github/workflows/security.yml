@@ -43,6 +43,9 @@ jobs:
           --config p/default --config p/security-audit --config p/xss --config p/insecure-transport
           --config p/owasp-top-ten --config p/python --config p/flask --config p/javascript --config p/secrets
           backend frontend relay e2e tools
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7
+        with:
+          node-version: 22.23.5
       - name: Relay abuse tests (invite codes, daily caps, key never echoed)
         run: node relay/test.mjs
       - name: Relay load test (2,200 requests at once, exactly the caps through, no 5xx)

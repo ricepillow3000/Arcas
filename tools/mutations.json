@@ -12979,5 +12979,27 @@
   "tests": [
    "backend/tests/test_forum_round_two.py::test_a_flat_rate_never_says_a_slip_the_sheets_other_rule_already_says"
   ]
+ },
+ {
+  "id": "pages-node-exact-loosen",
+  "guard": "The Pages build pins one exact Node for the website test",
+  "file": ".github/workflows/pages.yml",
+  "old": "node-version: 22.23.5",
+  "new": "node-version: 22",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_api_security.py::test_the_website_test_runs_in_exactly_two_jobs_and_each_pins_the_last_node_it_sets_up_before_it"
+  ]
+ },
+ {
+  "id": "security-node-exact-loosen",
+  "guard": "The security checks pin one exact Node for the website test",
+  "file": ".github/workflows/security.yml",
+  "old": "node-version: 22.23.5",
+  "new": "node-version: 22",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_api_security.py::test_the_website_test_runs_in_exactly_two_jobs_and_each_pins_the_last_node_it_sets_up_before_it"
+  ]
  }
 ]
