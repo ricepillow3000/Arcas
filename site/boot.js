@@ -15,7 +15,7 @@
   if (!document.referrer.startsWith(new URL(".", location.href).href) && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
     const box = document.createElement("div"), shadow = box.attachShadow({ mode: "open" });
     let held = false, loaded = false;
-    const lift = () => held && loaded && box.setAttribute("data-lift", "");
+    const lift = () => held && loaded && !box.hasAttribute("data-out") && box.setAttribute("data-lift", "");
     box.id = "loading"; box.setAttribute("aria-hidden", "true");
     const draw = () => {
       if (!box.isConnected) return;
@@ -33,8 +33,8 @@
     };
     document.addEventListener("readystatechange", draw, { once: true });
     box.addEventListener("animationstart", (e) => { if (e.target === box && e.animationName === "hold") for (const a of box.getAnimations()) a.currentTime = Math.max(+a.currentTime || 0, document.timeline.currentTime); });
-    box.addEventListener("animationstart", (e) => { if (e.target === box && e.animationName === "out") { box.setAttribute("data-out", ""); document.dispatchEvent(new Event("ah:lifted")); } });
-    box.addEventListener("animationend", (e) => { if (e.target !== box) return; if (e.animationName === "out") box.remove(); else { held = true; lift(); } });
+    box.addEventListener("animationstart", (e) => { if (e.target === box && (e.animationName === "out" || e.animationName === "lift")) { box.setAttribute("data-out", ""); document.dispatchEvent(new Event("ah:lifted")); } });
+    box.addEventListener("animationend", (e) => { if (e.target !== box) return; if (e.animationName === "out" || e.animationName === "lift") box.remove(); else if (e.animationName === "hold") { held = true; lift(); } });
     addEventListener("load", () => { loaded = true; lift(); });
     html.append(box);
   }

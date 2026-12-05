@@ -1045,7 +1045,7 @@ const openedContact = (page) => page.evaluate(() => { const d = document.getElem
 // entrance (the first animate() on a [data-enter] block) and the sample's sweep must both start once it has begun to lift
 const VEIL = `(() => {
   const m = window.__veil = { out: 0, enter: 0, covered: null };
-  addEventListener("animationstart", (e) => { if (e.animationName === "out" && e.target.id === "loading" && !m.out) m.out = performance.now(); }, true);
+  addEventListener("animationstart", (e) => { if ((e.animationName === "out" || e.animationName === "lift") && e.target.id === "loading" && !m.out) m.out = performance.now(); }, true);
   const animate = Element.prototype.animate;
   Element.prototype.animate = function (...a) { if (this.hasAttribute("data-enter") && !m.enter) { m.enter = performance.now(); m.covered = !!document.querySelector("#loading:not([data-out])"); } return animate.apply(this, a); };
 })()`;
@@ -4664,7 +4664,7 @@ const SK_UP = () => { const el = document.getElementById("loading"), b = el && e
       for (const n of m.addedNodes) if (n.id === "loading") { w.shown ??= now(); w.opened++; }
       for (const n of m.removedNodes) if (n.id === "loading") w.gone ??= now();
     } }).observe(document, { subtree: true, childList: true });
-    addEventListener("animationstart", (e) => { if (e.animationName === "out" && e.target.id === "loading") w.lift ??= now(); }, true);
+    addEventListener("animationstart", (e) => { if ((e.animationName === "out" || e.animationName === "lift") && e.target.id === "loading") w.lift ??= now(); }, true);
     addEventListener("animationstart", (e) => { if (e.animationName === "hold" && e.target.id === "loading") w.hold ??= Math.round(e.target.getAnimations().find((x) => x.animationName === "hold").startTime * 1000) / 1000; });
     new PerformanceObserver((l) => { for (const e of l.getEntries()) if (e.name === "first-paint" && !w.first) {
       const el = document.getElementById("loading"), r = el && el.getBoundingClientRect(), cs = el && getComputedStyle(el);
@@ -4690,6 +4690,7 @@ const SK_UP = () => { const el = document.getElementById("loading"), b = el && e
     assert.ok(w.hold >= 0, `${file} at ${width}px: the screen's 600 ms hold started ${-w.hold} ms before the page was asked for, so it lifts early`);
     assert.ok(w.lift >= 600 && w.lift <= 1300, `${file} at ${width}px: the screen lifted ${w.lift} ms after the page was asked for (it holds 600 ms and lets go by 1200 ms)`);
     assert.ok(w.gone - w.lift <= 800 && !w.there, `${file} at ${width}px: the screen is still there ${w.gone - w.lift} ms after it lifted`);
+    assert.ok(w.gone - w.lift >= 200, `${file} at ${width}px: the screen vanished ${w.gone - w.lift} ms after it lifted instead of fading for 280 ms`);
     assert.deepEqual([w.focus, w.shift, w.opened], [[], 0, 1], `${file} at ${width}px: the screen took the focus, shifted the layout or showed twice (${JSON.stringify([w.focus, w.shift, w.opened])})`);
     await done(t, `AH-300 ${file} at ${width}px`, [API]);
   }
@@ -4727,11 +4728,17 @@ const SK_UP = () => { const el = document.getElementById("loading"), b = el && e
   {
     let release;
     const held = new Promise((ok) => { release = ok; });
-    const t = await visit("index.html", { width: 390, height: 844, setup: (p) => p.route(/\/motion\.js$/, async (r) => { await held; await r.continue(); }) });
+    const t = await visit("index.html", { width: 390, height: 844, setup: async (p) => {
+      await p.addInitScript(() => { window.__lifted = 0; document.addEventListener("ah:lifted", () => window.__lifted++); });
+      await p.route(/\/motion\.js$/, async (r) => { await held; await r.continue(); });
+    } });
+    await t.page.waitForSelector("#loading[data-out]", { state: "attached", timeout: 8000 });
+    release();
     await over(t.page);
     const w = await state(t.page);
     assert.ok(w.lift >= 1100 && w.lift <= 1300, `with the page still loading the screen lifted ${w.lift} ms after the page was asked for (the latest is 1200 ms)`);
-    release();
+    assert.equal(await t.page.evaluate(() => window.__lifted), 1, "the page finishing loading while the screen fades lifted it a second time");
+    assert.ok(w.gone - w.lift <= 400, `the page finishing loading while the screen fades made it fade for ${w.gone - w.lift} ms instead of 280`);
     await t.page.waitForLoadState("load");
     await done(t, "AH-300 the page loads late", [API]);
   }
