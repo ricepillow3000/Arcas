@@ -10705,6 +10705,28 @@
   ]
  },
  {
+  "id": "relation-zero-rows-loosen",
+  "guard": "A row of all zeros is no row an exact small sheet relation holds on (0 - 0 = 0 fits any rule), while a row with a zero part and numbers in it is (AH-319)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "ok = np.isfinite(a[:, combo]).all(axis=1) & (a[:, combo] != 0).any(axis=1)",
+  "new": "ok = np.isfinite(a[:, combo]).all(axis=1)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_rows_of_all_zeros_are_not_rows_a_relation_holds_on"
+  ]
+ },
+ {
+  "id": "relation-zero-rows-tighten",
+  "guard": "A row of all zeros is no row an exact small sheet relation holds on (0 - 0 = 0 fits any rule), while a row with a zero part and numbers in it is (AH-319)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "ok = np.isfinite(a[:, combo]).all(axis=1) & (a[:, combo] != 0).any(axis=1)",
+  "new": "ok = np.isfinite(a[:, combo]).all(axis=1) & (a[:, combo] != 0).all(axis=1)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_rows_of_all_zeros_are_not_rows_a_relation_holds_on"
+  ]
+ },
+ {
   "id": "relation-one-miss-loosen",
   "guard": "A column that is the exact sum or difference of 2-4 others in every row but one, on a sheet of 9-19 rows, flags that row naming every column of the rule, never a fix; a part nonzero on 3+ rows; to the cent (AH-292)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
