@@ -15205,5 +15205,371 @@
   "tests": [
    "backend/tests/test_small_student_sheets.py::test_an_opening_balance_row_with_no_date_is_not_called_a_blank_date"
   ]
+ },
+ {
+  "id": "grand-no-subtotal-loosen",
+  "guard": "A labelled Grand total whose every number is the sum of the labelled totals above it, or of all the rows above them, is a totals row, though no data rows lie between it and the last subtotal; a total with no subtotal above, or one number that is neither sum, is not (AH-292 X)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if not subs.any():",
+  "new": "if False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_rate_headers_short_totals.py::test_a_total_after_one_data_row_is_still_no_summary_and_one_subtotal_is_enough_for_a_grand_total"
+  ]
+ },
+ {
+  "id": "grand-one-subtotal-tighten",
+  "guard": "A labelled Grand total whose every number is the sum of the labelled totals above it, or of all the rows above them, is a totals row, though no data rows lie between it and the last subtotal; a total with no subtotal above, or one number that is neither sum, is not (AH-292 X)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if not subs.any():",
+  "new": "if subs.sum() < 2:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_rate_headers_short_totals.py::test_a_total_after_one_data_row_is_still_no_summary_and_one_subtotal_is_enough_for_a_grand_total"
+  ]
+ },
+ {
+  "id": "grand-rows-tighten",
+  "guard": "A labelled Grand total whose every number is the sum of the labelled totals above it, or of all the rows above them, is a totals row, though no data rows lie between it and the last subtotal; a total with no subtotal above, or one number that is neither sum, is not (AH-292 X)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "(close(by_subs) | close(by_rows)).all()",
+  "new": "close(by_subs).all()",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_rate_headers_short_totals.py::test_a_grand_total_that_matches_the_rows_when_a_subtotal_is_wrong_is_a_totals_row"
+  ]
+ },
+ {
+  "id": "grand-subtotals-tighten",
+  "guard": "A labelled Grand total whose every number is the sum of the labelled totals above it, or of all the rows above them, is a totals row, though no data rows lie between it and the last subtotal; a total with no subtotal above, or one number that is neither sum, is not (AH-292 X)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "(close(by_subs) | close(by_rows)).all()",
+  "new": "close(by_rows).all()",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_rate_headers_short_totals.py::test_a_grand_total_that_matches_the_subtotals_when_a_row_is_wrong_is_a_totals_row"
+  ]
+ },
+ {
+  "id": "grand-every-number-loosen",
+  "guard": "A labelled Grand total whose every number is the sum of the labelled totals above it, or of all the rows above them, is a totals row, though no data rows lie between it and the last subtotal; a total with no subtotal above, or one number that is neither sum, is not (AH-292 X)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "(close(by_subs) | close(by_rows)).all()",
+  "new": "(close(by_subs) | close(by_rows)).any()",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_rate_headers_short_totals.py::test_a_grand_total_with_one_number_that_matches_nothing_is_not_let_off"
+  ]
+ },
+ {
+  "id": "grand-tolerance-loosen",
+  "guard": "A labelled Grand total whose every number is the sum of the labelled totals above it, or of all the rows above them, is a totals row, though no data rows lie between it and the last subtotal; a total with no subtotal above, or one number that is neither sum, is not (AH-292 X)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "np.isclose(x[i][have], s[have], rtol=1e-9, atol=1e-9)",
+  "new": "np.isclose(x[i][have], s[have], rtol=5e-2, atol=1e-9)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_rate_headers_short_totals.py::test_a_grand_total_is_held_to_the_subtotals_within_a_float_not_a_percent"
+  ]
+ },
+ {
+  "id": "grand-tolerance-tighten",
+  "guard": "A labelled Grand total whose every number is the sum of the labelled totals above it, or of all the rows above them, is a totals row, though no data rows lie between it and the last subtotal; a total with no subtotal above, or one number that is neither sum, is not (AH-292 X)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "np.isclose(x[i][have], s[have], rtol=1e-9, atol=1e-9)",
+  "new": "np.isclose(x[i][have], s[have], rtol=0, atol=0)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_rate_headers_short_totals.py::test_a_grand_total_of_subtotals_that_add_up_only_within_a_float_is_still_a_totals_row"
+  ]
+ },
+ {
+  "id": "total-rows-loosen",
+  "guard": "A column headed Total, Row total or Sum and written to the cent is judged on a sheet of 4+ rows (not 9): the sum of the number columns beside it holds on all rows but one and that row is said (AH-292 W)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "TOTAL_ROWS = 4 ",
+  "new": "TOTAL_ROWS = 3 ",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_rate_headers_short_totals.py::test_a_named_total_needs_4_rows_with_3_that_add_up"
+  ]
+ },
+ {
+  "id": "total-rows-tighten",
+  "guard": "A column headed Total, Row total or Sum and written to the cent is judged on a sheet of 4+ rows (not 9): the sum of the number columns beside it holds on all rows but one and that row is said (AH-292 W)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "TOTAL_ROWS = 4 ",
+  "new": "TOTAL_ROWS = 5 ",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_rate_headers_short_totals.py::test_a_named_total_needs_4_rows_with_3_that_add_up"
+  ]
+ },
+ {
+  "id": "total-cents-loosen",
+  "guard": "A column headed Total, Row total or Sum and written to the cent is judged on a sheet of 4+ rows (not 9): the sum of the number columns beside it holds on all rows but one and that row is said (AH-292 W)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "_decimals(a[:, t]) >= 2 else RELATION_ROWS",
+  "new": "_decimals(a[:, t]) >= 0 else RELATION_ROWS",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_rate_headers_short_totals.py::test_a_total_of_whole_numbers_next_to_cents_is_no_exact_sum"
+  ]
+ },
+ {
+  "id": "total-cents-tighten",
+  "guard": "A column headed Total, Row total or Sum and written to the cent is judged on a sheet of 4+ rows (not 9): the sum of the number columns beside it holds on all rows but one and that row is said (AH-292 W)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "_decimals(a[:, t]) >= 2 else RELATION_ROWS",
+  "new": "_decimals(a[:, t]) >= 3 else RELATION_ROWS",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_rate_headers_short_totals.py::test_a_total_typed_wrong_on_a_six_region_sheet_is_said"
+  ]
+ },
+ {
+  "id": "total-named-loosen",
+  "guard": "A column headed Total, Row total or Sum and written to the cent is judged on a sheet of 4+ rows (not 9): the sum of the number columns beside it holds on all rows but one and that row is said (AH-292 W)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "TOTAL_ROWS if cols[t] in totals and",
+  "new": "TOTAL_ROWS if",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_rate_headers_short_totals.py::test_a_column_with_no_total_name_needs_the_longer_sheet"
+  ]
+ },
+ {
+  "id": "total-named-tighten",
+  "guard": "A column headed Total, Row total or Sum and written to the cent is judged on a sheet of 4+ rows (not 9): the sum of the number columns beside it holds on all rows but one and that row is said (AH-292 W)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "TOTAL_ROWS if cols[t] in totals and",
+  "new": "TOTAL_ROWS if False and",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_rate_headers_short_totals.py::test_a_total_column_by_any_of_its_names_is_judged"
+  ]
+ },
+ {
+  "id": "header-rate-rows-loosen",
+  "guard": "A number column whose header holds one percent is that share of exactly one other column, to the cent, on all but one of 5+ rows: that row is said, naming the base and the right value; no fitting column, two, or one that fits every row say nothing (AH-292 V)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "RATE_ROWS = 5 ",
+  "new": "RATE_ROWS = 4 ",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_rate_headers_short_totals.py::test_a_stated_rate_needs_4_rows_that_hold_beside_the_one_that_breaks"
+  ]
+ },
+ {
+  "id": "header-rate-rows-tighten",
+  "guard": "A number column whose header holds one percent is that share of exactly one other column, to the cent, on all but one of 5+ rows: that row is said, naming the base and the right value; no fitting column, two, or one that fits every row say nothing (AH-292 V)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "RATE_ROWS = 5 ",
+  "new": "RATE_ROWS = 6 ",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_rate_headers_short_totals.py::test_a_stated_rate_needs_4_rows_that_hold_beside_the_one_that_breaks"
+  ]
+ },
+ {
+  "id": "header-rate-one-percent-loosen",
+  "guard": "A number column whose header holds one percent is that share of exactly one other column, to the cent, on all but one of 5+ rows: that row is said, naming the base and the right value; no fitting column, two, or one that fits every row say nothing (AH-292 V)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if len(found) != 1 or",
+  "new": "if len(found) == 0 or",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_rate_headers_short_totals.py::test_a_header_with_two_percents_names_no_one_rate"
+  ]
+ },
+ {
+  "id": "header-rate-one-percent-tighten",
+  "guard": "A number column whose header holds one percent is that share of exactly one other column, to the cent, on all but one of 5+ rows: that row is said, naming the base and the right value; no fitting column, two, or one that fits every row say nothing (AH-292 V)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if len(found) != 1 or",
+  "new": "if True or",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_rate_headers_short_totals.py::test_an_interest_typed_far_from_the_rate_its_header_states_is_said_with_the_base_and_the_right_value"
+  ]
+ },
+ {
+  "id": "header-rate-near-fit-loosen",
+  "guard": "A number column whose header holds one percent is that share of exactly one other column, to the cent, on all but one of 5+ rows: that row is said, naming the base and the right value; no fitting column, two, or one that fits every row say nothing (AH-292 V)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if miss.sum() <= 1:",
+  "new": "if miss.sum() <= 2:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_rate_headers_short_totals.py::test_a_slip_in_one_of_two_near_bases_does_not_hide_the_one_that_fits"
+  ]
+ },
+ {
+  "id": "header-rate-exact-fit-tighten",
+  "guard": "A number column whose header holds one percent is that share of exactly one other column, to the cent, on all but one of 5+ rows: that row is said, naming the base and the right value; no fitting column, two, or one that fits every row say nothing (AH-292 V)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if miss.sum() <= 1:",
+  "new": "if miss.sum() == 1:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_rate_headers_short_totals.py::test_a_column_that_fits_every_row_makes_the_other_base_the_slip_not_the_interest"
+  ]
+ },
+ {
+  "id": "header-rate-one-base-loosen",
+  "guard": "A number column whose header holds one percent is that share of exactly one other column, to the cent, on all but one of 5+ rows: that row is said, naming the base and the right value; no fitting column, two, or one that fits every row say nothing (AH-292 V)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if len(fits) == 1 and",
+  "new": "if len(fits) >= 1 and",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_rate_headers_short_totals.py::test_two_columns_that_both_fit_every_other_row_leave_the_slip_unsaid"
+  ]
+ },
+ {
+  "id": "header-rate-one-base-tighten",
+  "guard": "A number column whose header holds one percent is that share of exactly one other column, to the cent, on all but one of 5+ rows: that row is said, naming the base and the right value; no fitting column, two, or one that fits every row say nothing (AH-292 V)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if len(fits) == 1 and",
+  "new": "if len(fits) == 2 and",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_rate_headers_short_totals.py::test_an_interest_typed_far_from_the_rate_its_header_states_is_said_with_the_base_and_the_right_value"
+  ]
+ },
+ {
+  "id": "header-rate-base-values-loosen",
+  "guard": "A number column whose header holds one percent is that share of exactly one other column, to the cent, on all but one of 5+ rows: that row is said, naming the base and the right value; no fitting column, two, or one that fits every row say nothing (AH-292 V)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "len(np.unique(a[ok, x])) < 3",
+  "new": "len(np.unique(a[ok, x])) < 2",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_rate_headers_short_totals.py::test_a_base_with_only_two_values_is_a_flag_not_a_rate"
+  ]
+ },
+ {
+  "id": "header-rate-base-values-tighten",
+  "guard": "A number column whose header holds one percent is that share of exactly one other column, to the cent, on all but one of 5+ rows: that row is said, naming the base and the right value; no fitting column, two, or one that fits every row say nothing (AH-292 V)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "len(np.unique(a[ok, x])) < 3",
+  "new": "len(np.unique(a[ok, x])) < 4",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_rate_headers_short_totals.py::test_a_base_with_three_values_is_enough"
+  ]
+ },
+ {
+  "id": "header-rate-cent-loosen",
+  "guard": "A number column whose header holds one percent is that share of exactly one other column, to the cent, on all but one of 5+ rows: that row is said, naming the base and the right value; no fitting column, two, or one that fits every row say nothing (AH-292 V)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "np.maximum(_cent(y), 0.5 * 10.0 ** -_decimals(y))",
+  "new": "np.maximum(_cent(y), 0.5 * 10.0 ** -_decimals(y)) * 100",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_rate_headers_short_totals.py::test_an_interest_off_by_fifty_cents_is_said_where_the_rest_hold_to_the_cent"
+  ]
+ },
+ {
+  "id": "header-rate-cent-tighten",
+  "guard": "A number column whose header holds one percent is that share of exactly one other column, to the cent, on all but one of 5+ rows: that row is said, naming the base and the right value; no fitting column, two, or one that fits every row say nothing (AH-292 V)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "np.maximum(_cent(y), 0.5 * 10.0 ** -_decimals(y))",
+  "new": "_cent(y)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_rate_headers_short_totals.py::test_a_whole_number_interest_that_is_far_off_is_still_said"
+  ]
+ },
+ {
+  "id": "grand-adjacent-loosen",
+  "guard": "A labelled total is a Grand total (a totals row that feeds no limit) from the subtotals above it only when no data row sits between it and the last total: a copied Subtotal after data rows is still said (AH-292 X review)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if total[i] and i == start and _grand(",
+  "new": "if total[i] and True and _grand(",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_rate_headers_short_totals.py::test_a_copied_subtotal_after_data_rows_is_not_a_grand_total_and_is_still_said",
+   "backend/tests/test_rate_headers_short_totals.py::test_a_copied_subtotal_in_three_blocks_leaves_the_grand_total_to_be_judged"
+  ]
+ },
+ {
+  "id": "grand-adjacent-tighten",
+  "guard": "A labelled total is a Grand total (a totals row that feeds no limit) from the subtotals above it only when no data row sits between it and the last total: a copied Subtotal after data rows is still said (AH-292 X review)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if total[i] and i == start and _grand(",
+  "new": "if total[i] and False and _grand(",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_rate_headers_short_totals.py::test_a_grand_total_over_two_subtotals_is_a_totals_row_and_feeds_no_limit"
+  ]
+ },
+ {
+  "id": "header-rate-zero-loosen",
+  "guard": "A 0 in a header-rate column is an exempt line, never a miss (AH-292 V review)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "& (y != 0)\n",
+  "new": "& ((y != 0) | (a[:, x] != 0))\n",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_rate_headers_short_totals.py::test_a_zero_in_a_rate_column_is_an_exempt_line_not_a_miss"
+  ]
+ },
+ {
+  "id": "header-rate-zero-tighten",
+  "guard": "A 0 in a header-rate column is an exempt line, never a miss (AH-292 V review)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "& (y != 0)\n",
+  "new": "& (y != 0) & (a[:, x] != 0)\n",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_rate_headers_short_totals.py::test_a_nonzero_interest_beside_a_base_of_zero_is_still_a_miss"
+  ]
+ },
+ {
+  "id": "sum-left-out-loosen",
+  "guard": "A sum's one miss whose gap is exactly another cell of the row, from a column 0 on 80% of rows, is a part left out, not a slip (AH-292 W review)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "or _left_out(a[ok], y[:, 0] - got[:, way], combo)[row]:",
+  "new": "or False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_rate_headers_short_totals.py::test_a_gap_that_is_a_one_off_discount_or_other_cost_beside_the_total_is_no_slip",
+   "backend/tests/test_rate_headers_short_totals.py::test_a_nine_row_sum_also_excuses_a_gap_that_is_another_cell_of_the_row"
+  ]
+ },
+ {
+  "id": "sum-left-out-tighten",
+  "guard": "A sum's one miss whose gap is exactly another cell of the row, from a column 0 on 80% of rows, is a part left out, not a slip (AH-292 W review)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "or _left_out(a[ok], y[:, 0] - got[:, way], combo)[row]:",
+  "new": "or True:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_rate_headers_short_totals.py::test_a_total_typed_wrong_on_a_six_region_sheet_is_said"
+  ]
+ },
+ {
+  "id": "sum-other-parts-loosen",
+  "guard": "A one-miss set of parts says nothing for a total that another set of parts adds up on every row (AH-292 W review)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "        if (t, i) not in whole:\n",
+  "new": "        if True:\n",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_rate_headers_short_totals.py::test_a_total_that_adds_up_on_every_row_from_one_set_of_parts_is_not_blamed_on_a_forecast_that_matches_on_four",
+   "backend/tests/test_rate_headers_short_totals.py::test_a_blank_in_the_other_set_of_parts_does_not_hide_a_total_slip_on_its_own_row"
+  ]
+ },
+ {
+  "id": "sum-other-parts-tighten",
+  "guard": "A one-miss set of parts says nothing for a total that another set of parts adds up on every row (AH-292 W review)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "        if (t, i) not in whole:\n",
+  "new": "        if False:\n",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_rate_headers_short_totals.py::test_a_total_typed_wrong_on_a_six_region_sheet_is_said"
+  ]
  }
 ]

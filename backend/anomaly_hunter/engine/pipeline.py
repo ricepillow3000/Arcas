@@ -26,6 +26,19 @@ def _reads_as_sum(rows, cell):
         return ~(np.isclose(rows, cell, rtol=1e-9, atol=1e-9).any(axis=0) | (np.fmin.reduce(rows, axis=0) >= 0) & (cell <= np.fmax.reduce(rows, axis=0)))
 
 
+def _grand(x, mask, total, i):
+    """A labelled row whose every number is the sum of the labelled totals above it or of all the rows above them (Grand total
+    after two Subtotals): a totals row, though no data rows lie between it and the last subtotal, where `summary_rows` reads
+    from (AH-292, X: 950 over subtotals of 450 and 500 was "weird" against a limit of 600)."""
+    subs, leaves = mask[:i] & total[:i], ~mask[:i]
+    if not subs.any():
+        return False
+    by_subs, by_rows = np.nansum(x[:i][subs], axis=0), np.nansum(x[:i][leaves], axis=0)
+    have = ~np.isnan(x[i]) & (by_rows != 0)
+    close = lambda s: np.isclose(x[i][have], s[have], rtol=1e-9, atol=1e-9)
+    return bool(have.any() and (close(by_subs) | close(by_rows)).all())
+
+
 def summary_rows(df):
     """Rows that summarise the data instead of being data -> bool array: fully blank rows, rows labelled
     Total/Subtotal/Mean/... that are sparser than a normal row ("Total Wine" the vendor is a full row), and
@@ -50,6 +63,9 @@ def summary_rows(df):
     for i in np.flatnonzero(mask | sparse | total):  # only sparse rows can be unlabelled totals, a labelled one adds up whatever its width
         if mask[i]:
             start = i + 1
+            continue
+        if total[i] and i == start and _grand(x, mask, total, i):
+            mask[i], start = True, i + 1
             continue
         above = run[i] - run[start]
         have = ~np.isnan(x[i]) & (above != 0)
@@ -1351,6 +1367,7 @@ def sums(df, column_types, skip, held, grid=None):
 
 SMALL = 20  # rows from which `sums`, `_totals` and `pairs` read a sheet: under them least squares fits anything
 RELATION_ROWS = 9  # rows an exact relation must be read on before its one miss is provable (AH-292)
+TOTAL_ROWS = 4  # ...and where a column headed Total is written to the cent: 3 rows that add up and 1 that breaks it (AH-292, W)
 RELATION_COLS = 12  # number columns tried, in sheet order: a crafted wide sheet stays fast
 PARTS = 4  # parts a sum or difference may have: Tax + Social Security + Medicare + Other = Total deductions
 
@@ -1370,14 +1387,16 @@ def small_sums(df, column_types, skip, grid=None, held=None):
     a, index = df[cols].to_numpy(dtype=float)[~skip], df.index[~skip]
     if len(cols) < 3 or len(a) >= SMALL:
         return out
+    totals = named_totals(cols)
     cent = [_cent(a[:, j]) for j in range(len(cols))]
+    whole, slips = set(), []
     for size in range(3, PARTS + 2):
         signs = np.array(list(itertools.product((1, -1), repeat=size - 1)))
         signs = signs.T  # each way of adding or taking off the parts
         for combo in itertools.combinations(range(len(cols)), size):
             *parts, t = combo
             ok = np.isfinite(a[:, combo]).all(axis=1) & (a[:, combo] != 0).any(axis=1)
-            if ok.sum() < RELATION_ROWS or (a[ok][:, combo] != 0).sum(axis=0).min() < 3:
+            if ok.sum() < (TOTAL_ROWS if cols[t] in totals and _decimals(a[:, t]) >= 2 else RELATION_ROWS) or (a[ok][:, combo] != 0).sum(axis=0).min() < 3:
                 continue
             y, got = a[ok, t][:, None], a[ok][:, parts] @ signs
             miss = np.abs(y - got) > np.maximum(cent[t], 1e-6 * np.abs(y))
@@ -1385,6 +1404,7 @@ def small_sums(df, column_types, skip, grid=None, held=None):
             one, exact = np.flatnonzero(misses == 1), np.flatnonzero(misses == 0)
             named, across = [cols[j] for j in combo], _across(grid, list(df.columns), [cols[j] for j in combo])
             said = lambda way: " ".join(f"{'+' if k > 0 else '-'} {cols[j]}" for j, k in sorted(zip(parts, signs[:, way]), key=lambda p: -p[1])).removeprefix("+ ")
+            whole |= {(t, i) for i in index[ok]} if len(exact) else set()
             for way in (exact if len(exact) == 1 else one if len(one) == 1 else ()):
                 if held is not None:
                     confirm(held, len(df), [i for i in index[ok][~miss[:, way]] if i not in across], f"{cols[t]} = {said(way)}", named)
@@ -1392,12 +1412,15 @@ def small_sums(df, column_types, skip, grid=None, held=None):
                 continue
             way = int(one[0])
             row = np.flatnonzero(miss[:, way])[0]
-            if index[ok][row] in across:
+            if index[ok][row] in across or _left_out(a[ok], y[:, 0] - got[:, way], combo)[row]:
                 continue
             rule = said(way)
             sign = dict(zip(parts, signs[:, way], strict=True))
-            out[index[ok][row]].append(_needs(Why(f"{cols[t]} {say(y[row, 0])} does not add up: {rule} = {got[row, way]:.10g}", *named[-1:], *named[:-1]),
-                                              {cols[t]: got[row, way], **{cols[j]: (y[row, 0] - got[row, way] + sign[j] * a[ok][row, j]) / sign[j] for j in parts}}))
+            slips.append((t, index[ok][row], _needs(Why(f"{cols[t]} {say(y[row, 0])} does not add up: {rule} = {got[row, way]:.10g}", *named[-1:], *named[:-1]),
+                                                    {cols[t]: got[row, way], **{cols[j]: (y[row, 0] - got[row, way] + sign[j] * a[ok][row, j]) / sign[j] for j in parts}})))
+    for t, i, why in slips:  # a row that another set of parts adds up to its total, on every row it reads, is not this set's slip
+        if (t, i) not in whole:
+            out[i].append(why)
     for combo in itertools.combinations(range(len(cols)), 3):  # a product too: Qty x Unit price = Line total (AH-292, problem P)
         p, q, t = combo
         ok = np.isfinite(a[:, combo]).all(axis=1) & (a[:, combo] != 0).any(axis=1)
@@ -1425,6 +1448,41 @@ def small_sums(df, column_types, skip, grid=None, held=None):
                 for mask, text in (held or {}).get(c, ()):
                     if all(n in text for n in named):
                         mask[index[ok][row]] = False
+    return out
+
+
+HEADER_RATE = re.compile(r"(\d+(?:\.\d+)?)\s*%")
+RATE_ROWS = 5  # rows a rate a header states is read on: 4 that hold, and the one that breaks (AH-292, V)
+
+
+def header_rates(df, column_types, skip):
+    """A number column whose header holds one percent (Interest (6.00%)) is that share of another column, to the cent, on every
+    row but one, on a sheet too short for `pairs` to guess a rate (a 12-year loan: Year 7 Interest 480 for 76000 at 6% went
+    unsaid, AH-292 V). The base is the one column that fits all but that row; none, or two, say nothing, as does a column that
+    fits every row beside them. Needs 4 other rows that hold, and the base takes 3+ different values. -> reasons per row."""
+    out = [[] for _ in range(len(df))]
+    cols = numbers(column_types)[:RELATION_COLS]
+    a, index = df[cols].to_numpy(dtype=float)[~skip], df.index[~skip]
+    if len(a) >= SMALL:
+        return out
+    for t, col in enumerate(cols):
+        found = HEADER_RATE.findall(str(col))
+        if len(found) != 1 or not (rate := float(found[0]) / 100):
+            continue
+        y = a[:, t]
+        fits = []
+        for x in (x for x in range(len(cols)) if x != t):
+            ok = np.isfinite(y) & np.isfinite(a[:, x]) & (y != 0)
+            if ok.sum() < RATE_ROWS or len(np.unique(a[ok, x])) < 3:
+                continue
+            miss = ok & (np.abs(y - rate * a[:, x]) > np.maximum(_cent(y), 0.5 * 10.0 ** -_decimals(y)) + 1e-6 * np.abs(y))
+            if miss.sum() <= 1:
+                fits.append((x, np.flatnonzero(miss)))
+        if len(fits) == 1 and len(fits[0][1]) == 1:
+            x, (row,) = fits[0]
+            got = rate * a[row, x]
+            out[index[row]].append(_needs(Why(f"{col} {say(y[row])} does not add up: {cols[x]} × {found[0]}% = {say(np.round(got, _decimals(y)))}", col, cols[x]),
+                                          {col: got, cols[x]: y[row] / rate}))
     return out
 
 
@@ -3395,8 +3453,9 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
     # the limits vote on or offer a typo for (AH-74, see confirm)
     held = {}
     paired, solved, fits, picked, rate = pairs(df, column_types, skip, limits, held, grid)
+    small = [e + h for e, h in zip(small_sums(df, column_types, skip, grid, held), header_rates(df, column_types, skip), strict=True)]
     add = [blame(df, i, list(dict.fromkeys(s + m + e + r)), held) or list(dict.fromkeys(s + m + e + (r if not (s or m or e) else [])))
-           for i, (s, m, e, r) in enumerate(zip(sums(df, column_types, skip, held, grid), paired, small_sums(df, column_types, skip, grid, held), rate, strict=True))]
+           for i, (s, m, e, r) in enumerate(zip(sums(df, column_types, skip, held, grid), paired, small, rate, strict=True))]
     # a formula's value is worked out from its inputs: its odd value is theirs, so the limits never judge or name it (Net
     # =Debit-Credit said every big debit twice), and a column of formulas adds nothing to a mix of values (AH-198)
     computed = {c: np.array([row[j] is not None for row in grid]) for j, c in enumerate(df.columns)
