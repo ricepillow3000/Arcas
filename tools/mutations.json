@@ -14384,5 +14384,182 @@
   "tests": [
    "backend/tests/test_small_student_sheets.py::test_a_column_of_formula_dates_is_never_given_a_swapped_date"
   ]
+ },
+ {
+  "id": "rate-rows-loosen",
+  "guard": "On a sheet under 20 rows an exact rate product (Amount x (1 + Rate), Amount x (1 - Rate), Principal x Rate x Time) holding in all but one row flags that row, never a fix (AH-338)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "live.sum() < RELATION_ROWS or",
+  "new": "live.sum() < RELATION_ROWS - 1 or",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_sheet_arithmetic.py::test_no_rate_rule_is_believed_where_it_holds_on_only_7_other_rows"
+  ]
+ },
+ {
+  "id": "rate-rows-tighten",
+  "guard": "On a sheet under 20 rows an exact rate product (Amount x (1 + Rate), Amount x (1 - Rate), Principal x Rate x Time) holding in all but one row flags that row, never a fix (AH-338)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "live.sum() < RELATION_ROWS or",
+  "new": "live.sum() < RELATION_ROWS + 1 or",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_sheet_arithmetic.py::test_a_rate_slip_is_flagged_where_the_rule_holds_on_exactly_8_other_rows"
+  ]
+ },
+ {
+  "id": "rate-live-factor-loosen",
+  "guard": "On a sheet under 20 rows an exact rate product (Amount x (1 + Rate), Amount x (1 - Rate), Principal x Rate x Time) holding in all but one row flags that row, never a fix (AH-338)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "3 > np.count_nonzero(a[live][:, [t, *factors]], axis=0).min()",
+  "new": "2 > np.count_nonzero(a[live][:, [t, *factors]], axis=0).min()",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_sheet_arithmetic.py::test_a_rate_that_is_paid_on_3_rows_makes_a_rule_and_on_2_rows_it_does_not"
+  ]
+ },
+ {
+  "id": "rate-live-factor-tighten",
+  "guard": "On a sheet under 20 rows an exact rate product (Amount x (1 + Rate), Amount x (1 - Rate), Principal x Rate x Time) holding in all but one row flags that row, never a fix (AH-338)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "3 > np.count_nonzero(a[live][:, [t, *factors]], axis=0).min()",
+  "new": "4 > np.count_nonzero(a[live][:, [t, *factors]], axis=0).min()",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_sheet_arithmetic.py::test_a_rate_that_is_paid_on_3_rows_makes_a_rule_and_on_2_rows_it_does_not"
+  ]
+ },
+ {
+  "id": "rate-one-miss-loosen",
+  "guard": "On a sheet under 20 rows an exact rate product (Amount x (1 + Rate), Amount x (1 - Rate), Principal x Rate x Time) holding in all but one row flags that row, never a fix (AH-338)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if (miss & live).sum() != 1:",
+  "new": "if (miss & live).sum() > 2:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_sheet_arithmetic.py::test_two_wrong_results_on_12_rows_are_no_rate_rule_to_judge_by"
+  ]
+ },
+ {
+  "id": "rate-one-miss-tighten",
+  "guard": "On a sheet under 20 rows an exact rate product (Amount x (1 + Rate), Amount x (1 - Rate), Principal x Rate x Time) holding in all but one row flags that row, never a fix (AH-338)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if (miss & live).sum() != 1:",
+  "new": "if (miss & live).sum() != 0:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_sheet_arithmetic.py::test_a_total_that_is_not_the_price_with_its_rate_added_is_flagged_on_12_rows"
+  ]
+ },
+ {
+  "id": "rate-cent-loosen",
+  "guard": "On a sheet under 20 rows an exact rate product (Amount x (1 + Rate), Amount x (1 - Rate), Principal x Rate x Time) holding in all but one row flags that row, never a fix (AH-338)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "np.maximum(1e-6 * np.abs(y), cent[t])",
+  "new": "np.maximum(1e-6 * np.abs(y), cent[t] * 10)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_sheet_arithmetic.py::test_a_total_that_is_5_cents_off_the_rate_rule_is_a_slip"
+  ]
+ },
+ {
+  "id": "rate-cent-tighten",
+  "guard": "On a sheet under 20 rows an exact rate product (Amount x (1 + Rate), Amount x (1 - Rate), Principal x Rate x Time) holding in all but one row flags that row, never a fix (AH-338)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "np.maximum(1e-6 * np.abs(y), cent[t])",
+  "new": "np.maximum(1e-6 * np.abs(y), cent[t] / 10)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_sheet_arithmetic.py::test_a_total_that_is_not_the_price_with_its_rate_added_is_flagged_on_12_rows"
+  ]
+ },
+ {
+  "id": "rate-bounds-loosen-top",
+  "guard": "On a sheet under 20 rows an exact rate product (Amount x (1 + Rate), Amount x (1 - Rate), Principal x Rate x Time) holding in all but one row flags that row, never a fix (AH-338)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "np.nanmin(a[:, j]) >= 0 and np.nanmax(a[:, j]) <= 1",
+  "new": "np.nanmin(a[:, j]) >= 0 and np.nanmax(a[:, j]) <= 100",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_sheet_arithmetic.py::test_a_rate_over_1_is_no_rate_and_a_negative_one_is_none_either"
+  ]
+ },
+ {
+  "id": "rate-bounds-loosen-bottom",
+  "guard": "On a sheet under 20 rows an exact rate product (Amount x (1 + Rate), Amount x (1 - Rate), Principal x Rate x Time) holding in all but one row flags that row, never a fix (AH-338)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "np.nanmin(a[:, j]) >= 0 and np.nanmax(a[:, j]) <= 1",
+  "new": "np.nanmin(a[:, j]) >= -1 and np.nanmax(a[:, j]) <= 1",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_sheet_arithmetic.py::test_a_rate_over_1_is_no_rate_and_a_negative_one_is_none_either"
+  ]
+ },
+ {
+  "id": "rate-moves-loosen",
+  "guard": "On a sheet under 20 rows an exact rate product (Amount x (1 + Rate), Amount x (1 - Rate), Principal x Rate x Time) holding in all but one row flags that row, never a fix (AH-338)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "np.unique(a[:, j][np.isfinite(a[:, j])])) >= 3 for j",
+  "new": "np.unique(a[:, j][np.isfinite(a[:, j])])) >= 2 for j",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_sheet_arithmetic.py::test_a_rate_of_three_different_values_is_a_rate_and_one_of_two_is_not"
+  ]
+ },
+ {
+  "id": "rate-moves-tighten",
+  "guard": "On a sheet under 20 rows an exact rate product (Amount x (1 + Rate), Amount x (1 - Rate), Principal x Rate x Time) holding in all but one row flags that row, never a fix (AH-338)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "np.unique(a[:, j][np.isfinite(a[:, j])])) >= 3 for j",
+  "new": "np.unique(a[:, j][np.isfinite(a[:, j])])) >= 4 for j",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_sheet_arithmetic.py::test_a_rate_of_three_different_values_is_a_rate_and_one_of_two_is_not"
+  ]
+ },
+ {
+  "id": "rate-two-movers-loosen",
+  "guard": "On a sheet under 20 rows an exact rate product (Amount x (1 + Rate), Amount x (1 - Rate), Principal x Rate x Time) holding in all but one row flags that row, never a fix (AH-338)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if sum(moves[j] for j in f) >= 2:",
+  "new": "if sum(moves[j] for j in f) >= 1:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_sheet_arithmetic.py::test_an_interest_with_one_flat_factor_is_a_rule_and_with_two_it_is_not"
+  ]
+ },
+ {
+  "id": "rate-two-movers-tighten",
+  "guard": "On a sheet under 20 rows an exact rate product (Amount x (1 + Rate), Amount x (1 - Rate), Principal x Rate x Time) holding in all but one row flags that row, never a fix (AH-338)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if sum(moves[j] for j in f) >= 2:",
+  "new": "if sum(moves[j] for j in f) >= 3:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_sheet_arithmetic.py::test_an_interest_with_one_flat_factor_is_a_rule_and_with_two_it_is_not"
+  ]
+ },
+ {
+  "id": "rate-says-a-sum-slip-once-loosen",
+  "guard": "A rate product never says again a slip small_sums' own sum rule says on the same row (AH-338)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "        if out[index[row]]:\n            continue\n        out[index[row]].append(",
+  "new": "        out[index[row]].append(",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_a_flat_rate_never_says_a_slip_the_sheets_other_rule_already_says"
+  ]
+ },
+ {
+  "id": "rate-half-is-pairs-loosen",
+  "guard": "A flat rate of 0.5 is Amount x Rate, pairs' own rule with its own bar, never said again as Amount x (1 - Rate) (AH-338)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "                if (a[:, r] != 0.5).any():\n                    yield",
+  "new": "                if True:\n                    yield",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_ten_rows_that_hold_are_enough_to_read_a_flat_rate_and_nine_are_not",
+   "backend/tests/test_forum_round_two.py::test_an_amount_that_is_miles_times_a_flat_rate_is_wrong_on_the_row_that_breaks_it"
+  ]
  }
 ]

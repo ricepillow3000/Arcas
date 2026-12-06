@@ -208,3 +208,76 @@ def test_a_rate_slip_is_flagged_where_the_rule_holds_on_exactly_8_other_rows():
 def test_no_rate_rule_is_believed_where_it_holds_on_only_7_other_rows():
     rows, cols = padded_interest(8)
     assert medium_up(asked(cols, rows)) == {}
+
+
+def taxed_with(rates, slip_row, extra=0.0, prices=None):
+    r = np.random.default_rng(21)
+    rows = []
+    for i, rate in enumerate(rates):
+        price = round(float(r.uniform(20, 400)), 2)
+        rows.append([f"SO-{i}", price, rate, round(price * (1 + rate), 2)])
+    rows[slip_row][3] = round(rows[slip_row][3] + extra, 2)
+    return rows, ["Order", "Price", "Rate", "Total"]
+
+
+def test_a_rate_that_is_paid_on_3_rows_makes_a_rule_and_on_2_rows_it_does_not():
+    three = [0.0] * 9 + [0.05, 0.08, 0.1]
+    rows, cols = taxed_with(three, 9, 12)
+    assert "Total" in medium_up(asked(cols, rows))[9]
+    two = [0.0] * 10 + [0.05, 0.08]
+    rows, cols = taxed_with(two, 10, 12)
+    assert medium_up(asked(cols, rows)) == {}
+
+
+def test_two_wrong_results_on_12_rows_are_no_rate_rule_to_judge_by():
+    rows, cols = sales_tax()
+    rows[2][3], rows[9][3] = round(rows[2][3] + 12, 2), round(rows[9][3] + 15, 2)
+    assert medium_up(asked(cols, rows)) == {}
+
+
+def test_a_total_that_is_5_cents_off_the_rate_rule_is_a_slip():
+    rows, cols = sales_tax()
+    rows[4][3] = round(rows[4][3] + 0.05, 2)
+    assert "Total" in medium_up(asked(cols, rows))[4]
+
+
+def test_a_rate_over_1_is_no_rate_and_a_negative_one_is_none_either():
+    for lo, hi in ((2.0, 5.0), (-0.3, 0.3)):
+        r = np.random.default_rng(31)
+        rows = []
+        for i in range(12):
+            price, change = round(float(r.uniform(20, 400)), 2), round(float(r.uniform(lo, hi)), 2)
+            rows.append([f"SO-{i}", price, change, round(price * (1 + change), 2)])
+        rows[5][3] = round(rows[5][3] + 12, 2)
+        assert medium_up(asked(["Order", "Price", "Change", "Total"], rows)) == {}
+
+
+def test_a_rate_of_three_different_values_is_a_rate_and_one_of_two_is_not():
+    for levels, flagged in (((0.05, 0.08, 0.1), True), ((0.05, 0.08), False)):
+        rates = [levels[i % len(levels)] for i in range(12)]
+        rows, cols = taxed_with(rates, 5, 12)
+        assert ("Total" in medium_up(asked(cols, rows)).get(5, "")) == flagged
+
+
+def test_a_rate_that_is_0_on_every_row_is_no_rule():
+    rows, cols = taxed_with([0.0] * 12, 5, 12)
+    assert medium_up(asked(cols, rows)) == {}
+
+
+def interest_with_flat(flat_cols, slip=5):
+    r = np.random.default_rng(41)
+    rows = []
+    for i in range(12):
+        principal = int(r.integers(10, 90)) * 100
+        rate = 0.06 if "rate" in flat_cols else round(float(r.uniform(0.03, 0.09)), 3)
+        years = 2 if "time" in flat_cols else int(r.integers(1, 11))
+        rows.append([f"LOAN-{i}", principal, rate, years, round(principal * rate * years, 2)])
+    rows[slip][4] = round(rows[slip][4] * 1.1, 2)
+    return rows, ["Loan", "Principal", "Rate", "Time", "Interest"]
+
+
+def test_an_interest_with_one_flat_factor_is_a_rule_and_with_two_it_is_not():
+    rows, cols = interest_with_flat({"time"})
+    assert "Interest" in medium_up(asked(cols, rows))[5]
+    rows, cols = interest_with_flat({"rate", "time"})
+    assert "Principal × Rate × Time" not in " ".join(medium_up(asked(cols, rows)).values())
