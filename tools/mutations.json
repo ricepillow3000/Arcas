@@ -13010,18 +13010,29 @@
   "new": "node-version: 22",
   "kind": "loosen",
   "tests": [
-   "backend/tests/test_api_security.py::test_the_website_test_runs_in_exactly_two_jobs_and_each_pins_the_last_node_it_sets_up_before_it"
+   "backend/tests/test_api_security.py::test_every_job_that_runs_the_website_test_itself_or_through_mutate_py_pins_the_same_node_before_it"
   ]
  },
  {
   "id": "security-node-exact-loosen",
   "guard": "The security checks pin one exact Node for the website test",
   "file": ".github/workflows/security.yml",
-  "old": "node-version: 22.23.5",
-  "new": "node-version: 22",
+  "old": "node-version: 22.23.5\n      - name: Relay abuse tests",
+  "new": "node-version: 22\n      - name: Relay abuse tests",
   "kind": "loosen",
   "tests": [
-   "backend/tests/test_api_security.py::test_the_website_test_runs_in_exactly_two_jobs_and_each_pins_the_last_node_it_sets_up_before_it"
+   "backend/tests/test_api_security.py::test_every_job_that_runs_the_website_test_itself_or_through_mutate_py_pins_the_same_node_before_it"
+  ]
+ },
+ {
+  "id": "security-mutation-node-exact-loosen",
+  "guard": "The mutation job pins the website test's one exact Node before mutate.py runs it (AH-345)",
+  "file": ".github/workflows/security.yml",
+  "old": "(first run, PR #111)\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7\n      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7\n        with:\n          node-version: 22.23.5",
+  "new": "(first run, PR #111)\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7\n      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7\n        with:\n          node-version: 22",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_api_security.py::test_every_job_that_runs_the_website_test_itself_or_through_mutate_py_pins_the_same_node_before_it"
   ]
  },
  {
