@@ -53,200 +53,84 @@
         <span class="note">Free. Works in Excel on the web, no download.</span>
       </div>
 
-      <!-- The engine's real result on this sample sheet (60 orders, 3 planted errors): 3 probably wrong, 4 worth a check. 13 of its
-           60 rows are shown; backend/tests/test_site_sample.py rebuilds the sheet, scans it as the pane does and checks every
-           cell, colour, count, fix and quoted sentence here against that scan (AH-88) -->
-      <figure class="ws" id="preview" data-enter="bottom" data-state="found" data-filter="all" aria-labelledby="ws-cap">
+      <!-- The engine's real result on this sample sheet (a 15-account trial balance and its Totals row, one account typed on the
+           wrong side): 2 rows probably wrong, no fix for either. All 16 rows are shown; backend/tests/test_site_sample.py
+           rebuilds the sheet, scans it as the pane does and checks every cell, colour, count and quoted sentence here against
+           that scan (AH-88, AH-308) -->
+      <figure class="ws" id="preview" data-enter="bottom" data-state="found" aria-labelledby="ws-cap">
         <div class="ws-top">
-          <b>Sales</b><span>60 rows · 5 columns</span>
-          <!-- AH-183: the whole sheet at a glance, one mark a row (rows 2 to 61; the table shows 13): wine where the engine
-               says probably wrong, outlined where worth a check (test_site_sample.py holds each to the scan) -->
-          <div class="sheet-map" aria-hidden="true" title="Each mark is one row of the sheet: filled is probably wrong, outlined is worth a check."><i></i><i></i><i></i><i class="q" data-kind="time"></i><i></i><i></i><i></i><i></i><i></i><i class="w" data-kind="recon keying"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="q" data-kind="time"></i><i class="w" data-kind="recon keying time"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="w" data-kind="label"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="q" data-kind="time"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="q" data-kind="time"></i><i></i><i></i><i></i><i></i></div>
-          <p class="ws-how">Click a flagged row, then Accept its fix.</p>
+          <b>Trial balance</b><span>16 rows · 3 columns</span>
+          <p class="ws-how">Click a flagged row to see why.</p>
           <div class="tabs" role="tablist" aria-label="Scan state">
             <button type="button" role="tab" id="t-found" aria-selected="true" aria-controls="p-found">Findings</button>
             <button type="button" role="tab" id="t-busy" aria-selected="false" aria-controls="p-busy" tabindex="-1">Scanning</button>
-            <button type="button" role="tab" id="t-clean" aria-selected="false" aria-controls="p-clean" tabindex="-1">After fixes</button>
           </div>
         </div>
         <div class="ws-body">
-          <nav class="typology" aria-label="Filter findings by check">
-            <span class="label">Show findings by type</span>
-            <button type="button" data-kind="all" aria-pressed="true">All findings<span class="n" data-n="7" data-after="4">7</span></button>
-            <button type="button" data-kind="recon" aria-pressed="false">Totals that don't add up<span class="n" data-n="2" data-after="0">2</span></button>
-            <button type="button" data-kind="keying" aria-pressed="false">Typing slips<span class="n" data-n="2" data-after="0">2</span></button>
-            <button type="button" data-kind="label" aria-pressed="false">Spelling<span class="n" data-n="1" data-after="0">1</span></button>
-            <button type="button" data-kind="time" aria-pressed="false">Dates<span class="n" data-n="5" data-after="4">5</span></button>
-            <p class="overlap">A row can be flagged by more than one type.</p>
-            <p class="key"><span><i aria-hidden="true"></i>Probably wrong: <b class="kcount" data-n="3" data-after="0">3</b></span><span><i class="q" aria-hidden="true"></i>Worth a check: <b class="kcount" data-n="4" data-after="4">4</b></span></p>
-          </nav>
-
           <div class="ws-main">
-            <p class="swipe">Swipe the table sideways to see each order's date and region.</p>
             <div class="panel" id="p-found" role="tabpanel" aria-labelledby="t-found">
+              <p class="sum">Arcas found 2 rows that are probably wrong. The first one is marked below.</p>
               <div class="scroll" tabindex="0" role="region" aria-label="Findings, scrolls sideways">
-                <table class="grid" aria-label="Sample sales sheet with seven flagged rows">
-                  <thead><tr><th scope="col">Row</th><th scope="col">OrderDate</th><th scope="col">Region</th><th scope="col">Units</th><th scope="col">UnitCost</th><th scope="col">Total</th><th scope="col">Finding</th></tr></thead>
+                <table class="grid" aria-label="Sample trial balance with two flagged rows">
+                  <thead><tr><th scope="col">Row</th><th scope="col">Account</th><th scope="col">Debit</th><th scope="col">Credit</th><th scope="col">Finding</th></tr></thead>
                   <tbody>
-                    <tr><th scope="row">4</th><td>2026-01-08</td><td class="t">Central</td><td>54</td><td>3.99</td><td>215.46</td><td class="why"></td></tr>
-                    <tr id="r5" data-kind="time"><th scope="row"><button type="button" class="rowbtn" aria-expanded="false" aria-controls="m5">5</button></th><td>2026-01-09</td><td class="t">East</td><td>61</td><td>4.99</td><td class="q">304.39</td><td class="why"><i class="q" aria-hidden="true"></i>Total jumped sharply near <span class="nb">2026-01-09</span></td></tr>
-                    <tr class="skip"><td></td><td colspan="6">⋯</td></tr>
-                    <tr><th scope="row">10</th><td>2026-01-14</td><td class="t">Central</td><td>50</td><td>1.99</td><td>99.50</td><td class="why"></td></tr>
-                    <tr id="r11" data-kind="recon keying"><th scope="row"><button type="button" class="rowbtn" aria-expanded="false" aria-controls="m11">11</button></th><td>2026-01-15</td><td class="t">East</td><td class="flag">-5</td><td class="flag">2.99</td><td class="flag">170.43</td><td class="why"><i aria-hidden="true"></i>Total doesn't equal Units × UnitCost · <b>Fix: Units 57</b></td></tr>
-                    <tr><th scope="row">12</th><td>2026-01-16</td><td class="t">West</td><td>41</td><td>3.99</td><td>163.59</td><td class="why"></td></tr>
-                    <tr class="skip"><td></td><td colspan="6">⋯</td></tr>
-                    <tr><th scope="row">20</th><td>2026-01-24</td><td class="t">East</td><td>51</td><td>3.99</td><td>203.49</td><td class="why"></td></tr>
-                    <tr id="r21" data-kind="time"><th scope="row"><button type="button" class="rowbtn" aria-expanded="false" aria-controls="m21">21</button></th><td>2026-01-25</td><td class="t">West</td><td>58</td><td>4.99</td><td class="q">289.42</td><td class="why"><i class="q" aria-hidden="true"></i>Total jumped sharply near <span class="nb">2026-01-25</span></td></tr>
-                    <tr id="r22" data-kind="recon keying time"><th scope="row"><button type="button" class="rowbtn" aria-expanded="false" aria-controls="m22">22</button></th><td>2026-01-26</td><td class="t">Central</td><td class="flag">7777</td><td class="flag">1.99</td><td class="flag">83.58</td><td class="why"><i aria-hidden="true"></i>Total doesn't equal Units × UnitCost · <b>Fix: Units 42</b></td></tr>
-                    <tr><th scope="row">23</th><td>2026-01-27</td><td class="t">East</td><td>49</td><td>2.99</td><td>146.51</td><td class="why"></td></tr>
-                    <tr class="skip"><td></td><td colspan="6">⋯</td></tr>
-                    <tr><th scope="row">30</th><td>2026-02-03</td><td class="t">West</td><td>52</td><td>1.99</td><td>103.48</td><td class="why"></td></tr>
-                    <tr id="r31" data-kind="label"><th scope="row"><button type="button" class="rowbtn" aria-expanded="false" aria-controls="m31">31</button></th><td>2026-02-04</td><td class="t flag">east&nbsp;</td><td>59</td><td>2.99</td><td>176.41</td><td class="why"><i aria-hidden="true"></i>"east " looks like "East" · <b>Fix: East</b></td></tr>
-                    <tr class="skip"><td></td><td colspan="6">⋯</td></tr>
-                    <tr id="r41" data-kind="time"><th scope="row"><button type="button" class="rowbtn" aria-expanded="false" aria-controls="m41">41</button></th><td>2026-02-14</td><td class="t">East</td><td>60</td><td>4.99</td><td class="q">299.40</td><td class="why"><i class="q" aria-hidden="true"></i>Total jumped sharply near <span class="nb">2026-02-14</span></td></tr>
-                    <tr class="skip"><td></td><td colspan="6">⋯</td></tr>
-                    <tr id="r57" data-kind="time"><th scope="row"><button type="button" class="rowbtn" aria-expanded="false" aria-controls="m57">57</button></th><td>2026-03-02</td><td class="t">West</td><td>57</td><td>4.99</td><td class="q">284.43</td><td class="why"><i class="q" aria-hidden="true"></i>Total jumped sharply near <span class="nb">2026-03-02</span></td></tr>
+                    <tr><th scope="row">2</th><td class="t">Cash</td><td>5200</td><td></td><td class="why"></td></tr>
+                    <tr id="r3" data-lead><th scope="row"><button type="button" class="rowbtn" aria-expanded="false" aria-controls="m3">3</button></th><td class="t">Accounts Receivable</td><td class="flag"></td><td class="flag">1800</td><td class="why"><i aria-hidden="true"></i>Credit balance, normally Debit</td></tr>
+                    <tr><th scope="row">4</th><td class="t">Supplies</td><td>400</td><td></td><td class="why"></td></tr>
+                    <tr><th scope="row">5</th><td class="t">Prepaid Insurance</td><td>600</td><td></td><td class="why"></td></tr>
+                    <tr><th scope="row">6</th><td class="t">Equipment</td><td>12000</td><td></td><td class="why"></td></tr>
+                    <tr><th scope="row">7</th><td class="t">Accumulated Depreciation</td><td></td><td>2000</td><td class="why"></td></tr>
+                    <tr><th scope="row">8</th><td class="t">Accounts Payable</td><td></td><td>2100</td><td class="why"></td></tr>
+                    <tr><th scope="row">9</th><td class="t">Unearned Revenue</td><td></td><td>500</td><td class="why"></td></tr>
+                    <tr><th scope="row">10</th><td class="t">Owner's Capital</td><td></td><td>10000</td><td class="why"></td></tr>
+                    <tr><th scope="row">11</th><td class="t">Owner's Drawings</td><td>1000</td><td></td><td class="why"></td></tr>
+                    <tr><th scope="row">12</th><td class="t">Service Revenue</td><td></td><td>10750</td><td class="why"></td></tr>
+                    <tr><th scope="row">13</th><td class="t">Sales Returns and Allowances</td><td>300</td><td></td><td class="why"></td></tr>
+                    <tr><th scope="row">14</th><td class="t">Rent Expense</td><td>1200</td><td></td><td class="why"></td></tr>
+                    <tr><th scope="row">15</th><td class="t">Wages Expense</td><td>2500</td><td></td><td class="why"></td></tr>
+                    <tr><th scope="row">16</th><td class="t">Utilities Expense</td><td>350</td><td></td><td class="why"></td></tr>
+                    <tr id="r17"><th scope="row"><button type="button" class="rowbtn" aria-expanded="false" aria-controls="m17">17</button></th><td class="t">Totals</td><td class="flag">23550</td><td class="flag">27150</td><td class="why"><i aria-hidden="true"></i>Totals differ by 3600</td></tr>
                   </tbody>
                 </table>
               </div>
 
-              <!-- AH-183: the sample's 60 Totals, rows 2 to 61, one line (test_site_sample.py reads the points back); the
-                   boxes of the jumps in Total draw it with their own row as a dot -->
-              <svg hidden aria-hidden="true"><symbol id="totals" viewBox="0 0 240 56"><polyline points="4,52 7.9,39.3 11.9,23.6 15.8,5 19.7,49.9 23.7,36.1 27.6,19.5 31.5,23.8 35.5,47.8 39.4,33 43.3,34.5 47.3,18.6 51.2,45.8 55.1,29.9 59.1,30.3 63,13.4 66.9,43.7 70.8,41.1 74.8,26.1 78.7,8.2 82.6,51.2 86.6,38 90.5,22 94.4,26.9 98.4,49.1 102.3,34.9 106.2,17.8 110.2,21.7 114.1,47 118,31.8 122,32.8 125.9,16.5 129.8,44.9 133.8,43 137.7,28.6 141.6,11.3 145.6,42.9 149.5,39.9 153.4,24.5 157.4,6.1 161.3,50.3 165.2,36.8 169.2,20.3 173.1,24.8 177,48.3 180.9,33.7 184.9,35.3 188.8,19.6 192.7,46.2 196.7,30.5 200.6,31.1 204.5,14.4 208.5,44.1 212.4,41.8 216.3,27 220.3,9.2 224.2,51.6 228.1,38.6 232.1,22.8 236,4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></symbol></svg>
-              <!-- the error matrix behind each flagged row: shown under the row it belongs to -->
-              <div class="matrix" id="m11" role="dialog" aria-label="Row 11 detail" hidden>
-                <div class="m-head"><b>Row 11 · Probably wrong</b><button type="button" class="btn btn-primary m-accept">Accept</button><button type="button" class="m-close" aria-label="Close">Close</button></div>
+              <!-- the detail box behind each flagged row: shown under the row it belongs to -->
+              <div class="matrix" id="m3" role="dialog" aria-label="Row 3 detail" hidden>
+                <div class="m-head"><b>Row 3 · Probably wrong</b><button type="button" class="m-close" aria-label="Close">Close</button></div>
                 <dl>
-                  <dt>Checks</dt><dd>Totals that don't add up, typing slips</dd>
-                  <dt>Rule</dt><dd><span class="nb">Total = Units × UnitCost</span></dd>
-                  <dt>Found</dt><dd><span class="nb">-5 × 2.99 = -14.95,</span> but Total is 170.43</dd>
-                  <dt>Usual limit</dt><dd>Units 0 or more</dd>
-                  <dt>Proposed fix</dt><dd>Units 57, from the row's own numbers: <span class="nb">170.43 ÷ 2.99</span></dd>
+                  <dt>Found</dt><dd>Accounts Receivable: Debit blank, Credit 1800</dd>
+                  <dt>What to check</dt><dd>Accounts Receivable adds up to a credit balance of 1800 but an account like it normally has a debit balance: an amount typed in the wrong column (Debit for Credit) is the usual cause. Check it against the source.</dd>
                 </dl>
-                <p class="m-said">In Excel, Arcas says: "Total 170.43 does not add up: Units × UnitCost = -14.95
-Units is -5, below its usual limit of 0"</p>
+                <p class="m-said">In Excel, Arcas says: "Accounts Receivable adds up to a credit balance of 1800 but an account like it normally has a debit balance"</p>
               </div>
-              <div class="matrix" id="m22" role="dialog" aria-label="Row 22 detail" hidden>
-                <div class="m-head"><b>Row 22 · Probably wrong</b><button type="button" class="btn btn-primary m-accept">Accept</button><button type="button" class="m-close" aria-label="Close">Close</button></div>
+              <div class="matrix" id="m17" role="dialog" aria-label="Row 17 detail" hidden>
+                <div class="m-head"><b>Row 17 · Probably wrong</b><button type="button" class="m-close" aria-label="Close">Close</button></div>
                 <dl>
-                  <dt>Checks</dt><dd>Totals that don't add up, typing slips, dates</dd>
-                  <dt>Rule</dt><dd><span class="nb">Total = Units × UnitCost</span></dd>
-                  <dt>Found</dt><dd><span class="nb">7777 × 1.99 = 15476.23,</span> but Total is 83.58</dd>
-                  <dt>Usual limit</dt><dd>Units 105 or less</dd>
-                  <dt>Proposed fix</dt><dd>Units 42, from the row's own numbers: <span class="nb">83.58 ÷ 1.99</span></dd>
+                  <dt>Found</dt><dd>Totals: Debit 23550, Credit 27150, 3600 apart</dd>
+                  <dt>What to check</dt><dd>Debit adds up to 23550 but Credit adds up to 27150 (off by 3600): a trial balance needs both the same: an amount in the wrong column or one mistyped amount is the usual cause. Check it against the source.</dd>
+                  <dt>Behind it</dt><dd>Accounts Receivable's 1800 on row 3 is in Credit. In Debit, both totals would read 25350.</dd>
                 </dl>
-                <p class="m-said">In Excel, Arcas says: "Total 83.58 does not add up: Units × UnitCost = 15476.23
-Units is 7777, above its usual limit of 105
-Units jumped sharply near <span class="iso-date">2026-01-26</span>"</p>
-              </div>
-              <div class="matrix" id="m31" role="dialog" aria-label="Row 31 detail" hidden>
-                <div class="m-head"><b>Row 31 · Probably wrong</b><button type="button" class="btn btn-primary m-accept">Accept</button><button type="button" class="m-close" aria-label="Close">Close</button></div>
-                <dl>
-                  <dt>Check</dt><dd>Spelling</dd>
-                  <dt>Found</dt><dd>Region "east " (lower case, a trailing space)</dd>
-                  <dt>Usual spelling</dt><dd>"East", in 20 other rows</dd>
-                  <dt>Proposed fix</dt><dd>East</dd>
-                </dl>
-                <p class="m-said">In Excel, Arcas says: "Region "east " looks like "East" (same word, different capitals/spaces)"</p>
-              </div>
-              <div class="matrix" id="m5" role="dialog" aria-label="Row 5 detail" hidden>
-                <div class="m-head"><b>Row 5 · Worth a check</b><button type="button" class="m-close" aria-label="Close">Close</button></div>
-                <dl>
-                  <dt>Check</dt><dd>Dates</dd>
-                  <dt>Found</dt><dd>Total 304.39 on 2026-01-09, a sharp jump from the dates around it</dd>
-                  <dt>What to check</dt><dd>Nothing here is clearly broken, but the values are unusual together. Check them against the source; if they're right, leave them.</dd>
-                  <dt>Behind it</dt><dd>UnitCost 4.99: the price peaks every 4 days, and Total jumps with it</dd>
-                  <dt>Total, rows 2 to 61</dt><dd class="m-chart"><svg viewBox="0 0 240 56" aria-hidden="true"><use href="#totals"/><circle cx="15.8" cy="5" r="3.5"/></svg></dd>
-                </dl>
-                <p class="m-said">In Excel, Arcas says: "Total jumped sharply near <span class="iso-date">2026-01-09</span>"</p>
-              </div>
-              <div class="matrix" id="m21" role="dialog" aria-label="Row 21 detail" hidden>
-                <div class="m-head"><b>Row 21 · Worth a check</b><button type="button" class="m-close" aria-label="Close">Close</button></div>
-                <dl>
-                  <dt>Check</dt><dd>Dates</dd>
-                  <dt>Found</dt><dd>Total 289.42 on 2026-01-25, a sharp jump from the dates around it</dd>
-                  <dt>What to check</dt><dd>Nothing here is clearly broken, but the values are unusual together. Check them against the source; if they're right, leave them.</dd>
-                  <dt>Behind it</dt><dd>UnitCost 4.99: the price peaks every 4 days, and Total jumps with it</dd>
-                  <dt>Total, rows 2 to 61</dt><dd class="m-chart"><svg viewBox="0 0 240 56" aria-hidden="true"><use href="#totals"/><circle cx="78.7" cy="8.2" r="3.5"/></svg></dd>
-                </dl>
-                <p class="m-said">In Excel, Arcas says: "Total jumped sharply near <span class="iso-date">2026-01-25</span>"</p>
-              </div>
-              <div class="matrix" id="m41" role="dialog" aria-label="Row 41 detail" hidden>
-                <div class="m-head"><b>Row 41 · Worth a check</b><button type="button" class="m-close" aria-label="Close">Close</button></div>
-                <dl>
-                  <dt>Check</dt><dd>Dates</dd>
-                  <dt>Found</dt><dd>Total 299.40 on 2026-02-14, a sharp jump from the dates around it</dd>
-                  <dt>What to check</dt><dd>Nothing here is clearly broken, but the values are unusual together. Check them against the source; if they're right, leave them.</dd>
-                  <dt>Behind it</dt><dd>UnitCost 4.99: the price peaks every 4 days, and Total jumps with it</dd>
-                  <dt>Total, rows 2 to 61</dt><dd class="m-chart"><svg viewBox="0 0 240 56" aria-hidden="true"><use href="#totals"/><circle cx="157.4" cy="6.1" r="3.5"/></svg></dd>
-                </dl>
-                <p class="m-said">In Excel, Arcas says: "Total jumped sharply near <span class="iso-date">2026-02-14</span>"</p>
-              </div>
-              <div class="matrix" id="m57" role="dialog" aria-label="Row 57 detail" hidden>
-                <div class="m-head"><b>Row 57 · Worth a check</b><button type="button" class="m-close" aria-label="Close">Close</button></div>
-                <dl>
-                  <dt>Check</dt><dd>Dates</dd>
-                  <dt>Found</dt><dd>Total 284.43 on 2026-03-02, a sharp jump from the dates around it</dd>
-                  <dt>What to check</dt><dd>Nothing here is clearly broken, but the values are unusual together. Check them against the source; if they're right, leave them.</dd>
-                  <dt>Behind it</dt><dd>UnitCost 4.99: the price peaks every 4 days, and Total jumps with it</dd>
-                  <dt>Total, rows 2 to 61</dt><dd class="m-chart"><svg viewBox="0 0 240 56" aria-hidden="true"><use href="#totals"/><circle cx="220.3" cy="9.2" r="3.5"/></svg></dd>
-                </dl>
-                <p class="m-said">In Excel, Arcas says: "Total jumped sharply near <span class="iso-date">2026-03-02</span>"</p>
+                <p class="m-said">In Excel, Arcas says: "Debit adds up to 23550 but Credit adds up to 27150 (off by 3600): a trial balance needs both the same"</p>
               </div>
             </div>
 
-            <!-- the pane's own progress words (frontend/features/scan.js), for this sheet's 60 rows -->
+            <!-- the pane's own progress words (frontend/features/scan.js), for this sheet's 16 rows -->
             <div class="panel" id="p-busy" role="tabpanel" aria-labelledby="t-busy" hidden>
               <div class="busy">
                 <div class="meter" aria-hidden="true"><span></span></div>
                 <p class="ticker" id="ticker" aria-live="polite">Step 1 of 3: reading your sheet…</p>
                 <ol class="stages">
                   <li>Step 1 of 3: reading your sheet…</li>
-                  <li>Step 2 of 3: checking 60 rows…</li>
+                  <li>Step 2 of 3: checking 16 rows…</li>
                   <li>Step 3 of 3: highlighting rows to check…</li>
                   <li>Fixing exact mistakes… <span class="small">only with Auto-fix on</span></li>
                 </ol>
                 <p class="small">On your PC, a sheet this size takes moments and needs no internet.</p>
               </div>
             </div>
-
-            <!-- the same 13 rows once the three suggested fixes are accepted, scanned again (test_site_sample.py) -->
-            <div class="panel" id="p-clean" role="tabpanel" aria-labelledby="t-clean" hidden>
-              <!-- the verdict and what it means: beside the table on a wide screen, in the filters' column under the key, so
-                   the panel is the findings' height and nothing below moves (AH-148 fix round 2); above it on a phone -->
-              <div class="clean-sum">
-                <p class="verdict">Scan complete: 0 probably wrong, 4 worth a check</p>
-                <p class="after-note">With the three fixes accepted, the pane reads "Nothing clearly wrong in 60 rows. 4 are worth a quick check." Those are rows 5, 21, 41 and 57, the jumps in Total: a real order can jump, so they stay for you to judge.</p>
-              </div>
-              <div class="scroll" tabindex="0" role="region" aria-label="The sheet after fixes, scrolls sideways">
-                <table class="grid" aria-label="Sample sales sheet after the three fixes, with four rows worth a check">
-                  <thead><tr><th scope="col">Row</th><th scope="col">OrderDate</th><th scope="col">Region</th><th scope="col">Units</th><th scope="col">UnitCost</th><th scope="col">Total</th><th scope="col">Finding</th></tr></thead>
-                  <tbody>
-                    <tr><th scope="row">4</th><td>2026-01-08</td><td class="t">Central</td><td>54</td><td>3.99</td><td>215.46</td><td class="why"></td></tr>
-                    <tr data-kind="time"><th scope="row">5</th><td>2026-01-09</td><td class="t">East</td><td>61</td><td>4.99</td><td class="q">304.39</td><td class="why"><i class="q" aria-hidden="true"></i>Total jumped sharply near <span class="nb">2026-01-09</span></td></tr>
-                    <tr class="skip"><td></td><td colspan="6">⋯</td></tr>
-                    <tr><th scope="row">10</th><td>2026-01-14</td><td class="t">Central</td><td>50</td><td>1.99</td><td>99.50</td><td class="why"></td></tr>
-                    <tr><th scope="row">11</th><td>2026-01-15</td><td class="t">East</td><td class="mended">57</td><td>2.99</td><td>170.43</td><td class="why"><i class="ok" aria-hidden="true"></i>Fixed: Units 57, was -5</td></tr>
-                    <tr><th scope="row">12</th><td>2026-01-16</td><td class="t">West</td><td>41</td><td>3.99</td><td>163.59</td><td class="why"></td></tr>
-                    <tr class="skip"><td></td><td colspan="6">⋯</td></tr>
-                    <tr><th scope="row">20</th><td>2026-01-24</td><td class="t">East</td><td>51</td><td>3.99</td><td>203.49</td><td class="why"></td></tr>
-                    <tr data-kind="time"><th scope="row">21</th><td>2026-01-25</td><td class="t">West</td><td>58</td><td>4.99</td><td class="q">289.42</td><td class="why"><i class="q" aria-hidden="true"></i>Total jumped sharply near <span class="nb">2026-01-25</span></td></tr>
-                    <tr><th scope="row">22</th><td>2026-01-26</td><td class="t">Central</td><td class="mended">42</td><td>1.99</td><td>83.58</td><td class="why"><i class="ok" aria-hidden="true"></i>Fixed: Units 42, was 7777</td></tr>
-                    <tr><th scope="row">23</th><td>2026-01-27</td><td class="t">East</td><td>49</td><td>2.99</td><td>146.51</td><td class="why"></td></tr>
-                    <tr class="skip"><td></td><td colspan="6">⋯</td></tr>
-                    <tr><th scope="row">30</th><td>2026-02-03</td><td class="t">West</td><td>52</td><td>1.99</td><td>103.48</td><td class="why"></td></tr>
-                    <tr><th scope="row">31</th><td>2026-02-04</td><td class="t mended">East</td><td>59</td><td>2.99</td><td>176.41</td><td class="why"><i class="ok" aria-hidden="true"></i>Fixed: Region East, was "east&nbsp;"</td></tr>
-                    <tr class="skip"><td></td><td colspan="6">⋯</td></tr>
-                    <tr data-kind="time"><th scope="row">41</th><td>2026-02-14</td><td class="t">East</td><td>60</td><td>4.99</td><td class="q">299.40</td><td class="why"><i class="q" aria-hidden="true"></i>Total jumped sharply near <span class="nb">2026-02-14</span></td></tr>
-                    <tr class="skip"><td></td><td colspan="6">⋯</td></tr>
-                    <tr data-kind="time"><th scope="row">57</th><td>2026-03-02</td><td class="t">West</td><td>57</td><td>4.99</td><td class="q">284.43</td><td class="why"><i class="q" aria-hidden="true"></i>Total jumped sharply near <span class="nb">2026-03-02</span></td></tr>
-                  </tbody>
-                </table>
-              </div>
-            </div>
           </div>
         </div>
-        <figcaption class="ws-foot" id="ws-cap">A sample sheet with the engine's own findings, at level 5 of 10, the recommended one. Each fix comes from the row's own numbers or the column's usual spelling.</figcaption>
+        <figcaption class="ws-foot" id="ws-cap">A sample trial balance with the engine's own findings, at level 5 of 10, the recommended one.</figcaption>
       </figure>
       <p class="next-up"><a class="btn btn-ghost" href="#checks" data-glide="top">See what it checks</a></p>
     </div>
@@ -258,10 +142,10 @@ Units jumped sharply near <span class="iso-date">2026-01-26</span>"</p>
     <div class="wrap cols" data-reveal-group>
       <h2 class="sec-title reveal-item lift" data-depth="0.03" id="checks-title">What it finds</h2>
       <ul class="check-list" data-reveal-group="rows">
-        <li class="reveal-item"><span class="rule" aria-hidden="true"></span><h3>Spelling</h3><p>The same word typed two ways, such as "east " and "East". In the sample: <a class="to-row" href="#r31" data-glide="frame">Row 31</a></p></li>
+        <li class="reveal-item"><span class="rule" aria-hidden="true"></span><h3>Spelling</h3><p>The same word typed two ways, such as "east " and "East".</p></li>
         <li class="reveal-item"><span class="rule" aria-hidden="true"></span><h3>Formulas</h3><p>A cell that breaks its column's formula, or a number typed over one.</p></li>
-        <li class="reveal-item"><span class="rule" aria-hidden="true"></span><h3>Numbers</h3><p>A figure typed 10 or 100 times too big, or a total that doesn't add up. In the sample: <a class="to-row" href="#r22" data-glide="frame">Row 22</a></p></li>
-        <li class="reveal-item"><span class="rule" aria-hidden="true"></span><h3>Dates</h3><p>A date far from the rest, or a sudden jump in a series over time. In the sample: <a class="to-row" href="#r5" data-glide="frame">Row 5</a></p></li>
+        <li class="reveal-item"><span class="rule" aria-hidden="true"></span><h3>Numbers</h3><p>A figure typed 10 or 100 times too big, or a total that doesn't add up. In the sample: <a class="to-row" href="#r17" data-glide="frame">Row 17</a></p></li>
+        <li class="reveal-item"><span class="rule" aria-hidden="true"></span><h3>Dates</h3><p>A date far from the rest, or a sudden jump in a series over time.</p></li>
         <li class="reveal-item"><span class="rule" aria-hidden="true"></span><h3>Blanks and duplicates</h3><p>An empty cell in a column that is otherwise filled, and a row typed twice.</p></li>
         <li class="reveal-item"><span class="rule" aria-hidden="true"></span><h3>Fairness</h3><p>On a sheet about people, whether flags and outcomes are even across groups.</p></li>
       </ul>
@@ -321,28 +205,31 @@ Units jumped sharply near <span class="iso-date">2026-01-26</span>"</p>
         <p class="web-btns"><a class="btn btn-primary" href="arcas.xml" download>Download arcas.xml</a><a class="btn btn-ghost" href="https://excel.new" target="_blank" rel="noopener">Open Excel on the web</a></p>
         <ol>
           <li><span>Download <a href="arcas.xml" download><b>arcas.xml</b></a> (a small file that tells Excel where Arcas is).</span></li>
-          <li><span>Click <b>Open Excel on the web</b> (a blank workbook opens). Click <b>Home → Add-ins → More Add-ins</b>.</span><img src="assets/web-step-add-ins.webp" width="448" height="609" alt="Excel on the web with the Add-ins list open on the Home tab. The Add-ins button in the ribbon and the More Add-ins button at the bottom of the list are circled in red." loading="lazy" decoding="async"></li>
-          <li><span>Click <b>Manage My Add-ins → Upload My Add-in</b>, then <b>Browse</b>, pick <b>arcas.xml</b>, and click <b>Upload</b>.</span> <small>Can’t find the file? It’s in your Downloads folder.</small><img src="assets/web-step-my-add-ins.webp" width="628" height="480" alt="The Office Add-ins box in Excel on the web, with its My Add-ins tab circled in red. The Manage My Add-ins menu, which holds Upload My Add-in, is on that tab." loading="lazy" decoding="async"><img src="assets/web-step-upload.webp" width="626" height="480" alt="The Upload Add-in box with the Browse button and the Upload button circled in red." loading="lazy" decoding="async"></li>
-          <li><span>Click <b>Arcas</b> on the Home tab (in a small window it’s under <b>⋯</b>), then <b>Find problems</b>.</span><img src="assets/web-step-arcas.webp" width="294" height="490" alt="The Excel ribbon's more options menu (three dots) open, with the three dots and the Arcas button at the bottom of the menu circled in red." loading="lazy" decoding="async"></li>
+          <li><span>Click <b>Open Excel on the web</b> (a blank workbook opens). Click <b>Home → Add-ins → More Add-ins</b>.</span><span class="thumbs"><a class="thumb" href="assets/web-step-add-ins.webp" target="_blank" rel="noopener"><img src="assets/web-step-add-ins.webp" width="448" height="609" alt="Excel on the web with the Add-ins list open on the Home tab. The Add-ins button in the ribbon and the More Add-ins button at the bottom of the list are circled in red." loading="lazy" decoding="async"></a></span></li>
+          <li><span>Click <b>Manage My Add-ins → Upload My Add-in</b>, then <b>Browse</b>, pick <b>arcas.xml</b>, and click <b>Upload</b>. <small>Can’t find the file? It’s in your Downloads folder.</small></span><span class="thumbs"><a class="thumb" href="assets/web-step-my-add-ins.webp" target="_blank" rel="noopener"><img src="assets/web-step-my-add-ins.webp" width="628" height="480" alt="The Office Add-ins box in Excel on the web, with its My Add-ins tab circled in red. The Manage My Add-ins menu, which holds Upload My Add-in, is on that tab." loading="lazy" decoding="async"></a><a class="thumb" href="assets/web-step-upload.webp" target="_blank" rel="noopener"><img src="assets/web-step-upload.webp" width="626" height="480" alt="The Upload Add-in box with the Browse button and the Upload button circled in red." loading="lazy" decoding="async"></a></span></li>
+          <li><span>Click <b>Arcas</b> on the Home tab (in a small window it’s under <b>⋯</b>), then <b>Find problems</b>.</span><span class="thumbs"><a class="thumb" href="assets/web-step-arcas.webp" target="_blank" rel="noopener"><img src="assets/web-step-arcas.webp" width="294" height="490" alt="The Excel ribbon's more options menu (three dots) open, with the three dots and the Arcas button at the bottom of the menu circled in red." loading="lazy" decoding="async"></a></span></li>
         </ol>
       </div>
       <h2 class="sec-title reveal-item" data-depth="0.03" id="download-title">Get Arcas on your Windows PC</h2>
       <p class="sec-lede calm reveal-item">On a work computer, ask your IT team first. Arcas installs only on a Windows account that is an administrator on that PC.</p>
       <div class="stage reveal-item">
-        <!-- the mark: John's A of tiles in its gold ring (docs/design/logo/coin-157.svg, AH-203), one unit a pixel at its 157 px height so every row's flat edge lands on a whole pixel; nothing here carries a transform at rest -->
-        <svg class="logo logo-lg" viewBox="0 0 157 157" aria-hidden="true"><defs><radialGradient id="c157-d" cx="50%" cy="42%" r="62%"><stop offset="0" stop-color="#F7F5F0"/><stop offset="1" stop-color="#E3DBCA"/></radialGradient><filter id="c157-g" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="3" seed="3" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 .05 0 0 0 0 .1 0 0 0 0 .22 0 0 0 -2 1.25"/><feComponentTransfer><feFuncA type="linear" slope=".07"/></feComponentTransfer><feComposite in2="SourceGraphic" operator="in"/></filter></defs><g><circle data-part="disc" cx="78.5" cy="78.5" r="72.5" fill="url(#c157-d)"/><circle cx="78.5" cy="78.5" r="72.5" fill="#000" filter="url(#c157-g)"/><circle data-part="ring" cx="78.5" cy="78.5" r="75.5" fill="none" stroke="#997D3A" stroke-width="6"/><path data-part="tile" data-row="0" d="M59.623 35 L70.708 35 L69.689 47 L56.566 47Z" fill="#6B1E2E"/><path data-part="tile" data-row="0" d="M73.708 35 L83.292 35 L84.311 47 L72.689 47Z" fill="#6B1E2E"/><path data-part="tile" data-row="0" d="M86.292 35 L97.377 35 L100.434 47 L87.311 47Z" fill="#6B1E2E"/><path data-part="tile" data-row="1" d="M55.802 50 L69.434 50 L68.415 62 L52.745 62Z" fill="#5B1E30"/><path data-part="tile" data-row="1" d="M87.566 50 L101.198 50 L104.255 62 L88.585 62Z" fill="#5B1E30"/><path data-part="tile" data-row="2" d="M51.981 65 L68.16 65 L67.142 77 L48.925 77Z" fill="#4B1C35"/><path data-part="tile" data-row="2" d="M88.84 65 L105.019 65 L108.075 77 L89.858 77Z" fill="#4B1C35"/><path data-part="tile" data-row="3" d="M48.16 80 L66.887 80 L65.868 92 L45.104 92Z" fill="#371C3A"/><path data-part="tile" data-row="3" d="M69.887 80 L87.113 80 L88.132 92 L68.868 92Z" fill="#371C3A"/><path data-part="tile" data-row="3" d="M90.113 80 L108.84 80 L111.896 92 L91.132 92Z" fill="#371C3A"/><path data-part="tile" data-row="4" d="M44.34 95 L65.613 95 L64.594 107 L41.283 107Z" fill="#211B3C"/><path data-part="tile" data-row="4" d="M91.387 95 L112.66 95 L115.717 107 L92.406 107Z" fill="#211B3C"/><path data-part="tile" data-row="5" d="M40.519 110 L64.34 110 L63.321 122 L37.462 122Z" fill="#0C1938"/><path data-part="tile" data-row="5" d="M92.66 110 L116.481 110 L119.538 122 L93.679 122Z" fill="#0C1938"/></g></svg>
+        <!-- the mark: John's A of tiles in its gold ring (docs/design/logo/coin-80.svg, AH-203, AH-303), one unit a pixel at its 80 px height so every row's flat edge lands on a whole pixel; nothing here carries a transform at rest -->
+        <svg class="logo logo-lg" viewBox="0 0 80 80" aria-hidden="true"><defs><radialGradient id="c80-d" cx="50%" cy="42%" r="62%"><stop offset="0" stop-color="#F7F5F0"/><stop offset="1" stop-color="#E3DBCA"/></radialGradient><filter id="c80-g" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="3" seed="3" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 .05 0 0 0 0 .1 0 0 0 0 .22 0 0 0 -2 1.25"/><feComponentTransfer><feFuncA type="linear" slope=".07"/></feComponentTransfer><feComposite in2="SourceGraphic" operator="in"/></filter></defs><g><circle data-part="disc" cx="40" cy="40" r="37" fill="url(#c80-d)"/><circle cx="40" cy="40" r="37" fill="#000" filter="url(#c80-g)"/><circle data-part="ring" cx="40" cy="40" r="38.5" fill="none" stroke="#997D3A" stroke-width="3"/><path data-part="tile" data-row="0" d="M30.019 17 L35.673 17 L35.164 23 L28.491 23Z" fill="#6B1E2E"/><path data-part="tile" data-row="0" d="M37.673 17 L42.327 17 L42.836 23 L37.164 23Z" fill="#6B1E2E"/><path data-part="tile" data-row="0" d="M44.327 17 L49.981 17 L51.509 23 L44.836 23Z" fill="#6B1E2E"/><path data-part="tile" data-row="1" d="M27.981 25 L34.994 25 L34.484 31 L26.453 31Z" fill="#5B1E30"/><path data-part="tile" data-row="1" d="M45.006 25 L52.019 25 L53.547 31 L45.516 31Z" fill="#5B1E30"/><path data-part="tile" data-row="2" d="M25.943 33 L34.314 33 L33.805 39 L24.415 39Z" fill="#4B1C35"/><path data-part="tile" data-row="2" d="M45.686 33 L54.057 33 L55.585 39 L46.195 39Z" fill="#4B1C35"/><path data-part="tile" data-row="3" d="M23.906 41 L33.635 41 L33.126 47 L22.377 47Z" fill="#371C3A"/><path data-part="tile" data-row="3" d="M35.635 41 L44.365 41 L44.874 47 L35.126 47Z" fill="#371C3A"/><path data-part="tile" data-row="3" d="M46.365 41 L56.094 41 L57.623 47 L46.874 47Z" fill="#371C3A"/><path data-part="tile" data-row="4" d="M21.868 49 L32.956 49 L32.447 55 L20.34 55Z" fill="#211B3C"/><path data-part="tile" data-row="4" d="M47.044 49 L58.132 49 L59.66 55 L47.553 55Z" fill="#211B3C"/><path data-part="tile" data-row="5" d="M19.83 57 L32.277 57 L31.767 63 L18.302 63Z" fill="#0C1938"/><path data-part="tile" data-row="5" d="M47.723 57 L60.17 57 L61.698 63 L48.233 63Z" fill="#0C1938"/></g></svg>
         <a class="btn btn-primary phone-dl" href="mailto:?subject=Arcas%20for%20Excel&amp;body=https%3A%2F%2Fricepillow3000.github.io%2FArcas%2F%23download">Email yourself the link</a>
         <a class="btn btn-primary" href="https://github.com/ricepillow3000/Arcas/releases/latest/download/Arcas.exe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Download for Windows</a>
         <p class="license-line">Free for any number of people. Open source under the <a href="https://github.com/ricepillow3000/Arcas/blob/main/LICENSE">MIT License</a>.</p>
       </div>
       <div class="steps calm" data-reveal-group>
-        <span class="label reveal-item">Install it in four steps</span>
-        <ol data-reveal-group="rows">
-          <li class="reveal-item"><span class="rule" aria-hidden="true"></span><div>If your browser says Arcas.exe isn't commonly downloaded, click the three dots beside it, then <b>Keep</b>, then <b>Keep anyway</b>. Then double-click <b>Arcas.exe</b> in your Downloads folder.</div></li>
-          <li class="reveal-item"><span class="rule" aria-hidden="true"></span><div>A blue "Windows protected your PC" box appears. Click <b>More info</b>, then <b>Run anyway</b>, or <b>Run</b> on some PCs.</div></li>
-          <li class="reveal-item"><span class="rule" aria-hidden="true"></span><div>Windows asks to install a certificate named Anomaly Hunter local CA, Arcas's old name. It only lets Excel talk to Arcas on this computer. Click <b>Yes</b>.</div></li>
-          <li class="reveal-item"><span class="rule" aria-hidden="true"></span><div>Excel opens a "Start here" workbook. The first time, it shows 5 clicks that add Arcas to Excel. Then try its Practice tab and press <b>Find problems</b>.</div></li>
-        </ol>
+        <!-- one closed box, so the four steps take no room until asked for (AH-303: the download was 4,089 px on a phone) -->
+        <details class="install-steps reveal-item">
+          <summary>Install it in four steps</summary>
+          <ol>
+            <li><div>If your browser says Arcas.exe isn't commonly downloaded, click the three dots beside it, then <b>Keep</b>, then <b>Keep anyway</b>. Then double-click <b>Arcas.exe</b> in your Downloads folder.</div></li>
+            <li><div>A blue "Windows protected your PC" box appears. Click <b>More info</b>, then <b>Run anyway</b>, or <b>Run</b> on some PCs.</div></li>
+            <li><div>Windows asks to install a certificate named Anomaly Hunter local CA, Arcas's old name. It only lets Excel talk to Arcas on this computer. Click <b>Yes</b>.</div></li>
+            <li><div>Excel opens a "Start here" workbook. The first time, it shows 5 clicks that add Arcas to Excel. Then try its Practice tab and press <b>Find problems</b>.</div></li>
+          </ol>
+        </details>
         <!-- what IT reads before it says yes (AH-159): the release's facts, its checksum (home.js fills it from GitHub) and
              the check by hand, in one closed box so they take no room until asked for -->
         <details class="check-file reveal-item">
@@ -397,8 +284,9 @@ Units jumped sharply near <span class="iso-date">2026-01-26</span>"</p>
           <div class="a"><p>Write to him with the form on this page, which opens your message on GitHub, email him at <a href="mailto:john4000.nguyen@gmail.com">john4000.nguyen@gmail.com</a>, or call him at <a href="tel:+17702659930">(770) 265-9930</a>. John usually replies within 2 business days.</p></div>
         </details>
       </div>
-      <section class="form-card ask reveal-item" id="contact" aria-labelledby="note-title">
-        <h2 id="note-title">Contact John</h2>
+      <section class="form-region" aria-labelledby="note-title">
+      <details class="form-card ask reveal-item" id="contact">
+        <summary><h2 id="note-title">Contact John</h2></summary>
         <p class="reply">John usually replies within 2 business days.</p>
         <form id="note" novalidate>
           <p class="notice">This is public: GitHub gets what you typed as soon as its tab opens; nothing is posted until you press Submit there. You need a free GitHub account. Never paste client data, your own AI key, or any key or code John gave you.</p>
@@ -433,8 +321,9 @@ Units jumped sharply near <span class="iso-date">2026-01-26</span>"</p>
           <p id="c-thanks" role="status" hidden>Thanks. Your message is open on GitHub in a new tab. If it asks you to sign in, make a free account or sign in, then press the green button at the bottom to send it. Nothing reaches John until you do. Rather not make an account? Your message is still here: press Email John.</p>
           <p class="error" id="c-missing" hidden role="alert"></p>
         </form>
-        <noscript><p class="notice">Without JavaScript, use the <a href="https://github.com/ricepillow3000/Arcas/issues/new?template=contact.yml">GitHub contact form</a>.</p></noscript>
+      </details>
       </section>
+      <noscript><p class="notice">Without JavaScript, use the <a href="https://github.com/ricepillow3000/Arcas/issues/new?template=contact.yml">GitHub contact form</a>.</p></noscript>
     </div>
   </section>
   <div class="dock" id="dock" hidden><a class="btn btn-primary" href="mailto:?subject=Arcas%20for%20Excel&amp;body=https%3A%2F%2Fricepillow3000.github.io%2FArcas%2F%23download">Email yourself the link</a></div>
