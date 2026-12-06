@@ -192,11 +192,23 @@ jobs:
           npm install --prefix "$env:RUNNER_TEMP\pw" playwright@1.56.1 --no-save --silent
           $env:NODE_PATH = "$env:RUNNER_TEMP\pw\node_modules"; $env:SHOTS = "$env:RUNNER_TEMP\proof"; $env:AH_DATA = "$env:LOCALAPPDATA\AnomalyHunter"
           Set-Location tests\e2e
+          $net = {
+            param($mode)
+            $count = { param($g, $s) $x = $g | Where-Object { $_.Name -eq $s }; if ($x) { $x.Count } else { 0 } }
+            $port = Get-NetTCPConnection -LocalPort 5055 -ErrorAction SilentlyContinue | Group-Object State
+            $all = Get-NetTCPConnection -ErrorAction SilentlyContinue | Group-Object State
+            $total = ($all | Measure-Object Count -Sum).Sum
+            $dyn = Get-NetTCPSetting -SettingName Internet -ErrorAction SilentlyContinue
+            "net after ${mode}: engine port 5055 TimeWait=$(& $count $port 'TimeWait') Established=$(& $count $port 'Established'); machine TimeWait=$(& $count $all 'TimeWait') Bound=$(& $count $all 'Bound') total=$total; dynamic ports $($dyn.DynamicPortRangeStartPort)+$($dyn.DynamicPortRangeNumberOfPorts)"
+          }
           node run.mjs flow
+          & $net flow
           if ($LASTEXITCODE) { throw "pane flow failed" }
           node run.mjs flow2  # AH-209: flow's second half, a mode of its own
+          & $net flow2
           if ($LASTEXITCODE) { throw "pane flow2 failed" }
           node run.mjs flow3  # AH-260: flow2 split again, the half that opens its own pages
+          & $net flow3
           if ($LASTEXITCODE) { throw "pane flow3 failed" }
 
       # An update over the old name (AH-101): a user's PC runs the last release made before the rename, its engine
