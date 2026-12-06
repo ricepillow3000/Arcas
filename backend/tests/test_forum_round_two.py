@@ -195,6 +195,15 @@ def test_a_flat_rate_never_says_a_slip_the_sheets_other_rule_already_says():
         assert out[5]["reason"].count("does not add up") == 1, (n, out[5]["reason"])
 
 
+def test_on_a_small_sheet_a_sum_slip_is_said_once_by_the_small_sheet_rule_not_again_by_the_pair_rule():
+    rows = [[f"Item {i}", 0, round(50 + i * 7.3, 2), round(3 + i * 1.1, 2)] for i in range(12)]
+    for r in rows:
+        r[1] = round(r[2] + r[3], 2)
+    rows[3][3] += 1.0
+    out = scan(["Item", "Gross", "Net", "VAT"], rows, fair=False)[1]
+    assert out[3]["reason"].count("does not add up") == 1, out[3]["reason"]
+
+
 # -- G: a payment number used twice -------------------------------------------------------------------------------------
 PAYMENTS = ["Invoice", "Customer", "Invoice Total", "Payment Ref", "Amount Paid", "Balance After"]
 
