@@ -6721,6 +6721,18 @@
   "modes": "flow"
  },
  {
+  "id": "open-check-web-tighten",
+  "guard": "A workbook is checked by itself when it opens only with Check as you work on, when it holds Arcas's last check, on that check's sheet, no bigger than LIVE_ROWS rows, and the open check writes nothing to the workbook (AH-261)",
+  "file": "frontend/app.js",
+  "old": "if (at && checkOnOpen(",
+  "new": "if (false && checkOnOpen(",
+  "kind": "tighten",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "web2"
+ },
+ {
   "id": "open-check-powerbi-loosen",
   "guard": "The open check keeps no Power BI copy (AH-261)",
   "file": "frontend/features/scan.js",

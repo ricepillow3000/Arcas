@@ -283,6 +283,10 @@ if (await page.isVisible("#fix-view")) await back(); // Dismiss moves on to the 
 // ---- D: a reload keeps what the person decided ----
 await page.reload();
 await page.waitForSelector("#main-ui", { state: "visible" });
+await page.waitForFunction(() => document.getElementById("notice").textContent === "Checked when this file opened. Nothing in your workbook was changed.", null, LONG);
+const opened = await page.evaluate(() => ({ made: __w.made, ready: __w.ready, paths: __w.log.map((e) => e.path), wrote: __log.filter((l) => l[0] === "write").length, rows: [...document.querySelectorAll("#flagged-list li > button")].length }));
+ok(opened.made === 1 && opened.ready === 1 && opened.paths.filter((p) => p === "/scan").length === 1 && opened.paths.indexOf("/health") < opened.paths.indexOf("/scan") && opened.wrote === 0 && opened.rows > 0,
+  "AH-261: a reopened checked workbook gets exactly one scan, after the page's engine answered, with its list ready and no cell written - " + JSON.stringify(opened));
 // ---- AH-297: a practice sheet on an empty tab only: the button shows there, never on a tab with data, and never writes over data typed in since ----
 const practice = page.locator("#practice");
 await page.evaluate(() => { __load("Blank", []); __activate("Blank"); });
