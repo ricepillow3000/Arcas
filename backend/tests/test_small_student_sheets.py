@@ -533,3 +533,33 @@ def test_a_far_year_beside_a_sorted_date_column_scans_without_crashing():
     rows = [[f"2024-03-{d:02d}", d] for d in range(1, 11)] + [["2955-03-14", 11], ["2024-03-12", 12]]
     out = scan(["Date", "Amount"], rows)
     assert len(out) == 12
+
+
+CARRIED = ["Date", "Description", "Debit", "Credit", "Balance"]
+
+
+def carried_in(first="Opening balance", undated=None):
+    rows, balance = [[None, first, None, None, 1000]], 1000
+    moves = [(250, None), (None, 120), (400, None), (None, 75), (None, 300), (180, None), (None, 60), (90, None), (None, 210), (500, None)]
+    for i, (debit, credit) in enumerate(moves, 1):
+        balance += (debit or 0) - (credit or 0)
+        rows.append([None if i == undated else f"2026-01-{2 * i:02d}", f"Entry {i}", debit, credit, balance])
+    return rows
+
+
+def test_an_opening_balance_row_with_no_date_is_not_called_a_blank_date():
+    assert sure(scan(CARRIED, carried_in())) == {}
+
+
+def test_an_entry_with_no_date_under_an_opening_balance_row_is_still_a_blank_date():
+    assert sure(scan(CARRIED, carried_in(undated=5))) == {5: "Blank cell in column Date, which is otherwise filled"}
+
+
+def test_a_first_row_with_no_date_whose_words_do_not_open_the_books_is_still_a_blank_date():
+    assert sure(scan(CARRIED, carried_in(first="Rent"))) == {0: "Blank cell in column Date, which is otherwise filled"}
+
+
+def test_an_opening_balance_row_is_excused_only_its_date_and_a_blank_in_another_column_is_still_flagged():
+    rows = [r + ["Ops"] for r in carried_in()]
+    rows[0][5] = None
+    assert sure(scan(CARRIED + ["Dept"], rows)) == {0: "Blank cell in column Dept, which is otherwise filled"}

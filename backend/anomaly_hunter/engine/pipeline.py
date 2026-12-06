@@ -13,7 +13,7 @@ import pandas as pd
 from anomaly_hunter.engine import fairness
 from anomaly_hunter.engine.depreciation import check as depreciation
 from anomaly_hunter.engine.ledger import accounts, trial_balance_amounts
-from anomaly_hunter.engine.detectors import SIBLINGS as ENTRY_ROWS, Why, _result, ecod_detector, far_off, limits_detector, say, sequence_detector, unexplained
+from anomaly_hunter.engine.detectors import SIBLINGS as ENTRY_ROWS, Why, _result, ecod_detector, far_off, limits_detector, opens_books, say, sequence_detector, unexplained
 from anomaly_hunter.engine.load import EXCEL_ERROR, NO_VALUE_WORD, PLACEHOLDER, _blank, _dates, _in_sequence, _orders, numbers
 from anomaly_hunter.powerbi import FORMULA_START
 
@@ -821,6 +821,10 @@ def blanks(df, column_types, skip, errors_log, threshold=0.80, computed=None):
     computed = computed or {}
     blank = np.column_stack([(_blank(df[c]) & ~skip & ~df.index.isin(wrong.get(c, [])) & ~df.index.isin(list(codes.get(c, ((),))[0])))
                              .to_numpy(bool) & ~computed.get(c, np.zeros(len(df), bool)) for c in cols])
+    opening = opens_books(df, column_types)
+    for j, c in enumerate(cols):
+        if column_types[c] == "date":
+            blank[:, j] &= ~opening
     n = max(1, (~skip).sum())
     # a bank register's Payment and Deposit: each row fills one, never both, so each leaves the other blank by layout
     # (3 deposits in 25 rows were 3 Medium "otherwise filled" on honest rows, AH-292). A number column filled in EITHER+
