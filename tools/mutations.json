@@ -13017,11 +13017,22 @@
   "id": "security-node-exact-loosen",
   "guard": "The security checks pin one exact Node for the website test",
   "file": ".github/workflows/security.yml",
-  "old": "node-version: 22.23.5",
-  "new": "node-version: 22",
+  "old": "node-version: 22.23.5\n      - name: Relay abuse tests",
+  "new": "node-version: 22\n      - name: Relay abuse tests",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_api_security.py::test_the_website_test_runs_in_exactly_two_jobs_and_each_pins_the_last_node_it_sets_up_before_it"
+  ]
+ },
+ {
+  "id": "security-web-parity-node-exact-loosen",
+  "guard": "The web-parity job pins the same exact Node as the website test before its first node step",
+  "file": ".github/workflows/security.yml",
+  "old": "node-version: 22.23.5\n      - uses: actions/setup-python",
+  "new": "node-version: 22\n      - uses: actions/setup-python",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_api_security.py::test_the_web_parity_job_pins_the_same_node_as_the_website_test_before_it_runs_node"
   ]
  },
  {
@@ -14172,6 +14183,50 @@
   "kind": "tighten",
   "tests": [
    "backend/tests/test_small_student_sheets.py::test_an_opening_balance_row_with_no_date_is_not_called_a_blank_date"
+  ]
+ },
+ {
+  "id": "site-caps-exact-loosen",
+  "guard": "AH-347: every website page's size cap sits exactly 100 bytes over its real gzipped size",
+  "file": "tools/test_site.mjs",
+  "old": "\"terms.html\": 76711",
+  "new": "\"terms.html\": 76811",
+  "kind": "loosen",
+  "tests": [
+   "node tools/test_site.mjs"
+  ]
+ },
+ {
+  "id": "site-node-pin-loosen",
+  "guard": "AH-345: the website test judges page sizes only on the Node that pages.yml pins",
+  "file": "tools/test_site.mjs",
+  "old": "assert.equal(process.versions.node, PINNED,",
+  "new": "assert.equal(PINNED, PINNED,",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_site_node_pin.py::test_the_website_test_refuses_to_run_on_a_node_other_than_the_one_pages_yml_pins"
+  ]
+ },
+ {
+  "id": "site-loading-fade-even-loosen",
+  "guard": "AH-344: the loading screen fades evenly (about half clear at the middle of its fade), not mostly in the first moment",
+  "file": "site/styles.css",
+  "old": "out var(--land-fade) var(--ease-in-out) 1200ms both",
+  "new": "out var(--land-fade) var(--ease-out)   1200ms both",
+  "kind": "loosen",
+  "tests": [
+   "node tools/test_site.mjs --browser"
+  ]
+ },
+ {
+  "id": "site-loading-lift-even-loosen",
+  "guard": "AH-344: the early lift of the loading screen fades evenly too, not mostly in the first moment",
+  "file": "site/styles.css",
+  "old": "lift var(--land-fade) var(--ease-in-out) both",
+  "new": "lift var(--land-fade) var(--ease-out) both",
+  "kind": "loosen",
+  "tests": [
+   "node tools/test_site.mjs --browser"
   ]
  }
 ]

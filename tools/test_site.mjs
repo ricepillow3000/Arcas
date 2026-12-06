@@ -12,6 +12,8 @@ import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const SITE = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "site");
+const PINNED = fs.readFileSync(path.join(SITE, "..", ".github", "workflows", "pages.yml"), "utf8").match(/node-version:\s*(\S+)/)[1];
+assert.equal(process.versions.node, PINNED, `page sizes are measured on Node ${PINNED} (the version CI pins in pages.yml); this is Node ${process.versions.node}: install ${PINNED}`);
 // AH-159: the checks table, the case studies and the code signing policy left the home page for pages of their own
 const PAGES = ["index.html", "privacy.html", "support.html", "terms.html", "thanks.html", "checks.html", "cases.html", "code-signing.html"];
 // the thank-you page the home page's contact form leads to (AH-133): a page of the site like the others, but kept out of
@@ -924,12 +926,12 @@ function woff2(file) {
   // AH-276 raised support.html's by 50: the same Store version's removal steps, 21 bytes gzipped over
   // AH-276 raised privacy.html's by 100: the twins' two lines on the Microsoft Store version (the folder and the Excel
   // setting it leaves, a link to how to remove them), 61 bytes gzipped over, held word for word by test_store_package.py
-  const CAPS = { "index.html": 84766, "privacy.html": 83580, "support.html": 79920, "terms.html": 76674, "thanks.html": 75426, "checks.html": 76783, "cases.html": 76506, "code-signing.html": 76106 };
+  const CAPS = { "index.html": 84808, "privacy.html": 83582, "support.html": 79922, "terms.html": 76711, "thanks.html": 75463, "checks.html": 76820, "cases.html": 76543, "code-signing.html": 76143 };
   for (const p of PAGES) {
     const files = [p, ...new Set([...html[p].matchAll(/\s(?:src|href)="([a-z-]+\.(?:css|js))"/g)].map((m) => m[1]))];
     const sizes = files.map((f) => [f, zlib.gzipSync(fs.readFileSync(path.join(SITE, f)), { level: 9 }).length]);
     const total = sizes.reduce((n, [, b]) => n + b, 0);
-    want(total <= CAPS[p], `${p}: ${total} bytes gzipped, over its cap of ${CAPS[p]} (${sizes.map(([f, b]) => `${f} ${b}`).join(", ")})`);
+    want(CAPS[p] === total + 100, `${p}: ${total} bytes gzipped, its cap is ${CAPS[p]} and must be ${total + 100} (${sizes.map(([f, b]) => `${f} ${b}`).join(", ")})`);
   }
   assert.deepEqual(miss, [], `AH-193:\n${miss.join("\n")}`);
 }
@@ -4751,6 +4753,24 @@ const SK_UP = () => { const el = document.getElementById("loading"), b = el && e
     await t.page.reload({ waitUntil: "load" });
     assert.equal((await state(t.page)).opened, 1, "a reload of a page reached from elsewhere does not show the loading screen");
     await done(t, "AH-300 a reload", [API]);
+  }
+  for (const late of [false, true]) {
+    let release;
+    const held = new Promise((ok) => { release = ok; });
+    const t = await visit("index.html", { width: 1440, height: 900, setup: late ? (p) => p.route(/\/motion\.js$/, async (r) => { await held; await r.continue(); }) : null });
+    const half = await t.page.waitForFunction(() => {
+      const a = document.getElementById("loading")?.getAnimations().find((x) => (x.animationName === "out" || x.animationName === "lift") && x.playState === "running" && x.currentTime >= x.effect.getComputedTiming().delay);
+      if (!a) return null;
+      const { delay, duration } = a.effect.getComputedTiming();
+      a.pause();
+      a.currentTime = delay + duration / 2;
+      return { name: a.animationName, opacity: +getComputedStyle(a.effect.target).opacity };
+    }, null, { polling: "raf", timeout: 8000 }).then((h) => h.jsonValue());
+    release();
+    assert.equal(half.name, late ? "out" : "lift", `AH-344: the screen faded as ${half.name} when the page was ${late ? "late" : "on time"}`);
+    assert.ok(half.opacity >= 0.35 && half.opacity <= 0.65, `AH-344: the loading screen is ${half.opacity} opaque halfway through its ${half.name} fade, not about 0.5 (the fade is not even)`);
+    await t.page.waitForLoadState("load");
+    await done(t, `AH-344 the loading screen fades evenly (${half.name})`, [API]);
   }
   console.log("AH-300: every page's first visit opens behind the loading screen (the page's own first screen in bars), lifted 0.6 to 1.2 s after it showed with no focus taken and no layout shift; not when the visit comes from a page of the site, not with reduced motion or no script");
 }
