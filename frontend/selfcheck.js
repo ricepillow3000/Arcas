@@ -734,6 +734,7 @@ rec = recommendFix(["Id", "When"], [["a", "2084-03-01"]], 0, null, "When 2084-03
 assert.ok(rec.explanation.includes("mistyped year") && !rec.explanation.includes("Nothing here"), rec.explanation);
 const { UNCLEAR: U, SURE: S, wordsFor } = fixFeature;
 assert.ok(S && !S.includes("Nothing here") && !S.includes("clearly broken"), `SURE: ${S}`);
+assert.equal(S, "Something in this row doesn't fit the rest of the sheet. Check the values under Why it was flagged against your source, and correct any that are off.");
 assert.equal(wordsFor(U, "Medium"), S);
 assert.equal(wordsFor(U, "High"), S);
 assert.equal(wordsFor(U, "Low"), U);

@@ -141,7 +141,7 @@ KNOWN = (r" does not add up: ", r" weird limit is ", r" is unusual relative to i
 
 
 UNCLEAR = "Nothing here is clearly broken, but the values are unusual together. Check them against the source; if they're right, leave them."
-SURE = "Something in this row doesn't fit the rest of the sheet, and Arcas can't tell which cell is wrong. Check each value against your receipt or statement, and correct the one that's off."
+SURE = "Something in this row doesn't fit the rest of the sheet. Check the values under Why it was flagged against your source, and correct any that are off."
 
 
 def recommend_fix(row, sheet_row, r):
@@ -537,20 +537,25 @@ def test_the_python_port_of_the_panes_words_matches_the_pane():
         return  # CI's Python job has node; a PC without it still checks everything above against the port
     rows, after = sample(), fixed_sheet()
     out, out_after = scan(rows), scan(after)
+    jump = "Flagged by 1 of 3: Total jumped sharply near 2026-01-09 00:00:00"
+    probe = [{"reason": jump, "severity": sev} for sev in ("High", "Medium", "Low")]
     script = """
       import { plainReason, summaryOf, fairnessNote } from "SCAN";
-      import { recommendFix } from "FIX";
+      import { recommendFix, wordsFor, UNCLEAR, SURE } from "FIX";
       let s = ""; process.stdin.on("data", (d) => (s += d)).on("end", () => {
-        const { columns, rows, out, limits, after, fair } = JSON.parse(s);
-        const each = out.map((r, i) => r.severity ? [i + 2, plainReason(r.reason), recommendFix(columns, rows, i, limits, r.reason, 0, 0, r.likely, null, r.maybe)] : null).filter(Boolean);
-        process.stdout.write(JSON.stringify({ each, summary: summaryOf(out), after: summaryOf(after), fair: fairnessNote(fair) }));
+        const { columns, rows, out, limits, after, fair, probe } = JSON.parse(s);
+        const probed = probe.map((r) => wordsFor(recommendFix(columns, rows, 0, limits, r.reason, 0, 0, r.likely, null, r.maybe).explanation, r.severity));
+        const each = out.map((r, i) => r.severity ? [i + 2, plainReason(r.reason), (({ explanation, changes }) => ({ explanation: wordsFor(explanation, r.severity), changes }))(recommendFix(columns, rows, i, limits, r.reason, 0, 0, r.likely, null, r.maybe))] : null).filter(Boolean);
+        process.stdout.write(JSON.stringify({ each, probed, words: [UNCLEAR, SURE], summary: summaryOf(out), after: summaryOf(after), fair: fairnessNote(fair) }));
       });
     """.replace("SCAN", (ROOT / "frontend/features/scan.js").as_uri()).replace("FIX", (ROOT / "frontend/features/fix.js").as_uri())
     got = json.loads(subprocess.run([node, "--input-type=module", "-e", script], input=json.dumps({
-        "columns": COLUMNS, "rows": rows, "out": out["rows"], "limits": out["limits"], "after": out_after["rows"], "fair": out["fairness"]}),
+        "columns": COLUMNS, "rows": rows, "out": out["rows"], "limits": out["limits"], "after": out_after["rows"], "fair": out["fairness"], "probe": probe}),
         # encoding: node always writes UTF-8, and text=True decoded it with the Windows code page, so the "x"
         # of "Units x UnitCost" came back as a replacement character and the two ports read as different
         capture_output=True, text=True, encoding="utf-8", check=True, timeout=60).stdout)
+    assert got["words"] == [UNCLEAR, SURE]
+    assert got["probed"] == [recommend_fix(rows[0], 2, p)["explanation"] for p in probe] == [SURE, SURE, UNCLEAR]
     for n, said, rec in got["each"]:
         r = out["rows"][n - 2]
         mine = recommend_fix(rows[n - 2], n, r)

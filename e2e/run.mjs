@@ -2818,6 +2818,14 @@ if (mode === "apply") {
     ok(refused.apply && refused.note.includes("Excel is busy editing a cell") && !refused.note.includes("changed since the scan") && (await page.evaluate(() => __cell("2024", "C12").v)) === -41,
       "AH-255 round 1: a refused fix says why - " + JSON.stringify(refused));
   });
+  const drift = []; let bal = 1000;
+  for (let k = 0; k < 60; k++) { const a = 10 + ((k * 7) % 23); bal += a + (k === 30 ? 57 : 0); drift.push([k + 1, a, bal]); }
+  await page.evaluate((rows) => __load("Drift", rows), [["Day", "Amount", "Balance"], ...drift]);
+  await find();
+  await openRow(32);
+  const unsure = { label: await text("#fix-label"), said: await text("#fix-explanation") };
+  ok(unsure.label === "What to check" && unsure.said.startsWith("Something in this row doesn't fit the rest of the sheet.") && !unsure.said.includes("Nothing here is clearly broken"),
+    "AH-317: a Medium card with no fix says something is off, not that nothing is broken - " + JSON.stringify(unsure));
 }
 
 // AH-256 (John, 2026-11-30: "asks one-tap questions only for the unsure ones"): the rows left over after the proven fixes are
