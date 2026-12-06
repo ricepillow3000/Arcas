@@ -14184,5 +14184,16 @@
   "tests": [
    "node tools/test_site.mjs"
   ]
+ },
+ {
+  "id": "site-node-pin-loosen",
+  "guard": "AH-345: the website test judges page sizes only on the Node that pages.yml pins",
+  "file": "tools/test_site.mjs",
+  "old": "assert.equal(process.versions.node, PINNED,",
+  "new": "assert.equal(PINNED, PINNED,",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_site_node_pin.py::test_the_website_test_refuses_to_run_on_a_node_other_than_the_one_pages_yml_pins"
+  ]
  }
 ]
