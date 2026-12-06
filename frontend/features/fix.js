@@ -41,9 +41,13 @@ export const formatOf = (raw) => (/%\s*$/.test(raw) ? `0${/\.(\d+)\s*%/.test(raw
 const TYPED_AS_TEXT = /" is (?:typed as text, so Excel's SUM and AVERAGE skip it|a number typed as text, a space beside it)/;
 
 // Pure: the reason's "Total 170.43 does not add up: Units × UnitCost = -14.95" parts -> [{text, total, rule, cols}]
-const addUps = (reason) => String(reason || "").replace(/^Flagged by \d+ of \d+: /, "").split("; ")
-  .map((s) => /^(.+) (\S+) does not add up: ((.+?) [×+] (.+)) = \S+$/.exec(s)).filter(Boolean)
-  .map((m) => ({ text: m[0], total: `${m[1]} ${m[2]}`, rule: m[3], cols: [m[1], m[4], m[5]] }));
+// AH-337: "Debit 0, Credit 56529 and Amount -52929 do not add up: Debit = Credit + Amount, off by 3600", no cell blamed
+const addUps = (reason) => String(reason || "").replace(/^Flagged by \d+ of \d+: /, "").split("; ").map((s) => {
+  const m = /^(.+) (\S+) does not add up: ((.+?) [×+] (.+)) = \S+$/.exec(s);
+  if (m) return { text: m[0], total: `${m[1]} ${m[2]}`, rule: m[3], cols: [m[1], m[4], m[5]] };
+  const d = /^.+ do not add up: ((.+?) = ((.+?) \+ (.+))), off by \S+$/.exec(s);
+  return d && { text: d[0], total: d[2], rule: d[3], cols: [d[2], d[4], d[5]] };
+}).filter(Boolean);
 
 // What a card says of a row with no fix and nothing to look for: the list asks "Looks right?" for it (features/ask.js)
 export const UNCLEAR = "Nothing here is clearly broken, but the values are unusual together. Check them against the source; if they're right, leave them.";

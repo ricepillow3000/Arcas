@@ -711,6 +711,21 @@ rec = recommendFix(ac, ad, 0, { Units: [30, 70, 0, 100] }, "Total 200 does not a
 assert.deepEqual(rec.changes, []);
 assert.ok(rec.explanation.startsWith("Total 200 does not add up: Units × UnitCost = 170.43, so one of these numbers is wrong") &&
   !rec.explanation.includes("Nothing here"), rec.explanation);
+// AH-337: a ledger's row whose three cells disagree, no cell blamed: read like any sum, never "nothing is broken"
+rec = recommendFix(["Debit", "Credit", "Amount"], [[0, 56529, -52929]], 0, {}, "Debit 0, Credit 56529 and Amount -52929 do not add up: Debit = Credit + Amount, off by 3600", 0, 0);
+assert.ok(rec.explanation.startsWith("Debit 0, Credit 56529 and Amount -52929 do not add up: Debit = Credit + Amount, off by 3600, so one of these numbers is wrong") &&
+  !rec.explanation.includes("Nothing here"), rec.explanation);
+rec = recommendFix(["debit_total", "credit_total", "balance"], [[0, 50451.55, -504515.5]], 0, {},
+  "debit_total 0, credit_total 50451.55 and balance -504515.5 do not add up: debit_total = credit_total + balance, off by 454063.95", 0, 0, { balance: -50451.55 });
+assert.deepEqual(rec.changes, [{ cell: "C2", new: "-50451.55" }]);
+assert.ok(rec.explanation.startsWith("balance is -504515.5, but the row's own numbers say -50451.55 (debit_total = credit_total + balance)"), rec.explanation);
+rec = recommendFix(["Revenue", "Adjustments", "Net"], [[7496, -310, 0]], 0, {},
+  "Revenue 7496, Adjustments -310 and Net 0 do not add up: Net = Revenue + Adjustments, off by 7186", 0, 0, {}, null, null, null, 0, { Net: 7186, Revenue: 310 });
+assert.deepEqual(rec.choices, [{ cell: "A2", new: "310", col: "Revenue" }, { cell: "C2", new: "7186", col: "Net" }], JSON.stringify(rec));
+// ...and a header with " - " in it is one column, never split: the card keeps the row's own numbers as the proof
+rec = recommendFix(["Sales - East", "Sales - West", "Sales - Total"], [[5990, 129, 728]], 0, {},
+  "Sales - Total 728 does not add up: Sales - East + Sales - West = 6119", 0, 0, { "Sales - East": 599 });
+assert.ok(rec.explanation.startsWith("Sales - East is 5990, but the row's own numbers say 599 (Sales - Total 728 = Sales - East + Sales - West)"), rec.explanation);
 
 // header below title rows; numeric year headers kept; dates converted using the first DATA row's format
 let tg = tableFromGrid([["Cost Report"], ["Period 9"], [""], ["Code", "Item", "Budget"], ["03-1", "Pour", 500], ["03-2", "Form", 700]],
@@ -1263,6 +1278,13 @@ for (const f of readdirSync(new URL(".", import.meta.url)).filter((f) => f.endsW
   assert.deepEqual([f3.cell, wrongAt(f3)[1]], ["C2", "B2"]);
   assert.equal(noteSaid("Sales", f3, 0), "You changed C2. B2 on Sales looks wrong: Units 99999 is all 9s: often a stand-in for no value (over twice the next highest, 90).");
   assert.equal(noteSaid("Sales", { ...findingsAt(rows, s, {}, ["A5"])[0] }, 2), "You changed A5 on Sales. It is worth a check: Item is odd. And 2 more in what you changed.");
+  // AH-337: a sum that blames no cell (a P&L's Revenue, Adjustments and Net disagree) blames none in the note either: the
+  // first cell it names (Revenue, on the sheet first) is not the slip
+  const disagree = { reason: "Revenue 7047, Adjustments -117 and Net 0 do not add up: Net = Revenue + Adjustments, off by 6930", severity: "Medium",
+    spots: [["Revenue", "A10"], ["Adjustments", "B10"], ["Net", "C10"]] };
+  for (const [column, cell] of [["Net", "C10"], ["Adjustments", "B10"]])
+    assert.equal(noteSaid("Sheet1", { ...disagree, column, cell }, 0),
+      `You changed ${cell} on Sheet1. It looks wrong: Revenue 7047, Adjustments -117 and Net 0 do not add up: Net = Revenue + Adjustments, off by 6930.`);
   // AH-228 P-14: the note offers the row's card only when the list holds that very row of that sheet, as sized now
   const w = { sheet: "Sales", cell: "B2", i: 0, rows: 300 };
   assert.ok(inList(w, { sheet: "Sales", rows: 300, order: [4, 0] }));
