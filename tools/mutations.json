@@ -14195,6 +14195,17 @@
   "tests": [
    "backend/tests/test_depreciation_schedule.py::test_a_slip_the_depreciation_check_does_not_name_keeps_the_other_checks_sentences",
    "backend/tests/test_depreciation_schedule.py::test_a_second_slip_on_the_same_row_in_other_columns_is_still_said"
+   ]
+  },
+  {
+  "id": "site-caps-exact-loosen",
+  "guard": "AH-347: every website page's size cap sits exactly 100 bytes over its real gzipped size",
+  "file": "tools/test_site.mjs",
+  "old": "\"terms.html\": 76709",
+  "new": "\"terms.html\": 76809",
+  "kind": "loosen",
+  "tests": [
+   "node tools/test_site.mjs"
   ]
  }
 ]
