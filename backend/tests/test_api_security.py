@@ -314,6 +314,28 @@ def test_the_website_test_runs_in_exactly_two_jobs_and_each_pins_the_last_node_i
     assert len(versions) == 1, versions
 
 
+def test_the_web_parity_job_pins_the_same_node_as_the_website_test_before_it_runs_node():
+    import pathlib
+    import re
+
+    import yaml
+    workflows = pathlib.Path(__file__).resolve().parents[2] / ".github" / "workflows"
+    jobs = {f.name: yaml.safe_load(f.read_text())["jobs"] for f in sorted(workflows.glob("*.yml"))}
+    pinned = {
+        str(s["with"]["node-version"])
+        for name, job in (("pages.yml", "build"), ("security.yml", "checks"))
+        for s in jobs[name][job]["steps"]
+        if str(s.get("uses", "")).startswith("actions/setup-node@")
+    }
+    assert len(pinned) == 1, pinned
+    steps = jobs["security.yml"]["web-parity"]["steps"]
+    first = next(i for i, s in enumerate(steps) if re.search(r"(^|\s)node\s", s.get("run", "")))
+    nodes = [s for s in steps[:first] if str(s.get("uses", "")).startswith("actions/setup-node@")]
+    assert nodes, "web-parity: no setup-node before its first node step"
+    assert re.fullmatch(r"actions/setup-node@[0-9a-f]{40}", nodes[-1]["uses"]), nodes[-1]["uses"]
+    assert {str(nodes[-1]["with"]["node-version"])} == pinned
+
+
 def test_dependabot_proposes_newer_commits_for_the_pinned_github_actions_every_week():
     import pathlib
 
