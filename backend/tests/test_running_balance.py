@@ -333,3 +333,12 @@ def test_a_balance_that_forgot_the_balance_above_is_caught_though_its_label_repe
     for r in rows[7:]:
         r[3] -= rows[6][3]
     assert list(drifts(scan(rows, ["Ref", "Debit", "Credit", "Balance"]))) == [7]
+
+
+def test_a_cash_book_that_forgot_the_balance_above_on_one_monday_is_caught_though_its_days_come_round():
+    rows, balance = [], 5000
+    for k in range(20):
+        receipts, payments = 400 + 11 * k, 150 + 3 * k
+        balance = receipts - payments if k == 10 else balance + receipts - payments
+        rows.append(["Mon Tue Wed Thu Fri".split()[k % 5], receipts, payments, balance])
+    assert list(drifts(scan(rows, ["Day", "Receipts", "Payments", "Cash"]))) == [10]

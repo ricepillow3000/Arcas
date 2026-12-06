@@ -3029,11 +3029,12 @@ def running_drift(df, column_types):
     a column blank or 0 on every row that adds up (a one-off Fee), is explained by it and is never one of its parts,
     whose sign those rows never showed; so is a balance that is its row's amount alone where a date starts a new
     month (a year-to-date column back at January, or July for a fiscal year), or where a label column that repeats
-    one cycle of 2+ labels all the way down comes round to its first (Jan, 1 or Week 1 again on a sheet with no
-    dates; anywhere else it forgot the balance above, which a monthly sheet cannot show). Equal means to 1e-12 of
-    the balance, not of the amount: float noise on 12 million is 2e-9, a cent is 0.01, and a rate's 0.0011 is never
-    0.0038 plus 0.0037. Totals and parameter rows come blanked (`score`), so no step reads them. The first 12 number
-    columns, in sheet order (a try is a column and an ordered pair)."""
+    one cycle all the way down comes round to its first and the balance starts again at every such lap (Jan, 1 or
+    Week 1 again on a sheet with no dates: a year-to-date starts again every lap, a cash book forgets once; anywhere
+    else it forgot the balance above, which a monthly sheet cannot show). Equal means to 1e-12 of the balance, not
+    of the amount: float noise on 12 million is 2e-9, a cent is 0.01, and a rate's 0.0011 is never 0.0038 plus
+    0.0037. Totals and parameter rows come blanked (`score`), so no step reads them. The first 12 number columns, in
+    sheet order (a try is a column and an ordered pair)."""
     out = [[] for _ in range(len(df))]
     cols = numbers(column_types)[:RUN_COLS]
     if len(df) < RUN_HOLD + 1:
@@ -3044,10 +3045,11 @@ def running_drift(df, column_types):
     reset = np.any([g for g in changed if g.mean() <= RESET] or [np.zeros(len(df) - 1, bool)], axis=0)
     months = [(d.dt.year * 12 + d.dt.month).to_numpy(float) for d in (pd.to_datetime(df[c], errors="coerce") for c, t in column_types.items() if t == "date")]
     period = np.any([np.nan_to_num(np.diff(m)) != 0 for m in months] or [np.zeros(len(df) - 1, bool)], axis=0)
+    laps = np.zeros(len(df) - 1, bool)
     for g in labels:
         p = np.flatnonzero(pd.Series(g).duplicated().to_numpy())[:1]
-        if len(p) and p[0] > 1 and (g[p[0]:] == g[:-p[0]]).all():
-            period[p[0] - 1::p[0]] = True
+        if len(p) and (g[p[0]:] == g[:-p[0]]).all():
+            laps[p[0] - 1::p[0]] = True
     moved = {c: np.nan_to_num(v[c][1:]) for c in cols} | {None: np.zeros(len(df) - 1)}
     for b in cols:
         step, known = np.diff(v[b]), ~np.isnan(v[b][1:]) & ~np.isnan(v[b][:-1]) & ~reset
@@ -3056,7 +3058,8 @@ def running_drift(df, column_types):
         for plus, minus in [(a, None) for a in others] + [(None, a) for a in others] + list(itertools.permutations(others, 2)):
             move = moved[plus] - moved[minus]
             fit = np.abs(step - move) <= noise
-            restart = (np.abs(v[b][1:] - move) <= noise) & period
+            alone = np.abs(v[b][1:] - move) <= noise
+            restart = alone & (period | laps & alone[laps].all())
             held, broke = known & fit & (move != 0), np.flatnonzero(known & ~fit & ~restart)
             if len(broke) == 2 and broke[1] == broke[0] + 1 and abs(step[broke[0]] - move[broke[0]] + step[broke[1]] - move[broke[1]]) <= noise[broke[1]]:
                 broke = broke[:1]
