@@ -2149,7 +2149,12 @@ if (mode === "flow3") {
     const refused = await his.evaluate(() => [__cell("Sales", "C22").v, document.getElementById("history-state").textContent, (__settings.anomalyHunterAcceptUndo || []).length]);
     ok(JSON.stringify(refused) === '[12,"C22 changed after the fix, so Undo left it alone.",1]', "AH-218: a fixed cell changed by hand since is left alone, and said - " + JSON.stringify(refused));
     await his.evaluate((v) => __edit("Sales", "C22", v), fixed[1]);
-    await his.click("#scan"); await ready(); // a scan finds the fixed row again: the card's own Undo puts it back
+    // AH-218 (the guard's other side): still holding the fix, with no scan showing, the record's own Undo puts it back. The
+    // Undo above, tapped with the open check's list showing, went through the card, so only this one reaches the guard
+    await his.locator("#history-list li").nth(0).locator("button").click(); await ready();
+    const viaRecord = await his.evaluate(() => [__cell("Sales", "C22").v, document.getElementById("history-state").textContent, (__settings.anomalyHunterAcceptUndo || []).length]);
+    ok(JSON.stringify(viaRecord) === '[7777,"Undone. C22 on Sales is back to what it was.",0]', "AH-218: a fixed cell that still holds the fix is put back by the record's own Undo - " + JSON.stringify(viaRecord));
+    await his.click("#scan"); await ready(); await accept(22); // a scan finds the row again and Accept fixes it again: the card's own Undo puts it back
     await his.click("#history-box summary"); await his.click("#history-box summary"); // closed, then opened again
     await his.waitForFunction(() => document.querySelectorAll("#history-list li").length === 1);
     await his.evaluate(() => { window.__said = []; new MutationObserver(() => __said.push(document.getElementById("history-state").textContent)).observe(document.getElementById("history-state"), { childList: true, characterData: true, subtree: true }); });
