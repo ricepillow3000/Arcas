@@ -873,3 +873,13 @@ def test_a_slip_the_depreciation_check_does_not_name_keeps_the_other_checks_sent
     rows = [list(r) for r in schedule(200000, [9500] * 12)]
     rows[6][2] += 900  # an expense slip: the depreciation check names no expense, so the sum and balance checks still speak
     assert {k for k, _ in kinds_of(FIVE, rows, 6)} >= {"sum", "balance"}
+
+
+def test_a_second_slip_on_the_same_row_in_other_columns_is_still_said():
+    columns = FIVE + ["Units", "Rate", "Cost"]
+    rows = [r + [u, 5.0, u * 5.0] for r, u in zip(schedule(200000, [9500] * 12), [10, 11, 12] * 4, strict=True)]
+    rows[6][3] += 900
+    rows[6][7] = 56  # Units x Rate is 50: a slip of its own, in columns the depreciation sentence never reads
+    got = kinds_of(columns, rows, 6)
+    assert ["depreciation", "Accumulated Depreciation"] in got and ["sum", "Cost"] in got
+    assert not [k for k in got if k[0] in ("sum", "balance") and k[1] in FIVE]

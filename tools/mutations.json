@@ -14132,10 +14132,10 @@
  },
  {
   "id": "depreciation-said-once-loosen",
-  "guard": "Where the depreciation check names a slip, the sum and running-balance checks say nothing more on that row (AH-323)",
+  "guard": "Where the depreciation check names a slip, the sum and running-balance sentences about the cells it reads say nothing more (AH-323)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "        add[i], owed[i] = [], []",
-  "new": "        add[i], owed[i] = add[i], owed[i]",
+  "old": "        cols = {c for r in said for c in r.cols}",
+  "new": "        cols = set()",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_depreciation_schedule.py::test_one_slip_in_a_long_schedule_is_said_once_by_the_depreciation_check_alone"
@@ -14143,13 +14143,14 @@
  },
  {
   "id": "depreciation-said-once-tighten",
-  "guard": "A row the depreciation check leaves alone keeps the sum and running-balance sentences (AH-323)",
+  "guard": "A row the depreciation check leaves alone, and a slip of its own in other columns of a row it names, keep the sum and running-balance sentences (AH-323)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "    for i in (i for i, said in enumerate(dep) if said):",
-  "new": "    for i in (i for i, said in enumerate(dep)):",
+  "old": "        add[i], owed[i] = [r for r in add[i] if not cols & set(r.cols)], [r for r in owed[i] if not cols & set(r.cols)]",
+  "new": "        add[i], owed[i] = ([], []) if said else (add[i], owed[i])",
   "kind": "tighten",
   "tests": [
-   "backend/tests/test_depreciation_schedule.py::test_a_slip_the_depreciation_check_does_not_name_keeps_the_other_checks_sentences"
+   "backend/tests/test_depreciation_schedule.py::test_a_slip_the_depreciation_check_does_not_name_keeps_the_other_checks_sentences",
+   "backend/tests/test_depreciation_schedule.py::test_a_second_slip_on_the_same_row_in_other_columns_is_still_said"
   ]
  }
 ]
