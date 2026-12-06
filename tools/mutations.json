@@ -14032,6 +14032,17 @@
   ]
  },
  {
+  "id": "site-caps-exact-loosen",
+  "guard": "AH-347: every website page's size cap sits exactly 100 bytes over its real gzipped size",
+  "file": "tools/test_site.mjs",
+  "old": "\"terms.html\": 76709",
+  "new": "\"terms.html\": 76809",
+  "kind": "loosen",
+  "tests": [
+   "node tools/test_site.mjs"
+  ]
+ },
+ {
   "id": "date-swap-rows-loosen",
   "guard": "A sorted column needs 8 dates before one out of order is read as swapped (AH-253)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
