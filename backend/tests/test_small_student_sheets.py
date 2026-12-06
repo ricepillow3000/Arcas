@@ -334,6 +334,13 @@ def test_a_relation_needs_9_rows_and_exactly_one_that_breaks_it():
     assert sure(scan(VAT, two)) == {}
 
 
+def test_rows_of_all_zeros_are_not_rows_a_relation_holds_on():
+    unused = [[f"Spare {i}", 0.0, 0.2, 0.0, 0.0] for i in range(4)]
+    assert sure(scan(VAT, vat(8, net=15.19) + unused)) == {}
+    assert list(sure(scan(VAT, vat(9, net=15.19) + unused))) == [1]
+    assert list(sure(scan(VAT, vat(8, net=15.19) + [["Gift card", 25.0, 0.0, 25.0, 0.0]] + unused))) == [1]
+
+
 def test_ten_rows_of_unrelated_numbers_get_no_arithmetic_flag():
     import random
     for seed in range(40):
@@ -863,3 +870,33 @@ def test_a_gap_equal_to_the_rows_own_quantity_is_no_excuse_where_few_quantities_
 
 def test_a_gap_equal_to_a_column_that_copies_the_total_on_most_rows_is_no_excuse_where_few_quantities_are_not_0():
     assert "Line total 82 does not add up" in scan(LINES + ["Paid"], sparse(lambda i, r: 7.0 if i == 8 else r[4], slip=7.0))[8]["reason"]
+
+
+CARRIED = ["Date", "Description", "Debit", "Credit", "Balance"]
+
+
+def carried_in(first="Opening balance", undated=None):
+    rows, balance = [[None, first, None, None, 1000]], 1000
+    moves = [(250, None), (None, 120), (400, None), (None, 75), (None, 300), (180, None), (None, 60), (90, None), (None, 210), (500, None)]
+    for i, (debit, credit) in enumerate(moves, 1):
+        balance += (debit or 0) - (credit or 0)
+        rows.append([None if i == undated else f"2026-01-{2 * i:02d}", f"Entry {i}", debit, credit, balance])
+    return rows
+
+
+def test_an_opening_balance_row_with_no_date_is_not_called_a_blank_date():
+    assert sure(scan(CARRIED, carried_in())) == {}
+
+
+def test_an_entry_with_no_date_under_an_opening_balance_row_is_still_a_blank_date():
+    assert sure(scan(CARRIED, carried_in(undated=5))) == {5: "Blank cell in column Date, which is otherwise filled"}
+
+
+def test_a_first_row_with_no_date_whose_words_do_not_open_the_books_is_still_a_blank_date():
+    assert sure(scan(CARRIED, carried_in(first="Rent"))) == {0: "Blank cell in column Date, which is otherwise filled"}
+
+
+def test_an_opening_balance_row_is_excused_only_its_date_and_a_blank_in_another_column_is_still_flagged():
+    rows = [r + ["Ops"] for r in carried_in()]
+    rows[0][5] = None
+    assert sure(scan(CARRIED + ["Dept"], rows)) == {0: "Blank cell in column Dept, which is otherwise filled"}

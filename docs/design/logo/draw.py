@@ -132,6 +132,7 @@ def icon_16():
 
 DRAWINGS = {
     "coin-157.svg": lambda: coin(157, 12, 3, 6, "c157"),                   # the download's logo, the README
+    "coin-80.svg": lambda: coin(80, 6, 2, 3, "c80"),                       # the download's logo (AH-303: 80 px, it was 157)
     "coin-41.svg": lambda: coin(41, 3, 1, 2, "c41", sweep=True, lean=True),           # every site page's header, its ring drawn once
     "coin-31.svg": lambda: coin(31, 2, 1, 1.5, "c31", sweep=True),         # the pane: header (drawn once), footer, notes
     # the icons carry no grain: unseen at their size, and noise made the 512 px PNG 324 KB (the site's cap is 32 KB)

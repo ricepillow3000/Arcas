@@ -5841,8 +5841,8 @@
   "id": "kept-rules-mute-tighten",
   "guard": "A rule the sheet kept is judged again on each scan's rows with /rules' own code, no AI: a row against one that still holds is flagged, Medium; one that no longer holds flags nothing (AH-217)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "\"validation\", \"group\", \"rule\", \"ledger\", \"total\", \"number_gap\")",
-  "new": "\"validation\", \"group\", \"ledger\", \"total\", \"number_gap\")",
+  "old": "\"validation\", \"group\", \"rule\", \"ledger\", \"total\", \"number_gap\", \"depreciation\")",
+  "new": "\"validation\", \"group\", \"ledger\", \"total\", \"number_gap\", \"depreciation\")",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_kept_rules.py::test_stop_checking_mutes_a_kept_rule_in_its_column_and_an_accepted_value_never_does"
@@ -10705,6 +10705,28 @@
   ]
  },
  {
+  "id": "relation-zero-rows-loosen",
+  "guard": "A row of all zeros is no row an exact small sheet relation holds on (0 - 0 = 0 fits any rule), while a row with a zero part and numbers in it is (AH-319)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "*parts, t = combo\n            ok = np.isfinite(a[:, combo]).all(axis=1) & (a[:, combo] != 0).any(axis=1)",
+  "new": "*parts, t = combo\n            ok = np.isfinite(a[:, combo]).all(axis=1)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_rows_of_all_zeros_are_not_rows_a_relation_holds_on"
+  ]
+ },
+ {
+  "id": "relation-zero-rows-tighten",
+  "guard": "A row of all zeros is no row an exact small sheet relation holds on (0 - 0 = 0 fits any rule), while a row with a zero part and numbers in it is (AH-319)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "*parts, t = combo\n            ok = np.isfinite(a[:, combo]).all(axis=1) & (a[:, combo] != 0).any(axis=1)",
+  "new": "*parts, t = combo\n            ok = np.isfinite(a[:, combo]).all(axis=1) & (a[:, combo] != 0).all(axis=1)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_rows_of_all_zeros_are_not_rows_a_relation_holds_on"
+  ]
+ },
+ {
   "id": "relation-one-miss-loosen",
   "guard": "A column that is the exact sum or difference of 2-4 others in every row but one, on a sheet of 9-19 rows, flags that row naming every column of the rule, never a fix; a part nonzero on 3+ rows; to the cent (AH-292)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
@@ -13585,8 +13607,8 @@
   "id": "small-product-blank-rows-loosen",
   "guard": "A small sheet's product rule counts only rows with a number in them: a row of 0 x 0 = 0 proves nothing (AH-292 with AH-311)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "np.isfinite(a[:, combo]).all(axis=1) & (a[:, combo] != 0).any(axis=1)",
-  "new": "np.isfinite(a[:, combo]).all(axis=1)",
+  "old": "p, q, t = combo\n        ok = np.isfinite(a[:, combo]).all(axis=1) & (a[:, combo] != 0).any(axis=1)",
+  "new": "p, q, t = combo\n        ok = np.isfinite(a[:, combo]).all(axis=1)",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_small_sheet_arithmetic.py::test_no_rule_is_believed_where_it_holds_on_only_6_other_rows"
@@ -13596,8 +13618,8 @@
   "id": "small-product-blank-rows-tighten",
   "guard": "A small sheet's product rule counts only rows with a number in them: a row of 0 x 0 = 0 proves nothing (AH-292 with AH-311)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "np.isfinite(a[:, combo]).all(axis=1) & (a[:, combo] != 0).any(axis=1)",
-  "new": "np.isfinite(a[:, combo]).all(axis=1) & (a[:, combo] != 0).all(axis=1)",
+  "old": "p, q, t = combo\n        ok = np.isfinite(a[:, combo]).all(axis=1) & (a[:, combo] != 0).any(axis=1)",
+  "new": "p, q, t = combo\n        ok = np.isfinite(a[:, combo]).all(axis=1) & (a[:, combo] != 0).all(axis=1)",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_small_student_sheets.py::test_a_quantity_that_is_not_0_on_three_rows_makes_a_rule_and_its_one_miss_is_said"
@@ -14009,6 +14031,1178 @@
   "kind": "loosen",
   "tests": [
    "backend/tests/test_slip_blame.py::test_a_credit_total_typed_zero_on_negative_credits_is_said_against_the_sum_in_their_sign"
+  ]
+ },
+ {
+  "id": "pages-node-exact-loosen",
+  "guard": "The Pages build pins one exact Node for the website test",
+  "file": ".github/workflows/pages.yml",
+  "old": "node-version: 22.23.5",
+  "new": "node-version: 22",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_api_security.py::test_the_website_test_runs_in_exactly_two_jobs_and_each_pins_the_last_node_it_sets_up_before_it"
+  ]
+ },
+ {
+  "id": "security-node-exact-loosen",
+  "guard": "The security checks pin one exact Node for the website test",
+  "file": ".github/workflows/security.yml",
+  "old": "node-version: 22.23.5",
+  "new": "node-version: 22",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_api_security.py::test_the_website_test_runs_in_exactly_two_jobs_and_each_pins_the_last_node_it_sets_up_before_it"
+  ]
+ },
+ {
+  "id": "dependabot-ecosystem-loosen",
+  "guard": "Dependabot watches the GitHub actions",
+  "file": ".github/dependabot.yml",
+  "old": "github-actions",
+  "new": "pip",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_api_security.py::test_dependabot_proposes_newer_commits_for_the_pinned_github_actions_every_week"
+  ]
+ },
+ {
+  "id": "dependabot-weekly-loosen",
+  "guard": "Dependabot looks for newer actions every week",
+  "file": ".github/dependabot.yml",
+  "old": "weekly",
+  "new": "monthly",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_api_security.py::test_dependabot_proposes_newer_commits_for_the_pinned_github_actions_every_week"
+  ]
+ },
+ {
+  "id": "store-capability-loosen",
+  "guard": "The package asks for full trust and unvirtualizedResources only",
+  "file": "packaging/store/AppxManifest.xml",
+  "old": "    <rescap:Capability Name=\"unvirtualizedResources\" />",
+  "new": "    <rescap:Capability Name=\"unvirtualizedResources\" />\n    <rescap:Capability Name=\"internetClient\" />",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_store_package.py::test_the_package_asks_for_full_trust_and_unvirtualized_resources_and_nothing_else"
+  ]
+ },
+ {
+  "id": "store-capability-tighten",
+  "guard": "The package keeps unvirtualizedResources, the one that lets the key land",
+  "file": "packaging/store/AppxManifest.xml",
+  "old": "    <rescap:Capability Name=\"unvirtualizedResources\" />\n",
+  "new": "",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_store_package.py::test_the_package_asks_for_full_trust_and_unvirtualized_resources_and_nothing_else"
+  ]
+ },
+ {
+  "id": "store-startup-task-loosen",
+  "guard": "The package has no extension or startup task",
+  "file": "packaging/store/AppxManifest.xml",
+  "old": "    </Application>",
+  "new": "      <Extensions><Extension Category=\"windows.startupTask\" Executable=\"Arcas.exe\" EntryPoint=\"Windows.FullTrustApplication\"><StartupTask TaskId=\"Arcas\" Enabled=\"true\" DisplayName=\"Arcas\" /></Extension></Extensions>\n    </Application>",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_store_package.py::test_the_package_has_one_app_and_no_extension_service_or_startup_task"
+  ]
+ },
+ {
+  "id": "store-whole-hive-loosen",
+  "guard": "Windows 11's registry list names the one catalog key only",
+  "file": "packaging/store/AppxManifest.xml",
+  "old": "HKEY_CURRENT_USER\\Software\\Microsoft\\Office\\16.0\\WEF\\TrustedCatalogs\\{7c2e5b90-41a8-4d6f-9b3e-0a8d6f1c2e47}</virtualization:ExcludedKey>",
+  "new": "HKEY_CURRENT_USER\\Software</virtualization:ExcludedKey>",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_store_package.py::test_windows_11_gets_one_key_and_one_folder_and_windows_10_the_whole_package_switches"
+  ]
+ },
+ {
+  "id": "store-whole-key-tighten",
+  "guard": "Windows 11's registry list keeps the catalog key",
+  "file": "packaging/store/AppxManifest.xml",
+  "old": "HKEY_CURRENT_USER\\Software\\Microsoft\\Office\\16.0\\WEF\\TrustedCatalogs\\{7c2e5b90-41a8-4d6f-9b3e-0a8d6f1c2e47}</virtualization:ExcludedKey>",
+  "new": "HKEY_CURRENT_USER\\Software\\Microsoft\\Office\\16.0\\WEF\\TrustedCatalogs\\{7c2e5b90-41a8-4d6f-9b3e-0a8d6f1c2e47}\\x</virtualization:ExcludedKey>",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_store_package.py::test_windows_11_gets_one_key_and_one_folder_and_windows_10_the_whole_package_switches"
+  ]
+ },
+ {
+  "id": "store-whole-profile-loosen",
+  "guard": "Windows 11's folder list names Arcas\\addin only",
+  "file": "packaging/store/AppxManifest.xml",
+  "old": "$(KnownFolder:LocalAppData)\\Arcas\\addin</virtualization:ExcludedDirectory>",
+  "new": "$(KnownFolder:LocalAppData)</virtualization:ExcludedDirectory>",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_store_package.py::test_windows_11_gets_one_key_and_one_folder_and_windows_10_the_whole_package_switches"
+  ]
+ },
+ {
+  "id": "store-win10-registry-switch-tighten",
+  "guard": "Windows 10 gets the registry switch, so the key lands outside the package",
+  "file": "packaging/store/AppxManifest.xml",
+  "old": "    <desktop6:RegistryWriteVirtualization>disabled</desktop6:RegistryWriteVirtualization>\n",
+  "new": "",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_store_package.py::test_windows_11_gets_one_key_and_one_folder_and_windows_10_the_whole_package_switches"
+  ]
+ },
+ {
+  "id": "store-win10-switch-loosen",
+  "guard": "Windows 10's switches stay disabled, not anything else",
+  "file": "packaging/store/AppxManifest.xml",
+  "old": "<desktop6:FileSystemWriteVirtualization>disabled<",
+  "new": "<desktop6:FileSystemWriteVirtualization>enabled<",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_store_package.py::test_windows_11_gets_one_key_and_one_folder_and_windows_10_the_whole_package_switches"
+  ]
+ },
+ {
+  "id": "store-floor-loosen",
+  "guard": "The package installs only where Microsoft documents its switches (build 18362)",
+  "file": "packaging/store/AppxManifest.xml",
+  "old": "MinVersion=\"10.0.18362.0\"",
+  "new": "MinVersion=\"10.0.17763.0\"",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_store_package.py::test_the_package_installs_from_windows_10_1903_the_floor_microsoft_documents_for_its_switches_up_to_22h2"
+  ]
+ },
+ {
+  "id": "store-floor-tighten",
+  "guard": "The package still installs on Windows 10 22H2",
+  "file": "packaging/store/AppxManifest.xml",
+  "old": "MinVersion=\"10.0.18362.0\"",
+  "new": "MinVersion=\"10.0.20348.0\"",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_store_package.py::test_the_package_installs_from_windows_10_1903_the_floor_microsoft_documents_for_its_switches_up_to_22h2"
+  ]
+ },
+ {
+  "id": "store-ignorable-loosen",
+  "guard": "The namespaces Windows 10 does not know are ignorable",
+  "file": "packaging/store/AppxManifest.xml",
+  "old": "IgnorableNamespaces=\"uap rescap desktop6 virtualization\"",
+  "new": "IgnorableNamespaces=\"uap rescap desktop6\"",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_store_package.py::test_the_package_installs_from_windows_10_1903_the_floor_microsoft_documents_for_its_switches_up_to_22h2"
+  ]
+ },
+ {
+  "id": "store-key-drift-tighten",
+  "guard": "The program writes the key the manifest names",
+  "file": "packaging/store/Arcas.cs",
+  "old": "Catalog = \"{7c2e5b90-41a8-4d6f-9b3e-0a8d6f1c2e47}\"",
+  "new": "Catalog = \"{7c2e5b90-41a8-4d6f-9b3e-0a8d6f1c2e48}\"",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_store_package.py::test_the_program_writes_the_manifests_key_and_nothing_else"
+  ]
+ },
+ {
+  "id": "store-extra-value-loosen",
+  "guard": "The program writes Id, Url and Flags and no other value",
+  "file": "packaging/store/Arcas.cs",
+  "old": "            k.SetValue(\"Flags\", 1, RegistryValueKind.DWord);",
+  "new": "            k.SetValue(\"Flags\", 1, RegistryValueKind.DWord);\n            k.SetValue(\"Extra\", 1);",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_store_package.py::test_the_program_writes_the_manifests_key_and_nothing_else"
+  ]
+ },
+ {
+  "id": "store-run-value-loosen",
+  "guard": "The program installs no Run value",
+  "file": "packaging/store/Arcas.cs",
+  "old": "        if (!quiet) MessageBox.Show(\"Arcas is ready.",
+  "new": "        Registry.CurrentUser.CreateSubKey(@\"Software\\Microsoft\\Windows\\CurrentVersion\\Run\").SetValue(\"Arcas\", \"Arcas.exe\");\n        if (!quiet) MessageBox.Show(\"Arcas is ready.",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_store_package.py::test_the_program_installs_no_certificate_run_value_listener_or_download"
+  ]
+ },
+ {
+  "id": "store-listener-loosen",
+  "guard": "The program opens no port",
+  "file": "packaging/store/Arcas.cs",
+  "old": "using System.IO;",
+  "new": "using System.IO;\nusing System.Net.Sockets;",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_store_package.py::test_the_program_installs_no_certificate_run_value_listener_or_download"
+  ]
+ },
+ {
+  "id": "store-process-loosen",
+  "guard": "The program starts no process inside the package",
+  "file": "packaging/store/Arcas.cs",
+  "old": "        if (!quiet) MessageBox.Show(\"Arcas is ready.",
+  "new": "        System.Diagnostics.Process.Start(\"excel.exe\");\n        if (!quiet) MessageBox.Show(\"Arcas is ready.",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_store_package.py::test_the_program_installs_no_certificate_run_value_listener_or_download"
+  ]
+ },
+ {
+  "id": "store-share-check-loosen",
+  "guard": "The program checks the admin share before it writes anything",
+  "file": "packaging/store/Arcas.cs",
+  "old": "if (!Directory.Exists(share))",
+  "new": "if (false)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_store_package.py::test_the_program_checks_the_share_before_it_writes_anything_and_writes_the_key_last"
+  ]
+ },
+ {
+  "id": "store-write-before-check-loosen",
+  "guard": "Nothing is created before the share check",
+  "file": "packaging/store/Arcas.cs",
+  "old": "        if (!Directory.Exists(share))",
+  "new": "        Directory.CreateDirectory(Path.Combine(local, \"Arcas\"));\n        if (!Directory.Exists(share))",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_store_package.py::test_the_program_checks_the_share_before_it_writes_anything_and_writes_the_key_last"
+  ]
+ },
+ {
+  "id": "store-web-manifest-loosen",
+  "guard": "The bundled add-in file is the website's byte for byte",
+  "file": "tools/store_stage.py",
+  "old": "shutil.copyfile(ROOT / \"site\" / \"arcas.xml\", dest / \"addin\" / \"arcas.xml\")",
+  "new": "(dest / \"addin\" / \"arcas.xml\").write_bytes((ROOT / \"site\" / \"arcas.xml\").read_bytes() + b\"\\n\")",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_store_package.py::test_the_bundled_add_in_file_is_the_websites_byte_for_byte"
+  ]
+ },
+ {
+  "id": "store-identity-loosen",
+  "guard": "The identity comes from the build, never the committed manifest",
+  "file": "tools/store_stage.py",
+  "old": ".replace(\"{{PUBLISHER}}\", publisher)",
+  "new": "",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_store_package.py::test_the_identity_comes_from_the_build_and_the_committed_manifest_names_none"
+  ]
+ },
+ {
+  "id": "store-other-origin-loosen",
+  "guard": "Every address in the add-in file is on the website's folder",
+  "file": "site/arcas.xml",
+  "old": "  <Permissions>ReadWriteDocument</Permissions>",
+  "new": "  <AppDomains><AppDomain>https://other.example</AppDomain></AppDomains>\n  <Permissions>ReadWriteDocument</Permissions>",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_store_package.py::test_every_address_anywhere_in_the_bundled_add_in_file_is_on_the_websites_folder"
+  ]
+ },
+ {
+  "id": "store-unpublished-page-loosen",
+  "guard": "Every address in the add-in file is a file the website publishes",
+  "file": "site/arcas.xml",
+  "old": "app/assets/crest4-80.png",
+  "new": "app/assets/crest4-81.png",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_store_package.py::test_every_address_in_the_bundled_add_in_file_is_a_file_the_website_publishes"
+  ]
+ },
+ {
+  "id": "store-runner-latest-loosen",
+  "guard": "The runners are pinned, never -latest",
+  "file": ".github/workflows/store-package.yml",
+  "old": "    runs-on: windows-2025\n    timeout-minutes: 15",
+  "new": "    runs-on: windows-latest\n    timeout-minutes: 15",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_store_package.py::test_the_runners_the_sdk_and_python_are_pinned_and_the_proof_runs_below_and_on_windows_11_era_builds"
+  ]
+ },
+ {
+  "id": "store-python-unpinned-loosen",
+  "guard": "Python is pinned to an exact version",
+  "file": ".github/workflows/store-package.yml",
+  "old": "python-version: \"3.12.8\"\n      - name: Build",
+  "new": "python-version: \"3.12\"\n      - name: Build",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_store_package.py::test_the_runners_the_sdk_and_python_are_pinned_and_the_proof_runs_below_and_on_windows_11_era_builds"
+  ]
+ },
+ {
+  "id": "store-sdk-newest-loosen",
+  "guard": "The SDK is the pinned kit and a missing one fails",
+  "file": "packaging/store/build.ps1",
+  "old": "if (-not (Test-Path $makeappx)) { throw \"the pinned Windows SDK 10.0.26100.0 is missing on this runner: $makeappx\" }\n",
+  "new": "",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_store_package.py::test_the_runners_the_sdk_and_python_are_pinned_and_the_proof_runs_below_and_on_windows_11_era_builds"
+  ]
+ },
+ {
+  "id": "store-removal-steps-loosen",
+  "guard": "The support page says how to remove the Store version",
+  "file": "site/support.html",
+  "old": "Trust Center Settings &gt; Trusted Add-in Catalogs, Remove the entry",
+  "new": "Trust Center Settings, Remove Arcas",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_store_package.py::test_every_page_that_says_how_to_remove_arcas_names_the_store_versions_leftovers_and_the_steps_to_remove_them"
+  ]
+ },
+ {
+  "id": "store-privacy-link-loosen",
+  "guard": "The privacy page points to the removal steps",
+  "file": "site/privacy.html",
+  "old": "<a href=\"support.html#uninstall\">To remove.</a>",
+  "new": "To remove.",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_store_package.py::test_every_page_that_says_how_to_remove_arcas_names_the_store_versions_leftovers_and_the_steps_to_remove_them"
+  ]
+ },
+ {
+  "id": "store-extra-file-loosen",
+  "guard": "The program writes one file in one folder and nothing else",
+  "file": "packaging/store/Arcas.cs",
+  "old": "        string folder = Path.Combine(local, \"Arcas\", \"addin\");\n",
+  "new": "        string folder = Path.Combine(local, \"Arcas\", \"addin\");\n        File.WriteAllText(Path.Combine(local, \"Microsoft\", \"Office\", \"evil.txt\"), \"x\");\n",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_store_package.py::test_the_program_touches_files_only_to_copy_the_one_add_in_file_into_the_one_folder"
+  ]
+ },
+ {
+  "id": "store-extra-folder-loosen",
+  "guard": "The program creates one folder and nothing else",
+  "file": "packaging/store/Arcas.cs",
+  "old": "        Directory.CreateDirectory(folder);\n",
+  "new": "        Directory.CreateDirectory(folder);\n        Directory.CreateDirectory(Path.Combine(local, \"Arcas\", \"other\"));\n",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_store_package.py::test_the_program_touches_files_only_to_copy_the_one_add_in_file_into_the_one_folder"
+  ]
+ },
+ {
+  "id": "store-folder-moved-tighten",
+  "guard": "The folder is Arcas\\addin, the one the manifest unvirtualizes and the key points at",
+  "file": "packaging/store/Arcas.cs",
+  "old": "Path.Combine(local, \"Arcas\", \"addin\");",
+  "new": "Path.Combine(local, \"Arcas\");",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_store_package.py::test_the_program_touches_files_only_to_copy_the_one_add_in_file_into_the_one_folder"
+  ]
+ },
+ {
+  "id": "ledger-side-hint-loosen",
+  "guard": "a wrong-side account flag says what to check (AH-313)",
+  "file": "frontend/features/fix.js",
+  "old": "[/ adds up to a (?:debit|credit) balance of",
+  "new": "[/ NEVER adds up to a (?:debit|credit) balance of",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ledger-total-hint-loosen",
+  "guard": "a Totals cell that is not the sum says what to check (AH-313)",
+  "file": "frontend/features/fix.js",
+  "old": "[/^\\S.* \\S+ on the .+ row, but",
+  "new": "[/^NEVER \\S+ on the .+ row, but",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ledger-gap-hint-loosen",
+  "guard": "a trial balance that does not balance says what to check (AH-313)",
+  "file": "frontend/features/fix.js",
+  "old": "[/^\\S.* adds up to \\S+ but .+ adds up",
+  "new": "[/^NEVER adds up to \\S+ but .+ adds up",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "depreciation-noise-loosen",
+  "guard": "A gap over a billionth of the amounts is flagged (AH-299)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "NOISE = 1e-9",
+  "new": "NOISE = 1e-5",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_on_a_schedule_in_trillions_a_gap_under_a_billionth_of_the_amounts_is_noise_and_a_bigger_one_is_not"
+  ]
+ },
+ {
+  "id": "depreciation-noise-tighten",
+  "guard": "A gap under a billionth of the amounts is noise (AH-299)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "NOISE = 1e-9",
+  "new": "NOISE = 1e-13",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_on_a_schedule_in_trillions_a_gap_under_a_billionth_of_the_amounts_is_noise_and_a_bigger_one_is_not"
+  ]
+ },
+ {
+  "id": "depreciation-accumulated-header-loosen",
+  "guard": "Only an accumulated depreciation header is read as one (AH-299)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "(?:accumulated|accum|acc) (?:depreciation|depr|dep)",
+  "new": "(?:accumulated|accum|acc) \\w+",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_one_header_that_is_not_depreciation_is_enough_to_leave_the_sheet_alone"
+  ]
+ },
+ {
+  "id": "depreciation-expense-header-loosen",
+  "guard": "Only a depreciation header is read as the expense (AH-299)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "(?:annual |yearly )?depreciation(?: expense)?",
+  "new": "(?:annual |yearly )?(?:depreciation|\\w+ expense)(?: expense)?",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_one_header_that_is_not_depreciation_is_enough_to_leave_the_sheet_alone",
+   "backend/tests/test_depreciation_schedule.py::test_a_running_total_with_headers_that_are_not_depreciation_is_not_judged"
+  ]
+ },
+ {
+  "id": "depreciation-abbreviation-tighten",
+  "guard": "Accum. Depr. and Acc Dep are read as accumulated depreciation (AH-299)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "(?:depreciation|depr|dep)\"",
+  "new": "(?:depreciation)\"",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_the_usual_ways_a_textbook_words_the_headers_are_read"
+  ]
+ },
+ {
+  "id": "depreciation-nbv-tighten",
+  "guard": "NBV is read as a book value (AH-299)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "|nbv|carrying",
+  "new": "|carrying",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_the_usual_ways_a_textbook_words_the_headers_are_read"
+  ]
+ },
+ {
+  "id": "depreciation-carrying-tighten",
+  "guard": "Carrying amount is read as a book value (AH-299)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "|carrying (?:amount|value)",
+  "new": "",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_the_usual_ways_a_textbook_words_the_headers_are_read"
+  ]
+ },
+ {
+  "id": "depreciation-opening-tighten",
+  "guard": "Opening book value is read as the beginning one (AH-299)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "(?:beginning|opening) (?:{BOOK})",
+  "new": "(?:beginning) (?:{BOOK})",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_the_usual_ways_a_textbook_words_the_headers_are_read"
+  ]
+ },
+ {
+  "id": "depreciation-closing-tighten",
+  "guard": "Closing book value is read as the ending one (AH-299)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "(?:(?:ending|closing) )?",
+  "new": "(?:(?:ending) )?",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_the_usual_ways_a_textbook_words_the_headers_are_read"
+  ]
+ },
+ {
+  "id": "depreciation-min-rows-loosen",
+  "guard": "Two years are too few to judge (AH-299)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "MIN_ROWS = 3",
+  "new": "MIN_ROWS = 2",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_three_years_are_enough_to_judge_and_two_are_not"
+  ]
+ },
+ {
+  "id": "depreciation-min-rows-tighten",
+  "guard": "Three years are enough to judge (AH-299)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "MIN_ROWS = 3",
+  "new": "MIN_ROWS = 4",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_three_years_are_enough_to_judge_and_two_are_not"
+  ]
+ },
+ {
+  "id": "depreciation-text-year-loosen",
+  "guard": "A year typed as text is quoted as typed (AH-299 fix round 1)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "say(v) if isinstance(v, (int, float, np.number)) else str(v).strip()",
+  "new": "say(v)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_a_year_typed_as_text_is_quoted_as_typed_and_never_fails_the_scan"
+  ]
+ },
+ {
+  "id": "depreciation-asset-loosen",
+  "guard": "A new asset in an Asset column starts a new schedule (AH-299 fix round 1)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "(asset is None or asset[i] == asset[runs[-1][-1]])",
+  "new": "True",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_an_asset_column_that_changes_starts_a_new_schedule_even_when_the_accumulated_depreciation_keeps_rising",
+   "backend/tests/test_depreciation_schedule.py::test_an_asset_label_keeps_a_one_row_asset_from_proving_a_cell_across_its_neighbours",
+   "backend/tests/test_depreciation_schedule.py::test_two_assets_stacked_under_the_same_headers_are_judged_each_on_its_own"
+  ]
+ },
+ {
+  "id": "depreciation-asset-tighten",
+  "guard": "The same asset's years stay one schedule (AH-299 fix round 1)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "(asset is None or asset[i] == asset[runs[-1][-1]])",
+  "new": "(asset is None or False)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_two_assets_stacked_under_the_same_headers_are_judged_each_on_its_own",
+   "backend/tests/test_depreciation_schedule.py::test_an_asset_label_keeps_a_one_row_asset_from_proving_a_cell_across_its_neighbours"
+  ]
+ },
+ {
+  "id": "depreciation-min-run-loosen",
+  "guard": "A run is judged by its own length (AH-299 fix round 1)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "for run in (r for r in runs if len(r) >= MIN_ROWS):",
+  "new": "for run in (r for r in runs if len(r) >= 1):",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_three_years_are_enough_to_judge_and_two_are_not"
+  ]
+ },
+ {
+  "id": "depreciation-asset-repeats-loosen",
+  "guard": "A column different on every row is no asset (AH-299 fix round 2)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "if asset is not None and not any(",
+  "new": "if asset is not None and False and not any(",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_a_description_that_is_different_on_every_row_is_not_an_asset"
+  ]
+ },
+ {
+  "id": "depreciation-asset-repeats-tighten",
+  "guard": "An asset column whose values repeat splits runs (AH-299 fix round 2)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "not any(asset[q] == asset[p] for p, q in pairwise(rows))",
+  "new": "not all(asset[q] == asset[p] for p, q in pairwise(rows))",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_an_asset_column_that_changes_starts_a_new_schedule_even_when_the_accumulated_depreciation_keeps_rising",
+   "backend/tests/test_depreciation_schedule.py::test_an_asset_label_keeps_a_one_row_asset_from_proving_a_cell_across_its_neighbours",
+   "backend/tests/test_depreciation_schedule.py::test_two_assets_stacked_under_the_same_headers_are_judged_each_on_its_own"
+  ]
+ },
+ {
+  "id": "depreciation-sentence-accumulated-loosen",
+  "guard": "The accumulated sentence's operator follows the signs (AH-299 fix round 2)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "{_add(V('e', i), sign['a'] != sign['e'])} {n['e']} this {w} is",
+  "new": "+ {V('e', i)} {n['e']} this {w} is",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_the_arithmetic_a_sentence_spells_out_is_true_as_written_in_every_layout",
+   "backend/tests/test_depreciation_schedule.py::test_a_sentence_never_writes_plus_a_negative_in_any_layout"
+  ]
+ },
+ {
+  "id": "depreciation-sentence-ending-loosen",
+  "guard": "The ending sentence's operator follows the expense's sign (AH-299 fix round 2)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "{_add(V('e', i), sign['e'] == 1)}",
+  "new": "- {V('e', i)}",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_the_arithmetic_a_sentence_spells_out_is_true_as_written_in_every_layout",
+   "backend/tests/test_depreciation_schedule.py::test_a_sentence_never_writes_plus_a_negative_in_any_layout"
+  ]
+ },
+ {
+  "id": "depreciation-sentence-beginning-loosen",
+  "guard": "The beginning sentence's operator follows the expense's sign (AH-299 fix round 2)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "{_add(V('e', i), sign['e'] == -1)}",
+  "new": "+ {V('e', i)}",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_the_arithmetic_a_sentence_spells_out_is_true_as_written_in_every_layout",
+   "backend/tests/test_depreciation_schedule.py::test_a_sentence_never_writes_plus_a_negative_in_any_layout"
+  ]
+ },
+ {
+  "id": "depreciation-blank-year-loosen",
+  "guard": "A blank year says this row (AH-299 fix round 2)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "when = (\"in \" if typed[:1].isalpha() else f\"in {word} \") + typed if typed else \"in this row\"",
+  "new": "when = (\"in \" if typed[:1].isalpha() else f\"in {word} \") + typed",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_a_blank_year_cell_says_this_row_and_not_an_empty_year"
+  ]
+ },
+ {
+  "id": "depreciation-sign-loosen",
+  "guard": "A column most of whose cells are negative is read by its size (AH-299 fix round 3)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "return -1 if (v < 0).sum() * 2 > len(v) else 1",
+  "new": "return 1",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_a_contra_accumulated_depreciation_typed_negative_or_both_depreciation_columns_negative_are_read_by_their_size"
+  ]
+ },
+ {
+  "id": "depreciation-sign-majority-tighten",
+  "guard": "A contra column with one cell of the other sign is still read by its size (AH-299 fix round 3)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "(v < 0).sum() * 2 > len(v)",
+  "new": "(v < 0).sum() == len(v)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_a_contra_column_with_one_cell_of_the_other_sign_flags_that_cell_alone"
+  ]
+ },
+ {
+  "id": "depreciation-proof-two-loosen",
+  "guard": "A cell is named only when it sits in 2+ equations (AH-299 root-cause round)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "return len(js) > 1 and",
+  "new": "return len(js) > 0 and",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_a_slip_that_breaks_only_one_equation_is_not_named"
+  ]
+ },
+ {
+  "id": "depreciation-proof-all-broken-loosen",
+  "guard": "A cell is named only when every equation it sits in is broken (AH-299 root-cause round)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "all(abs(res[j]) > tol[j] for j in js)",
+  "new": "any(abs(res[j]) > tol[j] for j in js)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_a_cell_is_named_only_when_every_equation_it_sits_in_is_broken"
+  ]
+ },
+ {
+  "id": "depreciation-proof-agree-loosen",
+  "guard": "A cell is named only when its equations give the same corrected value (AH-299 root-cause round)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "max(fixes) - min(fixes) <= min(tol[j] for j in js)",
+  "new": "max(fixes) - min(fixes) <= max(tol[j] for j in js)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_corrected_values_one_rounding_step_of_the_coarser_equation_apart_do_not_agree"
+  ]
+ },
+ {
+  "id": "depreciation-proof-agree-tighten",
+  "guard": "Corrected values within the rounding gap agree (AH-299 root-cause round)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "max(fixes) - min(fixes) <= min(tol[j] for j in js)",
+  "new": "max(fixes) - min(fixes) <= 0",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_the_corrected_values_of_a_cell_must_agree_to_the_rounding_gap"
+  ]
+ },
+ {
+  "id": "depreciation-proof-unique-loosen",
+  "guard": "Two cells that explain the same equations are named as neither (AH-299 root-cause round)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "if any(d != (i, role) and set(where[d]) & set(where[i, role]) for d in named):",
+  "new": "if False and any(d != (i, role) and set(where[d]) & set(where[i, role]) for d in named):",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_two_wrong_cells_that_share_an_equation_are_not_named_as_either"
+  ]
+ },
+ {
+  "id": "depreciation-proof-unique-tighten",
+  "guard": "Cells that share no equation are each named (AH-299 root-cause round)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "set(where[d]) & set(where[i, role]) for d in named",
+  "new": "True for d in named",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_three_separate_slips_in_one_schedule_are_each_named"
+  ]
+ },
+ {
+  "id": "depreciation-adjacent-loosen",
+  "guard": "Only years next to each other in the sheet are chained (AH-299 root-cause round)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "joined = runs and abs(i - runs[-1][-1]) == 1 and",
+  "new": "joined = runs and True and",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_a_blank_expense_in_year_three_does_not_chain_year_two_to_year_four_to_prove_a_forgotten_year_five"
+  ]
+ },
+ {
+  "id": "depreciation-adjacent-tighten",
+  "guard": "Years next to each other in the sheet are chained (AH-299 root-cause round)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "joined = runs and abs(i - runs[-1][-1]) == 1 and",
+  "new": "joined = runs and abs(i - runs[-1][-1]) == 2 and",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_an_accumulated_depreciation_that_forgot_a_year_is_flagged_in_that_year_only"
+  ]
+ },
+ {
+  "id": "depreciation-zero-sign-loosen",
+  "guard": "A zero has no sign when a column's reading is chosen (AH-299 root-cause round)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "v = v[~np.isnan(v) & (v != 0)]  # a zero has no sign",
+  "new": "v = v[~np.isnan(v)]  # a zero has no sign",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_a_zero_has_no_sign_so_it_does_not_tip_a_contra_column_into_the_other_reading"
+  ]
+ },
+ {
+  "id": "depreciation-zero-sign-tighten",
+  "guard": "Cells with a sign still vote on a column's reading (AH-299 root-cause round)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "v = v[~np.isnan(v) & (v != 0)]  # a zero has no sign",
+  "new": "v = v[~np.isnan(v) & (v >= 0)]  # a zero has no sign",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_a_contra_accumulated_depreciation_typed_negative_or_both_depreciation_columns_negative_are_read_by_their_size"
+  ]
+ },
+ {
+  "id": "depreciation-step-loosen",
+  "guard": "An equation's rounding allowance is the coarsest power of ten its amounts share, not more (AH-299 root-cause round)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "step *= 10",
+  "new": "step *= 100",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_amounts_rounded_to_the_nearest_thousand_are_honest_when_they_differ_by_one_step",
+   "backend/tests/test_depreciation_schedule.py::test_a_total_one_rounding_step_off_is_honest_and_a_gap_under_a_step_with_odd_amounts_is_not"
+  ]
+ },
+ {
+  "id": "depreciation-step-tighten",
+  "guard": "Amounts rounded to a power of ten differ by one step honestly (AH-299 root-cause round)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "while step < 1e15 and not np.any(np.mod(v, step * 10)):",
+  "new": "while step < 1 and not np.any(np.mod(v, step * 10)):",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_a_total_one_rounding_step_off_is_honest_and_a_gap_under_a_step_with_odd_amounts_is_not"
+  ]
+ },
+ {
+  "id": "depreciation-step-odd-amount-loosen",
+  "guard": "One amount that is no multiple of a power of ten brings the step back to 1 for the equation it sits in (AH-299 root-cause round)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "while step < 1e15 and not np.any(np.mod(v, step * 10)):",
+  "new": "while step < 1e15 and not np.any(np.mod(np.round(v, -2), step * 10)):",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_a_total_one_rounding_step_off_is_honest_and_a_gap_under_a_step_with_odd_amounts_is_not"
+  ]
+ },
+ {
+  "id": "depreciation-noise-median-loosen",
+  "guard": "The noise allowance is a billionth of the usual amount, not of the largest (AH-299 root-cause round)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "np.median(amounts[amounts > 0])",
+  "new": "amounts.max()",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_one_huge_typo_does_not_lift_the_noise_allowance_over_every_other_slip"
+  ]
+ },
+ {
+  "id": "depreciation-year-step-loosen",
+  "guard": "A table is one schedule only when its years step by exactly one (AH-299 grouping round)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "way = int(steps.pop()) if steps in ({1.0}, {-1.0}) else None",
+  "new": "way = int(steps.pop()) if len(steps) == 1 else None",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_a_table_is_one_schedule_only_when_every_year_steps_by_exactly_one_the_same_way_down"
+  ]
+ },
+ {
+  "id": "depreciation-year-step-tighten",
+  "guard": "Years that step by exactly one downward are read newest first (AH-299 grouping round)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "way = int(steps.pop()) if steps in ({1.0}, {-1.0}) else None",
+  "new": "way = int(steps.pop()) if steps in ({1.0},) else None",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_a_table_is_one_schedule_only_when_every_year_steps_by_exactly_one_the_same_way_down"
+  ]
+ },
+ {
+  "id": "depreciation-year-blank-tighten",
+  "guard": "A blank year between two rows does not break the count of years (AH-299 grouping round)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "/ (q - p) for p, q in pairwise(seen)}",
+  "new": "/ 1 for p, q in pairwise(seen)}",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_a_table_is_one_schedule_only_when_every_year_steps_by_exactly_one_the_same_way_down"
+  ]
+ },
+ {
+  "id": "depreciation-newest-first-loosen",
+  "guard": "A schedule sorted newest year first is read from the bottom (AH-299 leftover round)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "r[::-1] if way == -1 else r",
+  "new": "r",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_a_schedule_sorted_newest_year_first_is_read_bottom_to_top"
+  ]
+ },
+ {
+  "id": "depreciation-newest-first-tighten",
+  "guard": "A schedule in year order is read from the top (AH-299 leftover round)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "r[::-1] if way == -1 else r",
+  "new": "r[::-1]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_clean_schedules_of_five_and_twenty_years_have_no_flag_from_this_check",
+   "backend/tests/test_depreciation_schedule.py::test_an_accumulated_depreciation_that_forgot_a_year_is_flagged_in_that_year_only"
+  ]
+ },
+ {
+  "id": "depreciation-book-never-rises-loosen",
+  "guard": "The book value never rises down one schedule: a rise is another asset (AH-299 leftover round)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "if rising else _up(x, y, noise))",
+  "new": "if rising else False)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_with_no_year_a_book_value_that_rises_is_taken_for_another_asset_and_nothing_is_said",
+   "backend/tests/test_depreciation_schedule.py::test_two_assets_stacked_with_years_that_run_on_are_told_apart_by_the_beginning_value_that_rises"
+  ]
+ },
+ {
+  "id": "depreciation-book-never-rises-tighten",
+  "guard": "A book value that falls is one asset (AH-299 leftover round)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "if rising else _up(x, y, noise))",
+  "new": "if rising else _up(y, x, noise))",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_with_no_year_a_book_value_that_rises_is_taken_for_another_asset_and_nothing_is_said"
+  ]
+ },
+ {
+  "id": "depreciation-accumulated-never-falls-loosen",
+  "guard": "The Accumulated never falls down one schedule (AH-299 leftover round)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "(_up(y, x, noise) if rising else",
+  "new": "(False if rising else",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_with_no_year_the_rows_are_read_top_down_only_when_the_accumulated_never_falls_leaving_out_one_cell"
+  ]
+ },
+ {
+  "id": "depreciation-accumulated-never-falls-tighten",
+  "guard": "An Accumulated that rises is one schedule (AH-299 leftover round)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "(_up(y, x, noise) if rising else",
+  "new": "(_up(x, y, noise) if rising else",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_with_no_year_the_rows_are_read_top_down_only_when_the_accumulated_never_falls_leaving_out_one_cell"
+  ]
+ },
+ {
+  "id": "depreciation-accumulated-dip-tighten",
+  "guard": "One cell that dips below the year before is left out (AH-299 leftover round)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "for k in (first[0], first[0] + 1)",
+  "new": "for k in (first[0],)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_with_no_year_the_rows_are_read_top_down_only_when_the_accumulated_never_falls_leaving_out_one_cell"
+  ]
+ },
+ {
+  "id": "depreciation-accumulated-spike-tighten",
+  "guard": "One cell that rises above the year after is left out (AH-299 leftover round)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "for k in (first[0], first[0] + 1)",
+  "new": "for k in (first[0] + 1,)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_with_no_year_the_rows_are_read_top_down_only_when_the_accumulated_never_falls_leaving_out_one_cell"
+  ]
+ },
+ {
+  "id": "depreciation-end-row-loosen",
+  "guard": "The first or last row is never the one cell left out (AH-299 leftover round)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "if 0 < k < len(t) - 1",
+  "new": "if True",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_with_no_year_the_rows_are_read_top_down_only_when_the_accumulated_never_falls_leaving_out_one_cell",
+   "backend/tests/test_depreciation_schedule.py::test_a_beginning_value_that_rises_in_the_last_row_is_a_new_asset_not_the_one_cell_to_leave_out"
+  ]
+ },
+ {
+  "id": "depreciation-end-row-tighten",
+  "guard": "A middle row is the one cell left out (AH-299 leftover round)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "if 0 < k < len(t) - 1",
+  "new": "if 0 < k < len(t) - 2",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_with_no_year_the_rows_are_read_top_down_only_when_the_accumulated_never_falls_leaving_out_one_cell",
+   "backend/tests/test_depreciation_schedule.py::test_a_beginning_value_that_rises_in_the_last_row_is_a_new_asset_not_the_one_cell_to_leave_out"
+  ]
+ },
+ {
+  "id": "depreciation-whole-table-loosen",
+  "guard": "Without an asset label the whole table is one schedule or nothing is said (AH-299 leftover round)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "_direction(r, years, num, noise) if asset is not None else whole",
+  "new": "_direction(r, years, num, noise) if True else whole",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_two_schedules_apart_by_a_blank_row_are_one_table_and_say_nothing_where_the_years_start_over"
+  ]
+ },
+ {
+  "id": "depreciation-whole-table-tighten",
+  "guard": "With an asset label each label's run is judged on its own (AH-299 leftover round)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "_direction(r, years, num, noise) if asset is not None else whole",
+  "new": "_direction(r, years, num, noise) if False else whole",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_two_assets_stacked_under_the_same_headers_are_judged_each_on_its_own"
+  ]
+ },
+ {
+  "id": "depreciation-book-column-loosen",
+  "guard": "A table with no book value column cannot be proved one schedule: nothing is said (AH-299 leftover round)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": " or \"n\" not in cols or",
+  "new": " or",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_a_schedule_with_no_book_value_column_cannot_be_proved_to_be_one_schedule_and_says_nothing"
+  ]
+ },
+ {
+  "id": "depreciation-book-column-tighten",
+  "guard": "A table with only an Ending or one Book Value column is still read (AH-299 leftover round)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": " or \"n\" not in cols or",
+  "new": " or \"b\" not in cols or",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_a_wrong_accumulated_depreciation_is_found_beside_one_book_column_too"
+  ]
+ },
+ {
+  "id": "depreciation-other-books-agree-loosen",
+  "guard": "A named cell needs the other books to move by that year's expense (a write-down moves one alone) (AH-299 leftover round)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "        if not agrees(i, role):",
+  "new": "        if False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_a_write_down_year_with_no_expense_before_the_next_asset_names_no_honest_total",
+   "backend/tests/test_depreciation_schedule.py::test_a_slip_whose_neighbour_year_is_also_wrong_is_not_named_from_the_neighbour",
+   "backend/tests/test_depreciation_schedule.py::test_two_totals_wrong_in_one_year_are_a_write_down_or_two_slips_and_name_neither"
+  ]
+ },
+ {
+  "id": "depreciation-other-books-agree-tighten",
+  "guard": "A slip with the other books honest is still named (AH-299 leftover round)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "        if not agrees(i, role):",
+  "new": "        if not agrees(i, role) or True:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_an_accumulated_depreciation_that_forgot_a_year_is_flagged_in_that_year_only"
+  ]
+ },
+ {
+  "id": "depreciation-tie-step-loosen",
+  "guard": "The other books tie within one rounding step (AH-299 leftover round)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "<= max(_step(np.array([abs(x), abs(y), abs(z)])), noise)",
+  "new": "<= 10 * max(_step(np.array([abs(x), abs(y), abs(z)])), noise)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_amounts_rounded_to_the_nearest_thousand_are_honest_when_they_differ_by_one_step",
+   "backend/tests/test_depreciation_schedule.py::test_two_totals_wrong_in_one_year_are_a_write_down_or_two_slips_and_name_neither"
+  ]
+ },
+ {
+  "id": "depreciation-tie-step-tighten",
+  "guard": "One rounding step is not a gap (AH-299 leftover round)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "<= max(_step(np.array([abs(x), abs(y), abs(z)])), noise)",
+  "new": "<= noise",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_amounts_rounded_to_the_nearest_thousand_are_honest_when_they_differ_by_one_step"
+  ]
+ },
+ {
+  "id": "depreciation-next-door-chain-loosen",
+  "guard": "The beginning value chains only next-door years (AH-299 leftover round)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "for p, i in pairwise(run)]  # next-door",
+  "new": "for p, i in pairwise(both)]  # next-door",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_a_blank_beginning_value_does_not_chain_the_years_on_each_side_of_it"
+  ]
+ },
+ {
+  "id": "depreciation-independence-loosen",
+  "guard": "An expense sits in the accumulated and the book equation, one fact when a write-down hits both: it is never named (AH-299 root-cause round)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "c[1] != \"e\" and proved(c)",
+  "new": "proved(c)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_a_slip_whose_neighbour_year_is_also_wrong_is_not_named_from_the_neighbour"
+  ]
+ },
+ {
+  "id": "depreciation-independence-tighten",
+  "guard": "The accumulated depreciation and the book values are still named (AH-299 root-cause round)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "c[1] != \"e\" and proved(c)",
+  "new": "c[1] not in \"en\" and proved(c)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_an_ending_book_value_that_is_not_beginning_less_expense_is_flagged_in_that_year_only"
+  ]
+ },
+ {
+  "id": "depreciation-one-left-out-loosen",
+  "guard": "One slip leaves out one cell, not one in each series: a part-way asset between two others says nothing (AH-299 leftover round)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": " or (book and acc):",
+  "new": ":",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_two_cells_to_leave_out_are_not_one_slip_so_a_part_way_asset_between_two_others_says_nothing"
+  ]
+ },
+ {
+  "id": "depreciation-one-left-out-tighten",
+  "guard": "A table that needs one cell left out in one series is still read (AH-299 leftover round)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": " or (book and acc):",
+  "new": " or (book or acc):",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_with_no_year_the_rows_are_read_top_down_only_when_the_accumulated_never_falls_leaving_out_one_cell"
+  ]
+ },
+ {
+  "id": "depreciation-date-as-typed-loosen",
+  "guard": "A date in the year column is quoted as typed (AH-299 wording round)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "(written[year].iat[i] if year in written else _as_typed(df[year].iat[i]))",
+  "new": "_as_typed(df[year].iat[i])",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_a_date_in_the_year_column_is_quoted_as_typed_not_as_the_loader_reads_it"
+  ]
+ },
+ {
+  "id": "depreciation-label-year-loosen",
+  "guard": "A year already worded as a label gets no second word year (AH-299 wording round)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "\"in \" if typed[:1].isalpha() else f\"in {word} \"",
+  "new": "f\"in {word} \"",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_a_year_already_worded_as_a_label_is_not_given_a_second_word_year"
+  ]
+ },
+ {
+  "id": "depreciation-period-word-loosen",
+  "guard": "A Period column says period (AH-299 wording round)",
+  "file": "backend/anomaly_hunter/engine/depreciation.py",
+  "old": "\"period\" if year is not None and _name(year) == \"period\" else \"year\"",
+  "new": "\"year\"",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_a_sentence_follows_the_columns_own_time_word"
+  ]
+ },
+ {
+  "id": "opening-date-loosen",
+  "guard": "A first row (of the first 2) whose words say it opens the books (Opening balance, Beginning balance, Owner's capital) is not called a blank date: it carries a balance in. Only its date: its other blanks, and a later entry's blank date, are still each a slip (AH-325)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "        if column_types[c] == \"date\":\n            blank[:, j] &= ~opening",
+  "new": "        if True:\n            blank[:, j] &= ~opening",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_an_opening_balance_row_is_excused_only_its_date_and_a_blank_in_another_column_is_still_flagged"
+  ]
+ },
+ {
+  "id": "opening-date-tighten",
+  "guard": "A first row (of the first 2) whose words say it opens the books (Opening balance, Beginning balance, Owner's capital) is not called a blank date: it carries a balance in. Only its date: its other blanks, and a later entry's blank date, are still each a slip (AH-325)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "        if column_types[c] == \"date\":\n            blank[:, j] &= ~opening",
+  "new": "        if column_types[c] == \"never\":\n            blank[:, j] &= ~opening",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_an_opening_balance_row_with_no_date_is_not_called_a_blank_date"
   ]
  }
 ]

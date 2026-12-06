@@ -150,6 +150,12 @@ can be charged by Google for what AI help uses; without billing, the free tier c
   also deletes Excel's add-in cache (the Wef folder), so other web add-ins may need to be added again and may forget
   their settings. It never touches your workbooks, so settings a scan saved inside a workbook stay there until you use
   Forget what this workbook saved in each one.
+- If you got Arcas from the Microsoft Store, uninstalling it there removes the app but not what it set up for Excel: the folder
+  `%LOCALAPPDATA%\Arcas`, which holds the add-in file, and one Excel setting,
+  `HKEY_CURRENT_USER\Software\Microsoft\Office\16.0\WEF\TrustedCatalogs\{7c2e5b90-41a8-4d6f-9b3e-0a8d6f1c2e47}`. The Store version installs no engine,
+  no certificate and no startup entry, and opens no port. To remove them: in Excel choose File > Options > Trust Center >
+  Trust Center Settings > Trusted Add-in Catalogs, select the entry that ends in `\Arcas\addin`, click Remove, then delete
+  the folder `%LOCALAPPDATA%\Arcas`.
 - To remove your invite, ask John the way you got it.
 - Data-protection law where you live may give you rights over data about you: to see it (access), correct it (rectification), have it deleted (erasure), limit how it is used (restriction), take it elsewhere (portability) and say no to its use (objection). Almost nothing about you ever reaches John, so for most of these there is nothing to ask for: a scan stays on your PC, this website's counter keeps no name and no cookie, and the relay counts calls under a one-way hash with no IP address in it. What does exist is what you chose to send: a GitHub issue you wrote, which you can edit or delete yourself, and an email or a call you made. To use any of these rights, write to John at john4000.nguyen@gmail.com.
 - Why this is allowed, and how long it lasts: AI help runs on your instruction, each time you click it. This website's visit count rests on John's legitimate interest in knowing how many people come, and you can switch it off for yourself with Do Not Track or Global Privacy Control in your browser. Nothing is kept on a timer because there is almost nothing to keep: the relay holds one number for the last day anyone used it, and your sheet is never stored off your PC at all. If you think John has any of this wrong, you may complain to the data-protection authority where you live.
