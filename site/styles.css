@@ -778,8 +778,8 @@ details.form-card h2 { padding-right: 0; border-bottom: 0; }
 }
 @media (prefers-reduced-motion: no-preference) {
   #loading { position: fixed; inset: 0; z-index: 30; overflow: hidden; background: var(--grain), var(--grid), var(--paper);
-    animation: hold 600ms, out var(--land-fade) var(--ease-out) 1200ms both; }
-  #loading[data-lift] { animation: lift var(--land-fade) var(--ease-out) both; pointer-events: none; }
+    animation: hold 600ms, out var(--land-fade) var(--ease-in-out) 1200ms both; }
+  #loading[data-lift] { animation: lift var(--land-fade) var(--ease-in-out) both; pointer-events: none; }
 }
 :host body *, :host body *::before, :host body *::after, :host body ::placeholder, :host body ::marker { color: transparent !important; }
 :host body * { animation: none !important; }

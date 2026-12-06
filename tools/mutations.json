@@ -14189,8 +14189,8 @@
   "id": "site-caps-exact-loosen",
   "guard": "AH-347: every website page's size cap sits exactly 100 bytes over its real gzipped size",
   "file": "tools/test_site.mjs",
-  "old": "\"terms.html\": 76709",
-  "new": "\"terms.html\": 76809",
+  "old": "\"terms.html\": 76711",
+  "new": "\"terms.html\": 76811",
   "kind": "loosen",
   "tests": [
    "node tools/test_site.mjs"
@@ -14205,6 +14205,28 @@
   "kind": "loosen",
   "tests": [
    "backend/tests/test_site_node_pin.py::test_the_website_test_refuses_to_run_on_a_node_other_than_the_one_pages_yml_pins"
+  ]
+ },
+ {
+  "id": "site-loading-fade-even-loosen",
+  "guard": "AH-344: the loading screen fades evenly (about half clear at the middle of its fade), not mostly in the first moment",
+  "file": "site/styles.css",
+  "old": "out var(--land-fade) var(--ease-in-out) 1200ms both",
+  "new": "out var(--land-fade) var(--ease-out)   1200ms both",
+  "kind": "loosen",
+  "tests": [
+   "node tools/test_site.mjs --browser"
+  ]
+ },
+ {
+  "id": "site-loading-lift-even-loosen",
+  "guard": "AH-344: the early lift of the loading screen fades evenly too, not mostly in the first moment",
+  "file": "site/styles.css",
+  "old": "lift var(--land-fade) var(--ease-in-out) both",
+  "new": "lift var(--land-fade) var(--ease-out) both",
+  "kind": "loosen",
+  "tests": [
+   "node tools/test_site.mjs --browser"
   ]
  }
 ]
