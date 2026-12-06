@@ -289,6 +289,8 @@ ok(opened.made === 1 && opened.ready === 1 && opened.paths.filter((p) => p === "
   "AH-261: a reopened checked workbook gets exactly one scan, after the page's engine answered, with its list ready and no cell written - " + JSON.stringify(opened));
 // ---- AH-297: a practice sheet on an empty tab only: the button shows there, never on a tab with data, and never writes over data typed in since ----
 const practice = page.locator("#practice");
+await page.evaluate(() => __activate("Empty"));
+await page.click("#scan"); await idle();
 await page.evaluate(() => { __load("Blank", []); __activate("Blank"); });
 await practice.waitFor({ state: "visible" });
 ok((await practice.textContent()) === "Try it on a practice sheet", "AH-297: an empty tab offers the practice sheet button - " + (await practice.textContent()));
