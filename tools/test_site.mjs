@@ -12,6 +12,8 @@ import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const SITE = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "site");
+const PINNED = fs.readFileSync(path.join(SITE, "..", ".github", "workflows", "pages.yml"), "utf8").match(/node-version:\s*(\S+)/)[1];
+assert.equal(process.versions.node, PINNED, `page sizes are measured on Node ${PINNED} (the version CI pins in pages.yml); this is Node ${process.versions.node}: install ${PINNED}`);
 // AH-159: the checks table, the case studies and the code signing policy left the home page for pages of their own
 const PAGES = ["index.html", "privacy.html", "support.html", "terms.html", "thanks.html", "checks.html", "cases.html", "code-signing.html"];
 // the thank-you page the home page's contact form leads to (AH-133): a page of the site like the others, but kept out of
