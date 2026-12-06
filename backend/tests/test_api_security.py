@@ -292,6 +292,40 @@ def test_every_workflow_action_is_pinned_to_a_commit():
     assert not loose, loose
 
 
+def test_the_website_test_runs_in_exactly_two_jobs_and_each_pins_the_last_node_it_sets_up_before_it():
+    import pathlib
+    import re
+
+    import yaml
+    workflows = pathlib.Path(__file__).resolve().parents[2] / ".github" / "workflows"
+    versions, jobs = set(), set()
+    for f in sorted(workflows.glob("*.yml")):
+        for job, body in yaml.safe_load(f.read_text())["jobs"].items():
+            steps = body.get("steps", [])
+            for at in [i for i, s in enumerate(steps) if re.search(r"test_site\.mjs", s.get("run", ""))]:
+                jobs.add((f.name, job))
+                nodes = [s for s in steps[:at] if str(s.get("uses", "")).startswith("actions/setup-node@")]
+                assert nodes, f"{f.name} {job}: no setup-node before the website test"
+                assert re.fullmatch(r"actions/setup-node@[0-9a-f]{40}", nodes[-1]["uses"]), (f.name, job)
+                version = str(nodes[-1].get("with", {}).get("node-version"))
+                assert re.fullmatch(r"\d+\.\d+\.\d+", version), (f.name, job, version)
+                versions.add(version)
+    assert jobs == {("pages.yml", "build"), ("security.yml", "checks")}, jobs
+    assert len(versions) == 1, versions
+
+
+def test_dependabot_proposes_newer_commits_for_the_pinned_github_actions_every_week():
+    import pathlib
+
+    import yaml
+    path = pathlib.Path(__file__).resolve().parents[2] / ".github" / "dependabot.yml"
+    assert path.is_file(), "no .github/dependabot.yml: nothing proposes a newer commit for an action pinned by sha"
+    config = yaml.safe_load(path.read_text())
+    updates = [u for u in config["updates"] if u["package-ecosystem"] == "github-actions" and u["directory"] == "/"]
+    assert len(updates) == 1, updates
+    assert updates[0]["schedule"]["interval"] == "weekly", updates[0]
+
+
 def test_a_merge_reaches_the_release_job_and_nothing_else_does():
     # AH-266: since the merge robot (GITHUB_TOKEN merges fire no push workflows) dispatches build-exe.yml itself, the
     # release job's `github.event_name == 'push'` was false on every merge, and the public download sat at the

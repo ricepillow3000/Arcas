@@ -117,6 +117,7 @@
     const y = s && typeof s.y === "number" ? s.y : null;
     if (p === current) { // a #hash entry on this page: restoration is manual, so put the scroll back here
       seq++;
+      document.dispatchEvent(new CustomEvent("ah:going", { detail: u })); // a change begun a moment ago is dropped: the mark goes back
       if (y !== null) scrollTo(0, y); else { const el = find(document, u.hash); if (el) el.scrollIntoView(); }
       return;
     }
@@ -127,6 +128,7 @@
 
   async function go(u, push, y, back) {
     const n = ++seq;
+    document.dispatchEvent(new CustomEvent("ah:going", { detail: u })); // the header's wine mark starts for it at the press (AH-283)
     const doc = await load(u);
     if (n !== seq) return; // a later click or Back won
     const src = doc && doc.getElementById("page");
@@ -144,14 +146,16 @@
   // The header, notice bar and footer stay the same elements: only what differs (a link's target, aria-current, a
   // footer link's words) is changed in place, so nothing in them moves or flickers. What motion.js wrote on them (the
   // footer's reveal, AH-93) is kept: dropped, the footer went see-through on every page change
-  const KEEP = new Set(["data-revealed", "data-settled", "style"]);
+  const KEEP = new Set(["data-revealed", "data-settled", "data-marked", "data-closing", "inert", "style"]);
+  // the header's nav carries the wine mark (the block at the end, AH-283): a node the fetched page has no twin for
+  const kids = (n) => [...n.childNodes].filter((k) => k.className !== "nav-mark");
   function morph(a, b) {
     if (a.isEqualNode(b)) return;
-    if (a.nodeType !== b.nodeType || a.nodeName !== b.nodeName || a.childNodes.length !== b.childNodes.length) { a.replaceWith(document.importNode(b, true)); return; }
+    const ak = kids(a), bk = kids(b);
+    if (a.nodeType !== b.nodeType || a.nodeName !== b.nodeName || ak.length !== bk.length) { a.replaceWith(document.importNode(b, true)); return; }
     if (a.nodeType !== 1) { a.nodeValue = b.nodeValue; return; }
     for (const { name } of [...a.attributes]) if (!b.hasAttribute(name) && !KEEP.has(name)) a.removeAttribute(name);
     for (const { name, value } of [...b.attributes]) if (a.getAttribute(name) !== value) a.setAttribute(name, value);
-    const ak = [...a.childNodes], bk = [...b.childNodes];
     ak.forEach((k, i) => morph(k, bk[i]));
   }
 
@@ -253,26 +257,17 @@
 // the closed links, only on a phone with this script running). Escape closes it and gives focus back to the button; a
 // link closes it as it is followed. Listeners on the document, so the header kept across page changes needs no new
 // ones, and its own block, apart from the transitions above, so either can change alone.
-// A dropdown from its button (AH-138, John 2026-11-06: "popovers start at scale 0.95, come in from their trigger and go
-// out to it"): it opens from the button's centre (--menu-x, in px from the links' left edge, styles.css's
-// transform-origin) and, with motion, closes back there: aria-expanded says "false" at once, while data-closing keeps the
-// links drawn, out of reach (inert), for the exit's --pop-out; reopened meanwhile, the exit is dropped.
-// Cut short, it goes on from where it is (AH-148, John 2026-11-09: "interruptible animation"): reopened while it shrinks,
-// it grows back from that pose, and closed while it grows, it shrinks from that pose. Its opacity is its progress on
-// --ease-out, so the new animation is moved to the moment of its own curve that has the same pose (AH.ease.when)
+// It grows out of the bar (AH-283, John 2026-12-03) by CSS transitions on the state (styles.css), so a press mid-way goes on
+// from the pose it has (AH-148). Here: the button says Close or Menu, and a closing menu stays drawn and inert (data-closing)
+// until its exit has finished
 (() => {
   const html = document.documentElement;
-  const shown = (nav) => { const o = parseFloat(getComputedStyle(nav).opacity); return Number.isFinite(o) ? o : 1; };
-  const resume = (nav, name, at) => {
-    const a = nav.getAnimations().find((x) => x.animationName === name), when = window.AH && window.AH.ease ? window.AH.ease.when : (y) => y;
-    if (a && a.effect) a.currentTime = when(at) * a.effect.getComputedTiming().duration;
-  };
   const still = () => (window.AH ? window.AH.still : matchMedia("(prefers-reduced-motion: reduce)").matches);
   const btn = () => document.querySelector(".menu-btn");
   let closing = null; // { nav, done }
   const drop = () => { if (closing) closing.done(); };
   // open, it closes as a popover does (AH-138 review): on a press anywhere outside it and its button, and once the page
-  // has scrolled more than 8 px from where it opened (on a phone the bar scrolls away with it)
+  // has scrolled more than 8 px from where it opened
   let from = 0;
   const outside = (e) => { const b = btn(); if (b && !(e.target.closest && e.target.closest(".menu-btn, #main-nav"))) set(b, false); };
   const scrolled = () => { const b = btn(); if (b && Math.abs(scrollY - from) > 8) set(b, false); };
@@ -280,41 +275,32 @@
     f("pointerdown", outside, { capture: true, passive: true }); f("scroll", scrolled, { passive: true }); };
   function set(b, open) {
     const nav = document.getElementById(b.getAttribute("aria-controls"));
-    const was = b.getAttribute("aria-expanded") === "true";
+    if (open === (b.getAttribute("aria-expanded") === "true")) return;
+    const drawn = !!nav && nav.getClientRects().length > 0; // read before the state changes: a closed menu has no box
+    // its links must be at rest as it opens: opened during the first load's entrance, they were still flying in from past the screen's
+    // right edge (motion.js) and, drawn at once, showed over the page before the paper; the closed menu is shown for a moment, with no
+    // frame between, so those animations can be found and dropped before the state changes and its own transitions start from closed
+    if (open && !drawn && nav) { nav.style.display = "grid"; for (const a of nav.getAnimations({ subtree: true })) a.cancel(); void nav.offsetWidth; nav.style.display = ""; }
+    if (open && nav) nav.style.setProperty("--under", b.closest(".bar").getBoundingClientRect().bottom + "px"); // exactly the room under the bar: a capped menu ends at the screen's edge
+    b.setAttribute("aria-expanded", String(open));
+    b.textContent = open ? "Close" : "Menu";
     if (open) {
-      const back = closing && closing.nav === nav ? shown(nav) : 1; // how far a leaving menu still shows
       drop();
-      b.setAttribute("aria-expanded", "true");
-      if (nav && back < 1 && !still()) resume(nav, "pop-in", back);
       from = scrollY; watch(true);
-      // read once the links are drawn (closed, they have no box), before the frame that shows them
-      if (nav) { const r = b.getBoundingClientRect(); nav.style.setProperty("--menu-x", Math.round(r.left + r.width / 2 - nav.getBoundingClientRect().left) + "px"); }
-      // its links are at rest as it opens: opened during the first load's entrance, they were still flying in from past the
-      // screen's right edge inside the menu (motion.js), where a press could not reach them
-      if (nav) for (const a of nav.getAnimations({ subtree: true })) if (a.effect && a.effect.target !== nav) a.finish();
       return;
     }
     watch(false);
-    // the exit plays only for a menu that is open and drawn (a phone), with motion
-    let had = 1;
-    if (was && nav && !still() && b.getClientRects().length && nav.getClientRects().length) {
-      had = shown(nav); // how far its entrance had come
-      drop();
-      nav.setAttribute("data-closing", "");
-      nav.inert = true;
-      const t = parseFloat(getComputedStyle(html).getPropertyValue("--pop-out")) || 160;
-      const ended = (e) => { if (e.target === nav && e.animationName === "pop-out") me.done(); };
-      const me = { nav, done() {
-        if (closing !== me) return;
-        closing = null; clearTimeout(me.timer); nav.removeEventListener("animationend", ended);
-        nav.removeAttribute("data-closing"); nav.inert = false;
-      } };
-      closing = me;
-      nav.addEventListener("animationend", ended);
-      me.timer = setTimeout(me.done, t + 150); // if the animationend never comes (a hidden tab)
-    }
-    b.setAttribute("aria-expanded", "false");
-    if (closing && had < 1) resume(nav, "pop-out", 1 - had);
+    if (!drawn || still()) return;
+    nav.setAttribute("data-closing", "");
+    nav.inert = true;
+    const me = { done() {
+      if (closing !== me) return;
+      closing = null; clearTimeout(me.timer);
+      nav.removeAttribute("data-closing"); nav.inert = false;
+    } };
+    closing = me;
+    Promise.all(nav.getAnimations({ subtree: true }).filter((a) => a.transitionProperty).map((a) => a.finished)).then(me.done, () => {});
+    me.timer = setTimeout(me.done, (parseFloat(getComputedStyle(html).getPropertyValue("--pop-out")) || 160) + 150); // if the transitions never end (a hidden tab)
   }
   document.addEventListener("click", (e) => {
     const b = btn(), t = e.target.closest ? e.target : null;
@@ -328,4 +314,48 @@
     set(b, false);
     b.focus();
   });
+})();
+
+// The mark (AH-283, John 2026-12-03): on a laptop one <span class="nav-mark" aria-hidden="true"> in the nav lies where the current
+// link's own border was (posed like home.js's tab mark) and follows aria-current, which morph moves at a page change: it slides
+// with the tab mark's tokens, draws in from the left edge or fades out where a page has no current link, and jumps under reduced
+// motion. It starts at the press (ah:going, from the destination's URL), not when the page lands. It takes over only once placed
+// (data-marked), after the fonts and the first entrance, so no line shows twice
+(() => {
+  const nav = document.getElementById("main-nav");
+  if (!nav || !nav.animate || !window.AH) return;
+  const css = getComputedStyle(document.documentElement), num = (n, d) => parseFloat(css.getPropertyValue(n)) || d;
+  const SLIDE = num("--slide-dur", 300), STRETCH = num("--stretch", 1.12), OUT = num("--pop-out", 160), EASE = css.getPropertyValue("--ease-out").trim() || "ease-out";
+  const mark = nav.appendChild(document.createElement("span"));
+  mark.className = "nav-mark";
+  mark.setAttribute("aria-hidden", "true");
+  let at = null, slide = null, ready = false;
+  const poseOf = (a) => ({ x: a.offsetLeft, y: a.offsetTop + a.offsetHeight - 2, w: a.offsetWidth });
+  const posed = (q) => `translate(${q.x}px, ${q.y}px) scaleX(${q.w})`;
+  const same = (p, q) => (p ? !!q && Math.abs(p.x - q.x) < 0.5 && Math.abs(p.y - q.y) < 0.5 && Math.abs(p.w - q.w) < 0.5 : !q);
+  function put(move, a = nav.querySelector('a[aria-current="page"]')) {
+    const to = a && poseOf(a);
+    if (move && same(at, to)) return; // already on its way there (or there): the swap lands on what the press began
+    let from = at;
+    if (slide) { const c = getComputedStyle(mark), m = new DOMMatrix(c.transform); from = +c.opacity > 0 ? { x: m.e, y: m.f, w: m.a } : null; slide.cancel(); slide = null; }
+    at = to;
+    mark.style.opacity = to ? "" : "0";
+    if (to) mark.style.transform = posed(to);
+    if (!move || window.AH.still || (!from && !to)) return;
+    let keys, easing = window.AH.INOUT, duration = SLIDE;
+    if (!to) { keys = [{ opacity: 1 }, { opacity: 0 }]; easing = EASE; duration = OUT; }
+    else if (!from) keys = [{ transform: posed({ ...to, w: 0 }) }, { transform: posed(to) }];
+    else { const w = ((from.w + to.w) / 2) * STRETCH, c = (from.x + from.w / 2 + to.x + to.w / 2) / 2;
+      keys = [{ transform: posed(from) }, { transform: posed({ x: c - w / 2, y: from.y, w }), offset: 0.5 }, { transform: posed(to) }]; }
+    const s = slide = mark.animate(keys, { duration, easing });
+    s.finished.then(() => { if (slide === s) slide = null; }, () => {});
+  }
+  const show = () => { ready = true; put(false); nav.setAttribute("data-marked", ""); };
+  (document.fonts ? document.fonts.ready : Promise.resolve())
+    .then(() => Promise.all(nav.getAnimations({ subtree: true }).map((x) => x.finished)))
+    .then(show, show);
+  const file = (u) => u.pathname.slice(u.pathname.lastIndexOf("/") + 1) || "index.html";
+  document.addEventListener("ah:going", (e) => { if (ready) put(true, [...nav.querySelectorAll("a")].find((a) => !a.hash && file(a) === file(e.detail)) || null); });
+  new MutationObserver(() => { if (ready) put(true); }).observe(nav, { attributes: true, attributeFilter: ["aria-current"], subtree: true });
+  if (window.ResizeObserver) { const ro = new ResizeObserver(() => { if (ready) put(false); }); ro.observe(nav); for (const a of nav.querySelectorAll("a")) ro.observe(a); }
 })();
