@@ -850,3 +850,26 @@ def test_a_blank_expense_in_year_three_does_not_chain_year_two_to_year_four_to_p
     rows[2][2] = None
     rows[4][3] = 36000
     assert flagged(FIVE, rows) == {}
+
+
+def kinds_of(columns, rows, row):
+    r = APP.post("/scan", json={"columns": columns, "rows": rows, "strength": 5})
+    assert r.status_code == 200, r.get_json()
+    return r.get_json()["rows"][row].get("kinds", [])
+
+
+def test_one_slip_in_a_long_schedule_is_said_once_by_the_depreciation_check_alone():
+    for years in (12, 20):
+        long_five = schedule(200000, [9500] * years)
+        for columns, base, column in ((FIVE, long_five, "Accumulated Depreciation"), (FIVE, long_five, "Beginning Book Value"),
+                                      (FIVE, long_five, "Ending Book Value"),
+                                      (ONE_BOOK, without_beginning(long_five), "Accumulated Depreciation")):
+            rows = [list(r) for r in base]
+            rows[6][columns.index(column)] += 900
+            assert kinds_of(columns, rows, 6) == [["depreciation", column]], (years, column)
+
+
+def test_a_slip_the_depreciation_check_does_not_name_keeps_the_other_checks_sentences():
+    rows = [list(r) for r in schedule(200000, [9500] * 12)]
+    rows[6][2] += 900  # an expense slip: the depreciation check names no expense, so the sum and balance checks still speak
+    assert {k for k, _ in kinds_of(FIVE, rows, 6)} >= {"sum", "balance"}
