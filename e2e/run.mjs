@@ -2152,11 +2152,14 @@ if (mode === "flow3") {
     await his.click("#scan"); await ready(); // a scan finds the fixed row again: the card's own Undo puts it back
     await his.click("#history-box summary"); await his.click("#history-box summary"); // closed, then opened again
     await his.waitForFunction(() => document.querySelectorAll("#history-list li").length === 1);
+    await his.evaluate(() => { window.__said = []; new MutationObserver(() => __said.push(document.getElementById("history-state").textContent)).observe(document.getElementById("history-state"), { childList: true, characterData: true, subtree: true }); });
     await his.locator("#history-list li button").click(); await ready();
-    const viaCard = await his.evaluate(() => ({ c22: __cell("Sales", "C22").v, notice: document.getElementById("history-state").textContent, kept: (__settings.anomalyHunterAcceptUndo || []).length,
+    const viaCard = await his.evaluate(() => ({ said: __said, c22: __cell("Sales", "C22").v, notice: document.getElementById("history-state").textContent, kept: (__settings.anomalyHunterAcceptUndo || []).length,
       tag: [...document.querySelectorAll("#flagged-list li > button")].find((b) => /^Row 22\b/.test(b.innerText))?.querySelector(".sev")?.textContent }));
     ok(viaCard.c22 === 7777 && viaCard.notice === "Undone. C22 on Sales is back to what it was." && viaCard.kept === 0 && viaCard.tag !== "Fixed" && slipped.length === 0,
       "AH-218: with a scan showing, the list's Undo goes through the card's Undo: the cell, the record and the row's tag - " + JSON.stringify({ viaCard, slipped }));
+    ok(viaCard.said.length > 0 && !viaCard.said.some((t) => t.startsWith("Arcas is still working")),
+      "AH-261: an Undo tapped when nothing else runs never says it is waiting - " + JSON.stringify(viaCard.said));
     await his.click("#history-box summary"); await his.click("#history-box summary"); // closed, then opened again
     await his.waitForFunction(() => !document.querySelectorAll("#history-list li").length, null, { timeout: 3000 }).catch(() => {});
     ok((await items()).length === 0 && await his.isVisible("#history-empty"), "AH-218: opened again, the list says it holds nothing");

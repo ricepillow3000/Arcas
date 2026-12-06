@@ -6829,6 +6829,18 @@
   "modes": "flow3"
  },
  {
+  "id": "history-wait-idle-tighten",
+  "guard": "An Undo tapped in Changes Arcas made while nothing else runs is done at once and never says it is waiting (AH-261)",
+  "file": "frontend/features/history.js",
+  "old": "  if (state.working) { // AH-261",
+  "new": "  if (true) { // AH-261",
+  "kind": "tighten",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "flow3"
+ },
+ {
   "id": "live-busy-loosen",
   "guard": "An edit the user makes while a scan runs is checked right after it; only an Excel that names no trigger skips edits while busy (AH-261)",
   "file": "frontend/features/live.js",
