@@ -732,6 +732,12 @@ assert.ok(rec.explanation.includes("probably real or entered in other units"), r
 // worth-a-check reasons say what to look for, never "Nothing here is clearly broken"
 rec = recommendFix(["Id", "When"], [["a", "2084-03-01"]], 0, null, "When 2084-03-01 is far outside the column's dates (2018-01-02 to 2019-12-30)", 0, 0);
 assert.ok(rec.explanation.includes("mistyped year") && !rec.explanation.includes("Nothing here"), rec.explanation);
+const { UNCLEAR: U, SURE: S, wordsFor } = fixFeature;
+assert.ok(S && !S.includes("Nothing here") && !S.includes("clearly broken"), `SURE: ${S}`);
+assert.equal(wordsFor(U, "Medium"), S);
+assert.equal(wordsFor(U, "High"), S);
+assert.equal(wordsFor(U, "Low"), U);
+assert.equal(wordsFor("Check the year.", "High"), "Check the year.");
 // AH-178: a year column's far year, and a column above the one it is at most on every other row: said, nothing written
 rec = recommendFix(["Id", "year"], [["a", 2084]], 0, null, "year 2084 is far outside the column's years (1981 to 2022)", 0, 0);
 assert.ok(rec.explanation.includes("mistyped year") && !rec.explanation.includes("Nothing here") && !rec.changes.length, rec.explanation);

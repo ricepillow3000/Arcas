@@ -140,6 +140,10 @@ def add_ups(reason):  # frontend/features/fix.js addUps
 KNOWN = (r" does not add up: ", r" weird limit is ", r" is unusual relative to its local trend near ", r" jumped sharply near ", r" looks like ")
 
 
+UNCLEAR = "Nothing here is clearly broken, but the values are unusual together. Check them against the source; if they're right, leave them."
+SURE = "Something in this row doesn't fit the rest of the sheet, and Arcas can't tell which cell is wrong. Check each value against your receipt or statement, and correct the one that's off."
+
+
 def recommend_fix(row, sheet_row, r):
     """frontend/features/fix.js recommendFix for the parts these reasons have (a sum the row's own numbers solve, the usual
     spelling, or nothing to write). Any other part means the port no longer covers the row: it fails, never guesses."""
@@ -162,8 +166,11 @@ def recommend_fix(row, sheet_row, r):
     tail = "" if typos and words == len(typos) else " Check it against the original receipt, invoice or report before you click Accept."
     notes = [f"{'; '.join(typos)}.{tail}"] if typos else []
     notes += [f"{s['text']}, so one of these numbers is wrong. Check them against the source." for s in sums if not set(s["cols"]) & solved]
-    notes = notes or ["Nothing here is clearly broken, but the values are unusual together. Check them against the source; if they're right, leave them."]
-    return {"explanation": " ".join(notes), "changes": changes, "label": "Suggested fix" if changes else "What to check"}
+    notes = notes or [UNCLEAR]
+    explanation = " ".join(notes)
+    if explanation == UNCLEAR and r["severity"] in ("High", "Medium"):
+        explanation = SURE
+    return {"explanation": explanation, "changes": changes, "label": "Suggested fix" if changes else "What to check"}
 
 
 def summary_of(rows):  # frontend/features/scan.js summaryOf
