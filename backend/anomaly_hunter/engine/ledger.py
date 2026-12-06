@@ -66,8 +66,9 @@ def accounts(df, column_types, skip):
     debit, credit = x.d[data].sum(), x.c[data].sum()
     for i in np.flatnonzero(total):
         for col, typed, real in ((dr, df[dr].iat[i], debit), (cr, df[cr].iat[i], credit)):
-            if pd.notna(typed) and abs(float(typed) - real) > NOISE * scale:
-                out[i].append(Why(f"{col} {say(typed)} on the {label.iat[i]} row, but the accounts above add up to {say(real)}", col))
+            flip = negative and col == cr and pd.notna(typed)
+            if pd.notna(typed) and abs((abs(float(typed)) if flip else float(typed)) - real) > NOISE * scale:
+                out[i].append(Why(f"{col} {say(typed)} on the {label.iat[i]} row, but the accounts above add up to {say(-real if flip else real)}", col))
     if abs(debit - credit) > NOISE * scale:
         amounts = np.flatnonzero(data & (df[dr].notna() | df[cr].notna()).to_numpy())
         where = next(iter(np.flatnonzero(total)), amounts[-1] if len(amounts) else None)
