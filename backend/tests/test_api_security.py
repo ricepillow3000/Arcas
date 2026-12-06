@@ -292,7 +292,7 @@ def test_every_workflow_action_is_pinned_to_a_commit():
     assert not loose, loose
 
 
-def test_the_website_test_runs_in_exactly_two_jobs_and_each_pins_the_last_node_it_sets_up_before_it():
+def test_every_job_that_runs_the_website_test_itself_or_through_mutate_py_pins_the_same_node_before_it():
     import pathlib
     import re
 
@@ -302,7 +302,7 @@ def test_the_website_test_runs_in_exactly_two_jobs_and_each_pins_the_last_node_i
     for f in sorted(workflows.glob("*.yml")):
         for job, body in yaml.safe_load(f.read_text())["jobs"].items():
             steps = body.get("steps", [])
-            for at in [i for i, s in enumerate(steps) if re.search(r"test_site\.mjs", s.get("run", ""))]:
+            for at in [i for i, s in enumerate(steps) if re.search(r"test_site\.mjs|tools/mutate\.py(?![^\n]*--stale)", s.get("run", ""))]:
                 jobs.add((f.name, job))
                 nodes = [s for s in steps[:at] if str(s.get("uses", "")).startswith("actions/setup-node@")]
                 assert nodes, f"{f.name} {job}: no setup-node before the website test"
@@ -310,7 +310,7 @@ def test_the_website_test_runs_in_exactly_two_jobs_and_each_pins_the_last_node_i
                 version = str(nodes[-1].get("with", {}).get("node-version"))
                 assert re.fullmatch(r"\d+\.\d+\.\d+", version), (f.name, job, version)
                 versions.add(version)
-    assert jobs == {("pages.yml", "build"), ("security.yml", "checks")}, jobs
+    assert jobs == {("pages.yml", "build"), ("security.yml", "checks"), ("security.yml", "mutation")}, jobs
     assert len(versions) == 1, versions
 
 
