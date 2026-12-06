@@ -32,7 +32,8 @@ How it is drawn (`draw.py` writes every file here; `python docs/design/logo/draw
 
 | Drawing | Size | A rows | Used for |
 |---|---|---|---|
-| `coin-157.svg` | 157 | 12, 3 apart | the download's logo (inline in `site/index.html`), the README |
+| `coin-157.svg` | 157 | 12, 3 apart | the README |
+| `coin-80.svg` | 80 | 6, 2 apart | the download's logo (inline in `site/index.html`, AH-303: the download section is slim) |
 | `coin-41.svg` | 41 | 3, 1 apart | every site page's header (inline; lean: no part names, edges to 0.1 px, its ring drawn once) |
 | `coin-31.svg` | 31 | 2, 1 apart | `frontend/assets/crest4-coin.svg`: the pane's header (inline, its ring drawn once), footer, Check as you work's note, its privacy and support pages |
 | `icon-16.svg` | 16 | placed pixel by pixel | `crest4-16.png`: favicon, ribbon 16, the exe's 16 |
