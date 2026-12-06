@@ -13017,11 +13017,22 @@
   "id": "security-node-exact-loosen",
   "guard": "The security checks pin one exact Node for the website test",
   "file": ".github/workflows/security.yml",
-  "old": "node-version: 22.23.5",
-  "new": "node-version: 22",
+  "old": "node-version: 22.23.5\n      - name: Relay abuse tests",
+  "new": "node-version: 22\n      - name: Relay abuse tests",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_api_security.py::test_the_website_test_runs_in_exactly_two_jobs_and_each_pins_the_last_node_it_sets_up_before_it"
+  ]
+ },
+ {
+  "id": "security-web-parity-node-exact-loosen",
+  "guard": "The web-parity job pins the same exact Node as the website test before its first node step",
+  "file": ".github/workflows/security.yml",
+  "old": "node-version: 22.23.5\n      - uses: actions/setup-python",
+  "new": "node-version: 22\n      - uses: actions/setup-python",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_api_security.py::test_the_web_parity_job_pins_the_same_node_as_the_website_test_before_it_runs_node"
   ]
  },
  {
