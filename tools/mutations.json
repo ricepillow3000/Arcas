@@ -14042,18 +14042,18 @@
   "new": "node-version: 22",
   "kind": "loosen",
   "tests": [
-   "backend/tests/test_api_security.py::test_the_website_test_runs_in_exactly_two_jobs_and_each_pins_the_last_node_it_sets_up_before_it"
+   "backend/tests/test_api_security.py::test_every_job_that_runs_the_website_test_itself_or_through_mutate_py_pins_the_same_node_before_it"
   ]
  },
  {
   "id": "security-node-exact-loosen",
   "guard": "The security checks pin one exact Node for the website test",
   "file": ".github/workflows/security.yml",
-  "old": "node-version: 22.23.5",
-  "new": "node-version: 22",
+  "old": "node-version: 22.23.5\n      - name: Relay abuse tests",
+  "new": "node-version: 22\n      - name: Relay abuse tests",
   "kind": "loosen",
   "tests": [
-   "backend/tests/test_api_security.py::test_the_website_test_runs_in_exactly_two_jobs_and_each_pins_the_last_node_it_sets_up_before_it"
+   "backend/tests/test_api_security.py::test_every_job_that_runs_the_website_test_itself_or_through_mutate_py_pins_the_same_node_before_it"
   ]
  },
  {
@@ -15570,6 +15570,39 @@
   "kind": "tighten",
   "tests": [
    "backend/tests/test_rate_headers_short_totals.py::test_a_total_typed_wrong_on_a_six_region_sheet_is_said"
+  ]
+ },
+ {
+  "id": "security-mutation-node-exact-loosen",
+  "guard": "The mutation job pins the website test's one exact Node before mutate.py runs it (AH-345)",
+  "file": ".github/workflows/security.yml",
+  "old": "(first run, PR #111)\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7\n      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7\n        with:\n          node-version: 22.23.5",
+  "new": "(first run, PR #111)\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7\n      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7\n        with:\n          node-version: 22",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_api_security.py::test_every_job_that_runs_the_website_test_itself_or_through_mutate_py_pins_the_same_node_before_it"
+  ]
+ },
+ {
+  "id": "site-caps-exact-loosen",
+  "guard": "AH-347: every website page's size cap sits exactly 100 bytes over its real gzipped size",
+  "file": "tools/test_site.mjs",
+  "old": "\"terms.html\": 76709",
+  "new": "\"terms.html\": 76809",
+  "kind": "loosen",
+  "tests": [
+   "node tools/test_site.mjs"
+  ]
+ },
+ {
+  "id": "site-node-pin-loosen",
+  "guard": "AH-345: the website test judges page sizes only on the Node that pages.yml pins",
+  "file": "tools/test_site.mjs",
+  "old": "assert.equal(process.versions.node, PINNED,",
+  "new": "assert.equal(PINNED, PINNED,",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_site_node_pin.py::test_the_website_test_refuses_to_run_on_a_node_other_than_the_one_pages_yml_pins"
   ]
  }
 ]
