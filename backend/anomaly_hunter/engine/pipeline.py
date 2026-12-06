@@ -11,6 +11,7 @@ import numpy as np
 import pandas as pd
 
 from anomaly_hunter.engine import fairness
+from anomaly_hunter.engine.depreciation import check as depreciation
 from anomaly_hunter.engine.ledger import accounts, trial_balance_amounts
 from anomaly_hunter.engine.detectors import SIBLINGS as ENTRY_ROWS, Why, _result, ecod_detector, far_off, limits_detector, opens_books, say, sequence_detector, unexplained
 from anomaly_hunter.engine.load import EXCEL_ERROR, NO_VALUE_WORD, PLACEHOLDER, _blank, _dates, _in_sequence, _orders, numbers
@@ -3210,7 +3211,7 @@ ALONE = 7  # from this level, a value past its usual limit that few others pass 
 KINDS = ("duplicate", "type", "blank", "placeholder", "code", "far_date", "sum", "spelling", "lost_zero", "date_form",
          "formula", "order", "gene_date", "date_order", "record", "balance", "scale", "key", "own_scale", "shifted",
          "fraction", "whole_number", "named_bound", "repeated_column", "limits", "series", "combination", "subtotal",
-         "validation", "group", "rule", "ledger", "total", "number_gap")
+         "validation", "group", "rule", "ledger", "total", "number_gap", "depreciation")
 ONE_CELL = frozenset(("limits", "spelling", "type", "code", "far_date", "date_form", "lost_zero", "placeholder",
                       "gene_date", "fraction", "whole_number", "named_bound", "shifted", "validation", "scale"))
 DETECTOR_KINDS = {"limits": "limits", "sequence": "series", "ecod": "combination"}
@@ -3355,7 +3356,8 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
            ("spelling", proven), ("spelling", look), ("key", keyed), ("own_scale", own), ("blank", gaps), ("subtotal", tot),
            ("validation", outside_list(df, skip, errors_log, invalid)), ("group", wrong_group(df, column_types, skip)),
            ("series", jumps), ("type", text_numbers(df, column_types, skip)),
-           ("ledger", accounts(df, column_types, skip)), ("total", sums_typed)] + (
+           ("ledger", accounts(df, column_types, skip)), ("total", sums_typed),
+           ("depreciation", depreciation(df, column_types, skip))] + (
               [("rule", ruled)] if ruled else [])
     # all "worth a check" (Low): a lone top value (AH-29), one its row's arithmetic confirms (AH-74), a placeholder code
     # (AH-45), many repeats (AH-48), a date column of many forms (AH-76), a column pasted twice (AH-182)
