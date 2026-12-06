@@ -10562,105 +10562,6 @@
   ]
  },
  {
-  "id": "swap-rows-loosen",
-  "guard": "A date typed with its day and month swapped, in a column sorted by date, gets a likely card only where the swapped date lies between its two neighbours; 8+ dates, midnight dates, never a formula's, never the first or last row (AH-292)",
-  "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "SWAP_ROWS = 8  # dates",
-  "new": "SWAP_ROWS = 7  # dates",
-  "kind": "loosen",
-  "tests": [
-   "backend/tests/test_small_student_sheets.py::test_eight_dates_are_enough_to_know_the_order_and_seven_are_not"
-  ]
- },
- {
-  "id": "swap-rows-tighten",
-  "guard": "A date typed with its day and month swapped, in a column sorted by date, gets a likely card only where the swapped date lies between its two neighbours; 8+ dates, midnight dates, never a formula's, never the first or last row (AH-292)",
-  "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "SWAP_ROWS = 8  # dates",
-  "new": "SWAP_ROWS = 9  # dates",
-  "kind": "tighten",
-  "tests": [
-   "backend/tests/test_small_student_sheets.py::test_eight_dates_are_enough_to_know_the_order_and_seven_are_not"
-  ]
- },
- {
-  "id": "swap-day-tighten",
-  "guard": "A date typed with its day and month swapped, in a column sorted by date, gets a likely card only where the swapped date lies between its two neighbours; 8+ dates, midnight dates, never a formula's, never the first or last row (AH-292)",
-  "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "if was.day > 12:",
-  "new": "if was.day > 11:",
-  "kind": "tighten",
-  "tests": [
-   "backend/tests/test_small_student_sheets.py::test_a_swap_is_read_on_the_12th_and_not_on_the_first_or_last_row"
-  ]
- },
- {
-  "id": "swap-fit-tighten",
-  "guard": "A date typed with its day and month swapped, in a column sorted by date, gets a likely card only where the swapped date lies between its two neighbours; 8+ dates, midnight dates, never a formula's, never the first or last row (AH-292)",
-  "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "<= rest[k]:",
-  "new": "< rest[k]:",
-  "kind": "tighten",
-  "tests": [
-   "backend/tests/test_small_student_sheets.py::test_a_swapped_date_that_meets_its_next_neighbour_fits_and_one_a_day_past_it_does_not"
-  ]
- },
- {
-  "id": "swap-fit-loosen",
-  "guard": "A date typed with its day and month swapped, in a column sorted by date, gets a likely card only where the swapped date lies between its two neighbours; 8+ dates, midnight dates, never a formula's, never the first or last row (AH-292)",
-  "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "<= rest[k]:",
-  "new": "<= rest[k] + 86400000000000:",
-  "kind": "loosen",
-  "tests": [
-   "backend/tests/test_small_student_sheets.py::test_a_swapped_date_that_meets_its_next_neighbour_fits_and_one_a_day_past_it_does_not"
-  ]
- },
- {
-  "id": "swap-time-loosen",
-  "guard": "A date typed with its day and month swapped, in a column sorted by date, gets a likely card only where the swapped date lies between its two neighbours; 8+ dates, midnight dates, never a formula's, never the first or last row (AH-292)",
-  "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "or (d != d.dt.normalize()).any():",
-  "new": "or (d != d.dt.normalize()).sum() > 99:",
-  "kind": "loosen",
-  "tests": [
-   "backend/tests/test_small_student_sheets.py::test_a_date_with_a_time_in_it_is_never_given_a_swapped_date"
-  ]
- },
- {
-  "id": "swap-formula-loosen",
-  "guard": "A date typed with its day and month swapped, in a column sorted by date, gets a likely card only where the swapped date lies between its two neighbours; 8+ dates, midnight dates, never a formula's, never the first or last row (AH-292)",
-  "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "d = d[~computed.get(col, np.zeros(n, bool))[d.index]]",
-  "new": "d = d",
-  "kind": "loosen",
-  "tests": [
-   "backend/tests/test_small_student_sheets.py::test_a_column_of_formula_dates_is_never_given_a_swapped_date"
-  ]
- },
- {
-  "id": "swap-first-row-loosen",
-  "guard": "A date typed with its day and month swapped, in a column sorted by date, gets a likely card only where the swapped date lies between its two neighbours; 8+ dates, midnight dates, never a formula's, never the first or last row (AH-292)",
-  "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "not 0 < alone[0] < len(x) - 1",
-  "new": "not -1 < alone[0] < len(x) - 1",
-  "kind": "loosen",
-  "tests": [
-   "backend/tests/test_small_student_sheets.py::test_a_swap_that_fits_only_one_neighbour_at_either_end_is_no_card"
-  ]
- },
- {
-  "id": "swap-last-row-loosen",
-  "guard": "A date typed with its day and month swapped, in a column sorted by date, gets a likely card only where the swapped date lies between its two neighbours; 8+ dates, midnight dates, never a formula's, never the first or last row (AH-292)",
-  "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "not 0 < alone[0] < len(x) - 1",
-  "new": "not 0 < alone[0] < len(x)",
-  "kind": "loosen",
-  "tests": [
-   "backend/tests/test_small_student_sheets.py::test_a_swap_that_fits_only_one_neighbour_at_either_end_is_no_card"
-  ]
- },
- {
   "id": "relation-small-loosen",
   "guard": "A column that is the exact sum or difference of 2-4 others in every row but one, on a sheet of 9-19 rows, flags that row naming every column of the rule, never a fix; a part nonzero on 3+ rows; to the cent (AH-292)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
@@ -10944,50 +10845,6 @@
   "kind": "loosen",
   "tests": [
    "backend/tests/test_small_student_sheets.py::test_an_error_typed_in_a_row_above_explains_a_total_that_no_longer_adds_up"
-  ]
- },
- {
-  "id": "card-swap-sentence-loosen",
-  "guard": "A day and month swapped date card says what it is, with the receipt line, and a capitals/spaces card stays the column's own word (AH-292, P-39)",
-  "file": "frontend/features/fix.js",
-  "old": "if (variant && reason.includes(`${c} ${v} is out of order",
-  "new": "if (false && variant && reason.includes(`${c} ${v} is out of order",
-  "kind": "loosen",
-  "tests": [
-   "node frontend/selfcheck.js"
-  ]
- },
- {
-  "id": "card-swap-sentence-tighten",
-  "guard": "A day and month swapped date card says what it is, with the receipt line, and a capitals/spaces card stays the column's own word (AH-292, P-39)",
-  "file": "frontend/features/fix.js",
-  "old": "if (variant && reason.includes(`${c} ${v} is out of order in a column sorted by date, and with its day and month swapped it is ${likely[c]},`)) {",
-  "new": "if (variant) {",
-  "kind": "tighten",
-  "tests": [
-   "node frontend/selfcheck.js"
-  ]
- },
- {
-  "id": "card-swap-guess-loosen",
-  "guard": "A day and month swapped date card is a guess the person taps, never one Apply all takes (AH-292)",
-  "file": "frontend/features/fix.js",
-  "old": "      guessed = true, unsure.push(cell); // a guess the person taps: Apply all never takes it\n",
-  "new": "      unsure.push(cell); // a guess the person taps: Apply all never takes it\n",
-  "kind": "loosen",
-  "tests": [
-   "node frontend/selfcheck.js"
-  ]
- },
- {
-  "id": "card-swap-guess-tighten",
-  "guard": "A day and month swapped date card is a guess the person taps, never one Apply all takes (AH-292)",
-  "file": "frontend/features/fix.js",
-  "old": "      guessed = true, unsure.push(cell); // a guess the person taps: Apply all never takes it\n",
-  "new": "      guessed = true; // a guess the person taps: Apply all never takes it\n",
-  "kind": "tighten",
-  "tests": [
-   "node frontend/selfcheck.js"
   ]
  },
  {
@@ -14172,6 +14029,404 @@
   "kind": "tighten",
   "tests": [
    "backend/tests/test_small_student_sheets.py::test_an_opening_balance_row_with_no_date_is_not_called_a_blank_date"
+  ]
+ },
+ {
+  "id": "date-swap-rows-loosen",
+  "guard": "A sorted column needs 8 dates before one out of order is read as swapped (AH-253)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "SWAP_ROWS = 8",
+  "new": "SWAP_ROWS = 7",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_date_swaps.py::test_eight_dates_are_enough_and_seven_are_not"
+  ]
+ },
+ {
+  "id": "date-swap-rows-tighten",
+  "guard": "A sorted column needs 8 dates before one out of order is read as swapped (AH-253)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "SWAP_ROWS = 8",
+  "new": "SWAP_ROWS = 9",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_date_swaps.py::test_eight_dates_are_enough_and_seven_are_not"
+  ]
+ },
+ {
+  "id": "date-swap-sorted-loosen",
+  "guard": "A column is sorted for the swap check when only one date steps back down (AH-253)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if len(down) != 1:",
+  "new": "if len(down) < 1:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_date_swaps.py::test_a_column_with_two_dates_out_of_order_is_not_sorted_so_nothing_is_said"
+  ]
+ },
+ {
+  "id": "date-swap-sorted-tighten",
+  "guard": "A column is sorted for the swap check when only one date steps back down (AH-253)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if len(down) != 1:",
+  "new": "if len(down) != 0:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_date_swaps.py::test_a_sorted_daily_log_names_the_date_that_fits_with_day_and_month_swapped"
+  ]
+ },
+ {
+  "id": "date-swap-month-loosen",
+  "guard": "Only a day of 1-12 is a month to swap to (AH-253)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if t.day <= 12 else None",
+  "new": "if t.day <= 13 else None",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_date_swaps.py::test_a_day_over_12_never_swaps_and_neither_does_a_day_equal_to_its_month"
+  ]
+ },
+ {
+  "id": "date-swap-month-tighten",
+  "guard": "Only a day of 1-12 is a month to swap to (AH-253)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if t.day <= 12 else None",
+  "new": "if t.day <= 11 else None",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_date_swaps.py::test_a_day_of_12_is_a_month_to_swap_and_a_second_slip_means_no_order"
+  ]
+ },
+ {
+  "id": "date-swap-fit-low-loosen",
+  "guard": "A swapped date is said only where it fits between its neighbours, their own days included (AH-253)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "x.iat[j - 1] <= w <= x.iat[j + 1]",
+  "new": "w <= x.iat[j + 1]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_date_swaps.py::test_a_swap_that_would_not_fit_between_the_neighbours_is_not_said"
+  ]
+ },
+ {
+  "id": "date-swap-fit-high-loosen",
+  "guard": "A swapped date is said only where it fits between its neighbours, their own days included (AH-253)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "x.iat[j - 1] <= w <= x.iat[j + 1]",
+  "new": "x.iat[j - 1] <= w",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_date_swaps.py::test_a_swap_that_would_not_fit_between_the_neighbours_is_not_said"
+  ]
+ },
+ {
+  "id": "date-swap-fit-low-tighten",
+  "guard": "A swapped date is said only where it fits between its neighbours, their own days included (AH-253)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "x.iat[j - 1] <= w <= x.iat[j + 1]",
+  "new": "x.iat[j - 1] < w <= x.iat[j + 1]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_date_swaps.py::test_a_swap_that_lands_on_a_neighbours_own_day_still_fits"
+  ]
+ },
+ {
+  "id": "date-swap-fit-high-tighten",
+  "guard": "A swapped date is said only where it fits between its neighbours, their own days included (AH-253)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "x.iat[j - 1] <= w <= x.iat[j + 1]",
+  "new": "x.iat[j - 1] <= w < x.iat[j + 1]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_date_swaps.py::test_a_swap_that_lands_on_a_neighbours_own_day_still_fits"
+  ]
+ },
+ {
+  "id": "date-swap-first-loosen",
+  "guard": "The first and last dates of a column have one neighbour and are never judged for a swap (AH-253)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if 0 < j < len(x) - 1 and",
+  "new": "if -1 < j < len(x) - 1 and",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_date_swaps.py::test_the_first_and_last_dates_are_never_judged_with_one_neighbour"
+  ]
+ },
+ {
+  "id": "date-swap-first-tighten",
+  "guard": "The first and last dates of a column have one neighbour and are never judged for a swap (AH-253)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if 0 < j < len(x) - 1 and",
+  "new": "if 1 < j < len(x) - 1 and",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_date_swaps.py::test_the_first_and_last_dates_are_never_judged_with_one_neighbour"
+  ]
+ },
+ {
+  "id": "date-swap-last-loosen",
+  "guard": "The first and last dates of a column have one neighbour and are never judged for a swap (AH-253)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if 0 < j < len(x) - 1 and",
+  "new": "if 0 < j < len(x) and",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_date_swaps.py::test_the_first_and_last_dates_are_never_judged_with_one_neighbour"
+  ]
+ },
+ {
+  "id": "date-swap-last-tighten",
+  "guard": "The first and last dates of a column have one neighbour and are never judged for a swap (AH-253)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if 0 < j < len(x) - 1 and",
+  "new": "if 0 < j < len(x) - 2 and",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_date_swaps.py::test_the_first_and_last_dates_are_never_judged_with_one_neighbour"
+  ]
+ },
+ {
+  "id": "date-swap-end-loosen",
+  "guard": "A swapped end or start is offered only where it puts the pair on or after / on or before each other (AH-253)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "(w >= when[a].iat[i] if c == b",
+  "new": "(w >= when[a].iat[i] - pd.Timedelta(days=1) if c == b",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_date_swaps.py::test_an_end_that_swaps_to_exactly_its_start_is_in_order_and_so_is_a_start_that_swaps_to_exactly_its_end",
+   "backend/tests/test_date_swaps.py::test_an_end_before_its_start_whose_swap_does_not_help_is_flagged_as_before_with_no_question"
+  ]
+ },
+ {
+  "id": "date-swap-end-tighten",
+  "guard": "A swapped end or start is offered only where it puts the pair on or after / on or before each other (AH-253)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "(w >= when[a].iat[i] if c == b",
+  "new": "(w > when[a].iat[i] if c == b",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_date_swaps.py::test_an_end_that_swaps_to_exactly_its_start_is_in_order_and_so_is_a_start_that_swaps_to_exactly_its_end"
+  ]
+ },
+ {
+  "id": "date-swap-start-tighten",
+  "guard": "A swapped end or start is offered only where it puts the pair on or after / on or before each other (AH-253)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "else w <= when[b].iat[i])]",
+  "new": "else w < when[b].iat[i])]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_date_swaps.py::test_an_end_that_swaps_to_exactly_its_start_is_in_order_and_so_is_a_start_that_swaps_to_exactly_its_end"
+  ]
+ },
+ {
+  "id": "date-swap-both-loosen",
+  "guard": "A swapped end or start is offered only where it puts the pair on or after / on or before each other (AH-253)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if len(fits) == 1:",
+  "new": "if len(fits) >= 1:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_date_swaps.py::test_when_both_dates_of_the_pair_could_be_the_swapped_one_nothing_is_offered"
+  ]
+ },
+ {
+  "id": "date-swap-group-loosen",
+  "guard": "A step down in a sorted date column where a group column (each value one run, 2+ rows each) changes is the next group starting, never a swap (AH-253)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if any(df.at[p, g] != df.at[q, g]",
+  "new": "if False and any(df.at[p, g] != df.at[q, g]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_date_swaps.py::test_a_step_down_where_the_sheets_group_changes_is_the_next_group_starting_never_a_slip"
+  ]
+ },
+ {
+  "id": "date-swap-group-runs-tighten",
+  "guard": "A step down in a sorted date column where a group column (each value one run, 2+ rows each) changes is the next group starting, never a swap (AH-253)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "and runs == v.nunique()",
+  "new": "and runs >= v.nunique()",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_date_swaps.py::test_a_text_column_that_changes_on_every_row_is_no_group_and_the_slip_is_still_said"
+  ]
+ },
+ {
+  "id": "date-swap-group-values-tighten",
+  "guard": "A step down in a sorted date column where a group column (each value one run, 2+ rows each) changes is the next group starting, never a swap (AH-253)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "return v.nunique() <= len(v) / 2 and",
+  "new": "return v.nunique() <= len(v) and",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_date_swaps.py::test_a_text_column_that_changes_on_every_row_is_no_group_and_the_slip_is_still_said"
+  ]
+ },
+ {
+  "id": "date-swap-fit-one-loosen",
+  "guard": "A sorted column's swap is said only where exactly one side of its one step down fits (AH-253)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if len(fit) == 1 and c not in",
+  "new": "if len(fit) >= 1 and c not in",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_date_swaps.py::test_when_both_dates_beside_the_one_step_down_could_be_swapped_nothing_is_said"
+  ]
+ },
+ {
+  "id": "date-swap-fit-one-tighten",
+  "guard": "A sorted column's swap is said only where exactly one side of its one step down fits (AH-253)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if len(fit) == 1 and c not in",
+  "new": "if len(fit) == 2 and c not in",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_date_swaps.py::test_a_sorted_daily_log_names_the_date_that_fits_with_day_and_month_swapped"
+  ]
+ },
+ {
+  "id": "date-swap-once-loosen",
+  "guard": "A step whose one fit the pair check already offered a swap for is said once, by the pair check, and its other side is never offered in its place (AH-253)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if len(fit) == 1 and c not in offered[x.index[fit[0][0]]]:",
+  "new": "if len(fit) == 1:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_date_swaps.py::test_a_slip_both_rules_see_is_said_once_naming_the_date_it_swaps"
+  ]
+ },
+ {
+  "id": "date-swap-once-inloop-loosen",
+  "guard": "A step whose one fit the pair check already offered a swap for is said once, by the pair check, and its other side is never offered in its place (AH-253)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if 0 < j < len(x) - 1 and",
+  "new": "if c not in offered[x.index[j]] and 0 < j < len(x) - 1 and",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_date_swaps.py::test_when_the_pair_check_takes_one_side_of_the_step_down_the_honest_other_side_is_never_asked"
+  ]
+ },
+ {
+  "id": "date-swap-once-tighten",
+  "guard": "A step whose one fit the pair check already offered a swap for is said once, by the pair check, and its other side is never offered in its place (AH-253)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "and c not in offered[x.index[fit[0][0]]]:",
+  "new": "and c in offered[x.index[fit[0][0]]]:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_date_swaps.py::test_a_sorted_daily_log_names_the_date_that_fits_with_day_and_month_swapped"
+  ]
+ },
+ {
+  "id": "date-swap-records-loosen",
+  "guard": "An order's lines (a _records column) are no group: a step down where the next order starts is still judged (AH-253)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "and g not in records and _grouped",
+  "new": "and _grouped",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_date_swaps.py::test_an_order_of_two_lines_is_a_record_not_a_group_so_a_slip_on_its_second_line_is_still_asked"
+  ]
+ },
+ {
+  "id": "date-swap-records-tighten",
+  "guard": "An order's lines (a _records column) are no group: a step down where the next order starts is still judged (AH-253)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "and g not in records and _grouped",
+  "new": "and not records and _grouped",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_date_swaps.py::test_a_store_group_stays_a_group_beside_an_order_column_of_two_lines"
+  ]
+ },
+ {
+  "id": "date-swap-likely-loosen",
+  "guard": "A swapped date is a maybe (a question), never likely (AH-253)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "**spell_fix[i], **owed_fix[i]})",
+  "new": "**spell_fix[i], **owed_fix[i], **before_maybe[i], **slipped_maybe[i]})",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_date_swaps.py::test_the_swapped_date_is_a_question_never_a_likely_fix_and_never_an_exact_one",
+   "backend/tests/test_date_swaps.py::test_an_end_before_its_start_says_the_swapped_reading_when_that_puts_the_pair_in_order"
+  ]
+ },
+ {
+  "id": "date-swap-maybe-tighten",
+  "guard": "A swapped date is a maybe (a question), never likely (AH-253)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": ", **before_maybe[i], **slipped_maybe[i]}),  # misspelling",
+  "new": "}),  # misspelling",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_date_swaps.py::test_the_swapped_date_is_a_question_never_a_likely_fix_and_never_an_exact_one"
+  ]
+ },
+ {
+  "id": "card-swap-loosen",
+  "guard": "The card and an Undo kept in the workbook read the swap sentence of their own column (AH-253)",
+  "file": "frontend/features/fix.js",
+  "old": "const said = swapSaid(reason, c) ? ",
+  "new": "const said = true ? ",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "card-swap-tighten",
+  "guard": "The card and an Undo kept in the workbook read the swap sentence of their own column (AH-253)",
+  "file": "frontend/features/fix.js",
+  "old": "const said = swapSaid(reason, c) ? ",
+  "new": "const said = false ? ",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "undo-swap-loosen",
+  "guard": "The card and an Undo kept in the workbook read the swap sentence of their own column (AH-253)",
+  "file": "frontend/features/fix.js",
+  "old": "if (said.some((t) => swapSaid(t, col))) return",
+  "new": "if (said.length) return",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "undo-swap-tighten",
+  "guard": "The card and an Undo kept in the workbook read the swap sentence of their own column (AH-253)",
+  "file": "frontend/features/fix.js",
+  "old": "if (said.some((t) => swapSaid(t, col))) return",
+  "new": "if (false) return",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "swap-said-column-loosen",
+  "guard": "The card and an Undo kept in the workbook read the swap sentence of their own column (AH-253)",
+  "file": "frontend/features/fix.js",
+  "old": "text.includes(`read with day and month swapped, ${col} is `)",
+  "new": "text.includes(`read with day and month swapped, `)",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "date-swap-formula-loosen",
+  "guard": "A formula's dates are never read for a swapped day and month",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": ".where(~skip & ~computed.get(c, np.zeros(len(df), bool))).dropna()",
+  "new": ".where(~skip).dropna()",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_column_of_formula_dates_is_never_given_a_swapped_date"
   ]
  }
 ]
