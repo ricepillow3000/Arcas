@@ -1706,7 +1706,10 @@ def pairs(df, column_types, skip, limits=None, held=None, grid=None):
                                   and (good & full).sum() >= 5 and (full & ~good).sum() <= max(1, 0.05 * full.sum()))
             good, loose = ok & near(y, got, cent[t]), False
             r = rounded(y, cs, op, slice(None))
-            within = ok & (np.abs(y - got) <= r[0] + own[t] + r[1]) if r is not None else good
+            # rounding explains part of a total, never all of it: on a trial balance's one-sided row (debit 0.00, credit
+            # 59,177.61) a product's room is half a cent x 59,177.61, so period 1-12 sat "within rounding" of 0 and held
+            # as debit_total x credit_total on 577 of 602 rows, flagging the 25 two-sided ones (AH-343)
+            within = good | ok & (np.abs(y - got) <= r[0] + own[t] + r[1]) & (np.abs(y - got) < np.abs(y)) if r is not None else good
             if not holds(good):  # the exact rule first; then what rounding explains, never looser than that
                 good, loose = within, True
                 if not holds(good):
