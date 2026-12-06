@@ -11468,8 +11468,8 @@
   "id": "carry-blank-loosen",
   "guard": "A pair rule (Debit - Credit) reads a blank step as 0: a ledger fills one of the two on each row, and an opening line fills neither, so the balance that does not carry is the slip (AH-292 batch 4)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "if len(moves) == 2:",
-  "new": "if moves:",
+  "old": "if len(moves) == 2:\n                    bare",
+  "new": "if moves:\n                    bare",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_forum_round_two.py::test_a_blank_in_a_one_column_rule_is_no_zero_and_the_row_stays_unjudged"
@@ -11479,8 +11479,8 @@
   "id": "carry-blank-tighten",
   "guard": "A pair rule (Debit - Credit) reads a blank step as 0: a ledger fills one of the two on each row, and an opening line fills neither, so the balance that does not carry is the slip (AH-292 batch 4)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "if len(moves) == 2:",
-  "new": "if len(moves) == 3:",
+  "old": "if len(moves) == 2:\n                    bare",
+  "new": "if len(moves) == 3:\n                    bare",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_forum_round_two.py::test_a_balance_whose_debit_or_credit_is_blank_on_each_row_is_read_and_a_wrong_opening_is_the_slip",
@@ -15603,6 +15603,226 @@
   "kind": "loosen",
   "tests": [
    "backend/tests/test_site_node_pin.py::test_the_website_test_refuses_to_run_on_a_node_other_than_the_one_pages_yml_pins"
+  ]
+ },
+ {
+  "id": "carry-short-loosen",
+  "guard": "A short sheet (3-7 steps) is read as a running total only for a column whose header says YTD, cumulative, running or to date, where every step but one holds; the break is the slip, and the limits never judge that column (AH-292 batch 7)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "CARRY_SHORT = 3  # a",
+  "new": "CARRY_SHORT = 2  # a",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_short_running_totals.py::test_a_short_sheet_is_read_from_three_steps_and_not_from_two"
+  ]
+ },
+ {
+  "id": "carry-short-tighten",
+  "guard": "A short sheet (3-7 steps) is read as a running total only for a column whose header says YTD, cumulative, running or to date, where every step but one holds; the break is the slip, and the limits never judge that column (AH-292 batch 7)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "CARRY_SHORT = 3  # a",
+  "new": "CARRY_SHORT = 4  # a",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_short_running_totals.py::test_a_short_sheet_is_read_from_three_steps_and_not_from_two"
+  ]
+ },
+ {
+  "id": "carry-short-off-loosen",
+  "guard": "A short sheet (3-7 steps) is read as a running total only for a column whose header says YTD, cumulative, running or to date, where every step but one holds; the break is the slip, and the limits never judge that column (AH-292 batch 7)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "CARRY_SHORT_OFF = 1  # ...",
+  "new": "CARRY_SHORT_OFF = 2  # ...",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_short_running_totals.py::test_a_short_running_total_with_two_steps_that_break_says_nothing_new"
+  ]
+ },
+ {
+  "id": "carry-short-off-tighten",
+  "guard": "A short sheet (3-7 steps) is read as a running total only for a column whose header says YTD, cumulative, running or to date, where every step but one holds; the break is the slip, and the limits never judge that column (AH-292 batch 7)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "CARRY_SHORT_OFF = 1  # ...",
+  "new": "CARRY_SHORT_OFF = 0  # ...",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_short_running_totals.py::test_a_short_running_total_that_breaks_on_one_step_says_the_two_rows_disagree_and_colours_the_break_row"
+  ]
+ },
+ {
+  "id": "carry-running-word-loosen",
+  "guard": "A short sheet (3-7 steps) is read as a running total only for a column whose header says YTD, cumulative, running or to date, where every step but one holds; the break is the slip, and the limits never judge that column (AH-292 batch 7)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "RUNNING = re.compile(r\"\\b(ytd|cumulative|running|to[ _-]date)\\b\", re.I)",
+  "new": "RUNNING = re.compile(r\"(ytd|cumulative|running|to[ _-]date)\", re.I)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_short_running_totals.py::test_the_header_words_are_read_whole_and_in_any_case"
+  ]
+ },
+ {
+  "id": "carry-running-word-tighten",
+  "guard": "A short sheet (3-7 steps) is read as a running total only for a column whose header says YTD, cumulative, running or to date, where every step but one holds; the break is the slip, and the limits never judge that column (AH-292 batch 7)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "RUNNING = re.compile(r\"\\b(ytd|cumulative|running|to[ _-]date)\\b\", re.I)",
+  "new": "RUNNING = re.compile(r\"\\b(ytd|running|to[ _-]date)\\b\", re.I)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_short_running_totals.py::test_the_header_words_are_read_whole_and_in_any_case"
+  ]
+ },
+ {
+  "id": "carry-running-quiet-loosen",
+  "guard": "A short sheet (3-7 steps) is read as a running total only for a column whose header says YTD, cumulative, running or to date, where every step but one holds; the break is the slip, and the limits never judge that column (AH-292 batch 7)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "*trial_balance_amounts(df, column_types, skip), *running}}",
+  "new": "*trial_balance_amounts(df, column_types, skip)}}",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_short_running_totals.py::test_a_running_total_found_on_a_short_sheet_has_no_early_small_value_called_weird"
+  ]
+ },
+ {
+  "id": "carry-exact-other-rule-loosen",
+  "guard": "A column another rule of the sheet holds on every step is no break of this one: a slip in Ending Book Value does not colour the honest Accumulated Depreciation (AH-292 batch 7)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if broke.any() and not (broke[1:] & broke[:-1]).any() and (",
+  "new": "if False and not (broke[1:] & broke[:-1]).any() and (",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_short_running_totals.py::test_a_slip_in_an_ending_book_value_does_not_colour_the_honest_accumulated_depreciation"
+  ]
+ },
+ {
+  "id": "carry-exact-other-rule-tighten",
+  "guard": "A column another rule of the sheet holds on every step is no break of this one: a slip in Ending Book Value does not colour the honest Accumulated Depreciation (AH-292 batch 7)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "bool((np.abs(gap[ok]) <= tol[ok]).all())",
+  "new": "bool((np.abs(gap[ok]) <= tol[ok]).any())",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_short_running_totals.py::test_another_rule_excuses_a_break_only_when_it_holds_on_every_step_it_can_be_read_on"
+  ]
+ },
+ {
+  "id": "carry-short-every-step-loosen",
+  "guard": "A short sheet's running total is read only when its rule is readable on every step; a break is said as two rows that disagree, naming both cells; a net-change column that copies the wrong balance excuses nothing; a header phrase that is no running total keeps its limits (AH-292 batch 7 fix round 1)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "max(CARRY_SHORT, n - 1)",
+  "new": "CARRY_SHORT",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_short_running_totals.py::test_a_short_ledger_with_two_balances_typed_wrong_is_not_blamed_on_a_rule_that_reads_only_some_steps"
+  ]
+ },
+ {
+  "id": "carry-exact-adjacent-loosen",
+  "guard": "A short sheet's running total is read only when its rule is readable on every step; a break is said as two rows that disagree, naming both cells; a net-change column that copies the wrong balance excuses nothing; a header phrase that is no running total keeps its limits (AH-292 batch 7 fix round 1)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if broke.any() and not (broke[1:] & broke[:-1]).any() and (",
+  "new": "if broke.any() and (",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_short_running_totals.py::test_a_pasted_net_change_that_copies_the_wrong_balance_does_not_excuse_it"
+  ]
+ },
+ {
+  "id": "carry-short-above-row-loosen",
+  "guard": "A short sheet's running total is read only when its rule is readable on every step; a break is said as two rows that disagree, naming both cells; a net-change column that copies the wrong balance excuses nothing; a header phrase that is no running total keeps its limits (AH-292 batch 7 fix round 1)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if not out[r - 1] and (r == 1 or not ok[r - 2]):",
+  "new": "if False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_short_running_totals.py::test_a_first_row_that_breaks_the_step_below_it_colours_both_rows_since_either_may_be_wrong"
+  ]
+ },
+ {
+  "id": "carry-running-quiet-tighten",
+  "guard": "A short sheet's running total is read only when its rule is readable on every step; a break is said as two rows that disagree, naming both cells; a net-change column that copies the wrong balance excuses nothing; a header phrase that is no running total keeps its limits (AH-292 batch 7 fix round 1)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "*trial_balance_amounts(df, column_types, skip), *running}}",
+  "new": "*trial_balance_amounts(df, column_types, skip), *running, *(c for c in column_types if RUNNING.search(str(c)))}}",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_short_running_totals.py::test_a_header_with_running_inside_a_phrase_that_is_no_running_total_keeps_its_limits"
+  ]
+ },
+ {
+  "id": "carry-short-pair-loosen",
+  "guard": "A short sheet's running total is read only when its rule is readable on every step; a break is said as two rows that disagree, naming both cells; a net-change column that copies the wrong balance excuses nothing; a header phrase that is no running total keeps its limits (AH-292 batch 7 fix round 1)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "        and abs(x[t][j[1] + 1] - step[j[1]] - (x[src][j[0]] + step[j[0]])) <= tol[j[1]]",
+  "new": "        and True",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_short_running_totals.py::test_a_header_with_running_in_a_phrase_on_an_honest_five_row_sheet_is_quiet"
+  ]
+ },
+ {
+  "id": "carry-short-pair-tighten",
+  "guard": "A short sheet's running total is read only when its rule is readable on every step; a break is said as two rows that disagree, naming both cells; a net-change column that copies the wrong balance excuses nothing; a header phrase that is no running total keeps its limits (AH-292 batch 7 fix round 1)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "len(j) == CARRY_OFF and j[1] == j[0] + 1",
+  "new": "len(j) == 0 and j[1] == j[0] + 1",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_short_running_totals.py::test_a_short_running_total_with_one_cell_typed_wrong_and_the_rows_below_built_on_the_true_total_names_that_cell"
+  ]
+ },
+ {
+  "id": "carry-short-above-row-every-row-loosen",
+  "guard": "A short sheet's running total is read only when its rule is readable on every step; a break is said as two rows that disagree, naming both cells; a net-change column that copies the wrong balance excuses nothing; a header phrase that is no running total keeps its limits (AH-292 batch 7 fix round 1); a rounded cumulative share is no break; a single break colours only the break row; an exact rule that excuses a balance break names the broken rule's own columns (fix round 2)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "(r == 1 or not ok[r - 2])",
+  "new": "True",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_short_running_totals.py::test_a_single_break_colours_only_the_break_row_and_never_an_honest_row_above_it"
+  ]
+ },
+ {
+  "id": "carry-short-round-loosen",
+  "guard": "A short sheet's running total is read only when its rule is readable on every step; a break is said as two rows that disagree, naming both cells; a net-change column that copies the wrong balance excuses nothing; a header phrase that is no running total keeps its limits (AH-292 batch 7 fix round 1); a rounded cumulative share is no break; a single break colours only the break row; an exact rule that excuses a balance break names the broken rule's own columns (fix round 2)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "1.5 * 10.0 ** -places",
+  "new": "1500 * 10.0 ** -places",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_short_running_totals.py::test_a_cumulative_share_rounded_one_by_one_is_no_break_but_a_real_gap_still_is"
+  ]
+ },
+ {
+  "id": "carry-short-round-tighten",
+  "guard": "A short sheet's running total is read only when its rule is readable on every step; a break is said as two rows that disagree, naming both cells; a net-change column that copies the wrong balance excuses nothing; a header phrase that is no running total keeps its limits (AH-292 batch 7 fix round 1); a rounded cumulative share is no break; a single break colours only the break row; an exact rule that excuses a balance break names the broken rule's own columns (fix round 2)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "1.5 * 10.0 ** -places",
+  "new": "0.5 * 10.0 ** -places",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_short_running_totals.py::test_a_cumulative_share_rounded_one_by_one_is_no_break_but_a_real_gap_still_is"
+  ]
+ },
+ {
+  "id": "carry-exact-names-columns-loosen",
+  "guard": "A short sheet's running total is read only when its rule is readable on every step; a break is said as two rows that disagree, naming both cells; a net-change column that copies the wrong balance excuses nothing; a header phrase that is no running total keeps its limits (AH-292 batch 7 fix round 1); a rounded cumulative share is no break; a single break colours only the break row; an exact rule that excuses a balance break names the broken rule's own columns (fix round 2)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "for r in np.flatnonzero(broke) + 1 if culprits else ():",
+  "new": "for r in ():",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_short_running_totals.py::test_a_debit_typed_wrong_beside_a_pasted_net_change_is_still_caught_on_its_own_row"
+  ]
+ },
+ {
+  "id": "carry-exact-names-columns-tighten",
+  "guard": "A short sheet's running total is read only when its rule is readable on every step; a break is said as two rows that disagree, naming both cells; a net-change column that copies the wrong balance excuses nothing; a header phrase that is no running total keeps its limits (AH-292 batch 7 fix round 1); a rounded cumulative share is no break; a single break colours only the break row; an exact rule that excuses a balance break names the broken rule's own columns (fix round 2)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "culprits = [c for c, _ in moves if c not in {m for m, _ in same[1]}]",
+  "new": "culprits = [t]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_short_running_totals.py::test_a_debit_typed_wrong_beside_a_pasted_net_change_is_still_caught_on_its_own_row"
   ]
  }
 ]

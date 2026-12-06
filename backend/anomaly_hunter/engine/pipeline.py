@@ -2738,6 +2738,10 @@ CARRY_OFF = 2  # ...and the most that break: one slip, or the two steps either s
 # every account breaks it too, so a rule that many steps break is no rule
 CARRY_MOST = 4  # ...and it holds on this many steps for each that does not (a break, a restart, a new group's first row): a rule
 # that most steps leave aside held on 10 of 95 rows of a backlog by chance
+CARRY_SHORT = 3  # a sheet shorter than CARRY steps counts from this many, when the column's header says it is a running total
+CARRY_SHORT_OFF = 1  # ...and every step but one holds: a short sheet has no room for a second break (a forum SUTA sheet, 6 months),
+# but for the two side by side that one wrong cell makes (a YTD typed 5700 for 5070 breaks the step into it and the step out of it)
+RUNNING = re.compile(r"\b(ytd|cumulative|running|to[ _-]date)\b", re.I)
 CARRY_COLS = 12  # number columns tried as the rule's parts, in sheet order: a crafted wide sheet stays fast
 
 
@@ -2749,6 +2753,28 @@ def _moves(others):
     yield from (((c, sign),) for c in others for sign in (1, -1))
 
 
+def _lone(broke, x, t, src, moves, step, tol):
+    j = np.flatnonzero(broke)
+    if len(j) <= CARRY_SHORT_OFF:
+        return True
+    return bool(moves) and len(j) == CARRY_OFF and j[1] == j[0] + 1 and j[1] + 1 < len(x[t]) \
+        and abs(x[t][j[1] + 1] - step[j[1]] - (x[src][j[0]] + step[j[0]])) <= tol[j[1]]
+
+
+def _places(v):
+    shown = (say(a) for a in v[np.isfinite(v)][:50])
+    return max((len(s.split(".")[1]) if "." in s else 0 for s in shown), default=0)
+
+
+def _exact(x, t, src, moves, tol):
+    n = len(x[t])
+    with np.errstate(invalid="ignore"):
+        step = sum((sign * x[c][1:] for c, sign in moves), np.zeros(n - 1))
+        gap = x[t][1:] - (x[src][:-1] + step)
+        ok = np.isfinite(x[t][1:]) & np.isfinite(x[src][:-1])
+        return ok.sum() >= CARRY_SHORT and bool((np.abs(gap[ok]) <= tol[ok]).all()) and bool((step[ok] != 0).any())
+
+
 def carried(df, column_types, skip, computed):
     """AH-292: a number column that starts each row where the row above left off, on all but CARRY_OFF of 8+ steps: an
     opening stock that is last month's closing (Opening 1400 under a Closing of 1420), or a running balance (On Hand = On
@@ -2756,12 +2782,16 @@ def carried(df, column_types, skip, computed):
     0 is a new total, not a break, and neither is the first row of a group (a new asset, a new account). Never a formula's column (its inputs are judged), and a column that does not change
     from step to step (a flat code) is no rule. Where two steps in a row break a balance and the row above and the row
     below agree on one value, that cell is the slip and the sentence says what they agree on; never a fix card, the pane
-    reads none of this sentence. -> reasons per row."""
+    reads none of this sentence. A short sheet (3-7 steps) is read only for a column whose header says YTD, cumulative,
+    running or to date, where every step but one holds: that column is a running total, so the limits never judge it
+    (Jan 2000 and Feb 5500 under 7700 were "weird", 6800). -> reasons per row and the running columns."""
     n = len(df)
+    running = set()
     out = [[] for _ in range(n)]
     cols = [c for c in numbers(column_types) if not computed.get(c, np.zeros(n, bool)).any()][:CARRY_COLS]
-    if len(cols) < 2 or n <= CARRY:
-        return out
+    if len(cols) < 2 or n <= CARRY_SHORT:
+        return out, running
+    short = n - 1 < CARRY
     x = {c: df[c].to_numpy(dtype=float) for c in cols}
     # a column whose label changes are where the rule breaks (an asset, an account number: more than half of its changes) groups
     # the rows: there a new group starts and its first row is no step of the rule. A date with two moves a day, a price block
@@ -2772,11 +2802,15 @@ def carried(df, column_types, skip, computed):
         if not pd.isna(v).any():
             changes[c] = v[1:] != v[:-1]
     for t in cols:
-        if len(np.unique(x[t][np.isfinite(x[t])])) < 3:
+        if len(np.unique(x[t][np.isfinite(x[t])])) < 3 or short and not RUNNING.search(str(t)):
             continue
-        tol = np.maximum(_cent(x[t]), 1e-6 * np.abs(x[t][1:]))
+        tol0 = np.maximum(_cent(x[t]), 1e-6 * np.abs(x[t][1:]))
         others = [c for c in cols if c != t]
-        for src, moves in itertools.chain(((c, ()) for c in others), ((t, m) for m in _moves(others))):
+        rules = list(itertools.chain(((c, ()) for c in others), ((t, m) for m in _moves(others))))
+        for src, moves in rules:
+            tol = tol0
+            if short and (places := max([_places(x[t]), *(_places(x[c]) for c, _ in moves)])):
+                tol = np.maximum(tol0, 1.5 * 10.0 ** -places)
             with np.errstate(invalid="ignore"):
                 parts = [sign * x[c][1:] for c, sign in moves]
                 bare = np.zeros(n - 1, bool)
@@ -2788,7 +2822,9 @@ def carried(df, column_types, skip, computed):
                 ok = np.isfinite(gap)
                 held = ok & (np.abs(gap) <= tol)
                 again = ok & ~held & (np.abs(x[t][1:] - step) <= tol) if moves else np.zeros(n - 1, bool)  # a total that starts over
-                if held.sum() < CARRY or CARRY_MOST * (ok & ~held).sum() > held.sum():
+                if short and (ok.sum() < max(CARRY_SHORT, n - 1) or not _lone(ok & ~held, x, t, src, moves, step, tol)):
+                    continue
+                if not short and (held.sum() < CARRY or CARRY_MOST * (ok & ~held).sum() > held.sum()):
                     continue
                 new = np.zeros(n - 1, bool)
                 for c, ch in changes.items():
@@ -2799,10 +2835,20 @@ def carried(df, column_types, skip, computed):
                 broke = ok & ~held & ~again & ~new & ~opening
                 broke[1:] &= ~fake[:-1]
                 broke |= fake
-                if broke.sum() > CARRY_OFF:
+                if short and not _lone(broke, x, t, src, moves, step, tol) or not short and broke.sum() > CARRY_OFF:
+                    continue
+                if broke.any() and not (broke[1:] & broke[:-1]).any() and (
+                        same := next((r2 for r2 in rules if r2 != (src, moves) and _exact(x, t, *r2, tol)), None)):
+                    culprits = [c for c, _ in moves if c not in {m for m, _ in same[1]}]
+                    for r in np.flatnonzero(broke) + 1 if culprits else ():
+                        if not out[r]:
+                            out[r].append(Why(f"{t} {say(x[t][r])} does not follow {src} {say(x[src][r - 1])} on the row above, but it does on every "
+                                              f"step with {' and '.join(c for c, _ in same[1])}: the slip is in {' or '.join(culprits)}", *culprits))
                     continue
                 if not (step[held] != 0 if moves else x[t][1:][held] != x[t][:-1][held]).mean() >= 0.5:
                     continue
+            if short:
+                running.add(t)
             said = "".join(f" {'+' if sign > 0 else '-'} {c}" for c, sign in moves)
             rows = np.flatnonzero(broke) + 1
             if not moves:  # a figure of 3+ significant digits the other column holds a few rows away is that entry's other side (a ledger's debit and credit), AH-198
@@ -2819,6 +2865,16 @@ def carried(df, column_types, skip, computed):
                 rows = []
             for r in (r for r in rows if not out[r] and not (bare[r - 1] and not fake[r - 1])):  # one problem, one flag: the row has said it already
                 above = f"{src} {say(x[src][r - 1])}{said}" if moves else f"the {src} of the row above"
+                if short and not fake[r - 1]:
+                    want = x[src][r - 1] + step[r - 1]
+                    parts = "".join(f" {'+' if sign > 0 else '-'} {c} {say(np.nan_to_num(x[c][r]))}" for c, sign in moves)
+                    out[r].append(Why(f"{t} {say(x[t][r])} does not follow {src} {say(x[src][r - 1])} on the row above"
+                                      + (f" ({parts.strip()} = {say(want)})" if moves else "")
+                                      + f", where it does on {held.sum()} of {ok.sum()} rows", t, *(c for c, _ in moves)))
+                    if not out[r - 1] and (r == 1 or not ok[r - 2]):
+                        out[r - 1].append(Why(f"{src} {say(x[src][r - 1])} is followed by {t} {say(x[t][r])} on the next row, which does not follow it: "
+                                              f"one of the two rows is wrong", src))
+                    continue
                 if fake[r - 1]:
                     want = x[src][r - 1] + step[r - 1]
                     out[r].append(Why(f"{t} {say(x[t][r])} does not follow the row above ({above} = {say(want)}), and the row below carries on "
@@ -2829,7 +2885,7 @@ def carried(df, column_types, skip, computed):
                                   + (f" = {say(x[src][r - 1] + step[r - 1])}" if moves else f", {say(x[src][r - 1])}")
                                   + f"), where it does on {held.sum()} of {ok.sum()} rows", t, *(c for c, _ in moves)))
             break
-    return out
+    return out, running
 
 
 REUSED = 8  # codes a column holds before its one repeat is read as a number used twice (AH-292)
@@ -3470,7 +3526,8 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
     in_step(df, column_types, skip, limits, reads, held)  # AH-208: a big row, not a slip
     # saved: the columns whose limits the user set - their limits win, so nothing is listed past the data's own band
     protected = fairness.protected(column_types)
-    pooled = {c: t for c, t in column_types.items() if c not in trial_balance_amounts(df, column_types, skip)}
+    carry, running = carried(df, column_types, skip, computed)  # AH-292: a balance that does not carry
+    pooled = {c: t for c, t in column_types.items() if c not in {*trial_balance_amounts(df, column_types, skip), *running}}
     lim = limits_detector(df, pooled, limits, typos_only=s < 1, listing=s >= ALONE,
                           quiet=set(protected) | set(saved), held=held, computed=computed)
     # protected columns (Age, Gender, Location...) are checked for slips like any column (limits, blanks, spellings), but
@@ -3505,7 +3562,7 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
     swapped, swap_fix = swapped_dates(df, column_types, skip, computed)  # AH-292: 2024-12-03 where March is meant
     same = same_in_record(df, column_types, skip, records, computed)
     owed, owed_fix = balances(df, column_types, skip, records, computed)
-    carry, twice = carried(df, column_types, skip, computed), reused_ids(df, column_types, skip)  # AH-292: a balance that does not carry, a number used twice
+    twice = reused_ids(df, column_types, skip)  # AH-292: a number used twice
     owed = [o + t + c for o, t, c in zip(owed, ledger, carry, strict=True)]
     dup = [d or n for d, n in zip(dup, document_numbers(df, column_types, skip), strict=True)]  # AH-287
     twice = [[r for r in t if not set(r.cols) <= {c for x in d for c in getattr(x, "cols", ())}] for d, t in zip(dup, twice, strict=True)]  # one number used twice, one flag
