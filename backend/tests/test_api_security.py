@@ -895,6 +895,26 @@ def test_a_mutant_that_plants_nothing_is_an_error_never_a_survivor():
         mutate.plant(windows, "    if not y.size:\n", "", "decimals-empty-loosen")
 
 
+def test_a_test_red_before_any_mutant_says_whether_it_failed_or_ran_out_of_time(tmp_path, monkeypatch):
+    """AH-353: PR #239's mutation job twice said only 'node tools/test_site.mjs --browser' was red before any mutant.
+    The browser test takes 868 s of the 900 s a test may take, and the run threw its output away, so a failure and a
+    time-out read the same."""
+    import os
+    import pathlib
+    import sys
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools"))
+    import mutate
+
+    monkeypatch.setattr(mutate, "WAIT", 2)
+    failing = "node -e console.log('the-fade-'+'is-not-even');process.exit(3)"
+    slow = "node -e setTimeout(()=>{},20000)"
+    with pytest.raises(SystemExit) as red:
+        mutate.baseline([{"tests": [failing, slow]}], tmp_path, dict(os.environ))
+    said = str(red.value)
+    assert "the-fade-is-not-even" in said.split(slow)[0], said
+    assert f"{slow}: ran out of time (2 s)" in said, said
+
+
 def test_the_pane_page_under_the_pcs_header_is_never_looser_than_the_header():
     """AH-268: taskpane.html carries its own policy for a static host that sends none. The PC's engine still sends its
     header, and a page under two policies obeys both: so the meta must not name a place, scheme or keyword the header does
