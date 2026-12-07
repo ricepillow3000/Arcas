@@ -170,6 +170,14 @@ def test_a_register_totals_row_whose_balance_is_the_closing_balance_is_not_a_sum
     assert 12 in sure(scan(REGISTER, rows + [["2024-03-31", "Totals", pay + 50, dep, rows[-1][4]]]))
 
 
+def test_a_second_register_totals_row_whose_balance_is_the_closing_balance_is_not_a_sum():
+    rows = register(rows=12)
+    totals = lambda part: ["2024-03-31", "Totals", round(sum(r[2] or 0 for r in part), 2), round(sum(r[3] or 0 for r in part), 2), part[-1][4]]
+    out = scan(REGISTER, rows[:6] + [totals(rows[:6])] + rows[6:] + [totals(rows[6:])])
+    assert sure(out) == {}
+    assert out[-1]["reason"] == "Totals/summary row - not checked"
+
+
 def test_a_rate_column_that_repeats_on_the_totals_row_is_not_a_sum():
     rows = [[f"2024-04-{1 + i:02d}", f"Sale {i}", 100.0 + 10 * i, 0.2, round((100.0 + 10 * i) * 0.2, 2)] for i in range(8)]
     net = sum(r[2] for r in rows)

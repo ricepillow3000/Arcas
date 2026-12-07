@@ -10338,7 +10338,8 @@
   "kind": "loosen",
   "tests": [
    "backend/tests/test_student_ledger.py::test_a_total_typed_a_little_off_its_column_s_sum_is_still_flagged_on_a_wide_total_row",
-   "backend/tests/test_student_ledger.py::test_a_totals_cell_typed_off_the_accounts_it_adds_is_flagged_naming_the_cell_and_the_real_sum"
+   "backend/tests/test_student_ledger.py::test_a_totals_cell_typed_off_the_accounts_it_adds_is_flagged_naming_the_cell_and_the_real_sum",
+   "backend/tests/test_student_ledger.py::test_a_second_total_typed_a_little_off_one_column_s_sum_is_flagged_and_an_exact_one_is_not"
   ]
  },
  {
@@ -10349,7 +10350,8 @@
   "new": "0 if total[i] else -1",
   "kind": "tighten",
   "tests": [
-   "backend/tests/test_student_ledger.py::test_a_total_typed_to_the_cent_over_cents_amounts_is_still_a_summary_row"
+   "backend/tests/test_student_ledger.py::test_a_total_typed_to_the_cent_over_cents_amounts_is_still_a_summary_row",
+   "backend/tests/test_student_ledger.py::test_a_second_total_typed_to_the_cent_over_cents_amounts_is_still_a_summary_row"
   ]
  },
  {
@@ -10470,7 +10472,8 @@
   "new": "if False:",
   "kind": "loosen",
   "tests": [
-   "backend/tests/test_small_student_sheets.py::test_a_register_totals_row_whose_balance_is_the_closing_balance_is_not_a_sum"
+   "backend/tests/test_small_student_sheets.py::test_a_register_totals_row_whose_balance_is_the_closing_balance_is_not_a_sum",
+   "backend/tests/test_small_student_sheets.py::test_a_second_register_totals_row_whose_balance_is_the_closing_balance_is_not_a_sum"
   ]
  },
  {
@@ -11175,7 +11178,8 @@
   "new": "r",
   "kind": "loosen",
   "tests": [
-   "backend/tests/test_forum_round_two.py::test_a_flat_rate_never_says_a_slip_the_sheets_other_rule_already_says"
+   "backend/tests/test_forum_round_two.py::test_a_flat_rate_never_says_a_slip_the_sheets_other_rule_already_says",
+   "backend/tests/test_forum_round_two.py::test_a_flat_rate_never_says_a_gross_or_vat_slip_a_second_time_on_a_small_or_a_longer_sheet"
   ]
  },
  {
@@ -12150,7 +12154,8 @@
   "new": "if True]",
   "kind": "loosen",
   "tests": [
-   "backend/tests/test_forum_round_two.py::test_a_flat_rate_never_says_a_slip_the_sheets_other_rule_already_says"
+   "backend/tests/test_forum_round_two.py::test_a_flat_rate_never_says_a_slip_the_sheets_other_rule_already_says",
+   "backend/tests/test_forum_round_two.py::test_a_flat_rate_never_says_a_gross_or_vat_slip_a_second_time_on_a_small_or_a_longer_sheet"
   ]
  },
  {

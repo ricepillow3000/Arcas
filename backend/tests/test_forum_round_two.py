@@ -195,6 +195,16 @@ def test_a_flat_rate_never_says_a_slip_the_sheets_other_rule_already_says():
         assert out[5]["reason"].count("does not add up") == 1, (n, out[5]["reason"])
 
 
+def test_a_flat_rate_never_says_a_gross_or_vat_slip_a_second_time_on_a_small_or_a_longer_sheet():
+    for n in (12, 40):
+        for col, slip in ((1, 3.0), (4, 1.0)):
+            net = [round(9.99 + i * 1.37, 2) for i in range(n)]
+            rows = [[f"Item {i}", round(x + round(x * 0.2, 2), 2), 0.2, x, round(x * 0.2, 2)] for i, x in enumerate(net)]
+            rows[5][col] += slip
+            out = scan(["Item", "Gross", "VAT rate", "Net", "VAT"], rows, fair=False)[1]
+            assert out[5]["reason"].count("does not add up") == 1, (n, col, out[5]["reason"])
+
+
 def test_on_a_small_sheet_a_sum_slip_is_said_once_by_the_small_sheet_rule_not_again_by_the_pair_rule():
     rows = [[f"Item {i}", 0, round(50 + i * 7.3, 2), round(3 + i * 1.1, 2)] for i in range(12)]
     for r in rows:
