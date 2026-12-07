@@ -75,7 +75,7 @@ jobs:
       - name: Every package of the web engine
         run: python tools/web_engine.py --audit
 
-  # AH-155: green tests prove a guard only once a planted bug turns them red. Every guard in tools/mutations.json is
+  # AH-155: green tests prove a guard only once a planted bug turns them red. Every guard in tools/mutations.json and tools/mutations/ is
   # broken in a throwaway copy, the browser's mutants too; one a test survives fails the job, naming it
   mutation:
     # 24.04, not latest: Playwright 1.56.1 (the Windows e2e's pin) has no Chromium for ubuntu 26.04 (first run, PR #111)
