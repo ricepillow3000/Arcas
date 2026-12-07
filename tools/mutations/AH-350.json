@@ -79,14 +79,25 @@
   ]
  },
  {
-  "guard": "AH-350: tools/mutations.json takes no new mutant (new ones go in tools/mutations/<TICKET>.json)",
+  "id": "guard-duplicate-id-loosen",
+  "guard": "AH-350: a mutant id used twice across the mutant files is an error",
   "file": "backend/tests/test_guards_do_not_clash.py",
+  "old": "if ids.count(i) > 1}",
+  "new": "if ids.count(i) > 2}",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_guards_do_not_clash.py::test_a_mutant_that_lives_only_in_the_folder_is_found_and_ids_stay_unique"
-  ],
-  "id": "guard-duplicate-id-loosen",
-  "old": "if ids.count(i) > 1}",
-  "new": "if ids.count(i) > 2}"
+  ]
+ },
+ {
+  "id": "guard-freeze-ticket-rows-loosen",
+  "guard": "AH-350 review: GUARD-MAP.md's table takes no new row of any name, a \"| AH-351 |\" one too",
+  "file": "backend/tests/test_guards_do_not_clash.py",
+  "old": "OLD_ROW = re.compile(r\"\\| ([^|]+?) \\|\")",
+  "new": "OLD_ROW = re.compile(r\"\\| (\\d+) \\|\")",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_guards_do_not_clash.py::test_a_guard_added_to_an_old_file_fails_naming_the_fix_and_one_in_the_folder_passes"
+  ]
  }
 ]

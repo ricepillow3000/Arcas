@@ -14,10 +14,10 @@ sys.path.insert(0, str(ROOT / "tools"))
 import mutate
 
 FROZEN_MUTANTS = "f586452194336982"  # digest of the 1356 mutant ids of tools/mutations.json on main on 2026-12-07 (the last: pairs-rounding-exact-zero-tighten)
-FROZEN_ROWS = "158ddbb5abc0d867"  # digest of the 479 row numbers of GUARD-MAP.md's table the same day (the last: 515)
+FROZEN_ROWS = "eb0468b5349db0eb"  # digest of the first cells of the 480 rows of GUARD-MAP.md's table, its header included, the same day (the last: 515)
 REMOVED = "a guard truly removed with its code: update FROZEN_MUTANTS or FROZEN_ROWS here"
 FIX = "put new mutants in tools/mutations/<TICKET>.json and their guard rows in docs/security/guards/<TICKET>.md"
-OLD_ROW = re.compile(r"\| (\d+) \|")
+OLD_ROW = re.compile(r"\| ([^|]+?) \|")  # any row, its first cell: a "| AH-351 |" row slipped past digits only (AH-350 review)
 NAMED = re.compile(r"([a-z0-9]+(?:-[a-z0-9]+)+) \((?:loosen|tighten)\)")
 
 
@@ -63,7 +63,8 @@ def test_the_two_old_files_gain_no_new_guard():
 
 def test_a_guard_added_to_an_old_file_fails_naming_the_fix_and_one_in_the_folder_passes():
     assert frozen_problems(old_ids(), old_rows()) == []  # at the very limit
-    for wrong in (frozen_problems([*old_ids(), "new-loosen"], old_rows()), frozen_problems(old_ids(), [*old_rows(), "| 510 |"])):
+    for wrong in (frozen_problems([*old_ids(), "new-loosen"], old_rows()), frozen_problems(old_ids(), [*old_rows(), "| 510 |"]),
+                  frozen_problems(old_ids(), [*old_rows(), "| AH-351 | 6 | a ticket's row in the old file | x-loosen (loosen) |"])):  # AH-350 review
         assert len(wrong) == 1 and FIX in wrong[0] and REMOVED in wrong[0]
     folder = [m["id"] for m in mutate.read_all()][len(old_ids()):]
     assert "guard-freeze-loosen" in folder and frozen_problems(old_ids(), old_rows()) == []
