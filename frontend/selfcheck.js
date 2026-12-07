@@ -598,6 +598,18 @@ assert.deepEqual(guessesOf("Q3 weird limit is 0.2; this is 0.04 (maybe 0.4)", [{
   const q = ask(sc(["Item"], [["Pencl"]]), [mis]);
   assert.deepEqual([q.kind, q.ask, q.i, q.changes], ["change", 'Change "Pencl" to "Pencil" in Item?', 0, [{ cell: "A2", new: "Pencil" }]], "a misspelling asks");
   assert.deepEqual(q.lines, [{ cell: "A2", old: "Pencl", new: "Pencil", kind: "guess", why: 'Item said "Pencl", probably "Pencil". You said yes.' }], "its receipt line");
+  const swapped = { severity: "Medium", reason: "Date 2024-04-03 is out of order in a column that is otherwise sorted, but read with day and month swapped, Date is 2024-03-04, which fits between 2024-03-03 and 2024-03-05", maybe: { Date: "2024-03-04" } };
+  const sw = ask(sc(["Date"], [["2024-04-03"]]), [swapped]);
+  assert.deepEqual([sw?.kind, sw?.ask], ["change", 'Change "2024-04-03" to "2024-03-04" in Date?'], "a swapped date asks");
+  const swCard = recommendFix(["Date"], [["2024-04-03"]], 0, {}, swapped.reason, 0, 0, {}, null, swapped.maybe);
+  assert.deepEqual([swCard.guess, swCard.proven], [true, []], "a swapped date is a guess, never proven");
+  assert.match(swCard.explanation, /maybe day and month the wrong way round: "2024-03-04"/, "the card says what it guesses");
+  assert.deepEqual(guessesOf(swapped.reason, [{ cell: "A2", new: "2024-03-04" }], ["Date"], 0), { Date: "2024-03-04" }, "an Undo kept in the workbook asks the swap again");
+  const pairWhy = "End 2024-02-04 is before Start 2024-03-04, where End is on or after Start on 49 of 50 rows, but read with day and month swapped, End is 2024-04-02, which is on or after Start";
+  assert.deepEqual(guessesOf(pairWhy, [{ cell: "B2", new: "2024-04-02" }], ["Start", "End"], 0), { End: "2024-04-02" }, "...and so does a pair's");
+  assert.deepEqual(guessesOf(pairWhy, [{ cell: "A2", new: "2024-04-02" }], ["Start", "End"], 0), {}, "...only for the date it swaps");
+  assert.match(recommendFix(["Start", "End"], [["2024-03-04", "2024-02-04"]], 0, {}, pairWhy, 0, 0, {}, null, { End: "2024-04-02" }).explanation,
+    /End says "2024-02-04", maybe day and month the wrong way round: "2024-04-02"/, "a pair's card says what it guesses");
   const weak = ask(sc(["Who", "Floors"], [["a", 20]]), [{ severity: "Low", reason: "Floors weird limit is 5; this is 20 (maybe 2)", maybe: { Floors: 2 } }], 0, {}, {}, { Floors: [1, 5, 0, 5] });
   assert.equal(weak?.ask, 'Change 20 to 2 in Floors?', "a number guess says the numbers plain");
   assert.equal(ask(sc(["Id", "Plan"], [["a", "Std"]]), [{ severity: "Low", reason: 'Plan "Std" looks like a short form of "Standard"', maybe: { Plan: "Standard" } }], 0), null, "a short form is proven: the Apply all bar's, never asked");
@@ -1803,13 +1815,6 @@ assert.ok(KIND_WORDS.group && !ONE_CELL.has("group"), "AH-214: a row's group is 
   assert.deepEqual(caps.changes, [{ cell: "A2", new: "East" }]);
   assert.equal(caps.explanation, 'Region says "east " where the rest of the column says "East": same word, different capitals/spaces.',
     "P-39, fix round 1: the column's own word, said once, with no receipt line - " + caps.explanation);
-  // AH-292 fix round 2: a day and month swapped is said as that, never as a capitals/spaces variant, and it keeps the receipt line
-  const swap = recommendFix(["Date", "Amount"], [["2024-12-03", 5]], 0, {}, "Date 2024-12-03 is out of order in a column sorted by date, and with its day and month swapped it is 2024-03-12, "
-    + "which fits exactly between its neighbours (likely 2024-03-12)", 0, 0, { Date: "2024-03-12" });
-  assert.deepEqual(swap.changes, [{ cell: "A2", new: "2024-03-12" }]);
-  assert.equal(swap.explanation, "Date 2024-12-03 is out of order; with its day and month swapped it is 2024-03-12, which fits between its neighbours. "
-    + "Check it against the original receipt, invoice or report before you click Accept.", "AH-292: the swap's own sentence, with the receipt line - " + swap.explanation);
-  assert.ok(swap.guess && swap.unsure.includes("A2") && !swap.proven.length, "AH-292: a swapped date is a guess the person taps, never one Apply all takes");
   // fix round 1: how long a scan took is the hint's quiet text in the summary's line, never its bold heading
   assert.ok(/\.summary \.summary-time \{ font: 400 13px\/1\.5 var\(--sans\); font-variant-numeric: tabular-nums; color: var\(--muted\); \}/.test(css)
     && file("features/scan.js").includes('className: "summary-time", textContent: checkedIn(secs)'), "the summary's time is hint text");

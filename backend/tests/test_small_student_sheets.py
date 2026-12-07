@@ -215,42 +215,42 @@ def dated(days, odd=None, newest_first=False):
 DATES = ["Date", "Account", "Amount"]
 
 
-def test_a_date_typed_with_day_and_month_swapped_gets_a_likely_card_when_the_swap_fits_between_its_neighbours():
+def guessed(out):
+    return any(r.get("likely") or r.get("maybe") or "swapped" in r["reason"] for r in out)
+
+
+def test_a_date_typed_with_day_and_month_swapped_gets_a_question_when_the_swap_fits_between_its_neighbours():
     for days, at, typed, fixed in ((28, 11, "2024-12-03", "2024-03-12"), (12, 6, "2024-07-03", "2024-03-07")):
         out = scan(DATES, dated(days, {at: typed}))
         assert list(sure(out)) == [at] and fixed in out[at]["reason"], out[at]["reason"]
-        assert out[at]["likely"] == {"Date": fixed}
+        assert out[at]["maybe"] == {"Date": fixed} and not out[at]["likely"]
 
 
-def test_a_newest_first_column_is_read_the_same_way():
-    out = scan(DATES, dated(12, {6: "2024-07-03"}, newest_first=True))
-    at = 12 - 1 - 6
-    assert list(sure(out)) == [at] and out[at]["likely"] == {"Date": "2024-03-07"}
+def test_a_newest_first_column_is_never_given_a_likely_swap():
+    assert not any(r.get("likely") for r in scan(DATES, dated(12, {6: "2024-07-03"}, newest_first=True)))
 
 
 def test_a_date_that_does_not_fit_when_swapped_or_has_no_swap_gets_no_card():
     for typed in ("2024-05-12", "2024-03-25", "2024-12-31"):
-        out = scan(DATES, dated(28, {11: typed}))
-        assert not any(r.get("likely") for r in out) and not any("swapped" in r["reason"] for r in out), typed
+        assert not guessed(scan(DATES, dated(28, {11: typed}))), typed
 
 
 def test_a_swapped_date_that_meets_its_next_neighbour_fits_and_one_a_day_past_it_does_not():
     on = dated(14)
     on[11], on[12] = ["2024-12-03", "Sales", 160.0], ["2024-03-12", "Sales", 165.0]
-    assert scan(DATES, on)[11]["likely"] == {"Date": "2024-03-12"}
+    assert scan(DATES, on)[11]["maybe"] == {"Date": "2024-03-12"}
     past = dated(14)
     past[11], past[12] = ["2024-12-03", "Sales", 160.0], ["2024-03-11", "Sales", 165.0]
-    assert not any(r.get("likely") for r in scan(DATES, past))
+    assert not guessed(scan(DATES, past))
 
 
 def test_eight_dates_are_enough_to_know_the_order_and_seven_are_not():
-    assert scan(DATES, dated(8, {4: "2024-05-03"}))[4]["likely"] == {"Date": "2024-03-05"}
-    assert not any(r.get("likely") for r in scan(DATES, dated(7, {4: "2024-05-03"})))
+    assert scan(DATES, dated(8, {4: "2024-05-03"}))[4]["maybe"] == {"Date": "2024-03-05"}
+    assert not guessed(scan(DATES, dated(7, {4: "2024-05-03"})))
 
 
 def test_a_column_with_two_dates_out_of_order_is_not_a_sorted_column_with_a_swap():
-    out = scan(DATES, dated(20, {5: "2024-06-03", 14: "2024-12-03"}))
-    assert not any(r.get("likely") for r in out)
+    assert not guessed(scan(DATES, dated(20, {5: "2024-06-03", 14: "2024-12-03"})))
 
 
 def test_an_honest_date_sorted_column_has_no_swap_flagged():
@@ -440,9 +440,9 @@ def test_a_totals_cell_that_holds_a_formula_is_left_to_the_formula_check():
 def test_a_swap_is_read_on_the_12th_and_not_on_the_first_or_last_row():
     december = [[f"2024-12-{k + 1:02d}", "Sales", 100.0 + 5 * k] for k in range(12)]
     december[3][0] = "2024-04-12"
-    assert scan(DATES, december)[3]["likely"] == {"Date": "2024-12-04"}
+    assert scan(DATES, december)[3]["maybe"] == {"Date": "2024-12-04"}
     first, last = dated(12, {0: "2024-01-03"}), dated(12, {11: "2024-12-03"})
-    assert not any(r.get("likely") for r in scan(DATES, first) + scan(DATES, last))
+    assert not guessed(scan(DATES, first) + scan(DATES, last))
 
 
 def test_a_date_with_a_time_in_it_is_never_given_a_swapped_date():
@@ -455,7 +455,7 @@ def test_a_date_with_a_time_in_it_is_never_given_a_swapped_date():
 
 def test_a_column_of_formula_dates_is_never_given_a_swapped_date():
     formulas = [["=R[-1]C+1", None, None] for _ in range(12)]
-    assert not any(r.get("likely") for r in scan(DATES, dated(12, {6: "2024-07-03"}), formulas=formulas))
+    assert not guessed(scan(DATES, dated(12, {6: "2024-07-03"}), formulas=formulas))
 
 
 def small_vat(n, wrong=None):
@@ -519,9 +519,9 @@ def test_float_noise_below_a_billionth_is_no_mismatch_even_on_tiny_sums():
 
 def test_a_swap_that_fits_only_one_neighbour_at_either_end_is_no_card():
     last = [[f"2024-12-02", "Sales", 100.0 + k] for k in range(7)] + [["2024-03-12", "Sales", 120.0]]
-    assert not any(r.get("likely") for r in scan(DATES, last))
+    assert not guessed(scan(DATES, last))
     first = [["2024-12-03", "Sales", 120.0]] + [["2024-03-12", "Sales", 100.0 + k] for k in range(7)]
-    assert not any(r.get("likely") for r in scan(DATES, first))
+    assert not guessed(scan(DATES, first))
 
 
 def test_a_small_register_with_an_opening_row_gets_no_new_blank_flag_on_its_sparse_column():

@@ -2150,8 +2150,10 @@ def date_order(df, column_types, skip, far, records=None):
     before is a contradiction. Which date is wrong is unknown, unless one column is the sheet's own order (its dates
     never go back down the rows, at most the same few) and this row keeps that order: then the other is named alone. Two
     breaks in 64 or 1,181 rows were a medicines register's re-examined opinions, honest. A date already far outside its
-    column (far) is that date's slip, said once. records: see _odd_line."""
-    out = [[] for _ in range(len(df))]
+    column (far) is that date's slip, said once. AH-253: where the one date named, read with day and month swapped, puts
+    the pair in order, the sentence says so and the card offers it as a question. records: see _odd_line.
+    -> (reasons per row, {column: the swapped date} per row)"""
+    out, maybe = [[] for _ in range(len(df))], [{} for _ in range(len(df))]
     cols = [c for c, t in column_types.items() if t == "date"][:DATE_COLS]
     odd = _odd_line(df, records or {}, cols)
     when = {c: pd.to_datetime(df[c], errors="coerce", utc=True).where(~skip) for c in cols}  # utc: a +02:00 beside a plain date
@@ -2181,8 +2183,14 @@ def date_order(df, column_types, skip, far, records=None):
         # date (a report's Submitted date, a day before its expense and a month before the report's other line)
         elif len(named) == 2 and len(lone := [c for c in named if odd[c][i]]) == 1:
             named = lone
+        fits = [(c, w) for c in named if (w := _swap(when[c].iat[i])) is not None
+                and (w >= when[a].iat[i] if c == b else w <= when[b].iat[i])]
+        if len(fits) == 1:
+            c, w = fits[0]
+            text += f", but read with day and month swapped, {c} is {_iso(w)}, which is on or {'after' if c == b else 'before'} {a if c == b else b}"
+            maybe[i][c] = _as_typed(df, c, i, w)
         out[i].append(Why(text, *named))
-    return out
+    return out, maybe
 
 
 def _odd_line(df, records, cols):
@@ -2211,41 +2219,66 @@ def _in_order(d, i, slack):
     return (k == 0 or x.iat[k - 1] <= x.iat[k]) and (k == len(x) - 1 or x.iat[k] <= x.iat[k + 1])
 
 
-SWAP_ROWS = 8  # dates a column holds before its order is read, and a day and month swapped judged against it (AH-292)
+def _swap(t):
+    """t read with its day and month the other way round: none where that is no month (a day over 12). 04-04 swaps to
+    itself, which never fits where it did not."""
+    return t.replace(month=t.day, day=t.month) if t.day <= 12 else None
 
 
-def swapped_dates(df, column_types, skip, computed):
-    """A date typed with its day and month swapped, in a column sorted by date (AH-292: 2024-12-03 among March 1-28; read
-    the other way round it is 2024-03-12, exactly between its neighbours). The column must be in order, newest first or
-    last, but for that one row, and the date read swapped (a day of 12 or less, not the month's own number) must lie
-    between the two rows around it, never past them: one that does not fit, or has no swap, is no card. Never a date
-    with a time in it, a formula's, or the first or last row (one neighbour is no fit). -> (reasons, fixes) per row."""
-    n = len(df)
-    out, fix = [[] for _ in range(n)], [{} for _ in range(n)]
-    for col, t in column_types.items():
-        if t != "date":
+def _iso(t):
+    return f"{t:%Y-%m-%d}" + ("" if t == t.normalize() else f" {t:%H:%M:%S}")
+
+
+def _as_typed(df, c, i, w):
+    """The swapped date w as the cell writes its dates: a text "03/04/2024" gets "04/03/2024" back, never ISO in a column
+    of another form; a real date cell (the pane sends it as ISO) gets ISO."""
+    m = re.fullmatch(r"(\d{1,2})([/.-])(\d{1,2})([/.-].*)", str(df.attrs.get("written", {}).get(c, {}).get(i, "")))
+    return f"{m[3]}{m[2]}{m[1]}{m[4]}" if m else _iso(w)
+
+
+def _grouped(s):
+    """A text column the sheet is grouped by: each value in one run down the sheet, 2+ rows each on average (a column of
+    one value never changes, so never splits a step down)."""
+    v = s[~_blank(s)].astype(str).str.strip()
+    runs = int((v != v.shift()).sum())
+    return v.nunique() <= len(v) / 2 and runs == v.nunique()
+
+
+SWAP_ROWS = 8
+
+
+def date_swaps(df, column_types, skip, offered, records, computed):
+    """AH-253: a US date read the other way round (March 4 typed as April 3) is still a real date. In a column sorted by
+    date but for one, a date out of order that would sit between its neighbours with day and month swapped is that slip:
+    one date out of order is sorted, two are no order at all. The day and the month of the date as the column read it, so
+    a day-first column is judged by its own reading. With one step down in the whole column, a date that fits between its
+    neighbours is the only one that can be the odd one. A step down where a group column changes is the next group
+    starting (Store A's last day, then Store B's first), never a slip; an order's lines (records) are no group, so the
+    slip on an order's last line is still asked. A step whose one fit date_order already offered a swap for (offered) is
+    that slip, said once: its other side is never offered in its place. A formula's dates are never read (AH-292).
+    -> (reasons per row, {column: the swapped date} per row)"""
+    out, maybe = [[] for _ in range(len(df))], [{} for _ in range(len(df))]
+    for c in [c for c, t in column_types.items() if t == "date"][:DATE_COLS]:
+        x = pd.to_datetime(df[c], errors="coerce", utc=True).where(~skip & ~computed.get(c, np.zeros(len(df), bool))).dropna()
+        if len(x) < SWAP_ROWS:
             continue
-        d = df[col][~skip].dropna()
-        d = d[~computed.get(col, np.zeros(n, bool))[d.index]]
-        if len(d) < SWAP_ROWS or (d != d.dt.normalize()).any():
+        down = np.flatnonzero(np.diff(x.astype("int64").to_numpy()) < 0)
+        if len(down) != 1:
             continue
-        v = d.dt.as_unit("s").to_numpy().astype("datetime64[s]").astype("int64")
-        for sign in (1, -1):
-            x = sign * v
-            down = np.flatnonzero(np.diff(x) < 0)
-            alone = [k for k in {*down, *(down + 1)} if not (np.diff(np.delete(x, k)) < 0).any()] if 1 <= len(down) <= 2 else []
-            if len(alone) != 1 or not 0 < alone[0] < len(x) - 1:
-                continue
-            k, was = alone[0], d.iloc[alone[0]]
-            if was.day > 12:
-                continue
-            now = was.replace(month=was.day, day=was.month)
-            rest = np.delete(x, k)
-            if rest[k - 1] <= sign * now.to_datetime64().astype("datetime64[s]").astype("int64") <= rest[k]:
-                out[d.index[k]].append(Why(f"{col} {was:%Y-%m-%d} is out of order in a column sorted by date, and with its day and month "
-                                           f"swapped it is {now:%Y-%m-%d}, which fits exactly between its neighbours (likely {now:%Y-%m-%d})", col))
-                fix[d.index[k]][col] = f"{now:%Y-%m-%d}"
-    return out, fix
+        p, q = x.index[down[0]], x.index[down[0] + 1]
+        if any(df.at[p, g] != df.at[q, g] for g, t in column_types.items() if t in ("text", "id") and g not in records and _grouped(df[g])):
+            continue
+        fit = []
+        for j in (down[0], down[0] + 1):
+            if 0 < j < len(x) - 1 and (w := _swap(x.iat[j])) is not None and x.iat[j - 1] <= w <= x.iat[j + 1]:
+                fit.append((j, w))
+        if len(fit) == 1 and c not in offered[x.index[fit[0][0]]]:
+            j, w = fit[0]
+            i = x.index[j]
+            out[i].append(Why(f"{c} {_iso(x.iat[j])} is out of order in a column that is otherwise sorted, but read with day and "
+                              f"month swapped, {c} is {_iso(w)}, which fits between {_iso(x.iat[j - 1])} and {_iso(x.iat[j + 1])}", c))
+            maybe[i][c] = _as_typed(df, c, i, w)
+    return out, maybe
 
 
 BALANCE_COLS = 40  # number columns whose pairs are summed per record, in sheet order: a crafted wide sheet stays fast
@@ -3528,8 +3561,8 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
     (hole, coded), far = placeholders(df, column_types, skip), far_dates(df, column_types, skip, computed)
     zeros = lost_zeros(df, column_types, skip)
     above = order(df, column_types, skip)  # AH-178: a 10th percentile above its 90th, a Low above its High
-    before = date_order(df, column_types, skip, far, records)  # AH-198: delivered before it shipped
-    swapped, swap_fix = swapped_dates(df, column_types, skip, computed)  # AH-292: 2024-12-03 where March is meant
+    before, before_maybe = date_order(df, column_types, skip, far, records)  # AH-198: delivered before it shipped
+    slipped, slipped_maybe = date_swaps(df, column_types, skip, before_maybe, records, computed)
     same = same_in_record(df, column_types, skip, records, computed)
     owed, owed_fix = balances(df, column_types, skip, records, computed)
     carry, twice = carried(df, column_types, skip, computed), reused_ids(df, column_types, skip)  # AH-292: a balance that does not carry, a number used twice
@@ -3581,7 +3614,7 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
     # each list of reasons with its kind (AH-205), in the order the row's sentence says them
     hyg = [("duplicate", dup), ("type", typ), ("blank", blank), ("placeholder", hole), ("code", code), ("far_date", far),
            ("sum", add), ("spelling", spell), ("lost_zero", zeros), ("date_form", forms), ("formula", calc), ("order", above),
-           ("gene_date", genes), ("date_order", before), ("date_order", swapped), ("record", same), ("balance", owed), ("duplicate", twice), ("scale", scaled),
+           ("gene_date", genes), ("date_order", before), ("date_order", slipped), ("record", same), ("balance", owed), ("duplicate", twice), ("scale", scaled),
            ("spelling", proven), ("spelling", look), ("key", keyed), ("own_scale", own), ("blank", gaps), ("subtotal", tot),
            ("validation", outside_list(df, skip, errors_log, invalid)), ("group", wrong_group(df, column_types, skip)),
            ("series", jumps), ("type", text_numbers(df, column_types, skip)),
@@ -3690,8 +3723,8 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
             "reason": (f"Flagged by {v} of {len(ran)}: " if v else "") + "; ".join(said),
             "cells": cells(said),
             "magnitude": float(max((d["magnitude"][i] for d in voted), default=0.0)),
-            "likely": only({**lim["likely"][i], **solved[i], **spell_fix[i], **owed_fix[i], **swap_fix[i]}),  # the row's own arithmetic beats a typo pattern
-            "maybe": only({**lim["maybe"][i], **spell_maybe[i]}),  # misspelling, or a typo the numbers cannot prove: a guess the user confirms
+            "likely": only({**lim["likely"][i], **solved[i], **spell_fix[i], **owed_fix[i]}),  # the row's own arithmetic beats a typo pattern
+            "maybe": only({**lim["maybe"][i], **spell_maybe[i], **before_maybe[i], **slipped_maybe[i]}),  # misspelling, or a typo the numbers cannot prove: a guess the user confirms
             "choices": only(picked[i]),  # AH-238: two or three cells that could each be the slip, every answer for the user to pick from
             "exact": only(spell_exact[i]),  # capitals/spaces where the usual spelling is 5x as common: safe to auto-fix
             "formula": only(calc_fix[i]),  # AH-152: the column's own R1C1 formula for a cell that broke it: the card writes it back
