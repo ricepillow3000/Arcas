@@ -16,7 +16,7 @@ opens a question form on GitHub, email john4000.nguyen@gmail.com, or call (770) 
 - You can delete your saved AI key with **Remove key**, and uninstall Arcas from Settings > Apps.
 
 ## Always on this PC
-- The scan runs in the engine at `https://127.0.0.1:5055`: Excel hands it the sheet, and it answers only this PC. Websites
+- With Arcas installed, the scan runs in the engine at `https://127.0.0.1:5055`: Excel hands it the sheet, and it answers only this PC. Without the install, the same engine runs inside the pane itself, in Excel on your PC. Either way it checks the sheet in memory and answers the pane. Websites
   can't call it (it checks where each request comes from); other programs on this PC can, like any local service.
 - Before a scan, the pane reads your sheet's header and first 500 rows on your PC to say what the scan will check; it sends nothing to the internet and saves nothing.
 - Find problems also reads the first 5,000 rows of every tab (up to 20) on your PC, to say when two tabs hold the same
@@ -66,7 +66,7 @@ opens a question form on GitHub, email john4000.nguyen@gmail.com, or call (770) 
   the old and new values. Undo takes a fix back out. The two Check as you work switches (`anomalyHunterLive` and
   `anomalyHunterSound`) are saved there too.
 - Install also adds a startup entry, a trusted add-in folder for Excel, and a certificate in your Windows account
-  that works only for `localhost` and `127.0.0.1` (the key that made it is never saved).
+  that works only for `localhost` and `127.0.0.1` (the key that made it is never saved). Without the install there is no engine listening at all: the checker runs inside the pane and answers only it.
 
 ## Only if you use AI help
 With no key or invite code of your own, AI help uses John's free AI (below). You can also paste a Google AI key or an
@@ -124,7 +124,7 @@ can be charged by Google for what AI help uses; without billing, the free tier c
 - Microsoft: Excel loads Microsoft's Office script for the pane, and Windows may check the downloaded file.
   Microsoft's privacy terms apply.
 - The pane loads only its own files and Microsoft's Office script; its Content Security Policy blocks everything
-  else. The fonts are on your PC.
+  else. With the install, the pane and its fonts are on your PC; without it, Excel loads the pane, its fonts and its checker from the Arcas website, and GitHub, which hosts it, sees your IP address. Your sheet is never sent to it.
 - GoatCounter: this project's website, never the add-in, the pane or the engine, counts its page views with GoatCounter. Each page view sends GoatCounter one request with the page's address on this site and nothing else: no cookie, no referrer, no title, no screen size, and nothing at all under Do Not Track or Global Privacy Control. Like any server, GoatCounter's sees your IP address and browser with that request. [GoatCounter's privacy policy](https://www.goatcounter.com/help/privacy) says what it keeps.
 - Nothing is sold, and nothing is used for ads or tracking.
 
@@ -150,6 +150,12 @@ can be charged by Google for what AI help uses; without billing, the free tier c
   also deletes Excel's add-in cache (the Wef folder), so other web add-ins may need to be added again and may forget
   their settings. It never touches your workbooks, so settings a scan saved inside a workbook stay there until you use
   Forget what this workbook saved in each one.
+- If you got Arcas from the Microsoft Store, uninstalling it there removes the app but not what it set up for Excel: the folder
+  `%LOCALAPPDATA%\Arcas`, which holds the add-in file, and one Excel setting,
+  `HKEY_CURRENT_USER\Software\Microsoft\Office\16.0\WEF\TrustedCatalogs\{7c2e5b90-41a8-4d6f-9b3e-0a8d6f1c2e47}`. The Store version installs no engine,
+  no certificate and no startup entry, and opens no port. To remove them: in Excel choose File > Options > Trust Center >
+  Trust Center Settings > Trusted Add-in Catalogs, select the entry that ends in `\Arcas\addin`, click Remove, then delete
+  the folder `%LOCALAPPDATA%\Arcas`.
 - To remove your invite, ask John the way you got it.
 - Data-protection law where you live may give you rights over data about you: to see it (access), correct it (rectification), have it deleted (erasure), limit how it is used (restriction), take it elsewhere (portability) and say no to its use (objection). Almost nothing about you ever reaches John, so for most of these there is nothing to ask for: a scan stays on your PC, this website's counter keeps no name and no cookie, and the relay counts calls under a one-way hash with no IP address in it. What does exist is what you chose to send: a GitHub issue you wrote, which you can edit or delete yourself, and an email or a call you made. To use any of these rights, write to John at john4000.nguyen@gmail.com.
 - Why this is allowed, and how long it lasts: AI help runs on your instruction, each time you click it. This website's visit count rests on John's legitimate interest in knowing how many people come, and you can switch it off for yourself with Do Not Track or Global Privacy Control in your browser. Nothing is kept on a timer because there is almost nothing to keep: the relay holds one number for the last day anyone used it, and your sheet is never stored off your PC at all. If you think John has any of this wrong, you may complain to the data-protection authority where you live.

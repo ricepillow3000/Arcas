@@ -28,7 +28,7 @@ def test_a_total_typed_43_over_its_column_s_sum_is_flagged_naming_the_real_sum()
     rows, sums = sheet(43)
     out = last(rows)
     assert out["severity"] in SURE
-    assert f"Q1 Total {sums[0] + 43} is not the sum of the rows above ({sums[0]})" in plain(out["reason"])
+    assert f"Q1 {sums[0] + 43} on the totals row, but the rows above add up to {sums[0]}" in plain(out["reason"])
 
 
 def test_only_the_column_that_is_off_is_named():
@@ -41,27 +41,40 @@ def test_a_total_exactly_its_column_s_sum_stays_a_summary_row():
     assert last(rows)["reason"] == "Totals/summary row - not checked"
 
 
-def test_a_total_a_tenth_off_is_not_called_a_slip_of_the_sum():
-    rows, sums = sheet(0)
+def after_a_first_section(q1_off, n=12):
+    """A second Total, under a first section whose own Total is exact: the first Total a sheet types is judged by the
+    typed-totals check (AH-292), so AH-307's own limits show on a later one."""
+    first = [[f"North {i}", 500 + 3 * i, 400 + 5 * i] for i in range(6)]
+    first.append(["Total", sum(r[1] for r in first), sum(r[2] for r in first)])
+    rows, sums = sheet(q1_off, n=n)
+    return first + rows, sums
+
+
+def test_a_second_total_a_tenth_off_is_not_called_a_slip_of_the_sum():
+    rows, sums = after_a_first_section(0)
     rows[-1][1] = sums[0] * 1.1
     assert "is not the sum of the rows above" not in last(rows)["reason"]
 
 
 def test_the_limit_is_five_percent_of_the_sum():
-    rows, sums = sheet(0)
-    rows[-1][1] = sums[0] + 722
+    rows, sums = after_a_first_section(722)
+    assert f"Q1 Total {sums[0] + 722} is not the sum of the rows above ({sums[0]})" in plain(last(rows)["reason"])
+    rows, sums = after_a_first_section(723)
+    assert "is not the sum of the rows above" not in last(rows)["reason"]
+
+
+def test_a_second_total_over_two_rows_is_not_judged_as_a_sum():
+    rows, _ = after_a_first_section(5, n=2)
+    assert "is not the sum of the rows above" not in last(rows)["reason"]
+    rows, _ = after_a_first_section(5, n=3)
     assert "is not the sum of the rows above" in last(rows)["reason"]
-    rows[-1][1] = sums[0] + 723
-    assert "is not the sum of the rows above" not in last(rows)["reason"]
 
 
-def test_a_total_over_two_rows_is_not_judged_as_a_sum():
-    rows, sums = sheet(0, n=2)
-    rows[-1][1] = sums[0] + 5
-    assert "is not the sum of the rows above" not in last(rows)["reason"]
+SAID = ("is not the sum of the rows above", "on the totals row, but the rows above add up to")
 
 
-SAID = "is not the sum of the rows above"
+def said(reason):
+    return any(w in reason for w in SAID)
 
 
 def last_of(columns, rows):
@@ -72,7 +85,7 @@ def last_of(columns, rows):
 
 def test_shares_of_33_point_3_with_a_total_of_100_are_flagged_for_the_person_to_dismiss():
     out = last_of(["Region", "Share"], [["North", 33.3], ["South", 33.3], ["East", 33.3], ["Total", 100]])
-    assert SAID in out["reason"] and out["severity"] in SURE
+    assert said(out["reason"]) and out["severity"] in SURE
 
 
 def test_whole_rows_with_a_total_one_over_their_sum_are_flagged_as_a_possible_slip():
@@ -83,7 +96,7 @@ def test_whole_rows_with_a_total_one_over_their_sum_are_flagged_as_a_possible_sl
 def test_rows_in_cents_with_a_total_rounded_to_whole_dollars_are_flagged_for_the_person_to_dismiss():
     rows = [[f"Item {i}", round(100 + i * 13.37, 2)] for i in range(8)]
     out = last_of(["Item", "Amount"], rows + [["Total", round(sum(r[1] for r in rows))]])
-    assert SAID in out["reason"] and out["severity"] in SURE
+    assert said(out["reason"]) and out["severity"] in SURE
 
 
 def test_two_sections_each_with_a_total_typed_40_over_are_both_flagged():
@@ -94,12 +107,12 @@ def test_two_sections_each_with_a_total_typed_40_over_are_both_flagged():
     more = [[f"B{i}", 2000 + 11 * i] for i in range(6)]
     rows += more + [["Total", sum(r[1] for r in more) + 40]]
     out = APP.post("/scan", json={"columns": cols, "rows": rows, "strength": 5}).get_json()["rows"]
-    assert SAID in out[first]["reason"] and SAID in out[-1]["reason"]
+    assert said(out[first]["reason"]) and said(out[-1]["reason"])
 
 
-def test_a_sparse_total_row_with_a_blank_cell_is_a_summary_row_never_judged():
+def test_a_sparse_total_row_with_a_blank_cell_is_judged_by_the_totals_row_check():
     rows = [["N", "Ann", 100], ["S", "Bob", 200], ["E", "Cy", 300], ["W", "Di", 400], ["Total", "", 1003]]
-    assert last_of(["Region", "Rep", "Q1"], rows)["reason"] == "Totals/summary row - not checked"
+    assert "Q1 1003 on the totals row, but the rows above add up to 1000" in last_of(["Region", "Rep", "Q1"], rows)["reason"]
 
 
 def test_a_total_typed_over_whole_number_rows_is_never_a_summary_row():
@@ -122,20 +135,20 @@ def test_a_total_typed_90_or_450_over_five_hundred_whole_rows_is_flagged_sure():
     total = sum(r[1] for r in rows)
     for off in (90, 450):
         out = last_of(["Item", "Qty"], rows + [["Total", total + off]])
-        assert out["severity"] in SURE and SAID in plain(out["reason"])
+        assert out["severity"] in SURE and said(plain(out["reason"]))
 
 
 def test_forty_half_hour_rows_summing_to_305_under_a_total_of_307_are_flagged_sure():
     rows = [[f"D{i}", [6.5, 7.0, 7.5, 8.0, 8.5][i % 5] + (0.5 if i < 10 else 0)] for i in range(40)]
     assert sum(r[1] for r in rows) == 305
     out = last_of(["Day", "Hours"], rows + [["Total", 307]])
-    assert SAID in out["reason"] and out["severity"] in SURE
-    assert "is not the sum of the rows above (305)" in plain(out["reason"])
+    assert said(out["reason"]) and out["severity"] in SURE
+    assert "rows above add up to 305" in plain(out["reason"])
 
 
 def test_five_hundred_one_decimal_rows_summing_to_5020_6_under_a_total_of_5041_are_flagged_sure():
     rows = [[f"I{i}", 10.1 if i < 206 else 10.0] for i in range(500)]
     assert round(sum(r[1] for r in rows), 6) == 5020.6
     out = last_of(["Item", "Kg"], rows + [["Total", 5041]])
-    assert SAID in out["reason"] and out["severity"] in SURE
-    assert "is not the sum of the rows above (5020.6)" in plain(out["reason"])
+    assert said(out["reason"]) and out["severity"] in SURE
+    assert "rows above add up to 5020.6" in plain(out["reason"])

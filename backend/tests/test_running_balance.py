@@ -3,6 +3,8 @@ plus a signed amount) on 8+ rows, and breaks that on exactly one row, flags that
 parts: a student's ledger whose Balance gained 100 from nowhere on one line. Synthetic sheets only."""
 import random
 
+import pandas as pd
+from anomaly_hunter.engine.pipeline import running_drift
 from anomaly_hunter.server import create_app
 
 APP = create_app().test_client()
@@ -27,6 +29,10 @@ def scan(rows, columns=NAMES):
 
 
 def drifts(out):
+    return {i: r for i, r in enumerate(out) if "every other row's" in r["reason"] or "does not follow the row above" in r["reason"]}
+
+
+def ours(out):
     return {i: r for i, r in enumerate(out) if "every other row's" in r["reason"]}
 
 
@@ -39,7 +45,7 @@ def test_a_balance_that_gains_100_from_nowhere_on_one_row_is_flagged_there_namin
 
 
 def test_the_same_ledger_with_every_balance_right_has_no_drift():
-    assert drifts(scan(ledger(drift_at=()))) == {}
+    assert ours(scan(ledger(drift_at=()))) == {}
 
 
 def test_meaningless_headers_change_nothing():
@@ -58,16 +64,16 @@ def test_a_credit_balance_that_grows_with_credits_drifts_the_same_way():
 
 def test_eight_rows_that_add_up_are_enough_and_seven_are_not():
     assert list(drifts(scan(ledger(n=10, drift_at=(5,))))) == [5]
-    assert drifts(scan(ledger(n=9, drift_at=(5,)))) == {}
+    assert ours(scan(ledger(n=9, drift_at=(5,)))) == {}
 
 
 def test_two_rows_that_break_the_run_are_no_drift():
-    assert drifts(scan(ledger(n=16, drift_at=(5, 11)))) == {}
+    assert ours(scan(ledger(n=16, drift_at=(5, 11)))) == {}
 
 
 def test_a_new_account_starting_its_own_balance_is_a_reset_not_a_drift():
     rows = ledger(drift_at=(), account="Cash") + ledger(drift_at=(), account="Supplies", start=200)
-    assert drifts(scan(rows)) == {}
+    assert ours(scan(rows)) == {}
 
 
 def with_total(rows):
@@ -75,7 +81,7 @@ def with_total(rows):
 
 
 def test_a_total_row_under_the_ledger_is_not_a_step_of_the_run():
-    assert drifts(scan(with_total(ledger(drift_at=())))) == {}
+    assert ours(scan(with_total(ledger(drift_at=())))) == {}
     assert list(drifts(scan(with_total(ledger())))) == [7]
 
 
@@ -90,13 +96,13 @@ def test_a_parameter_row_above_the_ledger_is_not_a_step_of_the_run():
 def test_a_closing_column_worked_out_on_each_row_alone_is_not_a_running_balance():
     rows = [[f"Item {k}", 500 + 37 * k, 40 + 9 * k, 25 + 4 * k, 500 + 37 * k + 40 + 9 * k - 25 - 4 * k] for k in range(12)]
     rows[6][4] += 100
-    assert drifts(scan(rows, ["Item", "Opening", "In", "Out", "Closing"])) == {}
+    assert ours(scan(rows, ["Item", "Opening", "In", "Out", "Closing"])) == {}
 
 
 def test_rows_that_do_not_move_the_balance_are_not_counted_as_adding_up():
     rows = ledger(n=9, drift_at=(5,))
     rows += [[f"2026-09-{k:02d}", "Cash", None, None, rows[-1][4]] for k in (20, 21, 22)]
-    assert drifts(scan(rows)) == {}
+    assert ours(scan(rows)) == {}
 
 
 def relabel(rows, changes):
@@ -108,7 +114,7 @@ def relabel(rows, changes):
 
 
 def test_a_column_that_changes_on_a_fifth_of_rows_is_a_group_and_on_more_is_not():
-    assert drifts(scan(relabel(ledger(n=21, drift_at=(7,)), {3, 7, 12, 17}))) == {}
+    assert ours(scan(relabel(ledger(n=21, drift_at=(7,)), {3, 7, 12, 17}))) == {}
     assert list(drifts(scan(relabel(ledger(n=21, drift_at=(7,)), {3, 7, 12, 15, 17})))) == [7]
 
 
@@ -138,7 +144,7 @@ def test_a_totals_row_that_carries_the_last_balance_down_is_a_totals_row_not_a_s
 def test_a_totals_row_with_a_wrong_sum_beside_the_carried_balance_is_still_checked():
     rows = student(drift_at=())
     rows[13][3] += 10
-    assert "Credit Totals 790 is not the sum of the rows above (780)" in scan(rows)[13]["reason"]
+    assert "Credit 790 on the totals row, but the rows above add up to 780" in scan(rows)[13]["reason"]
 
 
 def test_without_the_word_total_a_row_of_sums_that_repeats_the_balance_is_still_a_record():
@@ -153,7 +159,7 @@ def test_a_fee_that_shows_up_once_in_its_own_column_is_no_drift():
         deposit, withdrawal, fee = (None, None, 15) if k == 9 else (400 + 30 * k, None, None) if k % 2 else (None, 120 + 11 * k, None)
         balance += (deposit or 0) - (withdrawal or 0) - (fee or 0)
         rows.append([f"2026-09-{k + 1:02d}", deposit, withdrawal, fee, balance])
-    assert drifts(scan(rows, ["Date", "Deposits", "Withdrawals", "Fees", "Balance"])) == {}
+    assert ours(scan(rows, ["Date", "Deposits", "Withdrawals", "Fees", "Balance"])) == {}
 
 
 def test_a_balance_that_moved_with_nothing_beside_it_names_only_the_balance():
@@ -169,7 +175,7 @@ def test_small_rates_are_judged_to_the_decimals_they_are_typed_in():
     for seed in range(10):
         draw = random.Random(seed).uniform
         rows = [[f"R{k}", round(draw(0.001, 0.004), 5), round(draw(0.001, 0.004), 5)] for k in range(15)]
-        assert drifts(scan(rows, ["Ref", "Rate1", "Rate2"])) == {}, seed
+        assert ours(scan(rows, ["Ref", "Rate1", "Rate2"])) == {}, seed
 
 
 def cents(drift=0.0):
@@ -182,7 +188,7 @@ def cents(drift=0.0):
 
 
 def test_a_cent_of_drift_in_a_ledger_kept_in_cents_is_caught_and_its_honest_cents_are_not():
-    assert drifts(scan(cents())) == {}
+    assert ours(scan(cents())) == {}
     assert list(drifts(scan(cents(drift=0.01)))) == [7]
 
 
@@ -199,7 +205,7 @@ def test_two_breaks_in_a_row_that_do_not_cancel_are_no_drift():
     rows[7][4] += 100
     for r in rows[8:]:
         r[4] += 40
-    assert drifts(scan(rows)) == {}
+    assert ours(scan(rows)) == {}
 
 
 def big(fee):
@@ -212,7 +218,7 @@ def big(fee):
 
 
 def test_a_five_cent_fee_on_a_balance_of_millions_is_judged_against_the_balance_not_the_fee():
-    assert drifts(scan(big(0.05), ["Date", "Amount", "Balance"])) == {}
+    assert ours(scan(big(0.05), ["Date", "Amount", "Balance"])) == {}
     rows = big(0.05)
     rows[9][2] = round(rows[9][2] + 0.01, 2)
     for r in rows[10:]:
@@ -232,11 +238,18 @@ def year_to_date(drift_at=None):
 
 
 def test_a_year_to_date_column_that_starts_again_each_january_is_a_reset_not_a_drift():
-    assert drifts(scan(year_to_date(), ["Month", "Sales", "YTD"])) == {}
+    assert ours(scan(year_to_date(), ["Month", "Sales", "YTD"])) == {}
     assert list(drifts(scan(year_to_date(drift_at=(2026, 5)), ["Month", "Sales", "YTD"]))) == [17]
 
 
+BANK = ["Date", "Deposits", "Withdrawals", "Fees", "Balance"]
+
+
 def bank(fee_at=None, fee=15, drift_at=None, empty=0):
+    return scan(bank_rows(fee_at, fee, drift_at, empty), BANK)
+
+
+def bank_rows(fee_at=None, fee=15, drift_at=None, empty=0):
     rows, balance = [], 5000
     for k in range(14):
         deposit, withdrawal = (400 + 30 * k, empty) if k % 2 else (empty, 120 + 11 * k)
@@ -245,7 +258,7 @@ def bank(fee_at=None, fee=15, drift_at=None, empty=0):
             deposit = withdrawal = empty
         balance += (deposit or 0) - (withdrawal or 0) - (charge or 0) + (100 if k == drift_at else 0)
         rows.append([f"2026-09-{k + 1:02d}", deposit, withdrawal, charge, balance])
-    return scan(rows, ["Date", "Deposits", "Withdrawals", "Fees", "Balance"])
+    return rows
 
 
 def test_a_fee_in_a_column_filled_with_zeros_is_no_drift_like_one_in_a_blank_column():
@@ -256,13 +269,28 @@ def test_a_fee_in_a_column_filled_with_zeros_is_no_drift_like_one_in_a_blank_col
 def test_a_one_off_number_that_does_not_close_the_gap_does_not_hide_a_drift():
     assert list(drifts(bank(fee_at=9, drift_at=9, empty=None))) == [9]
     assert list(drifts(bank(fee_at=9, drift_at=9))) == [9]
+    assert "does not follow the row above" in bank(fee_at=9, drift_at=9)[9]["reason"]
 
 
-def test_a_drift_beside_zeros_names_only_the_cells_with_numbers():
-    found = drifts(bank(drift_at=4))
-    assert list(found) == [4]
-    assert set(found[4]["cells"]) == {"Balance", "Withdrawals"}
-    assert "Deposits" not in found[4]["reason"]
+def test_a_column_with_a_number_on_every_row_never_explains_a_break_however_close_it_comes():
+    rows, balance = [], 5000
+    for k in range(14):
+        deposit, withdrawal = (400 + 30 * k, 0) if k % 2 else (0, 120 + 11 * k)
+        balance += deposit - withdrawal - (8 + k if k in (5, 9) else 0)
+        rows.append([f"2026-09-{k + 1:02d}", deposit, withdrawal, 8 + k, balance])
+    assert list(drifts(scan(rows, ["Date", "Deposits", "Withdrawals", "Tax", "Balance"]))) == [5, 9]
+
+
+def test_the_running_balance_sentence_names_only_the_cells_with_numbers():
+    df = pd.DataFrame(bank_rows(drift_at=4), columns=BANK).assign(Date=lambda d: pd.to_datetime(d["Date"]))
+    said = running_drift(df, {"Date": "date", **{c: "number" for c in BANK[1:]}})
+    assert [i for i, r in enumerate(said) if r] == [4] and set(said[4][0].cols) == {"Balance", "Withdrawals"}
+
+
+def test_a_drift_the_carry_check_already_says_is_said_once_in_its_words():
+    out = bank(drift_at=4)
+    assert ours(out) == {} and out[4]["severity"] == "Medium"
+    assert out[4]["reason"].count("Balance 5594") == 1 and "does not follow the row above" in out[4]["reason"]
 
 
 def test_a_balance_that_forgot_the_balance_above_is_caught_and_only_a_new_month_starts_again():
@@ -288,7 +316,7 @@ def test_a_fiscal_year_to_date_that_starts_again_each_july_is_a_reset_not_a_drif
         sales = 1000 + 37 * (k % 12) + 11 * (k // 12)
         ytd = sales if month == 7 else ytd + sales
         rows.append([f"{year}-{month:02d}-01", sales, ytd])
-    assert drifts(scan(rows, ["Month", "Sales", "YTD"])) == {}
+    assert ours(scan(rows, ["Month", "Sales", "YTD"])) == {}
 
 
 def test_items_numbered_with_codes_each_start_their_own_balance():
@@ -299,13 +327,13 @@ def test_items_numbered_with_codes_each_start_their_own_balance():
             received, issued = (20 + k, None) if k % 3 == 0 else (None, 5 + k)
             on_hand += (received or 0) - (issued or 0)
             rows.append([item, received, issued, on_hand])
-    assert drifts(scan(rows, ["Item", "Received", "Issued", "OnHand"])) == {}
+    assert ours(scan(rows, ["Item", "Received", "Issued", "OnHand"])) == {}
 
 
 def test_a_year_typed_as_a_number_starts_a_year_to_date_again():
     rows = [[r[0][-4:], k % 12 + 1, r[1], r[2]] for k, r in enumerate(year_to_date())]
     rows = [[int(y), m, s, t] for y, m, s, t in rows]
-    assert drifts(scan(rows, ["Year", "Month", "Sales", "YTD"])) == {}
+    assert ours(scan(rows, ["Year", "Month", "Sales", "YTD"])) == {}
 
 
 def cycle(labels, laps):
@@ -322,10 +350,10 @@ def cycle(labels, laps):
 def test_a_year_to_date_beside_months_with_no_year_starts_again_when_the_months_come_round():
     months = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
     for laps in (2, 3):
-        assert drifts(scan(cycle(months, laps), ["Month", "Sales", "YTD Sales"])) == {}
-        assert drifts(scan(cycle(list(range(1, 13)), laps), ["Month", "Sales", "YTD Sales"])) == {}
-        assert drifts(scan(cycle([f"Week {w}" for w in range(1, 14)], laps), ["Week", "Units", "QTD Units"])) == {}
-    assert drifts(scan(cycle("Mon Tue Wed Thu Fri".split(), 2), ["Day", "Sales", "WTD Sales"])) == {}
+        assert ours(scan(cycle(months, laps), ["Month", "Sales", "YTD Sales"])) == {}
+        assert ours(scan(cycle(list(range(1, 13)), laps), ["Month", "Sales", "YTD Sales"])) == {}
+        assert ours(scan(cycle([f"Week {w}" for w in range(1, 14)], laps), ["Week", "Units", "QTD Units"])) == {}
+    assert ours(scan(cycle("Mon Tue Wed Thu Fri".split(), 2), ["Day", "Sales", "WTD Sales"])) == {}
 
 
 def test_a_balance_that_forgot_the_balance_above_is_caught_though_its_label_repeats_the_first_rows():

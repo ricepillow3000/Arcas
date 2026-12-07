@@ -3,7 +3,7 @@ import assert from "node:assert";
 import { esc, asNumber, versionSaid } from "./utils/text.js";
 import { cutNote, r1c1ToA1, tableFromGrid, isDateFormat, excelDate, rowFromAddress, colLetter, cellAt, sameRow, readAs, spots } from "./utils/sheet.js";
 import * as fixFeature from "./features/fix.js";
-import { guessesOf, formatOf, issuesOf, numberOf, recommendFix, typoKind, afterFix, withPast } from "./features/fix.js";
+import { guessesOf, formatOf, issuesOf, numberOf, recommendFix, typoKind, UNCLEAR, afterFix, withPast } from "./features/fix.js";
 import { plainReason, summaryOf, legendOf, flaggedRows, fairnessNote, fairnessTests, listOrder, levelChange, asLastScan, lastScanSaid, doneOf, allClear, shareOf, checkedIn, otherTabSaid } from "./features/scan.js";
 import { MEASURED, COLOR, OLD_COLOR } from "./constants/index.js";
 import { oddLines, rulesLines } from "./features/ai.js";
@@ -435,6 +435,19 @@ assert.equal(levelChange(null, at(10, sev("Low"))), "");
 assert.deepEqual([0, 10, 7, undefined, null, "3", 11, -1, 2.5].map(asStrength), [0, 10, 7, 5, 5, 5, 5, 5, 5]);
 // pointer anywhere on (or past) a 200px track starting at x=100 -> the nearest level
 assert.deepEqual([100, 110, 109, 200, 300, 0, 999, 141].map((x) => levelAt(x, 100, 200)), [0, 1, 0, 5, 10, 0, 10, 2]);
+{
+  const cols = ["Account", "Debit", "Credit"];
+  const ledger = (reason) => recommendFix(cols, [["Cash", 22250, null]], 0, {}, reason, 0, 0, {}, null, {}).explanation;
+  const sides = ledger("Cash adds up to a credit balance of 500 but an account like it normally has a debit balance");
+  const totals = ledger("Debit 22250 on the Totals row, but the accounts above add up to 23450");
+  const gap = ledger("Debit adds up to 23450 but Credit adds up to 22850 (off by 600): a trial balance needs both the same");
+  assert.ok(sides.includes("an amount typed in the wrong column (Debit for Credit) is the usual cause. Check it against the source."), sides);
+  assert.ok(totals.includes("a total typed by hand, or a SUM that misses a row, is the usual cause. Check it against the source."), totals);
+  assert.ok(gap.includes("an amount in the wrong column or one mistyped amount is the usual cause. Check it against the source."), gap);
+  for (const n of [sides, totals, gap]) assert.ok(!n.includes(UNCLEAR), "a probably-wrong ledger flag is never 'nothing is clearly broken'");
+  assert.ok(ledger("Debit 22250 on the Totals row, but the accounts above add up to 23450; Debit adds up to 23450 but Credit adds up to 22850 (off by 600): a trial balance needs both the same").split("is the usual cause").length === 3, "both ledger reasons on one row each get their line");
+  assert.ok(ledger("Debit-note adds up to 5 but Cash adds up to 6").includes(UNCLEAR), "a reason that only looks alike gets no ledger hint");
+}
 // AH-16: a number the engine did not offer is never guessed. A "maybe 1 with an extra 0" for a 10 among 1-5 answers was
 // dropped (John, 2026-10-22): real counts (household size, nights stayed) were offered a tenth
 {
@@ -707,6 +720,52 @@ tg = tableFromGrid([["($mm)", 2024, 2025], ["Revenue", 10, 12]], null, 4, 2);
 assert.deepEqual([tg.columns, tg.startRow, tg.startCol], [["($mm)", 2024, 2025], 4, 2], "a year header is still the header");
 tg = tableFromGrid([["Date", "Units"], [46028, 5]], [["General", "General"], ["m/d/yyyy", "0"]], 0, 0);
 assert.deepEqual(tg.rows, [["2026-01-06", 5]]);
+tg = tableFromGrid([[10], [11], [12], [110]], null, 0, 0);
+assert.deepEqual([tg.columns, tg.rows, tg.startRow], [["Column A"], [[10], [11], [12], [110]], -1], "AH-298: no header row: Column A, every row is data");
+tg = tableFromGrid([[2, 1], [3, 4]], null, 6, 2);
+assert.deepEqual([tg.columns, tg.rows, tg.startRow, tg.startCol], [["Column C", "Column D"], [[2, 1], [3, 4]], 5, 2], "AH-298: letters follow the sheet's columns");
+tg = tableFromGrid([[46028, 5], [46029, 6]], [["m/d/yyyy", "0"], ["m/d/yyyy", "0"]], 0, 0);
+assert.deepEqual([tg.columns, tg.rows], [["Column A", "Column B"], [["2026-01-06", 5], ["2026-01-07", 6]]], "AH-298: a top row of dates is data too");
+tg = tableFromGrid([[10]], null, 0, 0);
+assert.deepEqual([tg.columns, tg.rows], [["Column A"], [[10]]], "AH-298: one number alone is a table of one row");
+assert.deepEqual(tableFromGrid([["Amount"], [10], [11]], null, 0, 0).columns, ["Amount"], "AH-298: a text header is still the header");
+tg = tableFromGrid([[46028, "East", 20, 2.5, 50], [46029, "West", 21, 3, 63]], [["m/d/yyyy", "General", "0", "0.00", "0"], ["m/d/yyyy", "General", "0", "0.00", "0"]], 0, 0);
+assert.deepEqual([tg.columns, tg.rows[0], tg.startRow], [["Column A", "Column B", "Column C", "Column D", "Column E"], ["2026-01-06", "East", 20, 2.5, 50], -1], "AH-298: a first record with text and numbers is data, not the header");
+tg = tableFromGrid([["Item", 2024, 2025], ["Pen", 3, 4]], null, 0, 0);
+assert.deepEqual(tg.columns, ["Item", 2024, 2025], "AH-298: years over numbers are still a header");
+tg = tableFromGrid([["Item", 45292, 45323], ["Pen", 3, 4]], [["General", "mmm-yy", "mmm-yy"], ["General", "0", "0"]], 0, 0);
+assert.equal(tg.columns[0], "Item", "AH-298: month dates over plain numbers are still a header");
+tg = tableFromGrid([["Item", 1, 2, 3], ["Pen", 5, 6, 7]], null, 0, 0);
+assert.deepEqual(tg.columns, ["Item", 1, 2, 3], "AH-298: week numbers over numbers are still a header");
+tg = tableFromGrid([["Account", 202401, 202402, 202403], ["Rent", 1000, 1000, 1000], ["Wages", 5000, 5100, 5200]], null, 0, 0);
+assert.deepEqual([tg.columns, tg.startRow], [["Account", 202401, 202402, 202403], 0], "AH-298: YYYYMM periods over numbers are still a header");
+tg = tableFromGrid([["Dept", 4000, 5000, 6100], ["Sales", 10, 20, 30], ["Ops", 11, 21, 31]], null, 0, 0);
+assert.deepEqual([tg.columns, tg.startRow], [["Dept", 4000, 5000, 6100], 0], "AH-298: account codes over numbers are still a header");
+tg = tableFromGrid([[2022, 2023, 2024], [10, 12, 14], [11, 13, 15], [12, 14, 16]], null, 0, 0);
+assert.deepEqual([tg.columns, tg.startRow], [[2022, 2023, 2024], 0], "AH-298: a header of only years is still a header");
+tg = tableFromGrid([["Item", 2100], ["Pen", 3]], null, 0, 0);
+assert.deepEqual(tg.columns, ["Item", 2100], "AH-298: 2100 is the last year a header can hold");
+tg = tableFromGrid([["Item", 2101], ["Pen", 3]], null, 0, 0);
+assert.deepEqual(tg.columns, ["Column A", "Column B"], "AH-298: 2101 beside a label is a record");
+tg = tableFromGrid([["Item", 0], ["Pen", 3]], null, 0, 0);
+assert.deepEqual(tg.columns, ["Item", 0], "AH-298: 0 is the first whole number a header can hold");
+tg = tableFromGrid([["Item", -1], ["Pen", 3]], null, 0, 0);
+assert.deepEqual(tg.columns, ["Column A", "Column B"], "AH-298: -1 beside a label is a record");
+tg = tableFromGrid([["Item", 45292], ["Pen", 3]], [["General", "mmm-yy"], ["General", "0"]], 0, 0);
+assert.deepEqual(tg.columns, ["Item", 45292], "AH-298: a month date over plain numbers is a header");
+tg = tableFromGrid([["Item", 45292], ["Pen", 45293]], [["General", "mmm-yy"], ["General", "mmm-yy"]], 0, 0);
+assert.deepEqual(tg.columns, ["Column A", "Column B"], "AH-298: a date over dates is a record");
+tg = tableFromGrid([["Item", 3000, 4000], ["Pen", 3, 4]], null, 0, 0);
+assert.deepEqual(tg.columns, ["Item", 3000, 4000], "AH-298: numbers going up are a header");
+tg = tableFromGrid([["Item", 4000, 3000], ["Pen", 3, 4]], null, 0, 0);
+assert.deepEqual(tg.columns, ["Column A", "Column B", "Column C"], "AH-298: numbers going down are a record");
+tg = tableFromGrid([["Item", 3000, 3000], ["Pen", 3, 4]], null, 0, 0);
+assert.deepEqual(tg.columns, ["Column A", "Column B", "Column C"], "AH-298: a repeated number is no period list: a record");
+tg = tableFromGrid([["Item", 3000.5, 4000.5], ["Pen", 3, 4]], null, 0, 0);
+assert.deepEqual(tg.columns, ["Column A", "Column B", "Column C"], "AH-298: numbers with decimals going up are a record");
+assert.equal(tableFromGrid([[""]], null, 0, 0), null, "AH-298: an empty cell is no table");
+assert.equal(plainReason("Flagged by 1 of 4: Duplicate of row 5", {}, "\n", -1), "Duplicate of row 4", "AH-298: a table with no header row says the true sheet row of its twin");
+assert.equal(plainReason("Flagged by 1 of 4: Duplicate of row 5", {}), "Duplicate of row 5", "AH-298: a table with its header in row 1 says the row as the engine counts it");
 assert.equal(tableFromGrid([["Title only"]], null, 0, 0), null);
 assert.equal(tableFromGrid([["A", "B"]], null, 0, 0), null, "header with no data");
 
@@ -1744,6 +1803,13 @@ assert.ok(KIND_WORDS.group && !ONE_CELL.has("group"), "AH-214: a row's group is 
   assert.deepEqual(caps.changes, [{ cell: "A2", new: "East" }]);
   assert.equal(caps.explanation, 'Region says "east " where the rest of the column says "East": same word, different capitals/spaces.',
     "P-39, fix round 1: the column's own word, said once, with no receipt line - " + caps.explanation);
+  // AH-292 fix round 2: a day and month swapped is said as that, never as a capitals/spaces variant, and it keeps the receipt line
+  const swap = recommendFix(["Date", "Amount"], [["2024-12-03", 5]], 0, {}, "Date 2024-12-03 is out of order in a column sorted by date, and with its day and month swapped it is 2024-03-12, "
+    + "which fits exactly between its neighbours (likely 2024-03-12)", 0, 0, { Date: "2024-03-12" });
+  assert.deepEqual(swap.changes, [{ cell: "A2", new: "2024-03-12" }]);
+  assert.equal(swap.explanation, "Date 2024-12-03 is out of order; with its day and month swapped it is 2024-03-12, which fits between its neighbours. "
+    + "Check it against the original receipt, invoice or report before you click Accept.", "AH-292: the swap's own sentence, with the receipt line - " + swap.explanation);
+  assert.ok(swap.guess && swap.unsure.includes("A2") && !swap.proven.length, "AH-292: a swapped date is a guess the person taps, never one Apply all takes");
   // fix round 1: how long a scan took is the hint's quiet text in the summary's line, never its bold heading
   assert.ok(/\.summary \.summary-time \{ font: 400 13px\/1\.5 var\(--sans\); font-variant-numeric: tabular-nums; color: var\(--muted\); \}/.test(css)
     && file("features/scan.js").includes('className: "summary-time", textContent: checkedIn(secs)'), "the summary's time is hint text");

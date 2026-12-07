@@ -197,6 +197,7 @@ def test_a_vendor_named_total_wine_with_its_own_amounts_stays_a_data_row():
     rows = [[f"Vendor {i}", 100 + i, None] for i in range(10)] + [["Total Wine", 5000, 5000]]
     out = scan(TB_COLS, rows)
     assert out[-1]["reason"] != "Totals/summary row - not checked"
+    assert "totals row" not in out[-1]["reason"], out[-1]["reason"]
 
 
 def test_a_journal_amount_a_thousand_times_the_rest_is_still_judged_by_its_limits():

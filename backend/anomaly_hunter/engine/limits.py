@@ -9,6 +9,7 @@ from anomaly_hunter.engine.load import numbers
 from anomaly_hunter.engine.pipeline import summary_rows
 from anomaly_hunter.powerbi import FORMULA_START, inert
 
+FEW_AMOUNTS = 2  # amounts a mostly-zero column needs before it is judged on them rather than on its zeros
 COLS = ["column", "baseline_low", "baseline_high", "weird_low", "weird_high"]
 
 
@@ -90,7 +91,9 @@ def _limits(x, k, signed=False):
     q10, q90 = x.quantile([0.1, 0.9])
     pos = x[x > 0]
     # long right tail (fares, tips), or mostly 0 (capital losses: 96% none, the rest $155-4,356 - judge the amounts)
-    if (x >= 0).mean() >= 0.95 and len(pos) >= 10 and (_log_shaped(pos, med, q10, q90) or (x == 0).mean() >= 0.5):
+    # ...down to 2 amounts: a column of 10 zeros and 2 honest amounts (an aging bucket) has a mean-abs spread of its own two
+    # values over 12 rows, so each of them stood past 6 of it (31-60 = 800, weird at 700; AH-292)
+    if (x >= 0).mean() >= 0.95 and (len(pos) >= 10 and _log_shaped(pos, med, q10, q90) or len(pos) >= FEW_AMOUNTS and (x == 0).mean() >= 0.5 and (len(pos) >= 10 or pos.max() <= 10 * pos.min())):
         lg = np.log(pos)  # highs on log scale, positives only: 42% zero tips would widen it 20x
         lmed, lsd = float(lg.median()), spread(lg)
         v[1], v[3] = (max(v[j], _round(float(np.exp(lmed + m * lsd)), step, True)) for j, m in ((1, 3), (3, k)))

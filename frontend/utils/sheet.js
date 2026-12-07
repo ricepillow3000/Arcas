@@ -10,8 +10,22 @@ export const cutNote = ([last, total]) =>
 // Header = first row that is mostly filled, so title rows above it ("Cost Report - Period 9") are skipped.
 export function tableFromGrid(values, formats, rowIndex, colIndex, formulas) {
   const h = headerAt(values);
-  if (h < 0 || h + 1 >= values.length) return null; // need header + 1 row
+  if (h < 0) return null;
+  if (looksLikeData(values[h], formats?.[h], formats?.[h + 1])) {
+    const named = values[h].map((_, j) => `Column ${colLetter(colIndex + j)}`);
+    return tableAt(named, values.slice(h), formats && formats.slice(h), rowIndex + h - 1, colIndex, formulas && formulas.slice(h));
+  }
+  if (h + 1 >= values.length) return null; // need header + 1 row
   return tableAt(values[h], values.slice(h + 1), formats && formats.slice(h + 1), rowIndex + h, colIndex, formulas && formulas.slice(h + 1));
+}
+
+function looksLikeData(row, fmts = [], below = []) {
+  const filled = row.filter((v) => v !== "" && v !== null);
+  if (!filled.length) return false;
+  const nums = filled.filter((v) => typeof v === "number");
+  if (nums.length > 1 && nums.every((v, k) => Number.isInteger(v) && (k === 0 || v > nums[k - 1]))) return false;
+  if (nums.length === filled.length) return true;
+  return row.some((v, j) => typeof v === "number" && !((Number.isInteger(v) && v >= 0 && v <= 2100) || (isDateFormat(fmts?.[j] ?? "") && !isDateFormat(below?.[j] ?? ""))));
 }
 
 // Pure: the header's index in used-range values, or -1: the first of the first 10 rows that is mostly filled

@@ -69,6 +69,7 @@ def main(out):
     t0 = tables[0][2]
     ask("bad: not JSON", "/scan", "this is { not json")
     ask("bad: not even text of a body", "/scan", "")
+    ask("bad: nested too deep", "/scan", "[" * 100000 + "]" * 100000)
     ask("bad: too many cells", "/scan", scan_body({**t0, "columns": ["A"], "rows": [[0]] * 2_000_001, "calc": None}))
     ask("bad: wrong field types", "/scan", {"columns": "abc", "rows": 5, "strength": "high"})
     ask("bad: Origin evil", "/scan", scan_body(t0), {"Origin": "https://evil.example"})

@@ -25,8 +25,8 @@ def flagged(out):
 
 def test_negatives_that_are_every_row_of_one_label_are_that_labels_meaning():
     rows = sheet()
-    for i in (40, 100):
-        rows[i][1:] = ["REBATE", -150.0]
+    rows[40][1:] = ["REBATE", -150.0]
+    rows[100][1:] = ["REBATE", -95.0]
     assert flagged(scan(rows)) == set()
 
 

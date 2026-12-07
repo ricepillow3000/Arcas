@@ -253,6 +253,7 @@ FEW = (2, 0.0025)  # the level-7+ list: a value past its usual limit that at mos
 SIBLINGS = 3  # rows either side where a counter-entry is looked for: the other line of a journal entry, a transfer's twin
 SCALED = 0.25  # ...only in a column whose values vary on their own scale (spread a quarter of the median or more), as
 # amounts do: 14 street trees placed at a latitude of 47.27 among 37.70-37.81 are one bad default, not a crowd
+LOOKUP = 2  # rows that carry one code's figure before it is a lookup (AH-292)
 RARE = (2, 0.005)  # ...written at most max(2, 0.5% of rows) times in the column that mirrors it: a match, not a habit
 NEAR = 0.1  # within this share of a value's distance from the median, other values are its company: a payroll near
 # 55,000 each month (median 5,400)
@@ -272,6 +273,31 @@ def _labelled_minus(df, column_types, x):
         if len(named) == 1 and not pd.isna(next(iter(named))) and set(np.flatnonzero(lab == next(iter(named)))) == rows:
             return neg
     return np.zeros(len(x), bool)
+
+
+OPENING = re.compile(r"\s*(?:opening|beginning|(?:owner'?s?\s+)?capital)\b", re.I)
+OPENING_ROWS = 2  # the first rows of a sheet where an opening entry is looked for: a journal entry's two lines
+
+
+def opens_books(df, column_types):
+    """A first row (of OPENING_ROWS) whose own words say it opens the books (Opening balance, Beginning balance, Owner's
+    capital). AH-325: such a row carries a balance in, so it has no date of its own. -> bool per row."""
+    named, first = np.zeros(len(df), bool), slice(0, OPENING_ROWS)
+    for c in [c for c, t in column_types.items() if t == "text"][:64]:
+        named[first] |= df[c].iloc[first].astype(str).str.match(OPENING).to_numpy()
+    return named
+
+
+def _opening(df, column_types, cols):
+    """AH-292: the entry that opens the books, never a slip: a first row (of OPENING_ROWS) whose own words say it opens
+    them (Opening deposit, Beginning balance, Owner's capital), and the other line of that entry, the same amount. A 5000 opening deposit in a ledger of 64-2400 was Medium "(maybe 500)", and a tiny journal's 5000
+    capital and its cash side, both. Only the first rows: a "capital" row later in the sheet is judged like any other.
+    -> bool per row."""
+    named, first = opens_books(df, column_types), slice(0, OPENING_ROWS)
+    opens, v = named.copy(), df[cols].to_numpy(dtype=float)
+    for i in range(min(OPENING_ROWS, len(df))):
+        opens[i] |= any((np.isin(v[i], v[k]) & (v[i] != 0)).any() for k in np.flatnonzero(named[first]))
+    return opens
 
 
 def limits_detector(df, column_types, limits, typos_only=False, listing=False, quiet=(), *, held, computed):
@@ -304,6 +330,28 @@ def limits_detector(df, column_types, limits, typos_only=False, listing=False, q
         return any(hit[k] and np.isclose(typed[:, k], v, rtol=1e-12, atol=0).sum() <= max(RARE[0], RARE[1] * n)
                    and limits.get(cols[k]) and _crossed(v, *limits[cols[k]][:2]) is not None for k in range(len(cols)) if k != j)
 
+    opens = _opening(df, column_types, cols)
+    carried_in = opens | df.index.isin(df.attrs.get("total_rows", ()))
+    labels = {}
+
+    def lookup(x, v):
+        """AH-292: v is a code's own number: the rows holding it (2+) are every row of one label of a text column of 3+
+        labels, and that label sits on no other row, and every label of 2+ rows carries one figure (a customer whose two rows differ makes
+        the column no lookup). The same code always comes with the same figure (a currency's rate:
+        JPY 190, twice in each of two rate columns, was Medium 3 times); a typo changes one cell, never every row of a label."""
+        at = np.flatnonzero(x == v)
+        for g in [c for c, t in column_types.items() if t == "text"][:64] if len(at) >= LOOKUP else ():
+            if g not in labels:
+                t = df[g].astype(str).str.strip()
+                labels[g] = t.where(df[g].notna() & (t != "")).to_numpy(object)
+            lab = labels[g]
+            first = lab[at[0]]
+            if not pd.isna(first) and (lab == first).sum() == len(at) and pd.Series(lab).nunique() >= 3:
+                each = pd.DataFrame({"l": lab, "x": x}).dropna(subset=["l"]).groupby("l")["x"]
+                if (each.nunique()[each.size() >= LOOKUP] <= 1).all():
+                    return True
+        return False
+
     r = {**_result(n), "noted": np.zeros(n, bool), "noted_reasons": [[] for _ in range(n)], "likely": [{} for _ in range(n)],
          "maybe": [{} for _ in range(n)],
          "alone_reasons": [[] for _ in range(n)], "top_reasons": [[] for _ in range(n)], "held_reasons": [[] for _ in range(n)]}
@@ -313,6 +361,7 @@ def limits_detector(df, column_types, limits, typos_only=False, listing=False, q
         b_lo, b_hi, w_lo, w_hi = limits[col]
         formula = computed.get(col, np.zeros(n, bool))
         x = np.where(formula, np.nan, df[col].to_numpy(dtype=float))  # a Total =SUM(lines) is no line: it hid a x10 slip it holds (AH-294)
+        lines = np.where(carried_in, np.nan, x)
         filled = int(df[col].notna().sum())  # the column's size counts its formulas too: 12 of 30 are no short list
         sd, st = spread(x) or 1.0, None  # st: column_stats, built on the first breach only
         # a value repeated in >= 0.1% of rows (and 5+ times) is a tariff/category (JFK rate code 2, the 5.76 toll),
@@ -355,7 +404,7 @@ def limits_detector(df, column_types, limits, typos_only=False, listing=False, q
             return len(np.unique(sv[lo:hi])) - 1
 
         for i, v in enumerate(x):
-            if np.isnan(v) or meant[i]:
+            if np.isnan(v) or meant[i] or opens[i] or _crossed(v, b_lo, b_hi) is not None and lookup(x, v):
                 continue
             weird, fix = _crossed(v, w_lo, w_hi), None
             if weird is not None and mirrored(i, j, v):  # a counter-entry: past its limit, but no slip
@@ -364,7 +413,7 @@ def limits_detector(df, column_types, limits, typos_only=False, listing=False, q
             # past the usual limit, alone, with an exact x10/x100 behind it: a typo, even under a skewed column's wide
             # weird limit (First Response 430 hrs for 4.3 by a median 4.9 - blind bench, 3 of 3 seeds only noted)
             if weird is None and v not in common and _crossed(v, b_lo, b_hi) is not None and not in_tail(v) and not mirrored(i, j, v):
-                if (fix := likely_value(v, st := st or column_stats(x), b_lo, b_hi)) is not None:
+                if (fix := likely_value(v, st := st or column_stats(lines), b_lo, b_hi)) is not None:
                     weird = _crossed(v, b_lo, b_hi)
             # the row adds up with this value in it (TotalComp = AnnualSalary + Bonus, Line Total = Qty x Unit Price): any
             # change to this one cell would break the row's own rule, so it is no slip to vote on and no typo to offer. The
@@ -377,13 +426,13 @@ def limits_detector(df, column_types, limits, typos_only=False, listing=False, q
                     r["held_reasons"][i].append(Why(f"{col} {say(v)} is {'above' if v > weird else 'below'} its usual limit of {weird:g}, "
                                                     f"but the row adds up ({rule}): worth a check", col))
             elif v not in common and (lim := weird) is not None and not in_tail(v) and not (
-                    (fix := fix if fix is not None else likely_value(v, st := st or column_stats(x), b_lo, b_hi)) is None
+                    (fix := fix if fix is not None else likely_value(v, st := st or column_stats(lines), b_lo, b_hi)) is None
                     and not (v < 0 and rare_minus) and sd >= SCALED * abs(med) and company(v, weird) >= 2) and not (
                     filled < PROVE and not (v < 0 and rare_minus) and fix is None):
                 # three payrolls near 55,000 past a limit of 30,000: the column's own amount. A list shorter than PROVE cannot
                 # prove its spread: a 6-line expense list's Wages 4,100 by 1,200 rent was "weird limit 2500". Only a typo
                 # reading (a lone value 4x past the rest) votes, so an honest 5x biggest line may too: John's choice (AH-294)
-                st = st or column_stats(x)
+                st = st or column_stats(lines)
                 negative = v < 0 and st["nonneg"] >= 0.95 * (st["n"] - 1)  # a minus sign in a column that has none
                 if typos_only and fix is None and not negative:  # basics: an obvious typo or a stray minus sign
                     continue
