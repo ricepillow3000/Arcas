@@ -32,6 +32,14 @@ def drifts(out):
     return {i: r for i, r in enumerate(out) if "every other row's" in r["reason"] or "does not follow the row above" in r["reason"]}
 
 
+def direct(rows, columns=NAMES):
+    df = pd.DataFrame(rows, columns=columns)
+    types = {c: "number" if pd.api.types.is_numeric_dtype(df[c]) else "text" for c in columns}
+    df["Date" if "Date" in columns else columns[0]] = pd.to_datetime(df["Date" if "Date" in columns else columns[0]])
+    types["Date" if "Date" in columns else columns[0]] = "date"
+    return [i for i, r in enumerate(running_drift(df, types)) if r]
+
+
 def ours(out):
     return {i: r for i, r in enumerate(out) if "every other row's" in r["reason"]}
 
@@ -69,6 +77,8 @@ def test_eight_rows_that_add_up_are_enough_and_seven_are_not():
 
 def test_two_rows_that_break_the_run_are_no_drift():
     assert ours(scan(ledger(n=16, drift_at=(5, 11)))) == {}
+    assert direct(ledger(n=16, drift_at=(5, 11))) == []
+    assert direct(ledger(n=16, drift_at=(5,))) == [5]
 
 
 def test_a_new_account_starting_its_own_balance_is_a_reset_not_a_drift():
@@ -116,6 +126,8 @@ def relabel(rows, changes):
 def test_a_column_that_changes_on_a_fifth_of_rows_is_a_group_and_on_more_is_not():
     assert ours(scan(relabel(ledger(n=21, drift_at=(7,)), {3, 7, 12, 17}))) == {}
     assert list(drifts(scan(relabel(ledger(n=21, drift_at=(7,)), {3, 7, 12, 15, 17})))) == [7]
+    assert direct(relabel(ledger(n=21, drift_at=(7,)), {3, 7, 12, 17})) == []
+    assert direct(relabel(ledger(n=21, drift_at=(7,)), {3, 7, 12, 15, 17})) == [7]
 
 
 def test_the_balance_is_looked_for_among_the_first_12_number_columns_only():
@@ -270,6 +282,8 @@ def test_a_one_off_number_that_does_not_close_the_gap_does_not_hide_a_drift():
     assert list(drifts(bank(fee_at=9, drift_at=9, empty=None))) == [9]
     assert list(drifts(bank(fee_at=9, drift_at=9))) == [9]
     assert "does not follow the row above" in bank(fee_at=9, drift_at=9)[9]["reason"]
+    assert direct(bank_rows(fee_at=9, drift_at=9, empty=None), BANK) == [9]
+    assert direct(bank_rows(fee_at=9, drift_at=9), BANK) == [9]
 
 
 def test_a_column_with_a_number_on_every_row_never_explains_a_break_however_close_it_comes():

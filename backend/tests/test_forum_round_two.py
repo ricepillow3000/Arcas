@@ -57,6 +57,7 @@ INV-114,89,USD,CAD,1.25,1.70,121.04"""
 def test_an_aging_bucket_with_two_honest_amounts_is_not_judged_by_its_zeros():
     out = scan(*sheet(AGING), fair=False)[1]
     assert 2 not in medium_plus(out), out[2]
+    assert not out[2]["reason"], out[2]
 
 
 def test_a_rate_that_always_comes_with_the_same_code_is_not_an_outlier():
@@ -310,6 +311,7 @@ def test_an_opening_that_is_not_the_closing_above_it_is_the_slip_and_the_first_m
 def test_a_stock_that_carries_every_month_has_nothing_flagged_and_its_first_month_is_not_medium():
     out = scan(*stock(), fair=False)[1]
     assert medium_plus(out) == {} and reasons(out) == {}, out[0]
+    assert "the row adds up (Closing Stock = Opening Stock + Purchases - Cost of Sales)" in out[0]["reason"], out[0]
 
 
 def test_a_balance_with_a_wrong_sign_on_one_day_is_the_slip_and_says_what_the_rows_around_it_agree_on():
@@ -453,7 +455,8 @@ def test_two_amounts_ten_times_apart_in_a_column_of_zeros_are_not_one_size_and_t
     rows[3][1], rows[9][1] = 300.0, 80000.0
     assert 9 in medium_plus(scan(["Invoice", "31-60"], rows, fair=False)[1])
     rows[9][1] = 3000.0
-    assert medium_plus(scan(["Invoice", "31-60"], rows, fair=False)[1]) == {}
+    out = scan(["Invoice", "31-60"], rows, fair=False)[1]
+    assert medium_plus(out) == {} and not any(o["reason"] for o in out), out[9]
 
 
 def test_an_employee_on_two_dates_with_the_same_hours_is_no_entry_typed_twice():

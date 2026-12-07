@@ -187,7 +187,7 @@ def test_a_totals_row_to_the_cent_over_float_noise_is_clean_and_one_cent_off_is_
     total = round(sum(r[2] for r in rows), 2)
     cols = ["Date", "Item", "Amount"]
     assert sure(scan(cols, rows + [["2024-04-30", "Totals", total]])) == {}
-    assert 9 in sure(scan(cols, rows + [["2024-04-30", "Totals", round(total + 0.01, 2)]]))
+    assert "rows above add up to" in sure(scan(cols, rows + [["2024-04-30", "Totals", round(total + 0.01, 2)]]))[9]
 
 
 def test_a_total_that_follows_a_subtotal_is_not_judged_against_the_rows_after_the_subtotal():
