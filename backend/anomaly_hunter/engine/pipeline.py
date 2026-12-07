@@ -1356,7 +1356,38 @@ def small_sums(df, column_types, skip, grid=None, held=None):
                 continue
             rule = said(way)
             out[index[ok][row]].append(Why(f"{cols[t]} {say(y[row, 0])} does not add up: {rule} = {got[row, way]:.10g}", *named[-1:], *named[:-1]))
+    for t, factors, rule, got in _small_products(a, cols):
+        y = a[:, t]
+        live = np.isfinite(y) & np.isfinite(got) & ((y != 0) | (got != 0))
+        if live.sum() < RELATION_ROWS or 3 > np.count_nonzero(a[live][:, [t, *factors]], axis=0).min():
+            continue
+        miss = np.abs(y - got) > np.maximum(1e-6 * np.abs(y), cent[t])
+        if (miss & live).sum() != 1:
+            continue
+        row = np.flatnonzero(miss & live)[0]
+        if out[index[row]]:
+            continue
+        out[index[row]].append(Why(f"{cols[t]} {say(y[row])} does not add up: {rule} = {got[row]:.10g}", cols[t], *(cols[j] for j in factors)))
     return out
+
+
+def _small_products(a, cols):
+    """What a small sheet's rate maths may be: Amount x (1 + Rate), Amount x (1 - Rate) with Rate a column of 0 to 1 (a flat
+    rate too), and Principal x Rate x Time, any column the result (AH-338; Amount x Rate alone is
+    `pairs`' on 8+ rows, and a flat rate of 0.5 is that: x (1 - 0.5)). A factor moves (3+ values) or is one flat rate; a product of 2+ flat columns says nothing. -> (result, factors, rule, product)."""
+    n = len(cols)
+    moves = [len(np.unique(a[:, j][np.isfinite(a[:, j])])) >= 3 for j in range(n)]
+    flat = [len(np.unique(a[:, j][np.isfinite(a[:, j])])) == 1 for j in range(n)]
+    rate = [(moves[j] or flat[j]) and np.nanmin(a[:, j]) >= 0 and np.nanmax(a[:, j]) <= 1 for j in range(n)]
+    for t in range(n):
+        for x, r in itertools.product([j for j in range(n) if moves[j] and j != t], [j for j in range(n) if rate[j] and j != t]):
+            if x != r:
+                yield t, (x, r), f"{cols[x]} × (1 + {cols[r]})", a[:, x] * (1 + a[:, r])
+                if (a[:, r] != 0.5).any():
+                    yield t, (x, r), f"{cols[x]} × (1 - {cols[r]})", a[:, x] * (1 - a[:, r])
+        for f in itertools.combinations([j for j in range(n) if j != t and (moves[j] or flat[j])], 3):
+            if sum(moves[j] for j in f) >= 2:
+                yield t, f, " × ".join(cols[j] for j in f), a[:, f[0]] * a[:, f[1]] * a[:, f[2]]
 
 
 SPARSE = 0.95  # a number column blank on this share of rows: where blank, it adds nothing to a total (AH-174)
