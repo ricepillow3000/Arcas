@@ -101,11 +101,6 @@ export function recommendFix(columns, rows, i, limits, reason, startRow, startCo
       return void typos.push(`${c} "${v.trim()}" is text, so Excel's SUM and AVERAGE skip it. Accept types the number ${numberOf(v)} ` +
         `and sets the cell's format to ${formatOf(v)}, since a number typed into a Text cell stays text`);
     }
-    if (variant && reason.includes(`${c} ${v} is out of order in a column sorted by date, and with its day and month swapped it is ${likely[c]},`)) {
-      changes.push({ cell, new: likely[c] }); // a typed date, not the column's own word: it keeps the receipt line (AH-292)
-      guessed = true, unsure.push(cell); // a guess the person taps: Apply all never takes it
-      return void typos.push(`${c} ${v} is out of order; with its day and month swapped it is ${likely[c]}, which fits between its neighbours`);
-    }
     if (variant) {
       changes.push({ cell, new: likely[c] });
       words++;
@@ -116,7 +111,8 @@ export function recommendFix(columns, rows, i, limits, reason, startRow, startCo
       guessed = true, unsure.push(cell); // unsure: a past fix of this cell goes ahead of it (AH-219)
       const short = issuesOf(reason).some((p) => p.text.startsWith(`${c} "${v}" looks like a short form of`)); // this column's own part: "Old Plan" is not "Plan"
       if (short) shorts.push({ change: changes.at(-1), old: v, kind: "short", why: `${c} said "${v}", a short form of "${maybe[c]}".` });
-      const said = short ? `probably a short form of "${maybe[c]}"`
+      const said = swapSaid(reason, c) ? `maybe day and month the wrong way round: "${maybe[c]}" is the date that fits`
+        : short ? `probably a short form of "${maybe[c]}"`
         : reason.includes(`${c} "${v}" has a lookalike letter`) ? `has a lookalike letter: "${maybe[c]}" is the code the column holds`
         : reason.includes(`"${v}" is lowercase where`) ? `lowercase where the column's other labels are capitalised ("${maybe[c]}")`
           : `probably a misspelling of "${maybe[c]}", one letter off`;
@@ -317,12 +313,15 @@ export function withPast(rec, columns, row, kinds, calc, rowNum, startCol) {
     explanation: others.length ? `${said} ${rec.explanation}` : said };
 }
 
+const swapSaid = (text, col) => text.includes(`read with day and month swapped, ${col} is `);
+
 // Pure: the guesses an Undo kept in the workbook put back, read from the engine's sentence about the old values (the file keeps no
 // verdict): a misspelling or short form of the fix's own value, a "(maybe 2)". {column: guess}, as a scan row's `maybe`
 export const guessesOf = (reason, changes, columns, startCol) => Object.fromEntries(changes.flatMap((c) => {
   const col = columns[cellAt(c.cell).col - startCol];
   const said = col ? issuesOf(reason).map((p) => p.text) : [];
   if (said.some((t) => t.startsWith(`${col} weird limit is`) && t.includes(`(maybe ${c.new})`))) return [[col, Number(c.new)]];
+  if (said.some((t) => swapSaid(t, col))) return [[col, c.new]];
   const own = (t) => t.startsWith(`${col} "`) && (t.endsWith(` of "${c.new}"`) || (t.includes('" is lowercase where') && t.slice(col.length + 2, t.indexOf('" is lowercase')) === String(c.new).toLowerCase()));
   return said.some(own) ? [[col, c.new]] : [];
 }));
