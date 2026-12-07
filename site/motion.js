@@ -388,5 +388,6 @@
 
   window.AH = { start, stop, request, still, ease, inout, INOUT, gliding: () => !!glider, smoothing: () => catching, onFrame: (f) => { subs.push(f); request(); } };
   document.addEventListener("ah:page", (e) => start((e.detail && e.detail.root) || document, e.detail && e.detail.wait));
-  start();
+  if (document.querySelector("#loading:not([data-out])")) document.addEventListener("ah:lifted", () => start(), { once: true });
+  else start();
 })();
