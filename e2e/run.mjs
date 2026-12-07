@@ -325,7 +325,8 @@ if (mode === "flow") {
   await shot("landed");
   // AH-163: every row's whole reason shows in the list, its last word drawn inside its row: a two-line clamp cut a
   // reason's second sentence ("Units is ...") to "..." (John, the pane at 360 px). At 320 px too
-  const whole = () => page.$$eval("#flagged-list .row-why", (ws) => ws.map((w) => { const r = document.createRange(), t = w.firstChild;
+  const whole = () => page.$$eval("#flagged-list .row-why", (ws) => ws.map((w) => { const r = document.createRange(), k = document.createTreeWalker(w, NodeFilter.SHOW_TEXT); let t = null;
+    while (k.nextNode()) if (k.currentNode.length) t = k.currentNode; // the reason's last letters: each reason is its own span since AH-351
     r.setStart(t, t.length - 1); r.setEnd(t, t.length); const end = [...r.getClientRects()].at(-1), box = w.getBoundingClientRect();
     return { text: w.textContent, lines: w.textContent.split("\n").length, clipped: w.scrollHeight - w.clientHeight, under: end ? end.bottom - box.bottom : Infinity }; }));
   for (const width of [360, 320]) {

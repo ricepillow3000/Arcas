@@ -1,0 +1,35 @@
+[
+ {
+  "id": "why-line-gap-loosen",
+  "guard": "AH-351: a row's second reason stands apart from the first, in the list and on the card",
+  "file": "frontend/styles/components.css",
+  "old": ".why-line + .why-line { margin-top: 6px; }",
+  "new": ".why-line + .why-line { margin-top: 0; }",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ]
+ },
+ {
+  "id": "why-line-each-loosen",
+  "guard": "AH-351: each reason is its own block, in the list and on the card",
+  "file": "frontend/utils/dom.js",
+  "old": "s.className = \"why-line\";",
+  "new": "s.className = \"why-lines\";",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ]
+ },
+ {
+  "id": "why-line-split-tighten",
+  "guard": "AH-351: one reason is one block, never cut at its colon",
+  "file": "frontend/utils/dom.js",
+  "old": "String(text).split(\"\\n\").map((line, k, all)",
+  "new": "String(text).split(/\\n|: /).map((line, k, all)",
+  "kind": "tighten",
+  "tests": [
+   "e2e"
+  ]
+ }
+]
