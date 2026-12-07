@@ -30,6 +30,7 @@ FORMULA_START = tuple("=+-@\t\r\n＝＋－＠")
 BREAK = "↵"
 _BREAKS = re.compile(r"\r\n|\r|\n")
 _ADDS = re.compile(r"^(.+) (\S+) does not add up: ((.+?) [×+] (.+)) = \S+$")  # the pane's fix.addUps
+_DISAGREE = re.compile(r"^.+ do not add up: ((.+?) = ((.+?) \+ (.+))), off by \S+$")  # its no-cell-blamed sum (AH-337)
 
 
 class _Raw:
@@ -99,7 +100,8 @@ def suggested_fix(columns, row, verdict):
     likely, maybe = verdict.get("likely") or {}, verdict.get("maybe") or {}
     reason = verdict.get("reason") or ""
     parts = re.sub(r"^Flagged by \d+ of \d+: ", "", reason).split("; ")
-    summed = {c for p in parts if (m := _ADDS.match(p)) for c in (m[1], m[4], m[5])}
+    summed = {c for p in parts if (m := _ADDS.match(p)) for c in (m[1], m[4], m[5])} | \
+             {c for p in parts if (m := _DISAGREE.match(p)) for c in (m[2], m[4], m[5])}
     issues = []  # the reason's sentences, a limit's "; this is" kept with it (the pane's issuesOf)
     for p in parts:
         if p.startswith("this is ") and issues:

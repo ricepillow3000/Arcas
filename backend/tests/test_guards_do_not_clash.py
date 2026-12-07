@@ -13,8 +13,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 import mutate
 
-FROZEN_MUTANTS = "8fac36bf2c52d0e2"  # digest of the 1274 mutant ids of tools/mutations.json on main on 2026-12-06 (the last: site-node-pin-loosen)
-FROZEN_ROWS = "5a835e286d1bb5b3"  # digest of the 468 row numbers of GUARD-MAP.md's table the same day (the last: 509)
+FROZEN_MUTANTS = "f586452194336982"  # digest of the 1356 mutant ids of tools/mutations.json on main on 2026-12-07 (the last: pairs-rounding-exact-zero-tighten)
+FROZEN_ROWS = "158ddbb5abc0d867"  # digest of the 479 row numbers of GUARD-MAP.md's table the same day (the last: 515)
 REMOVED = "a guard truly removed with its code: update FROZEN_MUTANTS or FROZEN_ROWS here"
 FIX = "put new mutants in tools/mutations/<TICKET>.json and their guard rows in docs/security/guards/<TICKET>.md"
 OLD_ROW = re.compile(r"\| (\d+) \|")
@@ -37,9 +37,9 @@ def frozen_problems(ids, rows):
     """A count would let a swap or a delete-then-add through, and those still end the file where PRs clash."""
     wrong = []
     if digest(ids) != FROZEN_MUTANTS:
-        wrong.append(f"tools/mutations.json is not the one frozen on 2026-12-06 (a mutant added, swapped or removed): {FIX} ({REMOVED})")
+        wrong.append(f"tools/mutations.json is not the one frozen on 2026-12-07 (a mutant added, swapped or removed): {FIX} ({REMOVED})")
     if digest(OLD_ROW.match(r).group(1) for r in rows) != FROZEN_ROWS:
-        wrong.append(f"docs/security/GUARD-MAP.md's table is not the one frozen on 2026-12-06 (a row added, swapped or removed): {FIX} ({REMOVED})")
+        wrong.append(f"docs/security/GUARD-MAP.md's table is not the one frozen on 2026-12-07 (a row added, swapped or removed): {FIX} ({REMOVED})")
     return wrong
 
 
@@ -137,7 +137,7 @@ def test_a_swap_or_a_delete_then_add_in_an_old_file_is_caught_not_only_a_longer_
     for ids, rows in ((old_ids()[1:] + ["swapped-in"], old_rows()), (old_ids(), old_rows()[1:] + ["| 999 | 1 | swapped in |"])):
         wrong = frozen_problems(ids, rows)
         assert len(wrong) == 1 and FIX in wrong[0]
-    assert old_ids()[-1] == "site-node-pin-loosen" and old_rows()[-1].startswith("| 509 |")
+    assert old_ids()[-1] == "pairs-rounding-exact-zero-tighten" and old_rows()[-1].startswith("| 515 |")
 
 
 def test_a_misnamed_file_in_either_folder_is_caught_naming_the_fix(tmp_path):
