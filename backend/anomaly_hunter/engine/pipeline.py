@@ -3400,6 +3400,13 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
         pinned = {c for r in said for c in r.cols}
         add[i] = [Why(r, *[c for c in r.cols if c in pinned]) if " does not add up" in r and pinned & set(r.cols) else r
                   for r in add[i]]
+    # AH-323: one depreciation slip, one sentence: on a 12-year schedule a wrong Accumulated Depreciation was also said by
+    # the sum (Year x Expense) and the running balance; the depreciation check reads the whole schedule, so it speaks alone
+    # about the cells it reads (a slip of its own in other columns of that row, a Cost not Units x Rate, is still said)
+    dep = depreciation(df, column_types, skip)
+    for i, said in enumerate(dep):
+        cols = {c for r in said for c in r.cols}
+        add[i], owed[i] = [r for r in add[i] if not cols & set(r.cols)], [r for r in owed[i] if not cols & set(r.cols)]
     genes = gene_dates(df, column_types, skip)  # AH-182: a gene name Excel turned into a date
     forms, many_forms = date_forms(df, column_types, skip)
     code, coded_top = codes(df, column_types, skip)
@@ -3421,7 +3428,7 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
            ("validation", outside_list(df, skip, errors_log, invalid)), ("group", wrong_group(df, column_types, skip)),
            ("series", jumps), ("type", text_numbers(df, column_types, skip)),
            ("ledger", accounts(df, column_types, skip)), ("total", sums_typed),
-           ("depreciation", depreciation(df, column_types, skip))] + (
+           ("depreciation", dep)] + (
               [("rule", ruled)] if ruled else [])
     # all "worth a check" (Low): a lone top value (AH-29), one its row's arithmetic confirms (AH-74), a placeholder code
     # (AH-45), many repeats (AH-48), a date column of many forms (AH-76), a column pasted twice (AH-182)
