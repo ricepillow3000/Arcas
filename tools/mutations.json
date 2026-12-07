@@ -14650,5 +14650,38 @@
   "tests": [
    "node frontend/selfcheck.js"
   ]
+ },
+ {
+  "id": "pairs-rounding-whole-total-loosen",
+  "guard": "Rounding explains part of a product's total, never all of it: a trial balance's period is not debit x credit (AH-343)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "within = good | ok & (np.abs(y - got) <= r[0] + own[t] + r[1]) & (np.abs(y - got) < np.abs(y))",
+  "new": "within = good | ok & (np.abs(y - got) <= r[0] + own[t] + r[1])",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_one_sided_products.py::test_a_trial_balances_period_is_never_read_as_debit_times_credit"
+  ]
+ },
+ {
+  "id": "pairs-rounding-whole-total-tighten",
+  "guard": "Rounding that is a third of a small total is still rounding: penny parts keep their rule (AH-343)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "within = good | ok & (np.abs(y - got) <= r[0] + own[t] + r[1]) & (np.abs(y - got) < np.abs(y))",
+  "new": "within = good | ok & (np.abs(y - got) <= r[0] + own[t] + r[1]) & (np.abs(y - got) < 0.25 * np.abs(y))",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_one_sided_products.py::test_penny_parts_whose_rounding_is_a_third_of_the_total_still_hold_their_rule_and_catch_a_slip"
+  ]
+ },
+ {
+  "id": "pairs-rounding-exact-zero-tighten",
+  "guard": "A row that fits exactly (Made 0 = Attempts x Rate 0) is a fit within rounding too: rounding never explaining a whole total does not drop it (AH-343 review)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "within = good | ok & (np.abs(y - got) <= r[0] + own[t] + r[1]) & (np.abs(y - got) < np.abs(y))",
+  "new": "within = ok & (np.abs(y - got) <= r[0] + own[t] + r[1]) & (np.abs(y - got) < np.abs(y))",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_rule_fits.py::test_a_held_product_missed_by_a_rounding_step_on_many_rows_is_rounding_and_a_real_slip_still_is_not"
+  ]
  }
 ]
