@@ -27,6 +27,20 @@ export function asHighlights(v) {
   return { sheet: v.sheet, cells };
 }
 
+// AH-261: the open check paints nothing, so the fills the last check left (its record, only read) are this list's: Remove
+// highlights takes them off in one tap and Accept clears its row's, as after a scan's own paint
+export function adopt(rows, s) {
+  const r = asHighlights(settings().get(HIGHLIGHT_KEY));
+  if (!r || r.sheet !== s.sheet) return (state.painted = null);
+  const p = { sheet: s.sheet, cells: r.cells, rows: {} };
+  rows.forEach((row, i) => {
+    if (!COLOR[row.severity]) return;
+    const t = place(s, i), at = spots(row, t.columns).map((j) => colLetter(t.startCol + j) + (t.startRow + 2 + i)).filter((a) => a in r.cells);
+    if (at.length) p.rows[i] = at;
+  });
+  return (state.painted = p);
+}
+
 // What is painted now, into the workbook; nothing painted and nothing kept writes nothing
 function keep(p) {
   const cells = Object.fromEntries(Object.entries(p?.cells || {}).slice(0, KEPT));

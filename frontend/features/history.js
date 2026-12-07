@@ -8,6 +8,7 @@ import { forget } from "./memory.js";
 import { undoFix } from "./fix.js";
 import { afterUndo } from "./ready.js";
 import { listRows } from "../pages/results.js";
+import { begin, finish, turn } from "../hooks/use-action.js";
 
 // AH-218 (John's master spec): every fix Accept wrote in this workbook, newest first, each with its own Undo, from the
 // Undo records the workbook already keeps (features/undo-store.js, AH-118): nothing new is stored, and the list outlives
@@ -59,14 +60,17 @@ const say = (t) => void ($("history-state").textContent = t);
 // One action at a time, as act() keeps it (state.working), turning off only this list's buttons; act() itself is not used:
 // it clears and holds the foot bar's notice, which moves the page
 async function run(fn) {
-  if (state.working) return;
-  state.working = true;
+  if (state.working) { // AH-261: the open check (or any action) first, then this Undo: never dropped
+    say("Arcas is still working on this sheet. Your Undo comes right after.");
+    await turn();
+  }
+  begin();
   const off = [...$("history-list").querySelectorAll("button:not(:disabled)")];
   off.forEach((b) => (b.disabled = true));
   try {
     await fn();
   } finally {
-    state.working = false;
+    finish();
     turnOn(off.filter((b) => b.isConnected));
   }
 }

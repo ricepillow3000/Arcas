@@ -3,6 +3,9 @@
   const L = (c) => { let s = ""; c++; while (c) { const r = (c - 1) % 26; s = String.fromCharCode(65 + r) + s; c = Math.floor((c - 1) / 26); } return s; };
   const parse = (a) => { const m = /^(?:.*!)?\$?([A-Z]+)\$?(\d+)$/.exec(a); let c = 0; for (const ch of m[1]) c = c * 26 + ch.charCodeAt(0) - 64; return [Number(m[2]) - 1, c - 1]; };
   const sheets = {}; let active = "Sheet1"; const log = [];
+  // AH-261: every other change the pane makes to the workbook (a fill, a number format, a setting set, removed or saved),
+  // apart from __log's values so its counts stay as they are: a workbook opened and only read has none
+  const touches = []; window.__touches = touches;
   // AH-181: the workbook's onChanged handlers, told once per write as Excel does, a moment later. A write the test makes
   // as the user (__edit, __paste) comes with triggerSource "Unknown", any other is the pane's own: "ThisLocalAddin"
   const bookChanged = []; let byUser = false;
@@ -56,9 +59,9 @@
             } }
           return { isNullObject: !bad.length, address: bad.join(","), load() { return this; } }; } }; },
         getCellProperties() { return { value: grid((k) => ({ format: { fill: { color: k.fill || "#FFFFFF" } } })) }; },
-        get numberFormat() { return grid((k) => k.nf); }, set numberFormat(v) { v.forEach((row, i) => row.forEach((f, j) => (cell(r0 + i, c0 + j).nf = f))); },
+        get numberFormat() { return grid((k) => k.nf); }, set numberFormat(v) { touches.push(["format", name]); v.forEach((row, i) => row.forEach((f, j) => (cell(r0 + i, c0 + j).nf = f))); },
         format: { autofitColumns() {}, fill: { load() { return this; }, get color() { const all = grid((k) => k.fill ?? null).flat(); return all.every((x) => x === all[0]) ? all[0] ?? "#FFFFFF" : null; },
-          set color(x) { for (let i = 0; i < nr; i++) for (let j = 0; j < nc; j++) cell(r0 + i, c0 + j).fill = x; },
+          set color(x) { touches.push(["fill", name]); for (let i = 0; i < nr; i++) for (let j = 0; j < nc; j++) cell(r0 + i, c0 + j).fill = x; },
           clear() { this.color = null; } } },
       };
     };
@@ -111,13 +114,13 @@
   } catch { /* a fresh workbook */ }
   addEventListener("pagehide", () => sessionStorage.setItem(KEEP, JSON.stringify({
     sheets: Object.fromEntries(Object.entries(sheets).map(([n, ws]) => [n, ws.cells])), settings: saved, active })));
-  const saveAsync = (cb) => { saved = JSON.parse(JSON.stringify(settings)); if (cb) cb({ status: "succeeded" }); };
+  const saveAsync = (cb) => { touches.push(["save"]); saved = JSON.parse(JSON.stringify(settings)); if (cb) cb({ status: "succeeded" }); };
   window.Office = {
     HostType: { Excel: "Excel" }, onReady: (cb) => setTimeout(() => cb({ host: "Excel" }), 0),
-    // window.__oldExcel = true (before the pane loads): an Excel without ExcelApi 1.9; window.__noApi = "1.6": without that one
+    // window.__oldExcel = true (before the pane loads), or sessionStorage "__oldExcel" then a reload: an Excel without ExcelApi 1.9; window.__noApi = "1.6": without that one
     // AH-220: sessionStorage "__noShared" (set, then a reload): an Excel without SharedRuntime 1.1
-    context: { requirements: { isSetSupported: (set, v) => !(set === "ExcelApi" && ((window.__oldExcel && v === "1.9") || v === window.__noApi))
-      && !(set === "SharedRuntime" && sessionStorage.getItem("__noShared")) }, document: { settings: { get: (k) => settings[k] ?? null, set: (k, v) => (settings[k] = v), remove: (k) => delete settings[k], saveAsync, refreshAsync: (cb) => cb() } } },
+    context: { requirements: { isSetSupported: (set, v) => !(set === "ExcelApi" && (((window.__oldExcel || sessionStorage.getItem("__oldExcel")) && v === "1.9") || v === window.__noApi))
+      && !(set === "SharedRuntime" && sessionStorage.getItem("__noShared")) }, document: { settings: { get: (k) => settings[k] ?? null, set: (k, v) => (touches.push(["set", k]), settings[k] = v), remove: (k) => (touches.push(["remove", k]), delete settings[k]), saveAsync, refreshAsync: (cb) => cb() } } },
   };
   // AH-220: the shared runtime's pane. __pane(false) closes it as the person does, __pane(true) opens it; Arcas's own
   // showAsTaskpane() is counted in __shown and opens it. Each tells the onVisibilityModeChanged handlers, as Office does

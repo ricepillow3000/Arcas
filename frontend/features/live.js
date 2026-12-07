@@ -22,6 +22,8 @@ import { copiedSaid, dropTab, newPairs } from "./tabs.js";
 // LIVE_ROWS: a bigger sheet would make every edit wait for a full scan; Find problems still checks it
 export const QUIET = 1500, LIVE_ROWS = 20000;
 
+// AH-261: Excel tells the pane each edit since ExcelApi 1.9; an older one hides Check as you work's switches (listen)
+export const canListen = () => Office.context.requirements?.isSetSupported?.("ExcelApi", "1.9") !== false;
 export const liveOn = () => { try { return localStorage.getItem(LIVE_KEY) !== "0"; } catch { return true; } };
 export const soundOn = () => { try { return localStorage.getItem(SOUND_KEY) !== "0"; } catch { return true; } };
 // AH-220: a pane closed this soon after Arcas brought it back means "leave me be": Arcas does not bring it back again
@@ -31,9 +33,15 @@ const setOn = (key, on) => { try { localStorage.setItem(key, on ? "1" : "0"); } 
 
 // Pure: an edit never checked: our own write (Accept, Undo, auto-fix: Excel names its trigger from 1.14), a co-author's
 // edit coming in, or anything while a scan or an action of ours runs (an Excel older than 1.14 names no trigger)
-export const ignored = (e, busy) => busy || e.source === "Remote" || e.triggerSource === "ThisLocalAddin";
+// AH-261: the user's edit while a scan runs (the open check, say) is checked right after it (checkAll waits), never dropped;
+// only an Excel that names no trigger skips edits then, as it cannot tell them from ours
+export const ignored = (e, busy) => e.source === "Remote" || e.triggerSource === "ThisLocalAddin" || (busy && !e.triggerSource);
 // Pure: a sheet of this many used rows is checked as you type
 export const liveable = (rows) => rows <= LIVE_ROWS;
+
+// Pure (AH-261): check the sheet in front when the pane opens? Only with Check as you work on, in a workbook that holds Arcas's
+// last check (one Arcas never saw is left alone), on the sheet that check read, no bigger now than a sheet checked as you type
+export const checkOnOpen = (on, last, sheet, rows) => on && !!last && last.sheet === sheet && liveable(rows);
 
 // Pure: is an A1 cell inside an address Excel gave ("B12", "B2:B41", "Sheet!$B$2", "C:C", "5:7", "A1:B2, D4")?
 export function inRange(address, cell) {
@@ -246,7 +254,7 @@ function chime() {
 // Excel tells the pane every edit on every tab, new tabs included (ExcelApi 1.9). Refused while a cell is being typed in
 // (AH-58): asked again a few times
 async function listen() {
-  if (Office.context.requirements?.isSetSupported?.("ExcelApi", "1.9") === false) {
+  if (!canListen()) {
     for (const id of ["live", "live-sound"]) $(id).closest("label").hidden = true;
     $("live-hint").textContent = "This version of Excel is too old to check as you work. Find problems still checks any sheet.";
     return;
