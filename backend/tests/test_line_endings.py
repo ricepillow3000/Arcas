@@ -37,6 +37,6 @@ def test_every_tracked_text_file_checks_out_with_lf_on_a_windows_pc():
 def test_install_bat_keeps_crlf_for_cmd_and_the_files_read_line_by_line_keep_lf():
     files = eol()
     assert "eol=crlf" in files["install.bat"][1]
-    for path in (".github/ISSUE_TEMPLATE/contact.yml", "tools/mutations.json", "tools/test_site.mjs"):
+    for path in (".github/ISSUE_TEMPLATE/contact.yml", "tools/mutations.json", *sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / "tools/mutations").glob("*.json")), "tools/test_site.mjs"):
         assert files[path] == ("i/lf", ["text=auto", "eol=lf"]), path
     assert files[KEEP_BYTES][1] == ["-text"]

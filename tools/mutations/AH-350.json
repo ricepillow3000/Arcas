@@ -1,0 +1,103 @@
+[
+ {
+  "id": "guard-freeze-loosen",
+  "guard": "AH-350: tools/mutations.json takes no new mutant (new ones go in tools/mutations/<TICKET>.json)",
+  "file": "backend/tests/test_guards_do_not_clash.py",
+  "old": "if digest(ids) != FROZEN_MUTANTS:",
+  "new": "if False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_guards_do_not_clash.py::test_a_guard_added_to_an_old_file_fails_naming_the_fix_and_one_in_the_folder_passes",
+   "backend/tests/test_guards_do_not_clash.py::test_a_swap_or_a_delete_then_add_in_an_old_file_is_caught_not_only_a_longer_file"
+  ]
+ },
+ {
+  "id": "guard-freeze-rows-loosen",
+  "guard": "AH-350: GUARD-MAP.md's table takes no new row (new ones go in docs/security/guards/<TICKET>.md)",
+  "file": "backend/tests/test_guards_do_not_clash.py",
+  "old": "if digest(OLD_ROW.match(r).group(1) for r in rows) != FROZEN_ROWS:",
+  "new": "if False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_guards_do_not_clash.py::test_a_guard_added_to_an_old_file_fails_naming_the_fix_and_one_in_the_folder_passes",
+   "backend/tests/test_guards_do_not_clash.py::test_a_swap_or_a_delete_then_add_in_an_old_file_is_caught_not_only_a_longer_file"
+  ]
+ },
+ {
+  "id": "guard-freeze-tighten",
+  "guard": "AH-350: a mutant in the folder is never counted against the freeze of the old file",
+  "file": "backend/tests/test_guards_do_not_clash.py",
+  "old": "    return [m[\"id\"] for m in json.loads((ROOT / \"tools/mutations.json\").read_text(encoding=\"utf-8\"))]",
+  "new": "    return [m[\"id\"] for m in mutate.read_all()]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_guards_do_not_clash.py::test_the_two_old_files_gain_no_new_guard"
+  ]
+ },
+ {
+  "id": "guard-folder-loosen",
+  "guard": "AH-350: every reader loads tools/mutations/*.json as well as the old file",
+  "file": "tools/mutate.py",
+  "old": "sorted((ROOT / FOLDER).glob(\"*.json\"))",
+  "new": "[]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_guards_do_not_clash.py::test_a_mutant_that_lives_only_in_the_folder_is_found_and_ids_stay_unique"
+  ]
+ },
+ {
+  "id": "guard-folder-names-loosen",
+  "guard": "AH-350: a file in tools/mutations/ or docs/security/guards/ not named <TICKET>.json / .md is an error, not skipped",
+  "file": "backend/tests/test_guards_do_not_clash.py",
+  "old": "if not re.fullmatch(rf\"[A-Z]+-\\d+\\.{suffix}\", p.name)]",
+  "new": "if False]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_guards_do_not_clash.py::test_a_misnamed_file_in_either_folder_is_caught_naming_the_fix"
+  ]
+ },
+ {
+  "id": "guard-folder-names-tighten",
+  "guard": "AH-350: any ticket number is a good file name (AH-99.json)",
+  "file": "backend/tests/test_guards_do_not_clash.py",
+  "old": "[A-Z]+-\\d+\\.{suffix}\"",
+  "new": "[A-Z]+-\\d{3}\\.{suffix}\"",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_guards_do_not_clash.py::test_a_misnamed_file_in_either_folder_is_caught_naming_the_fix"
+  ]
+ },
+ {
+  "id": "guard-row-names-loosen",
+  "guard": "AH-350: every mutant a guard row names is loaded",
+  "file": "backend/tests/test_guards_do_not_clash.py",
+  "old": "for i in NAMED.findall(row.rstrip(\" |\").rsplit(\" | \", 1)[-1]) if i not in ids]",
+  "new": "for i in NAMED.findall(row.rstrip(\" |\").rsplit(\" | \", 1)[-1]) if False]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_guards_do_not_clash.py::test_every_mutant_a_guard_row_names_is_loaded"
+  ]
+ },
+ {
+  "id": "guard-duplicate-id-loosen",
+  "guard": "AH-350: a mutant id used twice across the mutant files is an error",
+  "file": "backend/tests/test_guards_do_not_clash.py",
+  "old": "if ids.count(i) > 1}",
+  "new": "if ids.count(i) > 2}",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_guards_do_not_clash.py::test_a_mutant_that_lives_only_in_the_folder_is_found_and_ids_stay_unique"
+  ]
+ },
+ {
+  "id": "guard-freeze-ticket-rows-loosen",
+  "guard": "AH-350 review: GUARD-MAP.md's table takes no new row of any name, a \"| AH-351 |\" one too",
+  "file": "backend/tests/test_guards_do_not_clash.py",
+  "old": "OLD_ROW = re.compile(r\"\\| ([^|]+?) \\|\")",
+  "new": "OLD_ROW = re.compile(r\"\\| (\\d+) \\|\")",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_guards_do_not_clash.py::test_a_guard_added_to_an_old_file_fails_naming_the_fix_and_one_in_the_folder_passes"
+  ]
+ }
+]

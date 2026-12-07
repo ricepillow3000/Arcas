@@ -1,5 +1,5 @@
 """Break every guard on purpose and see a test turn red: python tools/mutate.py [--only ID,ID] [-j N] [--e2e]
-Each mutant in tools/mutations.json is one exact replacement in one file (a guard loosened, or tightened so it keeps the
+Each mutant (tools/mutations.json, frozen, and one tools/mutations/<TICKET>.json per ticket since AH-350) is one exact replacement in one file (a guard loosened, or tightened so it keeps the
 right out) and the tests that must fail with it. A mutant they survive is a guard nothing holds: exit 1, naming it.
 AH-155 (John, 2026-11-10): 110 mutants of 55 guards, all written with tests that were green, and 15 survived. Green
 checks prove nothing until a planted bug turns them red.
@@ -24,8 +24,20 @@ E2E = "e2e"  # a mutant's test that is the browser test (e2e/all.sh, flow mode, 
 WAIT = 900  # seconds one test command may take; longer is a hang the mutant caused, counted as caught
 
 
-def load(only):
+FOLDER = "tools/mutations"  # AH-350: one file per ticket, so two PRs adding guards never touch the same lines
+GUARDS = "docs/security/guards"  # the same ticket's rows of the guard map
+
+
+def read_all():
+    """The frozen tools/mutations.json, then every ticket's file in the folder."""
     mutants = json.loads((ROOT / "tools/mutations.json").read_text(encoding="utf-8"))
+    for path in sorted((ROOT / FOLDER).glob("*.json")):
+        mutants += json.loads(path.read_text(encoding="utf-8"))
+    return mutants
+
+
+def load(only):
+    mutants = read_all()
     if only:
         unknown = set(only) - {m["id"] for m in mutants}
         if unknown:
@@ -35,7 +47,7 @@ def load(only):
     stale = [f"{m['id']}: {m['file']} has its text {(ROOT / m['file']).read_text(encoding='utf-8').count(m['old'])} times"
              for m in mutants if (ROOT / m["file"]).read_text(encoding="utf-8").count(m["old"]) != 1]
     if stale:
-        sys.exit("Stale mutants (each must match exactly once; update tools/mutations.json with the code):\n  " + "\n  ".join(stale))
+        sys.exit("Stale mutants (each must match exactly once; update the mutant's file with the code):\n  " + "\n  ".join(stale))
     return mutants
 
 

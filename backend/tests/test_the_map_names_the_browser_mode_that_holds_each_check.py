@@ -1,10 +1,13 @@
 """AH-260: flow2 was split into flow2 and flow3, and the map still sent a reader to flow2 for checks that run in flow3."""
-import json
 import re
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-DOCS = ["docs/MAP.md", "docs/security/GUARD-MAP.md"]
+sys.path.insert(0, str(ROOT / "tools"))
+import mutate
+
+DOCS = ["docs/MAP.md", "docs/security/GUARD-MAP.md", *sorted(str(p.relative_to(ROOT)) for p in (ROOT / mutate.GUARDS).glob("*.md"))]
 REF = re.compile(r'e2e(?:/run\.mjs)? (?:modes? )?(\w+) \(?[`"](AH-\d+)\b[`"]?(?: and [`"](AH-\d+)[`"])?')
 JUDGED = re.compile(r"judged in mode (\w+)")
 ID = re.compile(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)+")
@@ -52,7 +55,7 @@ def wrong_judged_modes(text, doc, mutant_modes):
         for said in JUDGED.finditer(line):
             for name in ID.findall(line[start:said.start()]):
                 if name in mutant_modes and mutant_modes[name] != said.group(1):
-                    wrong.append(f'{doc}: "{name}" is said judged in mode {said.group(1)}, but tools/mutations.json has {mutant_modes[name]}')
+                    wrong.append(f'{doc}: "{name}" is said judged in mode {said.group(1)}, but its mutant file has {mutant_modes[name]}')
             start = said.end()
     return wrong
 
@@ -66,7 +69,7 @@ def test_every_map_reference_to_a_browser_mode_names_a_mode_that_holds_that_chec
 
 
 def test_a_mutant_the_map_says_is_judged_in_a_mode_is_judged_in_that_mode():
-    mutants = json.loads((ROOT / "tools/mutations.json").read_text(encoding="utf-8"))
+    mutants = mutate.read_all()
     mutant_modes = {m["id"]: m["modes"] for m in mutants if "modes" in m}
     wrong = []
     for doc in DOCS:

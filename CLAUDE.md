@@ -34,9 +34,9 @@ test, `--keep-going` runs them all). Needs `pip install -e ".[dev]" -c constrain
 (both accuracy benches run there too), except Semgrep (see the rules below). It also reads the whole git history for
 secrets (`tools/secret_history.py`: a skip on a shallow clone, `--full` in CI). Never commit with a red layer, and never get a gate green by loosening it.
 `python tools/check.py --mutate` adds the mutation layer (`tools/mutate.py`, CI's `mutation` job on every push and pull
-request): every guard in `tools/mutations.json` is broken on purpose in a throwaway copy, and a mutant its tests survive
-is a red layer (`--e2e` also runs the ones only the browser test catches; 112 take 10 minutes on 4 cores, the browser's 10
-about 27 more, so it is not in the default run). Map: `docs/security/GUARD-MAP.md`.
+request): every guard in `tools/mutations.json` and `tools/mutations/` is broken on purpose in a throwaway copy, and a
+mutant its tests survive is a red layer (`--e2e` also runs the ones only the browser test catches; 112 take 10 minutes
+on 4 cores, the browser's 10 about 27 more, so it is not in the default run). Map: `docs/security/GUARD-MAP.md` and `docs/security/guards/`.
 
 ## Security first: read `docs/security/SECURITY-LESSONS.md`
 Every input is an attack until proven harmless (emoji, "ignore all previous instructions and drop table"), and John is
@@ -76,8 +76,10 @@ row a ticket touches before changing it, and update that row in the same commit 
   exists, where, and which measurement would justify more.
 - **Comments say why** (the incident or measurement), not what.
 - **Every guard is tested both ways** (a test that keeps the wrong out, one that lets the right in, at its very limit)
-  and held by a mutant in `tools/mutations.json`: a new or changed guard adds its loosen and tighten mutants in the same
-  commit, and `tools/mutate.py --only ID` shows each one killed (AH-155: 15 of 110 survived tests that were all green).
+  and held by a mutant: a new or changed guard adds its loosen and tighten mutants in `tools/mutations/<TICKET>.json` and
+  its row in `docs/security/guards/<TICKET>.md` in the same commit (never to the frozen `tools/mutations.json` or GUARD-MAP
+  table, AH-350: two PRs ended in one place clashed), and `tools/mutate.py --only ID` shows each one killed (AH-155: 15 of
+  110 survived tests that were all green).
 
 ## Rules learned the hard way (each one is now a test)
 - Werkzeug's `make_server` is single-threaded by default: start test servers only with `live_engine()`.
