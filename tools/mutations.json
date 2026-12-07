@@ -15699,7 +15699,7 @@
   "id": "run-lone-loosen",
   "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row; a step where a group column (text, or a number filled and never 0; changing on at most a fifth of rows) changes is a reset, not a step; the first 12 number columns; one balance cell typed wrong (two breaks in a row that cancel) is one break; a row with a number in a column blank on every row that adds up is never a drift; equal to 1e-12 of the balance (AH-315); a balance equal to its row's amount alone (a year-to-date column back at January) is a restart; only where a date starts a new month or a label column that repeats one cycle all the way down comes round to its first (Jan, 1, Week 1 again) and the balance starts again at every such lap; a one-off number explains a break only when it closes the gap, and a column blank or 0 on every row that adds up is never a part; a part of 0 is not named.",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": " and min(abs(gap - v[c][k]), abs(gap + v[c][k])) <= noise[k - 1] for c",
+  "old": " and _closes(gap, v[c][k], _facing(((plus, 1), (minus, -1))) * _way(c), noise[k - 1]) for c",
   "new": " for c",
   "kind": "loosen",
   "tests": [
@@ -15710,8 +15710,8 @@
   "id": "run-lone-tighten",
   "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row; a step where a group column (text, or a number filled and never 0; changing on at most a fifth of rows) changes is a reset, not a step; the first 12 number columns; one balance cell typed wrong (two breaks in a row that cancel) is one break; a row with a number in a column blank on every row that adds up is never a drift; equal to 1e-12 of the balance (AH-315); a balance equal to its row's amount alone (a year-to-date column back at January) is a restart; only where a date starts a new month or a label column that repeats one cycle all the way down comes round to its first (Jan, 1, Week 1 again) and the balance starts again at every such lap; a one-off number explains a break only when it closes the gap, and a column blank or 0 on every row that adds up is never a part; a part of 0 is not named.",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "if any(not np.nan_to_num(v[c][1:][held]).any() and min(",
-  "new": "if any(False and min(",
+  "old": "if any(not np.nan_to_num(v[c][1:][held]).any() and _closes(",
+  "new": "if any(False and _closes(",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_running_balance.py::test_a_fee_in_a_column_filled_with_zeros_is_no_drift_like_one_in_a_blank_column"
@@ -15809,7 +15809,7 @@
   "id": "carry-one-off-loosen",
   "guard": "A one-off number (a column blank or 0 on every row the balance holds on) that exactly closes a carry break is that row's fee or interest, never a slip (AH-292 with AH-315: a bank fee in a Fees column of zeros, one interest payment)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "abs(abs(gap[r - 1]) - abs(x[c][r])) <= tol[r - 1] for c in once",
+  "old": "_closes(gap[r - 1], x[c][r], _facing(moves) * _way(c), tol[r - 1]) for c in once",
   "new": "True for c in once",
   "kind": "loosen",
   "tests": [
@@ -15837,6 +15837,151 @@
   "kind": "loosen",
   "tests": [
    "backend/tests/test_running_balance.py::test_a_column_with_a_number_on_every_row_never_explains_a_break_however_close_it_comes"
+  ]
+ },
+ {
+  "id": "direction-loosen",
+  "guard": "A one-off number explains a balance's break, by its size (a fee typed -15 is 15), only in the way a one-word header says (Fees, Charges, Tax take away; Deposits, Dividends, Refunds add; a longer header such as Tax rebate, and Interest, name no way), and only on a balance of money held, whose worded columns other than Payment, Credit and Debit move it that way (Deposits added, Withdrawals taken away); a card's balance owed or a ledger of Credits and Debits, either way (John, 2026-12-07, AH-352)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "return min(abs(gap - sign * abs(value)) for sign in ((way,) if way else (1, -1))) <= tol",
+  "new": "return min(abs(gap - sign * abs(value)) for sign in (1, -1)) <= tol",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_a_fee_added_to_the_balance_where_it_should_be_taken_away_is_flagged",
+   "backend/tests/test_running_balance.py::test_a_dividend_taken_from_the_balance_where_it_should_be_added_is_flagged"
+  ]
+ },
+ {
+  "id": "direction-tighten",
+  "guard": "A one-off number explains a balance's break, by its size (a fee typed -15 is 15), only in the way a one-word header says (Fees, Charges, Tax take away; Deposits, Dividends, Refunds add; a longer header such as Tax rebate, and Interest, name no way), and only on a balance of money held, whose worded columns other than Payment, Credit and Debit move it that way (Deposits added, Withdrawals taken away); a card's balance owed or a ledger of Credits and Debits, either way (John, 2026-12-07, AH-352)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "for sign in ((way,) if way else (1, -1))) <= tol",
+  "new": "for sign in ((way,) if way else (-1,))) <= tol",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_a_one_off_column_whose_header_names_no_direction_explains_a_break_either_way"
+  ]
+ },
+ {
+  "id": "facing-loosen",
+  "guard": "A one-off number explains a balance's break, by its size (a fee typed -15 is 15), only in the way a one-word header says (Fees, Charges, Tax take away; Deposits, Dividends, Refunds add; a longer header such as Tax rebate, and Interest, name no way), and only on a balance of money held, whose worded columns other than Payment, Credit and Debit move it that way (Deposits added, Withdrawals taken away); a card's balance owed or a ledger of Credits and Debits, either way (John, 2026-12-07, AH-352)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "    return 1 if signs == {1} else 0",
+  "new": "    return 0",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_a_fee_added_to_the_balance_where_it_should_be_taken_away_is_flagged",
+   "backend/tests/test_running_balance.py::test_a_dividend_taken_from_the_balance_where_it_should_be_added_is_flagged"
+  ]
+ },
+ {
+  "id": "facing-tighten",
+  "guard": "A one-off number explains a balance's break, by its size (a fee typed -15 is 15), only in the way a one-word header says (Fees, Charges, Tax take away; Deposits, Dividends, Refunds add; a longer header such as Tax rebate, and Interest, name no way), and only on a balance of money held, whose worded columns other than Payment, Credit and Debit move it that way (Deposits added, Withdrawals taken away); a card's balance owed or a ledger of Credits and Debits, either way (John, 2026-12-07, AH-352)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "    return 1 if signs == {1} else 0",
+  "new": "    return 1",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_on_a_card_whose_balance_is_money_owed_a_fee_that_adds_to_it_is_never_flagged"
+  ]
+ },
+ {
+  "id": "no-side-tighten",
+  "guard": "A one-off number explains a balance's break, by its size (a fee typed -15 is 15), only in the way a one-word header says (Fees, Charges, Tax take away; Deposits, Dividends, Refunds add; a longer header such as Tax rebate, and Interest, name no way), and only on a balance of money held, whose worded columns other than Payment, Credit and Debit move it that way (Deposits added, Withdrawals taken away); a card's balance owed or a ledger of Credits and Debits, either way (John, 2026-12-07, AH-352)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": " and _way(c) and not NO_SIDE.fullmatch(str(c).strip())}",
+  "new": " and _way(c)}",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_on_a_card_whose_balance_is_money_owed_a_fee_that_adds_to_it_is_never_flagged"
+  ]
+ },
+ {
+  "id": "way-words-charge-loosen",
+  "guard": "A one-off number explains a balance's break, by its size (a fee typed -15 is 15), only in the way a one-word header says (Fees, Charges, Tax take away; Deposits, Dividends, Refunds add; a longer header such as Tax rebate, and Interest, name no way), and only on a balance of money held, whose worded columns other than Payment, Credit and Debit move it that way (Deposits added, Withdrawals taken away); a card's balance owed or a ledger of Credits and Debits, either way (John, 2026-12-07, AH-352)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "(fees?|charges?|tax(es)?",
+  "new": "(fees?|tax(es)?",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_a_fee_added_to_the_balance_where_it_should_be_taken_away_is_flagged"
+  ]
+ },
+ {
+  "id": "way-words-dividend-loosen",
+  "guard": "A one-off number explains a balance's break, by its size (a fee typed -15 is 15), only in the way a one-word header says (Fees, Charges, Tax take away; Deposits, Dividends, Refunds add; a longer header such as Tax rebate, and Interest, name no way), and only on a balance of money held, whose worded columns other than Payment, Credit and Debit move it that way (Deposits added, Withdrawals taken away); a card's balance owed or a ledger of Credits and Debits, either way (John, 2026-12-07, AH-352)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "(deposits?|credits?|dividends?|refunds?)",
+  "new": "(deposits?|credits?|refunds?)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_a_dividend_taken_from_the_balance_where_it_should_be_added_is_flagged"
+  ]
+ },
+ {
+  "id": "direction-carried-loosen",
+  "guard": "A one-off number explains a balance's break, by its size (a fee typed -15 is 15), only in the way a one-word header says (Fees, Charges, Tax take away; Deposits, Dividends, Refunds add; a longer header such as Tax rebate, and Interest, name no way), and only on a balance of money held, whose worded columns other than Payment, Credit and Debit move it that way (Deposits added, Withdrawals taken away); a card's balance owed or a ledger of Credits and Debits, either way (John, 2026-12-07, AH-352)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "_closes(gap[r - 1], x[c][r], _facing(moves) * _way(c), tol[r - 1])",
+  "new": "_closes(gap[r - 1], x[c][r], 0, tol[r - 1])",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_each_balance_check_on_its_own_flags_a_fee_or_dividend_moved_the_wrong_way"
+  ]
+ },
+ {
+  "id": "direction-drift-loosen",
+  "guard": "A one-off number explains a balance's break, by its size (a fee typed -15 is 15), only in the way a one-word header says (Fees, Charges, Tax take away; Deposits, Dividends, Refunds add; a longer header such as Tax rebate, and Interest, name no way), and only on a balance of money held, whose worded columns other than Payment, Credit and Debit move it that way (Deposits added, Withdrawals taken away); a card's balance owed or a ledger of Credits and Debits, either way (John, 2026-12-07, AH-352)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "_closes(gap, v[c][k], _facing(((plus, 1), (minus, -1))) * _way(c), noise[k - 1])",
+  "new": "_closes(gap, v[c][k], 0, noise[k - 1])",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_each_balance_check_on_its_own_flags_a_fee_or_dividend_moved_the_wrong_way"
+  ]
+ },
+ {
+  "id": "size-not-sign-tighten",
+  "guard": "A one-off number explains a balance's break, by its size (a fee typed -15 is 15), only in the way a one-word header says (Fees, Charges, Tax take away; Deposits, Dividends, Refunds add; a longer header such as Tax rebate, and Interest, name no way), and only on a balance of money held, whose worded columns other than Payment, Credit and Debit move it that way (Deposits added, Withdrawals taken away); a card's balance owed or a ledger of Credits and Debits, either way (John, 2026-12-07, AH-352)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "abs(gap - sign * abs(value))",
+  "new": "abs(gap - sign * value)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_a_fee_typed_as_a_negative_number_and_taken_away_is_honest"
+  ]
+ },
+ {
+  "id": "no-side-ledger-tighten",
+  "guard": "A one-off number explains a balance's break, by its size (a fee typed -15 is 15), only in the way a one-word header says (Fees, Charges, Tax take away; Deposits, Dividends, Refunds add; a longer header such as Tax rebate, and Interest, name no way), and only on a balance of money held, whose worded columns other than Payment, Credit and Debit move it that way (Deposits added, Withdrawals taken away); a card's balance owed or a ledger of Credits and Debits, either way (John, 2026-12-07, AH-352)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "NO_SIDE = re.compile(r\"(?i)(payments?|credits?|debits?)\")",
+  "new": "NO_SIDE = re.compile(r\"(?i)(payments?)\")",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_a_ledger_of_credits_and_debits_may_be_money_owed_so_its_one_off_fee_counts_either_way"
+  ]
+ },
+ {
+  "id": "one-word-tighten",
+  "guard": "A one-off number explains a balance's break, by its size (a fee typed -15 is 15), only in the way a one-word header says (Fees, Charges, Tax take away; Deposits, Dividends, Refunds add; a longer header such as Tax rebate, and Interest, name no way), and only on a balance of money held, whose worded columns other than Payment, Credit and Debit move it that way (Deposits added, Withdrawals taken away); a card's balance owed or a ledger of Credits and Debits, either way (John, 2026-12-07, AH-352)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if word.fullmatch(str(name).strip())), 0)",
+  "new": "if word.search(str(name))), 0)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_a_header_of_more_than_one_word_names_no_direction_since_a_second_word_can_turn_it_round"
+  ]
+ },
+ {
+  "id": "interest-no-way-tighten",
+  "guard": "A one-off number explains a balance's break, by its size (a fee typed -15 is 15), only in the way a one-word header says (Fees, Charges, Tax take away; Deposits, Dividends, Refunds add; a longer header such as Tax rebate, and Interest, name no way), and only on a balance of money held, whose worded columns other than Payment, Credit and Debit move it that way (Deposits added, Withdrawals taken away); a card's balance owed or a ledger of Credits and Debits, either way (John, 2026-12-07, AH-352)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "(deposits?|credits?|dividends?|refunds?)",
+  "new": "(interest|deposits?|credits?|dividends?|refunds?)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_interest_names_no_direction_since_overdraft_interest_takes_away_what_interest_earned_adds"
   ]
  }
 ]

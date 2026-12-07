@@ -132,6 +132,31 @@ def parameter_rows(df, column_types, grid, start_row):
 DOC_OFF = 0.05  # a document number's repeats may be at most max(1, this share) of its rows: a slip, not how the column is
 SWAPPED = " (a gap that divides by 9 is often two digits swapped)"
 LEDGER_SIDES = (re.compile(r"(?i)(?<![a-z])(debits?|dr)(?![a-z])"), re.compile(r"(?i)(?<![a-z])(credits?|cr)(?![a-z])"))
+WAYS = ((-1, re.compile(r"(?i)(fees?|charges?|tax(es)?|withdrawals?|payments?|debits?)")),
+        (1, re.compile(r"(?i)(deposits?|credits?|dividends?|refunds?)")))
+NO_SIDE = re.compile(r"(?i)(payments?|credits?|debits?)")
+
+
+def _way(name):
+    """AH-352: which way a column's header says it moves a balance, read only when the header is that one word (a second
+    word can turn it round: Tax rebate, Fee waived, Deposit returned): -1 for Fee, Charge, Tax, Withdrawal, Payment or
+    Debit, 1 for Deposit, Credit, Dividend or Refund, 0 for any other header. Interest is none: overdraft interest takes
+    away what interest earned adds (John, 2026-12-07)."""
+    return next((sign for sign, word in WAYS if word.fullmatch(str(name).strip())), 0)
+
+
+def _facing(moves):
+    """AH-352: 1 when the rule's worded columns show a balance of money held, moved the way their headers say (Deposits added,
+    Withdrawals taken away), else 0: a card's balance owed adds its Charges, a Payment moves both kinds the same way, and a
+    supplier's ledger owed adds its Credits, so none of those tells them apart."""
+    signs = {sign * _way(c) for c, sign in moves if c is not None and _way(c) and not NO_SIDE.fullmatch(str(c).strip())}
+    return 1 if signs == {1} else 0
+
+
+def _closes(gap, value, way, tol):
+    """AH-352: a one-off number closes a balance's gap in the way its header says (`way`), or either way when it is 0; its size
+    counts, never its sign, since a bank export may type a fee as -15."""
+    return min(abs(gap - sign * abs(value)) for sign in ((way,) if way else (1, -1))) <= tol
 
 
 def document_numbers(df, column_types, skip):
@@ -2677,7 +2702,7 @@ def carried(df, column_types, skip, computed):
             said = "".join(f" {'+' if sign > 0 else '-'} {c}" for c, sign in moves)
             rows = np.flatnonzero(broke) + 1
             once = [c for c in cols if c not in {t, src, *(m for m, _ in moves)} and not np.nan_to_num(x[c][1:][held]).any()]
-            rows = [r for r in rows if not any(np.isfinite(x[c][r]) and x[c][r] != 0 and abs(abs(gap[r - 1]) - abs(x[c][r])) <= tol[r - 1] for c in once)]
+            rows = [r for r in rows if not any(np.isfinite(x[c][r]) and x[c][r] != 0 and _closes(gap[r - 1], x[c][r], _facing(moves) * _way(c), tol[r - 1]) for c in once)]
             if not moves:  # a figure of 3+ significant digits the other column holds a few rows away is that entry's other side (a ledger's debit and credit), AH-198
                 rows = [r for r in rows if len(say(abs(x[t][r])).replace(".", "").strip("0")) < 3
                         or not np.isclose(x[src][max(0, r - ENTRY_ROWS):r + ENTRY_ROWS + 1], x[t][r], rtol=1e-12, atol=0).any()]
@@ -3381,7 +3406,7 @@ def running_drift(df, column_types):
                 continue
             k = int(broke[0]) + 1
             gap = step[k - 1] - move[k - 1]
-            if any(not np.nan_to_num(v[c][1:][held]).any() and min(abs(gap - v[c][k]), abs(gap + v[c][k])) <= noise[k - 1] for c in cols if c not in (b, plus, minus)):
+            if any(not np.nan_to_num(v[c][1:][held]).any() and _closes(gap, v[c][k], _facing(((plus, 1), (minus, -1))) * _way(c), noise[k - 1]) for c in cols if c not in (b, plus, minus)):
                 continue
             parts = [(sign, c) for sign, c in (("+", plus), ("-", minus)) if c and np.nan_to_num(v[c][k])]
             terms = "".join(f" {sign} {c} {say(v[c][k])}" for sign, c in parts) + (f" = {say(v[b][k - 1] + move[k - 1])}" if parts else "")

@@ -281,6 +281,78 @@ def test_a_column_with_a_number_on_every_row_never_explains_a_break_however_clos
     assert list(drifts(scan(rows, ["Date", "Deposits", "Withdrawals", "Tax", "Balance"]))) == [5, 9]
 
 
+def one_off_rows(sign, typed=15):
+    rows, balance = [], 5000
+    for k in range(14):
+        deposit, withdrawal = (400 + 30 * k, 0) if k % 2 else (0, 120 + 11 * k)
+        balance += deposit - withdrawal + (sign * abs(typed) if k == 9 else 0)
+        rows.append([f"2026-09-{k + 1:02d}", deposit, withdrawal, typed if k == 9 else 0, balance])
+    return rows
+
+
+def one_off(header, sign, typed=15, sides=("Deposits", "Withdrawals")):
+    return drifts(scan(one_off_rows(sign, typed), ["Date", *sides, header, "Balance"]))
+
+
+def test_a_fee_added_to_the_balance_where_it_should_be_taken_away_is_flagged():
+    assert one_off("Fees", -1) == {}
+    assert list(one_off("Fees", +1)) == [9]
+    assert list(one_off("Charges", +1)) == [9]
+
+
+def test_a_dividend_taken_from_the_balance_where_it_should_be_added_is_flagged():
+    assert one_off("Dividends", +1) == {}
+    assert list(one_off("Dividends", -1)) == [9]
+    assert list(one_off("Refund", -1)) == [9]
+
+
+def test_each_balance_check_on_its_own_flags_a_fee_or_dividend_moved_the_wrong_way():
+    for header, sign in (("Fees", 1), ("Dividends", -1)):
+        names = ["Date", "Deposits", "Withdrawals", header, "Balance"]
+        assert "does not follow the row above" in scan(one_off_rows(sign), names)[9]["reason"]
+        df = pd.DataFrame(one_off_rows(sign), columns=names).assign(Date=lambda d: pd.to_datetime(d["Date"]))
+        said = running_drift(df, {"Date": "date", **{c: "number" for c in names[1:]}})
+        assert [i for i, r in enumerate(said) if r] == [9]
+
+
+def test_on_a_card_whose_balance_is_money_owed_a_fee_that_adds_to_it_is_never_flagged():
+    def card(spent):
+        rows, owed = [], 800
+        for k in range(14):
+            charge, payment = (60 + 7 * k, 0) if k % 2 else (0, 40 + 5 * k)
+            owed += charge - payment + (25 if k == 9 else 0)
+            rows.append([f"2026-09-{k + 1:02d}", charge, payment, 25 if k == 9 else 0, owed])
+        return drifts(scan(rows, ["Date", spent, "Payments", "Fees", "Balance"]))
+    assert card("Charges") == {}
+    assert card("Purchases") == {}
+
+
+def test_a_fee_typed_as_a_negative_number_and_taken_away_is_honest():
+    assert one_off("Fees", -1, typed=-15) == {}
+    assert one_off("Tax", -1, typed=-15) == {}
+    assert list(one_off("Fees", +1, typed=-15)) == [9]
+
+
+def test_a_ledger_of_credits_and_debits_may_be_money_owed_so_its_one_off_fee_counts_either_way():
+    assert one_off("Fees", +1, sides=("Credit", "Debit")) == {}
+    assert one_off("Fees", -1, sides=("Credit", "Debit")) == {}
+
+
+def test_a_header_of_more_than_one_word_names_no_direction_since_a_second_word_can_turn_it_round():
+    for header in ("Charge reversal", "Tax rebate", "Fee waived", "Charge back", "Deposit returned", "Interest charged", "Late fee"):
+        assert one_off(header, +1) == {} and one_off(header, -1) == {}, header
+
+
+def test_interest_names_no_direction_since_overdraft_interest_takes_away_what_interest_earned_adds():
+    assert one_off("Interest", +1) == {}
+    assert one_off("Interest", -1) == {}
+
+
+def test_a_one_off_column_whose_header_names_no_direction_explains_a_break_either_way():
+    assert one_off("Adjustment", -1) == {}
+    assert one_off("Adjustment", +1) == {}
+
+
 def test_the_running_balance_sentence_names_only_the_cells_with_numbers():
     df = pd.DataFrame(bank_rows(drift_at=4), columns=BANK).assign(Date=lambda d: pd.to_datetime(d["Date"]))
     said = running_drift(df, {"Date": "date", **{c: "number" for c in BANK[1:]}})
