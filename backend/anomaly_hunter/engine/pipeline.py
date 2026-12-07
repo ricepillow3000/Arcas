@@ -1282,9 +1282,31 @@ def sums(df, column_types, skip, held, grid=None):
             continue
         part = [c for c, o in zip(np.delete(np.array(cols, dtype=object), t), ones) if o]
         bad &= ~_left_out(a, y - got, [t, *(cols.index(c) for c in part)]) & ~x.index.isin(list(_across(grid, list(df.columns), [col, *part])))
+        signed = _signed({c: x[c].to_numpy(dtype=float) for c in [col, *part]})
         for i, v, g in zip(x.index[bad], y[bad], got[bad]):  # the total and every part: any one of them may be the slip
-            out[i].append(Why(f"{col} {say(v)} does not add up: {' + '.join(part)} = {g:.10g}", col, *part))
+            out[i].append(_added(col, v, part, {c: x.at[i, c] for c in part}, g, signed, list(df.columns)))
     return out
+
+
+SIGNED = 0.05  # a column negative and positive each on this share of rows takes both signs: the difference of a sum (AH-337), as `sums` allows 5% slips
+
+
+def _signed(columns):
+    """AH-337: the one column of a sum's that takes both signs, else None: Debit = Credit + Amount is Amount = Debit - Credit."""
+    signed = [c for c, v in columns.items() if (v < 0).mean() >= SIGNED and (v > 0).mean() >= SIGNED]  # Churned MRR, always below 0, is a part
+    return signed[0] if len(signed) == 1 else None
+
+
+def _added(total, v, parts, values, got, signed, order):
+    """A row a sum misses. Where one part takes both signs, a ledger (Debit = Credit + Amount) and a P&L (Net = Revenue +
+    Adjustments) look alike, so no column can be read as the result: "Debit 0 does not add up" was said of a slipped
+    Amount (AH-326), and leading with Amount instead blamed a P&L's honest Adjustments (AH-337 review). The three cells
+    are named and none is blamed; the row's own fix, where it has one, names the slip. values: the parts' cells."""
+    if signed in parts:
+        cells = [f"{c} {say(v if c == total else values[c])}" for c in order if c == total or c in parts]
+        return Why(f"{', '.join(cells[:-1])} and {cells[-1]} do not add up: {total} = {' + '.join(parts)}, off by {abs(v - got):.10g}",
+                   total, *parts)
+    return Why(f"{total} {say(v)} does not add up: {' + '.join(parts)} = {got:.10g}", total, *parts)
 
 
 SMALL = 20  # rows from which `sums`, `_totals` and `pairs` read a sheet: under them least squares fits anything
@@ -1767,7 +1789,10 @@ def pairs(df, column_types, skip, limits=None, held=None, grid=None):
             flat = bool(set(cs) & set(fixed))
             for i in np.flatnonzero(ok & ~good & ~_left_out(a, y - got, [t, *cs]) & ~restated((t, *(c for c in cs if c < real)))):
                 shown = np.round(got[i], _decimals(y)) if rated or flat else got[i]
-                (rate if flat else out)[index[i]].append(Why(f"{cols[t]} {say(y[i])} does not add up: {said} = {shown:.10g}", cols[t], *(cols[c] for c in cs if c < real)))
+                signed = _signed({cols[j]: a[:, j] for j in (t, *cs)}) if op is np.add else None
+                (rate if flat else out)[index[i]].append(
+                    _added(cols[t], y[i], [cols[c] for c in cs], {cols[c]: a[i, c] for c in cs}, shown, signed, list(df.columns)) if signed
+                    else Why(f"{cols[t]} {say(y[i])} does not add up: {said} = {shown:.10g}", cols[t], *(cols[c] for c in cs if c < real)))
                 if flat:  # said, never solved: a VAT of 3.16 for a net of 15.83 gives 15.8, rounded off
                     continue
                 if rated and any(usual(cs[0], a[i, cs[0]] * 10.0 ** k) and fits_with(i, cs[0], a[i, cs[0]] * 10.0 ** k) for k in (-3, -2, -1, 1, 2, 3)):  # a base a power of ten off explains the row better than a new rated cell: Net x10 left its Tax right
@@ -3370,8 +3395,15 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
     # Gross Pay and three deductions that were right (8 valid cells in 2 payrolls, AH-211 episodes 17 and 20)
     for i, said in enumerate(calc):
         pinned = {c for r in said for c in r.cols}
-        add[i] = [Why(r, *[c for c in r.cols if c in pinned]) if " does not add up" in r and pinned & set(r.cols) else r
+        add[i] = [Why(r, *[c for c in r.cols if c in pinned]) if (" does not add up" in r or " do not add up: " in r) and pinned & set(r.cols) else r
                   for r in add[i]]
+    # AH-323: one depreciation slip, one sentence: on a 12-year schedule a wrong Accumulated Depreciation was also said by
+    # the sum (Year x Expense) and the running balance; the depreciation check reads the whole schedule, so it speaks alone
+    # about the cells it reads (a slip of its own in other columns of that row, a Cost not Units x Rate, is still said)
+    dep = depreciation(df, column_types, skip)
+    for i, said in enumerate(dep):
+        cols = {c for r in said for c in r.cols}
+        add[i], owed[i] = [r for r in add[i] if not cols & set(r.cols)], [r for r in owed[i] if not cols & set(r.cols)]
     genes = gene_dates(df, column_types, skip)  # AH-182: a gene name Excel turned into a date
     forms, many_forms = date_forms(df, column_types, skip)
     code, coded_top = codes(df, column_types, skip)
@@ -3393,7 +3425,7 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
            ("validation", outside_list(df, skip, errors_log, invalid)), ("group", wrong_group(df, column_types, skip)),
            ("series", jumps), ("type", text_numbers(df, column_types, skip)),
            ("ledger", accounts(df, column_types, skip)), ("total", sums_typed),
-           ("depreciation", depreciation(df, column_types, skip))] + (
+           ("depreciation", dep)] + (
               [("rule", ruled)] if ruled else [])
     # all "worth a check" (Low): a lone top value (AH-29), one its row's arithmetic confirms (AH-74), a placeholder code
     # (AH-45), many repeats (AH-48), a date column of many forms (AH-76), a column pasted twice (AH-182)
