@@ -300,6 +300,14 @@ def test_a_debit_typed_wrong_beside_a_pasted_net_change_is_still_caught_on_its_o
     assert not any("Running Balance" in c for c in cells.values())
 
 
+def test_on_8_rows_too_few_for_the_sum_rule_a_debit_slip_the_net_change_does_not_share_is_named_by_the_balance_alone():
+    text = "\n".join(NC_DEBIT.split("\n")[:9])
+    cols, rows = sheet(text)
+    from anomaly_hunter.server import create_app
+    out = create_app().test_client().post("/scan", json={"columns": cols, "rows": rows, "strength": 5}).get_json()["rows"][6]
+    assert "the slip is in Debit or Credit" in out["reason"] and out["cells"] == ["Debit", "Credit"]
+
+
 FIRST_ROW = """Month,Sales,YTD Sales
 Jan,1200,12000
 Feb,1350,2550

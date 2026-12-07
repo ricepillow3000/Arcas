@@ -11908,8 +11908,8 @@
   "id": "rate-two-columns-tighten",
   "guard": "A column is the fixed rate of another (Tax = 8.25% x Net) on 95% of rows: the rows that break it are flagged, the fix is the rate of the row's net (AH-288)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "if len(cols) < 2 or len(a) <= PAIR_HOLDS:",
-  "new": "if len(cols) < 3 or len(a) <= PAIR_HOLDS:",
+  "old": "if len(cols) < 2 or len(a) <= (PERCENT_HOLDS if percents else PAIR_HOLDS):",
+  "new": "if len(cols) < 3 or len(a) <= (PERCENT_HOLDS if percents else PAIR_HOLDS):",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_tax_and_gaps.py::test_a_tax_that_is_not_the_rate_of_its_net_is_flagged_without_a_gross_column_too"
@@ -13478,7 +13478,7 @@
   "id": "small-pair-rows-tighten",
   "guard": "A product or a sum is a rule on a small sheet where it holds on 7+ other rows, one slip allowed (AH-311)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "len(a) <= PAIR_HOLDS:",
+  "old": "len(a) <= (PERCENT_HOLDS if percents else PAIR_HOLDS):",
   "new": "len(a) < 20:",
   "kind": "tighten",
   "tests": [
@@ -15816,7 +15816,8 @@
   "new": "for r in ():",
   "kind": "loosen",
   "tests": [
-   "backend/tests/test_short_running_totals.py::test_a_debit_typed_wrong_beside_a_pasted_net_change_is_still_caught_on_its_own_row"
+   "backend/tests/test_short_running_totals.py::test_a_debit_typed_wrong_beside_a_pasted_net_change_is_still_caught_on_its_own_row",
+   "backend/tests/test_short_running_totals.py::test_on_8_rows_too_few_for_the_sum_rule_a_debit_slip_the_net_change_does_not_share_is_named_by_the_balance_alone"
   ]
  },
  {
@@ -15827,7 +15828,265 @@
   "new": "culprits = [t]",
   "kind": "tighten",
   "tests": [
-   "backend/tests/test_short_running_totals.py::test_a_debit_typed_wrong_beside_a_pasted_net_change_is_still_caught_on_its_own_row"
+   "backend/tests/test_short_running_totals.py::test_a_debit_typed_wrong_beside_a_pasted_net_change_is_still_caught_on_its_own_row",
+   "backend/tests/test_short_running_totals.py::test_on_8_rows_too_few_for_the_sum_rule_a_debit_slip_the_net_change_does_not_share_is_named_by_the_balance_alone"
+  ]
+ },
+ {
+  "id": "pct-holds-tighten",
+  "guard": "A gross margin typed as a percent is read from 6 rows (5 that hold to the last shown digit, 1 that breaks), where a plain number or a product beside an unrelated percent column keeps the 8-row floor (AH-292 round 12)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "PERCENT_HOLDS = 5 ",
+  "new": "PERCENT_HOLDS = 6 ",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_round_twelve_ratios.py::test_a_gross_margin_percent_that_is_not_profit_over_revenue_is_flagged_on_6_rows"
+  ]
+ },
+ {
+  "id": "pct-holds-loosen",
+  "guard": "A gross margin typed as a percent is read from 6 rows (5 that hold to the last shown digit, 1 that breaks), where a plain number or a product beside an unrelated percent column keeps the 8-row floor (AH-292 round 12)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "PERCENT_HOLDS if set(cs) & percents and len(a) <= PAIR_HOLDS else PAIR_HOLDS",
+  "new": "PERCENT_HOLDS if len(a) <= PAIR_HOLDS else PAIR_HOLDS",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_round_twelve_ratios.py::test_a_percent_column_beside_a_product_does_not_lower_the_products_floor"
+  ]
+ },
+ {
+  "id": "pct-column-loosen",
+  "guard": "A gross margin typed as a percent is read from 6 rows (5 that hold to the last shown digit, 1 that breaks), where a plain number or a product beside an unrelated percent column keeps the 8-row floor (AH-292 round 12)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "for j, c in enumerate(cols) if df.attrs.get(\"typed\", {}).get(c)}",
+  "new": "for j, c in enumerate(cols)}",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_round_twelve_ratios.py::test_a_margin_typed_as_a_plain_number_keeps_the_small_sheet_floor"
+  ]
+ },
+ {
+  "id": "margin-word-loosen",
+  "guard": "A price from a margin its header states (List Price (25% margin)) is cost / (1 - 25%) on all but one of 5+ rows; no margin word, prices rounded to .99 or two broken rows say nothing (AH-292 round 12)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if rate < 1 and HEADER_MARGIN.search(str(col))",
+  "new": "if rate < 1",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_round_twelve_ratios.py::test_a_percent_in_a_header_that_is_no_margin_is_not_read_as_one"
+  ]
+ },
+ {
+  "id": "margin-word-tighten",
+  "guard": "A price from a margin its header states (List Price (25% margin)) is cost / (1 - 25%) on all but one of 5+ rows; no margin word, prices rounded to .99 or two broken rows say nothing (AH-292 round 12)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if rate < 1 and HEADER_MARGIN.search(str(col))",
+  "new": "if rate < 1 and False",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_round_twelve_ratios.py::test_a_price_that_is_not_its_cost_over_one_minus_the_margin_its_header_states_is_flagged"
+  ]
+ },
+ {
+  "id": "margin-cent-loosen",
+  "guard": "A price from a margin its header states (List Price (25% margin)) is cost / (1 - 25%) on all but one of 5+ rows; no margin word, prices rounded to .99 or two broken rows say nothing (AH-292 round 12)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "np.abs(y - mult * a[:, x]) > np.maximum(_cent(y), 0.5 * 10.0 ** -_decimals(y))",
+  "new": "np.abs(y - mult * a[:, x]) > np.maximum(_cent(y), 1.0)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_round_twelve_ratios.py::test_prices_rounded_to_99_cents_under_a_margin_header_have_nothing_flagged"
+  ]
+ },
+ {
+  "id": "blank-result-loosen",
+  "guard": "A part column that leaves 3+ cells blank has them read as 0 (a ledger's Debit and Credit); a lone blank is a missing value, a blank result or a row with no part filled is no row of the rule (AH-292 round 12)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": " & filled[:, t] & filled[:, parts].any(axis=1)",
+  "new": " & filled[:, parts].any(axis=1)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_round_twelve_ratios.py::test_a_net_change_blank_where_a_row_has_a_debit_is_no_miss_of_the_rule",
+   "backend/tests/test_round_twelve_ratios.py::test_a_net_change_blank_where_a_memo_stands_in_for_it_is_no_row_of_the_rule"
+  ]
+ },
+ {
+  "id": "blank-no-part-loosen",
+  "guard": "A part column that leaves 3+ cells blank has them read as 0 (a ledger's Debit and Credit); a lone blank is a missing value, a blank result or a row with no part filled is no row of the rule (AH-292 round 12)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": " & filled[:, t] & filled[:, parts].any(axis=1)",
+  "new": " & filled[:, t]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_round_twelve_ratios.py::test_an_opening_row_with_a_net_change_and_no_debit_or_credit_is_no_miss_of_the_rule"
+  ]
+ },
+ {
+  "id": "backed-share-loosen",
+  "guard": "A margin slip leads with the percent, not the profit, where the profit is the sum or difference of two other columns on 80% of rows; else the sentence stays on the profit (AH-292 round 12)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "BACKED = 0.8 ",
+  "new": "BACKED = 0.0 ",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_round_twelve_ratios.py::test_the_sentence_names_the_cell_the_card_writes",
+   "backend/tests/test_round_twelve_ratios.py::test_a_profit_that_is_revenue_less_cogs_on_one_row_only_is_no_backing_and_the_percent_is_no_proven_card"
+  ]
+ },
+ {
+  "id": "backed-share-tighten",
+  "guard": "A margin slip leads with the percent, not the profit, where the profit is the sum or difference of two other columns on 80% of rows; else the sentence stays on the profit (AH-292 round 12)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "BACKED = 0.8 ",
+  "new": "BACKED = 1.01 ",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_round_twelve_ratios.py::test_a_margin_slip_leads_with_the_percent_when_the_profit_is_revenue_less_cogs_on_its_row"
+  ]
+ },
+ {
+  "id": "backed-lead-loosen",
+  "guard": "A margin slip leads with the percent, not the profit, where the profit is the sum or difference of two other columns on 80% of rows; else the sentence stays on the profit (AH-292 round 12)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": " and (backing := _backed(a[:, :real], t, y, cent[t], i)):",
+  "new": " and (backing := (0, 1)):",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_round_twelve_ratios.py::test_a_profit_that_is_revenue_less_cogs_on_one_row_only_is_no_backing_and_the_percent_is_no_proven_card"
+  ]
+ },
+ {
+  "id": "backed-row-loosen",
+  "guard": "A margin slip leads with the percent only where the profit's backing rule holds on that row too; a profit typed wrong beside an honest margin names the profit (AH-292 round 12 fix 1)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": " and hit[i]:",
+  "new": ":",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_round_twelve_ratios.py::test_a_profit_typed_wrong_beside_an_honest_margin_blames_the_profit_not_the_margin"
+  ]
+ },
+ {
+  "id": "stepped-undecided-loosen",
+  "guard": "A total that another column steps by is said undecided (the total or its parts), never as the plain slip, and no card is offered; a total the balance does not follow is still the slip (AH-292 round 12 fix 4)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if (step := _stepped(a, t, np.flatnonzero(ok)[row], cent[t], combo)) is not None:",
+  "new": "if False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_round_twelve_ratios.py::test_a_net_change_typo_that_the_balance_follows_is_said_undecided_with_no_card",
+   "backend/tests/test_round_twelve_ratios.py::test_a_debit_typed_wrong_where_the_running_balance_follows_the_net_change_never_blames_the_net_change"
+  ]
+ },
+ {
+  "id": "stepped-always-tighten",
+  "guard": "A total that another column steps by is said undecided (the total or its parts), never as the plain slip, and no card is offered; a total the balance does not follow is still the slip (AH-292 round 12 fix 4)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "return next((rest[k] for k in np.flatnonzero(hit[r - 1] & (hit.mean(axis=0) >= BACKED))), None)",
+  "new": "return rest[0]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_round_twelve_ratios.py::test_a_net_change_that_is_not_debit_less_credit_is_flagged_where_one_of_them_is_blank_on_every_row"
+  ]
+ },
+ {
+  "id": "blank-partner-loosen",
+  "guard": "A blank part is read as 0 only where a partner part column is never filled on the same row (Debit and Credit); a VAT blank on 3 rows beside Net is missing (AH-292 round 12 fix 3)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "not (filled[:, j] & filled[:, k]).any()",
+  "new": "True",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_round_twelve_ratios.py::test_a_vat_left_blank_on_3_rows_is_a_missing_value_not_a_zero"
+  ]
+ },
+ {
+  "id": "blank-partner-tighten",
+  "guard": "A blank part is read as 0 only where a partner part column is never filled on the same row (Debit and Credit); a VAT blank on 3 rows beside Net is missing (AH-292 round 12 fix 3)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "not (filled[:, j] & filled[:, k]).any()",
+  "new": "False",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_round_twelve_ratios.py::test_a_net_change_that_is_not_debit_less_credit_is_flagged_where_one_of_them_is_blank_on_every_row"
+  ]
+ },
+ {
+  "id": "blank-result-tighten",
+  "guard": "A part column that leaves 3+ cells blank has them read as 0 (a ledger's Debit and Credit); a lone blank is a missing value, a blank result or a row with no part filled is no row of the rule (AH-292 round 12)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "filled[:, t] &",
+  "new": "~filled[:, t] &",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_round_twelve_ratios.py::test_a_net_change_that_is_not_debit_less_credit_is_flagged_where_one_of_them_is_blank_on_every_row"
+  ]
+ },
+ {
+  "id": "blank-no-part-tighten",
+  "guard": "A part column that leaves 3+ cells blank has them read as 0 (a ledger's Debit and Credit); a lone blank is a missing value, a blank result or a row with no part filled is no row of the rule (AH-292 round 12)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "filled[:, parts].any(axis=1)",
+  "new": "filled[:, parts].all(axis=1)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_round_twelve_ratios.py::test_a_net_change_that_is_not_debit_less_credit_is_flagged_where_one_of_them_is_blank_on_every_row"
+  ]
+ },
+ {
+  "id": "backed-lead-tighten",
+  "guard": "A margin slip leads with the percent, not the profit, where the profit is the sum or difference of two other columns on 80% of rows; else the sentence stays on the profit (AH-292 round 12)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": " and (backing := _backed(a[:, :real], t, y, cent[t], i)):",
+  "new": " and False:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_round_twelve_ratios.py::test_a_margin_slip_leads_with_the_percent_when_the_profit_is_revenue_less_cogs_on_its_row"
+  ]
+ },
+ {
+  "id": "backed-row-tighten",
+  "guard": "A margin slip leads with the percent only where the profit's backing rule holds on that row too; a profit typed wrong beside an honest margin names the profit (AH-292 round 12 fix 1)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": " and hit[i]:",
+  "new": " and not hit[i]:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_round_twelve_ratios.py::test_a_margin_slip_leads_with_the_percent_when_the_profit_is_revenue_less_cogs_on_its_row"
+  ]
+ },
+ {
+  "id": "percent-card-loosen",
+  "guard": "A value worked out from a percent typed as text is no likely card: a non-percent cell never, any cell on a 7-row sheet or fewer; a lone odd percent on a longer sheet is, and its sentence leads with it; a commission at another tier's rate keeps its choices (AH-292 round 12)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if set(cs) & percents and (j not in percents or len(a) <= PAIR_HOLDS):",
+  "new": "if False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_round_twelve_ratios.py::test_a_profit_slip_where_the_margin_is_rounded_gets_no_likely_card_with_or_without_cogs",
+   "backend/tests/test_round_twelve_ratios.py::test_a_profit_that_is_revenue_less_cogs_on_one_row_only_is_no_backing_and_the_percent_is_no_proven_card"
+  ]
+ },
+ {
+  "id": "percent-card-tighten",
+  "guard": "A value worked out from a percent typed as text is no likely card: a non-percent cell never, any cell on a 7-row sheet or fewer; a lone odd percent on a longer sheet is, and its sentence leads with it; a commission at another tier's rate keeps its choices (AH-292 round 12)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if set(cs) & percents and (j not in percents or len(a) <= PAIR_HOLDS):",
+  "new": "if set(cs) & percents:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_round_twelve_ratios.py::test_the_sentence_names_the_cell_the_card_writes"
+  ]
+ },
+ {
+  "id": "percent-choices-loosen",
+  "guard": "A value worked out from a percent typed as text is no likely card: a non-percent cell never, any cell on a 7-row sheet or fewer; a lone odd percent on a longer sheet is, and its sentence leads with it; a commission at another tier's rate keeps its choices (AH-292 round 12)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "cells = [j for j in (t, *cs) if j < real and not (rated and",
+  "new": "cells = [j for j in (t, *cs) if j < real and not (set(cs) & percents and j not in percents) and not (rated and",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_round_twelve_ratios.py::test_a_commission_at_the_next_tiers_rate_keeps_its_choices_and_is_never_a_likely_rate"
   ]
  }
 ]
