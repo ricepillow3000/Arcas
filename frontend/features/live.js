@@ -82,7 +82,8 @@ export function findingsAt(rows, s, decided = {}, edited = []) {
 export function wrongAt(f, names = {}) {
   const shown = (c) => String(names[c] || c), lines = plainReason(f.reason, names).split("\n"), col = shown(f.column);
   const why = lines.find((l) => col && l.startsWith(`${col} `)) || lines[0];
-  const at = (f.spots || []).filter(([c]) => why.startsWith(`${shown(c)} `)).sort((a, b) => shown(b[0]).length - shown(a[0]).length)[0];
+  const at = / do not add up: /.test(why) ? null // AH-337: a sum whose cells disagree blames none of them: the cell changed is said
+    : (f.spots || []).filter(([c]) => why.startsWith(`${shown(c)} `)).sort((a, b) => shown(b[0]).length - shown(a[0]).length)[0];
   return [why, at ? at[1] : f.cell];
 }
 
