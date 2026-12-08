@@ -321,6 +321,28 @@ def test_a_total_typed_to_the_cent_over_cents_amounts_is_still_a_summary_row():
     assert scan(["Shop", "Online", "Counter"], rows)[-1]["reason"] == "Totals/summary row - not checked"
 
 
+def two_blocks(second_q1):
+    first = [[f"Region {i}", 1000 + 37 * i, 900 + 41 * i] for i in range(6)]
+    second = [[f"Region {i}", 1000 + 37 * i, 900 + 41 * i] for i in range(6, 12)]
+    total = lambda rows, k: sum(r[k] for r in rows)
+    return first + [["Total", total(first, 1), total(first, 2)]] + second + [["Total", second_q1(total(second, 1)), total(second, 2)]]
+
+
+def test_a_second_total_typed_a_little_off_one_column_s_sum_is_flagged_and_an_exact_one_is_not():
+    cols = ["Region", "Q1", "Q2"]
+    assert scan(cols, two_blocks(lambda v: v))[-1]["reason"] == "Totals/summary row - not checked"
+    off = scan(cols, two_blocks(lambda v: round(v * 1.003)))[-1]
+    assert off["severity"] in SURE and off["reason"] != "Totals/summary row - not checked"
+
+
+def test_a_second_total_typed_to_the_cent_over_cents_amounts_is_still_a_summary_row():
+    shops = lambda a: [[f"Shop {i}", round(10.1 * (i + 1) + 0.07 * i + 0.095, 2), round(5.3 * (i + 1) + 0.11 * i + 2.093, 2)] for i in range(a, a + 6)]
+    first, second = shops(0), shops(6)
+    total = lambda rows: ["Total", round(sum(r[1] for r in rows), 2), round(sum(r[2] for r in rows), 2)]
+    assert any(sum(r[k] for r in second) != round(sum(r[k] for r in second), 2) for k in (1, 2))
+    assert scan(["Shop", "Online", "Counter"], first + [total(first)] + second + [total(second)])[-1]["reason"] == "Totals/summary row - not checked"
+
+
 def test_one_undated_journal_entry_is_not_read_as_a_trial_balance():
     assert ledger_rows(scan(TB_COLS, [["Accounts Payable", 500, None], ["Cash", None, 500]])) == set()
 
