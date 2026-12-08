@@ -292,6 +292,24 @@ for (const p of ["index.html", "privacy.html"]) assert.ok(/class="[^"]*\breveal-
   assert.ok(attr(page, "href").includes(href(html["support.html"], "Open on GitHub \\(opens a new tab\\)")), "testers.html does not link the support issue form");
   assert.ok(attr(page, "href").includes("https://www.linkedin.com/in/johnnguyen3000/"), "testers.html does not link John's LinkedIn");
   assert.ok(/never attach a real client's file/i.test(text), "testers.html does not tell testers never to attach a real client's file");
+  const keyPage = (/<a href="(https:\/\/aistudio\.google\.com\/[^"]*)"/.exec(fs.readFileSync(path.join(SITE, "..", "frontend", "taskpane.html"), "utf8")) || [])[1];
+  const webNoAI = /AI help is not in this version of Arcas\./.test(fs.readFileSync(path.join(SITE, "..", "frontend", "app.js"), "utf8"));
+  const AI = "AI help is optional, and only in the Windows install: Arcas finds and fixes mistakes without it. To try it, get your own free Google AI key at aistudio.google.com and paste it in Arcas. Don't use a free key on private business data.";
+  assert.ok(webNoAI, "frontend/app.js no longer says the web pane has no AI help: say so in the tester guide's AI line (AH-358)");
+  assert.ok(text.includes(AI), `testers.html does not say AI help is optional, how to get your own free key, and not to use it on private business data (AH-358): ${AI}`);
+  // AH-359: the guide leads with Excel on the web (no download, no Windows warning: John 2026-12-08), the home page's own
+  // steps and photos, then the Windows download with its warning kept
+  const box = (src) => (/<div class="web-install[^"]*">([\s\S]*?)<\/div>/.exec(src) || [])[1] || "";
+  const stepsOf = (b) => [...b.matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/g)].map((m) => m[1].replace(/\s+/g, " ").trim());
+  const homeWeb = stepsOf(box(home)), guideWeb = stepsOf(box(page));
+  assert.ok(homeWeb.length === 4, "index.html's web box has not four steps");
+  assert.deepEqual(guideWeb, homeWeb, "testers.html's Excel on the web steps and photos are not the home page's own (AH-359)");
+  assert.ok(/class="btn btn-primary" href="arcas\.xml" download>Download arcas\.xml<\/a>/.test(box(page)) && /href="https:\/\/excel\.new"/.test(box(page)), "testers.html's web box has not the Download arcas.xml and Open Excel on the web buttons");
+  assert.ok(page.indexOf('id="web"') > -1 && page.indexOf('id="web"') < page.indexOf('id="install"'), "testers.html does not show Excel on the web before the Windows install");
+  assert.ok(/no install and no Windows warning/.test(text) && /a Mac too/.test(text), "testers.html does not say the web way needs no install, has no Windows warning and works on a Mac too");
+  assert.ok(/Download Arcas\.exe/.test(page) && /Windows protected your PC/.test(text), "testers.html lost the Windows download or its warning");
+  for (const p of PAGES) assert.ok(!/(not|never) (run )?(on a Mac or )?in Excel on the web|Not Mac, not Excel on the web/i.test(html[p]), `${p} still says Arcas does not run in Excel on the web (AH-359)`);
+  assert.ok(keyPage && attr(page, "href").includes(keyPage), `testers.html does not link the page the pane sends people to for a free key: ${keyPage}`);
 }
 
 const css = read("styles.css").replace(/\/\*[\s\S]*?\*\//g, "");
@@ -953,7 +971,7 @@ function woff2(file) {
   // AH-276 raised privacy.html's by 100: the twins' two lines on the Microsoft Store version (the folder and the Excel
   // setting it leaves, a link to how to remove them), 61 bytes gzipped over, held word for word by test_store_package.py
   // AH-356 raised every cap by 5 (transition.js names testers.html, gzipped, shared by every page), index.html by 49 more (the tester guide link) and added testers.html
-  const CAPS = { "index.html": 84855, "privacy.html": 83485, "support.html": 79925, "terms.html": 76714, "thanks.html": 75466, "checks.html": 76823, "cases.html": 76546, "code-signing.html": 76146, "testers.html": 76510 };
+  const CAPS = { "index.html": 84878, "privacy.html": 83485, "support.html": 79925, "terms.html": 76714, "thanks.html": 75466, "checks.html": 76823, "cases.html": 76546, "code-signing.html": 76146, "testers.html": 77338 };
   for (const p of PAGES) {
     const files = [p, ...new Set([...html[p].matchAll(/\s(?:src|href)="([a-z-]+\.(?:css|js))"/g)].map((m) => m[1]))];
     const sizes = files.map((f) => [f, zlib.gzipSync(fs.readFileSync(path.join(SITE, f)), { level: 9 }).length]);
