@@ -1496,10 +1496,17 @@ if (mode === "ai") { // engine started with no key: the free AI through stub_ai.
   // website's menu does (transform and opacity only); a fold the pane opens itself, and any fold under reduced motion, shows
   // its final state at once. The pane's heights with every fold closed, and its layout shift, stay as they were
   { const FOLD = "#live-box", SUM = "#live-box > summary";
-    const HEIGHTS = { 320: 1134, 360: 1095, 500: 1083 }; // measured before AH-285, every fold closed
-    const heights = await atWidths(page, (p) => p.evaluate(() => document.documentElement.scrollHeight));
+    // AH-358: heights in pixels depend on the PC's fonts, so the pane is measured against itself: every fold pressed open
+    // and shut again leaves the first screen as tall as it was
+    const tall = () => atWidths(page, (p) => p.evaluate(() => document.documentElement.scrollHeight));
+    const heights = await tall(), folds = await page.$$eval("details > summary", (s) => s.filter((e) => e.checkVisibility()).length);
+    for (let i = 0; i < folds; i++) for (let k = 0; k < 2; k++) {
+      await page.locator("details > summary").filter({ visible: true }).nth(i).click();
+      await page.waitForFunction(() => document.getAnimations().length === 0, null, { timeout: 3000 });
+    }
+    const again = await tall(), closed = await page.$$eval("details", (d) => d.every((e) => !e.open));
     await page.setViewportSize({ width: 360, height: 900 }); await nextFrames(page);
-    ok(JSON.stringify(heights) === JSON.stringify(HEIGHTS), "AH-285: the pane's first screen is as tall as before at 320, 360 and 500 px - " + JSON.stringify(heights));
+    ok(folds >= 6 && closed && JSON.stringify(again) === JSON.stringify(heights), `AH-285: ${folds} folds pressed open and shut leave the pane as tall as before at 320, 360 and 500 px - ` + JSON.stringify({ heights, again, closed }));
     const quiet = () => page.waitForFunction(() => document.getAnimations().length === 0, null, { timeout: 3000 });
     const shut = async () => { await page.$eval(FOLD, (d) => (d.open = false)); await quiet(); };
     const arm = () => page.evaluate((sel) => { window.__fold = null;
