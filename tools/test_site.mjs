@@ -447,6 +447,8 @@ for (const f of SCRIPTS) {
   const PROFILES = [["LinkedIn", "https://www.linkedin.com/in/johnnguyen3000/"], ["Handshake", "https://app.joinhandshake.com/profiles/74fwhv"], ["GitHub", "https://github.com/ricepillow3000"]];
   const links = [...maker.matchAll(/<a class="btn btn-plain" href="(https:[^"]+)" aria-label="([^"]+)">(<svg\b[^>]*>)[\s\S]*?<\/svg>([^<]*)<\/a>/g)];
   assert.deepEqual(links.map((m) => [m[4], m[1]]), PROFILES, "the maker's profile links are not LinkedIn, Handshake and GitHub, in that order, at John's addresses");
+  const readme = fs.readFileSync(path.join(SITE, "..", "README.md"), "utf8").match(/https:\/\/[\w.]*linkedin\.com\/[^)\s"]*/g) || [];
+  assert.ok(readme.length && readme.every((u) => u === PROFILES[0][1]), `AH-357: the README links a LinkedIn that is not John's (${PROFILES[0][1]}): ${readme}`);
   for (const m of links) assert.ok(m[2] === `John Nguyen on ${m[4]}` && /\saria-hidden="true"/.test(m[3]) && !/\starget=/.test(m[0]), `a profile link is not named for its site or its drawing is not hidden: ${m[0].slice(0, 160)}`);
   // AH-134: John's one email address beside his phone, a mailto link, and never any other address on any page
   assert.ok(maker.includes(MAILTO), "the maker section has no mailto link to John's email");
