@@ -131,38 +131,9 @@ jobs:
           if ($left) { throw "Python still reachable: $($left.Source)" }
           "Downloads: $((Get-ChildItem "$env:USERPROFILE\Downloads").Name -join ', ')  |  python: not found"
 
-      # Explorer opens it, as a double-click does: Start-Process launches with Windows' "no UI" flag, so the warning for a
-      # file from the internet can't show and Windows reports "canceled by the user" (the first try of this test)
       - name: Double-click it
         shell: pwsh
-        run: |
-          $proof = "$env:RUNNER_TEMP\proof"; $exe = "$env:USERPROFILE\Downloads\Arcas.exe"
-          $hand = Start-Process powershell -PassThru -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File',
-            "$env:GITHUB_WORKSPACE\tests\packaging\click-like-a-user.ps1", $proof, '8'
-          $log = "$proof\clicks.log"   # (Select-String on a file not there yet stops the step, whatever -ErrorAction says)
-          for ($i = 0; $i -lt 120 -and -not ((Test-Path $log) -and (Select-String -Quiet 'ready' $log)); $i++) { Start-Sleep -Milliseconds 500 }
-          $t = [Diagnostics.Stopwatch]::StartNew()
-          Start-Process explorer.exe -ArgumentList "`"$exe`""
-          $p = $null   # the first Arcas.exe from Downloads (one-file apps start a second copy of themselves)
-          $tries = 1   # Windows' SmartScreen app sometimes never opens on a fresh runner (2026-10-15: 3 of ~10 runs), so
-          while (-not $p -and $t.Elapsed.TotalSeconds -lt 300) {   # nothing starts and nothing asks: a person double-clicks again
-            Start-Sleep -Milliseconds 500
-            $p = Get-Process Arcas -ErrorAction SilentlyContinue | Where-Object Path -eq $exe | Sort-Object StartTime | Select-Object -First 1
-            $asking = Get-Process CHXSmartScreen -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0   # its box is up: the clicker answers it
-            if (-not $p -and -not $asking -and $tries -lt 3 -and $t.Elapsed.TotalSeconds -gt 60 * $tries) {
-              $tries++; "nothing on screen after $([int]$t.Elapsed.TotalSeconds) s - double-clicking again (try $tries)"
-              Start-Process explorer.exe -ArgumentList "`"$exe`"" }
-            # still nothing after 3 double-clicks: the runner's SmartScreen is broken (2026-10-15, main too), not our app.
-            # Start the file itself - no shell, so no prompt - and say loudly that the warning path went untested
-            if (-not $p -and -not $asking -and $tries -eq 3 -and $t.Elapsed.TotalSeconds -gt 180) {
-              $tries++; "::warning::Windows never showed its SmartScreen box after 3 double-clicks - started Arcas.exe directly. The install, pane and uninstall are still tested; the 'Run anyway' step is NOT, this run."
-              $p = [Diagnostics.Process]::Start([Diagnostics.ProcessStartInfo]@{ FileName = $exe; UseShellExecute = $false }) } }
-          if ($p) { $null = $p.Handle; $done = $p.WaitForExit(300000) }   # (a handle taken while it runs keeps its exit code)
-          Start-Sleep 2; Stop-Process $hand -ErrorAction SilentlyContinue
-          Get-Content "$proof\clicks.log" -ErrorAction SilentlyContinue
-          if (-not $p) { throw "the double-clicked file never started (a Windows warning nobody answered? see the windows: lines above)" }
-          "install finished in {0:N0} s (from the double-click, warnings included), exit {1}" -f $t.Elapsed.TotalSeconds, $p.ExitCode
-          if (-not $done -or $p.ExitCode -ne 0) { Get-Content "$env:LOCALAPPDATA\AnomalyHunter\server.log" -ErrorAction SilentlyContinue; throw "install failed" }
+        run: ./tests/packaging/double-click.ps1 "$env:USERPROFILE\Downloads\Arcas.exe" "$env:RUNNER_TEMP\proof"
 
       - name: Check the install like the user's PC sees it
         shell: pwsh
@@ -353,62 +324,35 @@ jobs:
           sparse-checkout: |
             e2e
             packaging
+            tools
           path: tests
 
-      - name: Download Arcas.exe through the website's own Download link, and it is the tag just published
+      - name: Download Arcas.exe through the website's own Download link, and it is the release just published
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.release.outputs.tag }}
         run: |
-          $site = "https://ricepillow3000.github.io/Arcas/"
-          $href = [regex]::Matches((Invoke-WebRequest $site -UseBasicParsing).Content, 'href="([^"]*releases/latest/download/Arcas\.exe)"') | ForEach-Object { $_.Groups[1].Value } | Select-Object -First 1
-          if (-not $href) { throw "no Download link to releases/latest/download/Arcas.exe on $site" }
           $latest = gh api "repos/$env:GITHUB_REPOSITORY/releases/latest" --jq .tag_name
           if ($latest -ne $env:TAG) { throw "GitHub's latest release is $latest, not the $env:TAG this run published" }
+          gh api "repos/$env:GITHUB_REPOSITORY/releases/tags/$env:TAG" --jq .assets > "$env:RUNNER_TEMP\assets.json"
           New-Item -ItemType Directory -Force "$env:USERPROFILE\Downloads" | Out-Null
           $exe = "$env:USERPROFILE\Downloads\Arcas.exe"
-          $final = curl.exe -sSL --fail -o $exe -w '%{url_effective}' $href
-          "the website's link $href led to $final"
-          if ($final -notmatch "/releases/download/$([regex]::Escape($env:TAG))/Arcas\.exe$") { throw "the website gave $final, not the $env:TAG build" }
-          Set-Content -Path $exe -Stream Zone.Identifier -Value "[ZoneTransfer]`r`nZoneId=3`r`nHostUrl=$href"
+          python tests\tools\tester_download.py $env:TAG "$env:RUNNER_TEMP\assets.json" $exe
+          if ($LASTEXITCODE) { throw "the website's Download link did not give the $env:TAG build" }
+          Set-Content -Path $exe -Stream Zone.Identifier -Value "[ZoneTransfer]`r`nZoneId=3`r`nHostUrl=https://github.com/$env:GITHUB_REPOSITORY/releases/latest/download/Arcas.exe"
+
+      - name: No Python on this PC, like a stranger's
+        shell: pwsh
+        run: |
           foreach ($c in Get-Command python, python3, py -All -ErrorAction SilentlyContinue) {
             Rename-Item $c.Source "$($c.Source).hidden" -ErrorAction SilentlyContinue }
           Rename-Item "$env:RUNNER_TOOL_CACHE\Python" "Python.hidden" -ErrorAction SilentlyContinue
           if (Get-Command python, python3, py -ErrorAction SilentlyContinue) { throw "Python still reachable" }
 
-      # Explorer opens it, as a double-click does: Start-Process launches with Windows' "no UI" flag, so the warning for a
-      # file from the internet can't show and Windows reports "canceled by the user" (the first try of this test)
       - name: Double-click it
         shell: pwsh
-        run: |
-          $proof = "$env:RUNNER_TEMP\proof"; $exe = "$env:USERPROFILE\Downloads\Arcas.exe"
-          $hand = Start-Process powershell -PassThru -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File',
-            "$env:GITHUB_WORKSPACE\tests\packaging\click-like-a-user.ps1", $proof, '8'
-          $log = "$proof\clicks.log"   # (Select-String on a file not there yet stops the step, whatever -ErrorAction says)
-          for ($i = 0; $i -lt 120 -and -not ((Test-Path $log) -and (Select-String -Quiet 'ready' $log)); $i++) { Start-Sleep -Milliseconds 500 }
-          $t = [Diagnostics.Stopwatch]::StartNew()
-          Start-Process explorer.exe -ArgumentList "`"$exe`""
-          $p = $null   # the first Arcas.exe from Downloads (one-file apps start a second copy of themselves)
-          $tries = 1   # Windows' SmartScreen app sometimes never opens on a fresh runner (2026-10-15: 3 of ~10 runs), so
-          while (-not $p -and $t.Elapsed.TotalSeconds -lt 300) {   # nothing starts and nothing asks: a person double-clicks again
-            Start-Sleep -Milliseconds 500
-            $p = Get-Process Arcas -ErrorAction SilentlyContinue | Where-Object Path -eq $exe | Sort-Object StartTime | Select-Object -First 1
-            $asking = Get-Process CHXSmartScreen -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0   # its box is up: the clicker answers it
-            if (-not $p -and -not $asking -and $tries -lt 3 -and $t.Elapsed.TotalSeconds -gt 60 * $tries) {
-              $tries++; "nothing on screen after $([int]$t.Elapsed.TotalSeconds) s - double-clicking again (try $tries)"
-              Start-Process explorer.exe -ArgumentList "`"$exe`"" }
-            # still nothing after 3 double-clicks: the runner's SmartScreen is broken (2026-10-15, main too), not our app.
-            # Start the file itself - no shell, so no prompt - and say loudly that the warning path went untested
-            if (-not $p -and -not $asking -and $tries -eq 3 -and $t.Elapsed.TotalSeconds -gt 180) {
-              $tries++; "::warning::Windows never showed its SmartScreen box after 3 double-clicks - started Arcas.exe directly. The install, pane and uninstall are still tested; the 'Run anyway' step is NOT, this run."
-              $p = [Diagnostics.Process]::Start([Diagnostics.ProcessStartInfo]@{ FileName = $exe; UseShellExecute = $false }) } }
-          if ($p) { $null = $p.Handle; $done = $p.WaitForExit(300000) }   # (a handle taken while it runs keeps its exit code)
-          Start-Sleep 2; Stop-Process $hand -ErrorAction SilentlyContinue
-          Get-Content "$proof\clicks.log" -ErrorAction SilentlyContinue
-          if (-not $p) { throw "the double-clicked file never started (a Windows warning nobody answered? see the windows: lines above)" }
-          "install finished in {0:N0} s (from the double-click, warnings included), exit {1}" -f $t.Elapsed.TotalSeconds, $p.ExitCode
-          if (-not $done -or $p.ExitCode -ne 0) { Get-Content "$env:LOCALAPPDATA\AnomalyHunter\server.log" -ErrorAction SilentlyContinue; throw "install failed" }
+        run: ./tests/packaging/double-click.ps1 "$env:USERPROFILE\Downloads\Arcas.exe" "$env:RUNNER_TEMP\proof"
 
       - name: Check the install like the user's PC sees it
         shell: pwsh

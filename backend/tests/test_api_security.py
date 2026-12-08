@@ -449,12 +449,17 @@ def test_every_release_is_installed_from_the_website_link_like_a_tester():
     assert release["outputs"]["tag"] == "${{ steps.publish.outputs.tag }}"
     assert any(st.get("id") == "publish" for st in release["steps"])
     text = "\n".join(st.get("run", "") for st in tester["steps"])
-    assert "https://ricepillow3000.github.io/Arcas/" in text
-    assert "releases/latest/download/Arcas" in text
+    download = next(st["run"] for st in tester["steps"] if st.get("name", "").startswith("Download Arcas.exe"))
+    assert "tester_download.py" in download and "$LASTEXITCODE" in download.split("tester_download.py")[1], \
+        "the download is not proved by tools/tester_download.py, or its failure does not stop the job"
     assert any(st.get("env", {}).get("TAG") == "${{ needs.release.outputs.tag }}" for st in tester["steps"])
-    assert "run.mjs ledger" in text
-    assert "-notmatch \"/releases/download/$([regex]::Escape($env:TAG))/Arcas" in text and "throw" in text
     assert "$latest -ne $env:TAG" in text
+    assert "run.mjs ledger" in text
+    steps = [st.get("name", "") for st in tester["steps"]]
+    assert steps.index("No Python on this PC, like a stranger's") > [i for i, n in enumerate(steps) if n.startswith("Download Arcas.exe")][0], \
+        "Python is hidden before the download script runs"
+    both = [n for n, j in jobs.items() if "double-click.ps1" in "\n".join(st.get("run", "") for st in j["steps"])]
+    assert sorted(both) == ["new-user", "tester"], "the double-click step lives in packaging/double-click.ps1, used by both jobs"
     uploads = [st for st in tester["steps"] if str(st.get("uses", "")).startswith("actions/upload-artifact")]
     assert [st["with"]["name"] for st in uploads] == ["tester-proof"]
     assert "ledger" in (root / "e2e" / "all.sh").read_text(encoding="utf-8")

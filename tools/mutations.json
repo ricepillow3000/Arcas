@@ -47,8 +47,8 @@
   "id": "release-any-branch-loosen",
   "guard": "Only main publishes the download",
   "file": ".github/workflows/build-exe.yml",
-  "old": "if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')",
-  "new": "if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'",
+  "old": "needs: [exe, new-user]\n    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')",
+  "new": "needs: [exe, new-user]\n    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_api_security.py::test_a_merge_reaches_the_release_job_and_nothing_else_does"
@@ -58,8 +58,8 @@
   "id": "release-push-only-tighten",
   "guard": "A robot dispatch on main publishes the download",
   "file": ".github/workflows/build-exe.yml",
-  "old": "if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')",
-  "new": "if: github.ref == 'refs/heads/main' && github.event_name == 'push'",
+  "old": "needs: [exe, new-user]\n    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')",
+  "new": "needs: [exe, new-user]\n    if: github.ref == 'refs/heads/main' && github.event_name == 'push'",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_api_security.py::test_a_merge_reaches_the_release_job_and_nothing_else_does"
@@ -15133,22 +15133,99 @@
   ]
  },
  {
-  "id": "tester-tag-loosen",
-  "guard": "The tester fails when the website's link gives any build but the tag just published",
+  "id": "tester-after-release-loosen",
+  "guard": "The tester runs only after the release is published",
   "file": ".github/workflows/build-exe.yml",
-  "old": "-notmatch \"/releases/download/$([regex]::Escape($env:TAG))/Arcas",
-  "new": "-notmatch \"/releases/download/$([regex]::Escape($env:TAG))?/Arcas",
+  "old": "    needs: release\n    if:",
+  "new": "    needs: exe\n    if:",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_api_security.py::test_every_release_is_installed_from_the_website_link_like_a_tester"
   ]
  },
  {
-  "id": "tester-after-release-loosen",
-  "guard": "The tester runs only after the release is published",
+  "id": "tester-hop-loosen",
+  "guard": "The tester fails unless the Download link's first redirect names the tag just published",
+  "file": "tools/tester_download.py",
+  "old": "not hop.endswith(f\"/releases/download/{tag}/Arcas.exe\")",
+  "new": "not hop.endswith(\"/Arcas.exe\")",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_tester_download.py::test_anything_but_the_release_just_published_fails"
+  ]
+ },
+ {
+  "id": "tester-hop-tighten",
+  "guard": "The tester accepts the first redirect of the tag just published",
+  "file": "tools/tester_download.py",
+  "old": "hop.endswith(f\"/releases/download/{tag}/Arcas.exe\")",
+  "new": "hop.endswith(f\"/releases/download/{tag}/Arcas.exe/\")",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_tester_download.py::test_the_file_of_the_tag_just_published_passes"
+  ]
+ },
+ {
+  "id": "tester-digest-loosen",
+  "guard": "The tester fails unless the file's SHA-256 is the one GitHub lists for the release's Arcas.exe",
+  "file": "tools/tester_download.py",
+  "old": "if got != want:",
+  "new": "if not want:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_tester_download.py::test_anything_but_the_release_just_published_fails"
+  ]
+ },
+ {
+  "id": "tester-digest-tighten",
+  "guard": "The tester accepts the file whose SHA-256 is the release's",
+  "file": "tools/tester_download.py",
+  "old": "if got != want:",
+  "new": "if got == want:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_tester_download.py::test_the_file_of_the_tag_just_published_passes"
+  ]
+ },
+ {
+  "id": "tester-digest-asset-loosen",
+  "guard": "The tester compares the release's Arcas.exe, not any asset",
+  "file": "tools/tester_download.py",
+  "old": "a[\"name\"] == \"Arcas.exe\"",
+  "new": "a[\"name\"].endswith(\".exe\")",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_tester_download.py::test_a_release_with_no_exe_asset_fails"
+  ]
+ },
+ {
+  "id": "tester-final-url-loosen",
+  "guard": "The tester reads the first redirect, never the final storage address",
+  "file": "tools/tester_download.py",
+  "old": "if n == 0:",
+  "new": "if n == 7:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_tester_download.py::test_the_final_storage_address_is_not_what_names_the_tag"
+  ]
+ },
+ {
+  "id": "tester-exit-code-loosen",
+  "guard": "The workflow stops when the download script fails",
   "file": ".github/workflows/build-exe.yml",
-  "old": "    needs: release\n    if:",
-  "new": "    needs: exe\n    if:",
+  "old": "if ($LASTEXITCODE) { throw \"the website's Download link did not give the $env:TAG build\" }\n",
+  "new": "",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_api_security.py::test_every_release_is_installed_from_the_website_link_like_a_tester"
+  ]
+ },
+ {
+  "id": "tester-python-before-download-loosen",
+  "guard": "Python is hidden only after the download script has run",
+  "file": ".github/workflows/build-exe.yml",
+  "old": "      - name: No Python on this PC, like a stranger's\n",
+  "new": "      - name: Download Arcas.exe (second)\n",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_api_security.py::test_every_release_is_installed_from_the_website_link_like_a_tester"

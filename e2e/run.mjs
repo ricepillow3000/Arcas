@@ -2963,7 +2963,7 @@ if (mode === "ledger") {
   const was = (await cell("E8")).v;
   ok(was === 5600, "the ledger's Balance on row 8 is typed with a zero too many - " + was);
   await openRow(8);
-  ok(/does not follow the row above/.test(await text("#fix-reason")) || /560/.test(await text("#fix-changes")), "row 8 is flagged for a Balance that does not follow the row above - " + (await text("#fix-reason")));
+  ok(/does not follow the row above/.test(await text("#fix-reason")) && /560/.test(await text("#fix-changes")), "row 8 is flagged for a Balance that does not follow the row above, and the fix writes 560 - " + (await text("#fix-reason")) + " | " + (await text("#fix-changes")));
   await page.click("#fix-apply"); await idle();
   ok((await cell("E8")).v === 560 && await page.isVisible("#fix-undo"), "Accept writes the Balance the row's own arithmetic gives, 560 - " + JSON.stringify(await cell("E8")));
   await shot("ledger-fixed");
