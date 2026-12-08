@@ -287,6 +287,8 @@ for (const p of ["index.html", "privacy.html"]) assert.ok(/class="[^"]*\breveal-
   const button = (/<button id="scan"[^>]*>([^<]+)<\/button>/.exec(fs.readFileSync(path.join(SITE, "..", "frontend", "taskpane.html"), "utf8")) || [])[1];
   assert.ok(button && text.includes(button), `testers.html does not name the pane's scan button: ${button}`);
   assert.ok(text.includes("Keep anyway"), "testers.html does not carry the browser's Keep anyway note");
+  const auto = (/<input type="checkbox" id="auto-proven" \/> ([^<]+)<\/label>/.exec(fs.readFileSync(path.join(SITE, "..", "frontend", "taskpane.html"), "utf8")) || [])[1];
+  assert.ok(auto && text.includes(auto), `testers.html does not name the pane's own switch for fixing by itself: ${auto}`);
   assert.ok(attr(page, "href").includes(href(html["support.html"], "Open on GitHub \\(opens a new tab\\)")), "testers.html does not link the support issue form");
   assert.ok(attr(page, "href").includes("https://www.linkedin.com/in/johnnguyen3000/"), "testers.html does not link John's LinkedIn");
   assert.ok(/never attach a real client's file/i.test(text), "testers.html does not tell testers never to attach a real client's file");
@@ -949,7 +951,7 @@ function woff2(file) {
   // AH-276 raised privacy.html's by 100: the twins' two lines on the Microsoft Store version (the folder and the Excel
   // setting it leaves, a link to how to remove them), 61 bytes gzipped over, held word for word by test_store_package.py
   // AH-356 raised every cap by 5 (transition.js names testers.html, gzipped, shared by every page), index.html by 49 more (the tester guide link) and added testers.html
-  const CAPS = { "index.html": 84855, "privacy.html": 83485, "support.html": 79925, "terms.html": 76714, "thanks.html": 75466, "checks.html": 76823, "cases.html": 76546, "code-signing.html": 76146, "testers.html": 76502 };
+  const CAPS = { "index.html": 84855, "privacy.html": 83485, "support.html": 79925, "terms.html": 76714, "thanks.html": 75466, "checks.html": 76823, "cases.html": 76546, "code-signing.html": 76146, "testers.html": 76510 };
   for (const p of PAGES) {
     const files = [p, ...new Set([...html[p].matchAll(/\s(?:src|href)="([a-z-]+\.(?:css|js))"/g)].map((m) => m[1]))];
     const sizes = files.map((f) => [f, zlib.gzipSync(fs.readFileSync(path.join(SITE, f)), { level: 9 }).length]);
