@@ -108,6 +108,8 @@ EXCEL_ROWS = 1_048_576  # a sheet's rows: the header can't sit lower
 EXCEL_FORMULA = 8_192  # Excel's longest formula: a cell's formula sent with /scan is at most this long (AH-152)
 LEARNED = 500  # AH-205: what a sheet learned, sent with each scan: at most this many accepted values and stopped checks
 LEARNED_TEXT = 200  # ...each column and value at most this long (the pane learns nothing longer)
+FORMAT_RUNS = 5000  # AH-295: [format, rows] runs of a table's columns, sent with a scan: at most this many in all
+EXCEL_FORMAT = 255  # Excel's longest number format
 INVALID = 1000  # AH-213: cells Excel says break their drop-down list, sent with a scan: at most this many a table
 EXCEL_COLUMNS = 16_384  # a sheet's columns. AH-140: rows [] made the cell cap 0, and 500,000 names held a thread for hours
 # an invite code to John's relay, the shape relay/new-invite.mjs writes: one check for a pasted code (/key) and for an
@@ -126,6 +128,15 @@ def _learned(v):
         isinstance(p, list) and len(p) == 2 and first(p[0]) and text(p[1]) for p in xs)
     return isinstance(v, dict) and set(v) <= {"accept", "ignore"} and pairs(v.get("accept", []), text) and pairs(
         v.get("ignore", []), lambda k: type(k) is str and k in KINDS)
+
+
+def _borders(v, rows, cols):
+    """AH-296: {money: [column], double: [[row, column]]}: the money columns that hold a total, and the cells under which
+    the sheet has a double border, inside the table, at most INVALID of them -> True. Refused before any work."""
+    cell = lambda p: isinstance(p, list) and len(p) == 2 and type(p[0]) is int and type(p[1]) is int and 0 <= p[0] < rows and 0 <= p[1] < cols
+    return (isinstance(v, dict) and set(v) == {"money", "double"} and isinstance(v["money"], list) and len(v["money"]) <= cols
+            and all(type(c) is int and 0 <= c < cols for c in v["money"])
+            and isinstance(v["double"], list) and len(v["double"]) <= INVALID and all(cell(p) for p in v["double"]))
 
 
 def _rules(v):
@@ -332,6 +343,20 @@ def create_app(scan_csv=None):
                 isinstance(p, list) and len(p) == 2 and type(p[0]) is int and type(p[1]) is int
                 and 0 <= p[0] < len(rows) and 0 <= p[1] < len(cols) for p in invalid)):
             return {"error": f"'off_list' must be at most {INVALID:,} [row, column] cells of the table"}, 400
+        # AH-295: each column's number formats top to bottom as [format, rows] runs covering every row, before any work
+        shown = body.get("formats")
+        if shown is not None and not (isinstance(shown, list) and len(shown) == len(cols) and all(isinstance(c, list) for c in shown)
+                                      and sum(map(len, shown)) <= FORMAT_RUNS and all(
+                                          isinstance(p, list) and len(p) == 2 and type(p[0]) is str and len(p[0]) <= EXCEL_FORMAT
+                                          and type(p[1]) is int and p[1] > 0 for c in shown for p in c)
+                                      and all(sum(p[1] for p in c) == len(rows) for c in shown)):
+            return {"error": f"'formats' must give each column its number formats top to bottom as [format, rows] runs "
+                             f"(at most {FORMAT_RUNS:,} in all, each format at most {EXCEL_FORMAT} characters) covering every row"}, 400
+        # AH-296: the money columns that hold a total and the cells with a double border under them, before any work
+        borders = body.get("borders")
+        if borders is not None and not _borders(borders, len(rows), len(cols)):
+            return {"error": f"'borders' must be {{\"money\": [column], \"double\": [[row, column]]}}, at most {INVALID:,} "
+                             f"double cells, all inside the table"}, 400
         # AH-217: the subject rules this sheet kept from Check subject rules, judged again here with no AI
         kept = body.get("rules")
         if kept is not None and not _rules(kept):
@@ -340,7 +365,7 @@ def create_app(scan_csv=None):
         # Agent 1, one scan, no stop. A bug in the engine is json_error's 500: our words, the traceback to server.log
         df, out, suggested, used, status, fair = scan_agent.scan(cols, rows, limits, order_by, _strength(body), formulas=formulas,
                                                                  learned=learned, decisions=decisions, invalid=invalid, kept=kept,
-                                                                 start_row=start_row)
+                                                                 start_row=start_row, shown=shown, borders=borders)
         saved = None  # Power BI copy: None = off, True = written, False = it failed (the pane says so)
         if scan_csv and body.get("power_bi") is not True:  # opt-in (2026-10-16): no plain-text copy of the sheet unasked
             with _CSV_LOCK:

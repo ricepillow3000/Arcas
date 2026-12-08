@@ -58,7 +58,8 @@ export function tableAt(header, data, formats, startRow, colIndex, formulas) {
   const names = header.some(twice) ? Object.fromEntries(header.map((c, j) => [columns[j], !twice(c) ? columns[j]
     : `${String(c).trim() ? `${String(c).trim()} (column ${colLetter(colIndex + j)})` : `column ${colLetter(colIndex + j)}`}`])) : {};
   // calc: each data row's formulas ("=B2-C2"), so a fix never types over one
-  return { columns, rows, startRow, startCol: colIndex, calc: formulas, dates: isDate, names };
+  // shown: each row's number formats when every row's were read (AH-295: layout.formatRuns)
+  return { columns, rows, startRow, startCol: colIndex, calc: formulas, shown: formats?.length === data.length ? formats : null, dates: isDate, names };
 }
 
 // Pure: each column name in a sentence said as the sheet's names say it (names: engine name -> shown). A name counts

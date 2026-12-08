@@ -7,7 +7,7 @@ import { act } from "../hooks/use-action.js";
 import { busy, notice } from "../components/progress.js";
 import { showAccepted, showFix } from "../components/fix-preview.js";
 import { doneOf, plainReason, shareOf } from "../features/scan.js";
-import { recheckFix, recommendFix, withPast } from "../features/fix.js";
+import { recheckFix, recommendFix, withPast, wordsFor } from "../features/fix.js";
 import { fillRow } from "../features/highlight.js";
 import { listRows } from "./results.js";
 import { saveDecisions } from "../features/decisions.js";
@@ -82,6 +82,7 @@ async function openRow(i, selectInSheet, from, focus) { // from: the list's butt
   if (u) return showAccepted(f, u);
   let rec = recommendFix(columns, rows, i, t.limits || state.lastLimits, r.reason, startRow, startCol, r.likely, f.calc, r.maybe, r.formula, t.o, r.choices);
   rec = withPast(rec, columns, rows[i], r.kinds, f.calc, startRow + 2 + i, startCol); // AH-219: the user's own fix of this slip
+  rec = { ...rec, explanation: wordsFor(rec.explanation, r.severity) };
   const label = rec.choices ? `${rec.choices.length === 3 ? "Three" : "Two"} possible fixes` : !rec.changes.length ? "What to check" : rec.past ? "Your earlier fix: check it before you accept"
     : rec.guess ? "Best guess: check it before you accept" : "Suggested fix";
   if (state.fix !== f) return;

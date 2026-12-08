@@ -43,7 +43,7 @@ def scan_body(t, limits=None):
     return {"columns": t["columns"], "rows": t["rows"], "limits": limits, "order_by": None, "strength": 5, "power_bi": False,
             "start_row": t["startRow"], "sheet": "Sheet1", "decisions": None,
             "formulas": t["calc"] if t.get("calc") and any(any(r) for r in t["calc"]) else None,
-            "learned": None, "off_list": None, "rules": None}
+            "learned": None, "off_list": None, "formats": None, "rules": None}
 
 
 def main(out):

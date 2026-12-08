@@ -331,6 +331,7 @@ def limits_detector(df, column_types, limits, typos_only=False, listing=False, q
                    and limits.get(cols[k]) and _crossed(v, *limits[cols[k]][:2]) is not None for k in range(len(cols)) if k != j)
 
     opens = _opening(df, column_types, cols)
+    carried_in = opens | df.index.isin(df.attrs.get("total_rows", ()))
     labels = {}
 
     def lookup(x, v):
@@ -359,7 +360,9 @@ def limits_detector(df, column_types, limits, typos_only=False, listing=False, q
             continue
         b_lo, b_hi, w_lo, w_hi = limits[col]
         formula = computed.get(col, np.zeros(n, bool))
-        x = df[col].to_numpy(dtype=float)
+        x = np.where(formula, np.nan, df[col].to_numpy(dtype=float))  # a Total =SUM(lines) is no line: it hid a x10 slip it holds (AH-294)
+        lines = np.where(carried_in, np.nan, x)
+        filled = int(df[col].notna().sum())  # the column's size counts its formulas too: 12 of 30 are no short list
         sd, st = spread(x) or 1.0, None  # st: column_stats, built on the first breach only
         # a value repeated in >= 0.1% of rows (and 5+ times) is a tariff/category (JFK rate code 2, the 5.76 toll),
         # not a typo: noted, never weird. Except "missing" codes, which repeat too: 0, -1, 99, 999, 9999...
@@ -401,7 +404,7 @@ def limits_detector(df, column_types, limits, typos_only=False, listing=False, q
             return len(np.unique(sv[lo:hi])) - 1
 
         for i, v in enumerate(x):
-            if np.isnan(v) or formula[i] or meant[i] or opens[i] or _crossed(v, b_lo, b_hi) is not None and lookup(x, v):
+            if np.isnan(v) or meant[i] or opens[i] or _crossed(v, b_lo, b_hi) is not None and lookup(x, v):
                 continue
             weird, fix = _crossed(v, w_lo, w_hi), None
             if weird is not None and mirrored(i, j, v):  # a counter-entry: past its limit, but no slip
@@ -410,7 +413,7 @@ def limits_detector(df, column_types, limits, typos_only=False, listing=False, q
             # past the usual limit, alone, with an exact x10/x100 behind it: a typo, even under a skewed column's wide
             # weird limit (First Response 430 hrs for 4.3 by a median 4.9 - blind bench, 3 of 3 seeds only noted)
             if weird is None and v not in common and _crossed(v, b_lo, b_hi) is not None and not in_tail(v) and not mirrored(i, j, v):
-                if (fix := likely_value(v, st := st or column_stats(x), b_lo, b_hi)) is not None:
+                if (fix := likely_value(v, st := st or column_stats(lines), b_lo, b_hi)) is not None:
                     weird = _crossed(v, b_lo, b_hi)
             # the row adds up with this value in it (TotalComp = AnnualSalary + Bonus, Line Total = Qty x Unit Price): any
             # change to this one cell would break the row's own rule, so it is no slip to vote on and no typo to offer. The
@@ -423,10 +426,13 @@ def limits_detector(df, column_types, limits, typos_only=False, listing=False, q
                     r["held_reasons"][i].append(Why(f"{col} {say(v)} is {'above' if v > weird else 'below'} its usual limit of {weird:g}, "
                                                     f"but the row adds up ({rule}): worth a check", col))
             elif v not in common and (lim := weird) is not None and not in_tail(v) and not (
-                    (fix := fix if fix is not None else likely_value(v, st := st or column_stats(x), b_lo, b_hi)) is None
-                    and not (v < 0 and rare_minus) and sd >= SCALED * abs(med) and company(v, weird) >= 2):
-                # three payrolls near 55,000 past a limit of 30,000: the column's own amount
-                st = st or column_stats(x)
+                    (fix := fix if fix is not None else likely_value(v, st := st or column_stats(lines), b_lo, b_hi)) is None
+                    and not (v < 0 and rare_minus) and sd >= SCALED * abs(med) and company(v, weird) >= 2) and not (
+                    filled < PROVE and not (v < 0 and rare_minus) and fix is None):
+                # three payrolls near 55,000 past a limit of 30,000: the column's own amount. A list shorter than PROVE cannot
+                # prove its spread: a 6-line expense list's Wages 4,100 by 1,200 rent was "weird limit 2500". Only a typo
+                # reading (a lone value 4x past the rest) votes, so an honest 5x biggest line may too: John's choice (AH-294)
+                st = st or column_stats(lines)
                 negative = v < 0 and st["nonneg"] >= 0.95 * (st["n"] - 1)  # a minus sign in a column that has none
                 if typos_only and fix is None and not negative:  # basics: an obvious typo or a stray minus sign
                     continue

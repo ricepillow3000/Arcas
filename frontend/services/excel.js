@@ -1,7 +1,7 @@
 import { KEY, READ_CELLS } from "../constants/index.js";
 import { state } from "../hooks/use-state.js";
 import { maxCells, tableFromGrid } from "../utils/sheet.js";
-import { areaOf, asSheet, formatRows, tablesFromGrid } from "../utils/layout.js";
+import { areaOf, asSheet, tablesFromGrid, bordersOf, totalColumns, finalRow } from "../utils/layout.js";
 
 // Talking to Excel (Office.js): read and write the sheet, workbook settings, clicks in the sheet.
 export const getLimits = () =>
@@ -56,10 +56,10 @@ export async function sheetSize() {
   });
 }
 
-// Values and formulas, in slices (number formats only for the top 30 rows, where the header and the first 20 data rows
-// are: utils/sheet.js tells a date column by them). This was 3x the data in one call - the freeze on big sheets. AH-152:
+// Values, formulas and number formats, in slices (the formats tell a date column in utils/sheet.js, and AH-295: a money
+// column's one cell shown another way). This was 3x the data in one call - the freeze on big sheets. AH-152:
 // each cell's R1C1 formula (null where it holds none) goes to the engine too, so a typed 250 among a column's
-// =RC[-2]*RC[-1] is seen; half the rows a slice keep each call the size it was. most: the rows read from the top at most
+// =RC[-2]*RC[-1] is seen; a third of the rows a slice keep each call the size it was. most: the rows read from the top at most
 // (AH-169: what the pane says before a scan reads only the header and the first 500 rows). AH-181: `sheetKey` (a name or
 // an id) reads that tab instead of the active one, and a sheet whose used rows `fits` refuses is not read: {sheet, big: true}.
 // AH-212: a sheet of several tables comes back as one object, its rows one after another (utils/layout.js asSheet)
@@ -71,7 +71,6 @@ export async function readSheet(onSlice, most = Infinity, sheetKey = null, fits 
     if (!fits(used.rowCount)) return { sheet: sheet.name, big: true };
     const { rowIndex: r0, columnIndex: c0, columnCount: w } = used;
     const total = Math.min(used.rowCount, Math.floor(maxCells() / w), most);
-    const top = sheet.getRangeByIndexes(r0, c0, Math.min(total, 30), w).load("numberFormat");
     // AH-212: the merged areas tell a header of two rows and a label merged down its group (ExcelApi 1.13; an older
     // Excel reads the sheet without them)
     const areas = Office.context.requirements?.isSetSupported?.("ExcelApi", "1.13")
@@ -80,31 +79,51 @@ export async function readSheet(onSlice, most = Infinity, sheetKey = null, fits 
     // (ExcelApi 1.9; an older Excel reads the sheet without them)
     const broken = Office.context.requirements?.isSetSupported?.("ExcelApi", "1.9")
       ? sheet.getRangeByIndexes(r0, c0, total, w).dataValidation.getInvalidCellsOrNullObject().load("isNullObject, address") : null;
-    const step = Math.max(1, Math.floor(READ_CELLS / (2 * w))), values = [], formulas = [];
+    const step = Math.max(1, Math.floor(READ_CELLS / (3 * w))), values = [], formulas = [], formats = [];
     for (let k = 0; k < total; k += step) {
-      const part = sheet.getRangeByIndexes(r0 + k, c0, Math.min(step, total - k), w).load("values, formulasR1C1");
+      const part = sheet.getRangeByIndexes(r0 + k, c0, Math.min(step, total - k), w).load("values, formulasR1C1, numberFormat");
       await ctx.sync();
       for (const row of part.values) values.push(row);
+      for (const row of part.numberFormat) formats.push(row);
       for (const row of part.formulasR1C1) formulas.push(row.map((f) => (typeof f === "string" && f.startsWith("=") ? f : null)));
       onSlice(values.length / total);
     }
     await ctx.sync();
-    // AH-212: every table on the sheet (utils/layout.js), and the number formats of a table that starts below the top 30
-    // rows, read then: its dates go to the engine as dates
-    const merged = areas && !areas.isNullObject ? String(areas.address).split(",") : [], formats = [...top.numberFormat];
-    let read = tablesFromGrid(values, formats, r0, c0, formulas, { merged });
-    const more = formatRows(read.tables, r0, formats.length);
-    if (more.length) {
-      const parts = more.map(([k, n]) => sheet.getRangeByIndexes(r0 + k, c0, Math.min(n, total - k), w).load("numberFormat"));
-      await ctx.sync();
-      parts.forEach((p, m) => p.numberFormat.forEach((row, x) => (formats[more[m][0] + x] = row)));
-      read = tablesFromGrid(values, formats, r0, c0, formulas, { merged });
-    }
+    // AH-212: every table on the sheet (utils/layout.js)
+    const merged = areas && !areas.isNullObject ? String(areas.address).split(",") : [];
+    const read = tablesFromGrid(values, formats, r0, c0, formulas, { merged });
+    await readBorders(ctx, sheet, read.tables);
     // last: the sheet's last used row, 1-based (AH-180: one on Excel's last row was likely cut off when it opened)
     return read.tables.length ? asSheet(read.tables, { sheet: sheet.name, cut: total < used.rowCount && [r0 + total, r0 + used.rowCount],
       last: r0 + used.rowCount, unread: read.unread, errors: read.errors,
       invalid: broken && !broken.isNullObject ? String(broken.address).split(",").map(areaOf).filter(Boolean) : [] }) : null;
   });
+}
+
+// AH-296: for each column of a table that holds a total, its number formats, bottom borders and font underlines down to
+// its final line (one call a column, at most READ_CELLS rows, only what a double underline needs) and whether the final
+// line sits in an Excel table, kept on the table as `borders` (utils/layout.js bordersOf). An Excel without ExcelApi 1.9, or
+// a read that fails, leaves them off and the scan goes on
+async function readBorders(ctx, sheet, tables) {
+  if (!Office.context.requirements?.isSetSupported?.("ExcelApi", "1.9")) return;
+  try {
+    const jobs = tables.flatMap((t) => totalColumns(t).map((j) => {
+      const last = finalRow(t, j), at = (r, n) => sheet.getRangeByIndexes(t.startRow + 1 + r, t.startCol + j, n, 1);
+      const r = at(0, Math.min(last + 1, READ_CELLS)).load("numberFormat");
+      return { t, j, r, p: r.getCellProperties({ format: { borders: { bottom: { style: true } }, font: { underline: true } } }),
+        in: at(last, 1).getTables(false).load("count") };
+    }));
+    if (!jobs.length) return;
+    await ctx.sync();
+    for (const t of tables) {
+      const reads = {};
+      for (const x of jobs.filter((y) => y.t === t)) reads[x.j] = { formats: x.r.numberFormat.map((f) => f[0]), table: x.in.count > 0,
+        styles: x.p.value.map((c) => c[0].format?.borders?.bottom?.style), fonts: x.p.value.map((c) => c[0].format?.font?.underline) };
+      t.borders = bordersOf(t, reads);
+    }
+  } catch {
+    for (const t of tables) t.borders = null;
+  }
 }
 
 // AH-180: every tab (at most TABS), in workbook order, as [{id, sheet, table}]: its first TAB_ROWS rows read as readSheet

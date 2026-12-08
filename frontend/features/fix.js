@@ -51,6 +51,8 @@ const addUps = (reason) => String(reason || "").replace(/^Flagged by \d+ of \d+:
 
 // What a card says of a row with no fix and nothing to look for: the list asks "Looks right?" for it (features/ask.js)
 export const UNCLEAR = "Nothing here is clearly broken, but the values are unusual together. Check them against the source; if they're right, leave them.";
+export const SURE = "Something in this row doesn't fit the rest of the sheet. Check the values under Why it was flagged against your source, and correct any that are off.";
+export const wordsFor = (explanation, severity) => (explanation === UNCLEAR && (severity === "High" || severity === "Medium") ? SURE : explanation);
 
 // Pure: instant fix for a flagged row, no AI. A cell is written only when its value is known: an obvious typo the engine
 // spotted, the row's own arithmetic, the column's usual spelling. Never a median: on 40 real sheets (2026-10-16) the
@@ -280,6 +282,10 @@ const HINTS = [
     "the same when its rows change; put back the formula the other subtotals use"],
   [/ is not one of the choices its drop-down list allows$/, "pick one of the list's choices; Data > Data Validation shows " +
     "them, and Data > Data Validation > Circle Invalid Data marks every cell outside them"],
+  // AH-296: a final total with no double underline, a double underline under a number that is no total
+  [/'s final total has no double underline under it$/, "select the total's cell, then Home > Borders > Bottom Double Border"],
+  [/ has a double underline under it, but only a final total gets one$/, "a double underline closes a schedule's final total; " +
+    "change this cell's bottom border to a single line or none, or leave it if it ends a total of its own"],
   // AH-214: a formula that breaks its row's or column's siblings, a row under the wrong group: said, nothing written
   [/ is worked out differently from the \d+ other (?:cells of its row|rows of its column)/, "a formula copied from the " +
     "wrong cell or edited by hand is the usual cause; compare it with the cells beside it and point it at the same rows " +

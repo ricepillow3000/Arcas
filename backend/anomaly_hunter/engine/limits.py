@@ -33,13 +33,16 @@ def _round(v, step, up):
     return float(f"{(math.ceil if up else math.floor)(v / step) * step:.12g}") if step else v
 
 
-def suggest_limits_dict(df, number_columns, k=6):
+def suggest_limits_dict(df, number_columns, k=6, formulas=None):
     """{col: (b_lo, b_hi, w_lo, w_hi)}, rounded outward on the spread's scale (so limits never collapse to a point),
-    totals rows left out. All-blank column skipped. k = how many spreads out "weird" starts (strength; 6 = default)."""
+    totals rows left out, and a formula's cell where formulas are under half the column (a Total =SUM of the lines is
+    no line, and its size stretched the limits past a x10 slip it held, AH-294). All-blank column skipped. k = how many spreads out "weird" starts (strength; 6 = default)."""
     keep = ~summary_rows(df)
     out = {}
     for c in number_columns:
-        x = df.loc[keep, c].dropna()
+        j = list(df.columns).index(c)
+        calc = np.array([row[j] is not None for row in formulas]) if formulas else np.zeros(len(df), bool)
+        x = df.loc[keep & ~(calc & (2 * calc.sum() < len(df))), c].dropna()
         try:
             if len(x):
                 out[c] = _limits(x, k, _signed(c, df.columns))

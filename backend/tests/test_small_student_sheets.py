@@ -110,9 +110,9 @@ def test_a_total_that_is_off_with_nothing_flagged_above_it_is_still_said():
     assert all(o["severity"] is None for o in out[:12]) and "rows above add up to 1200" in out[12]["reason"]
 
 
-def test_a_row_above_that_is_only_worth_a_check_does_not_hide_a_total_that_is_off():
+def test_a_row_above_that_is_only_noted_does_not_hide_a_total_that_is_off():
     out = scan(["Item", "Cost"], costs(slip=200.0))
-    assert out[4]["severity"] == "Low" and "rows above add up to 1305" in out[12]["reason"]
+    assert out[4]["severity"] == "Noted" and "rows above add up to 1305" in out[12]["reason"]
 
 
 def test_a_blank_cell_above_that_is_flagged_does_not_hide_a_total_that_is_off():
@@ -187,7 +187,7 @@ def test_a_totals_row_to_the_cent_over_float_noise_is_clean_and_one_cent_off_is_
     total = round(sum(r[2] for r in rows), 2)
     cols = ["Date", "Item", "Amount"]
     assert sure(scan(cols, rows + [["2024-04-30", "Totals", total]])) == {}
-    assert 9 in sure(scan(cols, rows + [["2024-04-30", "Totals", round(total + 0.01, 2)]]))
+    assert "rows above add up to" in sure(scan(cols, rows + [["2024-04-30", "Totals", round(total + 0.01, 2)]]))[9]
 
 
 def test_a_total_that_follows_a_subtotal_is_not_judged_against_the_rows_after_the_subtotal():
@@ -405,11 +405,12 @@ def test_an_overdrawn_registers_closing_balance_on_its_totals_row_is_a_copy_not_
     assert sure(scan(REGISTER, rows + [["2024-03-31", "Totals", pay, None, rows[-1][4]]])) == {}
 
 
-def test_a_total_rounded_to_the_dollar_over_cents_is_clean_until_it_is_off_by_more_than_half_a_dollar():
+def test_a_total_rounded_to_the_dollar_over_cents_is_flagged_because_there_is_no_rounding_allowance():
     rows = [[f"2024-04-{1 + i:02d}", f"Sale {i}", amount] for i, amount in enumerate((10.25, 20.5, 30.1, 15.35, 8.2, 16.0))]
     cols = ["Date", "Item", "Amount"]
     assert sum(r[2] for r in rows) == 100.4
-    assert not any("rows above" in r["reason"] for r in scan(cols, rows + [["2024-04-30", "Totals", 100.0]]))
+    assert "rows above add up to 100.4" in scan(cols, rows + [["2024-04-30", "Totals", 100.0]])[6]["reason"]
+    assert not any("rows above" in r["reason"] for r in scan(cols, rows + [["2024-04-30", "Totals", 100.4]]))
     assert "rows above add up to 100.4" in scan(cols, rows + [["2024-04-30", "Totals", 101.0]])[6]["reason"]
 
 

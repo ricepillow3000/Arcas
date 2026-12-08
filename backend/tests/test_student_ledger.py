@@ -182,6 +182,17 @@ def test_a_correct_trial_balance_has_no_row_flagged_not_even_its_totals_row():
     assert sure(out) == {}
 
 
+def test_a_trial_balance_with_25_small_credit_lines_does_not_call_its_honest_big_credits_wrong():
+    small = [210, 180, 240, 195, 220, 170, 205, 230, 190, 215, 225, 185, 200, 235, 175, 245, 210, 180, 220, 190, 230, 200, 215]
+    credits = [[f"Payable {i}", None, v] for i, v in enumerate(small)]
+    credits += [["Owner's Capital", None, 15000], ["Service Revenue", None, 9800]]
+    debits = [["Cash", 7000, None], ["Accounts Receivable", 2500, None], ["Supplies", 800, None], ["Equipment", 12000, None],
+              ["Owner's Drawings", 1500, None], ["Rent Expense", 1200, None], ["Wages Expense", 2600, None]]
+    debits.append(["Insurance Expense", sum(r[2] for r in credits) - sum(r[1] for r in debits), None])
+    out = scan(TB_COLS, with_totals(debits + credits))
+    assert sure(out) == {}
+
+
 def test_a_vendor_named_total_wine_with_its_own_amounts_stays_a_data_row():
     rows = [[f"Vendor {i}", 100 + i, None] for i in range(10)] + [["Total Wine", 5000, 5000]]
     out = scan(TB_COLS, rows)
@@ -313,6 +324,7 @@ def test_a_totals_cell_typed_off_the_accounts_it_adds_is_flagged_naming_the_cell
     hit = sure(scan(TB_COLS, rows))
     assert len(rows) - 1 in hit
     assert "25400" in plain(hit[len(rows) - 1]) and "25350" in plain(hit[len(rows) - 1])
+    assert hit[len(rows) - 1].count("is not the sum of the rows above") == 0
 
 
 def test_a_total_typed_to_the_cent_over_cents_amounts_is_still_a_summary_row():

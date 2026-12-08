@@ -883,3 +883,17 @@ def test_a_second_slip_on_the_same_row_in_other_columns_is_still_said():
     got = kinds_of(columns, rows, 6)
     assert ["depreciation", "Accumulated Depreciation"] in got and ["sum", "Cost"] in got
     assert not [k for k in got if k[0] in ("sum", "balance") and k[1] in FIVE]
+
+
+def test_a_cash_balance_slip_on_the_row_a_depreciation_slip_is_on_is_still_said():
+    columns = FIVE + ["Deposits", "Withdrawals", "Cash"]
+    rows, cash = [], 1000.0
+    for k, r in enumerate(schedule(200000, [9500] * 12)):
+        deposit, withdrawal = 300.0 + 7 * k, 120.0 + 3 * k
+        cash += deposit - withdrawal
+        rows.append(r + [deposit, withdrawal, cash])
+    rows[6][3] += 900
+    for r in rows[6:]:
+        r[7] += 50
+    got = kinds_of(columns, rows, 6)
+    assert ["depreciation", "Accumulated Depreciation"] in got and ["balance", "Cash"] in got, got

@@ -2023,6 +2023,50 @@ if (mode === "flow3") {
   }
   await many.close();
 
+  // AH-296: an accountant's final total wears a double underline: the pane reads the bottom borders of a money column that
+  // holds a total and sends them as /scan's `borders`; a total with none is said Low, with its double said nothing
+  {
+    const led = await browser.newPage({ ignoreHTTPSErrors: true, viewport: { width: 360, height: 900 } });
+    const sent = [];
+    led.on("request", (r) => r.url().endsWith("/scan") && sent.push(JSON.parse(r.postData())));
+    await led.route("https://appsforoffice.microsoft.com/**", (r) => r.fulfill({ contentType: "text/javascript", body: fs.readFileSync(DIR + "fake-office.js", "utf8") }));
+    await led.goto("https://127.0.0.1:5055/taskpane.html");
+    await led.waitForSelector("#main-ui", { state: "visible" });
+    const items = [["Rent", 1200], ["Power", 310.5], ["Phones", 95.25], ["Paper", 41], ["Travel", 560.75], ["Repairs", 220]];
+    const rows = [["Item", "Amount"], ...items, ["Total", 2427.5]];
+    const run = async (double, setup = () => {}) => {
+      sent.length = 0;
+      await led.evaluate(([rows, double]) => {
+        __load("Ledger", rows); __formula("Ledger", "B8", "=SUM(B2:B7)");
+        for (let r = 2; r <= 8; r++) __format("Ledger", `B${r}`, "$#,##0.00");
+        for (const a of ["B2", "B3", "B4", "B5", "B6", "B7", "B8"]) __border("Ledger", a, "None");
+        for (const a of double) __border("Ledger", a, "Double");
+      }, [rows, double]);
+      await led.evaluate(setup);
+      await led.click("#scan");
+      await led.waitForFunction(() => !document.getElementById("scan").disabled && !__state.working);
+      return led.evaluate(() => [...document.querySelectorAll("#flagged-list li > button")].map((b) => b.innerText));
+    };
+    const bare = await run([]), bareSent = sent.at(-1).borders;
+    ok(JSON.stringify(bareSent) === '{"money":[1],"double":[]}' && bare.some((t) => /^Row 8\b/.test(t) && t.includes("Amount's final total has no double underline under it")),
+      "AH-296: the money column's borders reach /scan and a total with none is listed - " + JSON.stringify({ bareSent, bare }));
+    const doubled = await run(["B8"]);
+    ok(JSON.stringify(sent.at(-1).borders) === '{"money":[1],"double":[[6,1]]}' && !doubled.some((t) => t.includes("double underline")),
+      "AH-296: the total's double underline is sent as [row, column] and nothing is said - " + JSON.stringify({ sent: sent.at(-1).borders, doubled }));
+    // the classic: a Double Accounting underline on the total's text is the line too; a total in an Excel table, whose style
+    // draws the line, sends nothing; a read that throws still scans, with no borders
+    const fonted = await run([], () => __underline("Ledger", "B8", "DoubleAccounting"));
+    ok(JSON.stringify(sent.at(-1).borders) === '{"money":[1],"double":[[6,1]]}' && !fonted.some((t) => t.includes("double underline")),
+      "AH-296: a Double Accounting font underline counts as the double underline - " + JSON.stringify({ sent: sent.at(-1).borders, fonted }));
+    const tabled = await run([], () => __table("Ledger", "A1:B8"));
+    ok(sent.at(-1).borders === null && !tabled.some((t) => t.includes("double underline")),
+      "AH-296: a total inside an Excel table sends no borders and nothing is said - " + JSON.stringify({ sent: sent.at(-1).borders, tabled }));
+    const threw = await run([], () => { window.__borderError = true; });
+    ok(sent.length === 1 && sent.at(-1).borders === null && threw.length === 0 && !(await led.evaluate(() => document.getElementById("scan").disabled)),
+      "AH-296: a borders read that throws still scans, with no borders - " + JSON.stringify({ n: sent.length, sent: sent.at(-1).borders, threw }));
+    await led.close();
+  }
+
   // AH-212: a power user's sheet of two tables: a header of two rows (Jan, Feb, Mar under a merged Costs), a Region merged
   // down each group, subtotal rows, then a second table stacked below two blank rows, and a label with its number under
   // it. Each table is its own /scan, merged labels filled and subtotals blank for the engine only; a planted cell in each
@@ -2049,18 +2093,21 @@ if (mode === "flow3") {
     sheet[54][3] = "yes"; // D55: a capitals slip, a fix the card can write
     sheet[59][3] = "Maybe"; // D60: outside the column's drop-down list of Yes and No (AH-213)
     sheet.push(["", "", "", "", "", ""], ["Pass mark", 40, "", "", "", ""], ["", "", "", "", "", ""], ["#REF!", "", "", "", "", ""]); // A68: a formula's error, no table's (AH-218)
-    await lay.evaluate(([rows, sums]) => {
+    await lay.evaluate(async ([rows, sums]) => {
       __load("Layout", rows);
       for (const r of sums) for (const c of "CDEF") __formula("Layout", `${c}${r}`, `=SUM(${c}${r - 12}:${c}${r - 1})`);
       __merge("Layout", ["A1:F1", "A3:A4", "B3:B4", "C3:E3", "F3:F4", "B5:B16", "B18:B29"]);
       __validate("Layout", "D35:D64", ["Yes", "No"]);
+      // AH-295: Costs Jan shown as dollars all down but C9
+      await Excel.run(async (ctx) => { ctx.workbook.worksheets.getItem("Layout").getRangeByIndexes(4, 2, 26, 1).numberFormat = Array.from({ length: 26 }, (_, k) => [k === 4 ? "General" : "$#,##0.00"]); });
       __formula("Layout", "A68", "=SUM(#REF!)");
     }, [sheet, sums]);
     await lay.click("#scan");
     await lay.waitForFunction(() => !document.getElementById("scan").disabled && !__state.working);
     const got = await lay.evaluate(() => ({ list: [...document.querySelectorAll("#flagged-list li > button")].map((b) => b.innerText.split("\n")[0]),
       fills: ["F8", "C50", "F17", "B6", "A8", "D60", "C60"].map((a) => !!__cell("Layout", a).fill), notes: document.getElementById("book-notes").innerText,
-      row60: [...document.querySelectorAll("#flagged-list li > button")].map((b) => b.innerText).find((t) => /^Row 60\b/.test(t)) || "" }));
+      row60: [...document.querySelectorAll("#flagged-list li > button")].map((b) => b.innerText).find((t) => /^Row 60\b/.test(t)) || "",
+      row9: [...document.querySelectorAll("#flagged-list li > button")].map((b) => b.innerText).find((t) => /^Row 9\b/.test(t)) || "" }));
     const [one, two] = sent;
     ok(sent.length === 2 && JSON.stringify(one.columns) === '["Item","Region","Costs Jan","Costs Feb","Costs Mar","Total"]' && one.start_row === 3
       && one.rows[1][1] === "North" && one.rows[12].every((v) => v === "") && one.formulas?.[12][2] === "=SUM(R[-12]C:R[-1]C)" && one.formulas[1].every((f) => f === null)
@@ -2070,6 +2117,9 @@ if (mode === "flow3") {
       + JSON.stringify({ n: sent.length, one: one && [one.columns, one.start_row, one.rows[1], one.rows[12], one.formulas?.[12]], two: two && [two.columns, two.start_row, two.rows.length] }));
     ok(!one.off_list && JSON.stringify(two.off_list) === "[[25,3]]" && got.row60.includes('Approved "Maybe" is not one of the choices its drop-down list allows'),
       "AH-213: the cell Excel says is outside its drop-down list goes with its own table's /scan, and is listed in the engine's words - " + JSON.stringify({ one: one.off_list, two: two.off_list, row60: got.row60 }));
+    ok(JSON.stringify(one.formats[2]) === '[["$#,##0.00",4],["General",1],["$#,##0.00",21]]' && JSON.stringify(two.formats[3]) === '[["General",30]]'
+      && got.row9.includes('Costs Jan 128 shows as "General" where the rest of Costs Jan uses "$#,##0.00"'),
+      "AH-295: each table's /scan carries its columns' number formats as runs, and the one cell shown another way is listed in the engine's words - " + JSON.stringify({ one: one.formats[2], two: two.formats[3], row9: got.row9 }));
     ok(got.list.some((t) => /^Row 8\b/.test(t)) && got.list.some((t) => /^Row 50\b/.test(t)) && got.list.some((t) => /^Row 55\b/.test(t))
       && JSON.stringify(got.fills) === "[true,true,false,false,false,true,false]",
       "AH-212: the planted cell in each table is listed and coloured at its own sheet row, the subtotal and the merged label never - " + JSON.stringify(got));
@@ -3049,6 +3099,14 @@ if (mode === "apply") {
     ok(refused.apply && refused.note.includes("Excel is busy editing a cell") && !refused.note.includes("changed since the scan") && (await page.evaluate(() => __cell("2024", "C12").v)) === -41,
       "AH-255 round 1: a refused fix says why - " + JSON.stringify(refused));
   });
+  const drift = []; let bal = 1000;
+  for (let k = 0; k < 60; k++) { const a = 10 + ((k * 7) % 23); bal += a + (k === 30 ? 57 : 0); drift.push([k + 1, a, bal]); }
+  await page.evaluate((rows) => __load("Drift", rows), [["Day", "Amount", "Balance"], ...drift]);
+  await find();
+  await openRow(32);
+  const unsure = { label: await text("#fix-label"), said: await text("#fix-explanation") };
+  ok(unsure.label === "What to check" && unsure.said.startsWith("Something in this row doesn't fit the rest of the sheet.") && !unsure.said.includes("Nothing here is clearly broken"),
+    "AH-317: a Medium card with no fix says something is off, not that nothing is broken - " + JSON.stringify(unsure));
 }
 
 // AH-256 (John, 2026-11-30: "asks one-tap questions only for the unsure ones"): the rows left over after the proven fixes are

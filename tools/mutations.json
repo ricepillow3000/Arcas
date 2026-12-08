@@ -2578,17 +2578,6 @@
   ]
  },
  {
-  "id": "formula-cells-loosen",
-  "guard": "A formula's cell is never judged or named by the limits; a typed cell among formulas still is (AH-198)",
-  "file": "backend/anomaly_hunter/engine/detectors.py",
-  "old": "if np.isnan(v) or formula[i] or meant[i] or opens[i] or _crossed(v, b_lo, b_hi) is not None and lookup(x, v):",
-  "new": "if np.isnan(v) or meant[i] or opens[i] or _crossed(v, b_lo, b_hi) is not None and lookup(x, v):",
-  "kind": "loosen",
-  "tests": [
-   "backend/tests/test_formula_cells.py::test_a_slip_in_an_input_is_named_on_the_input_never_on_the_formula_it_feeds"
-  ]
- },
- {
   "id": "formula-cells-tighten",
   "guard": "A formula's cell is never judged or named by the limits; a typed cell among formulas still is (AH-198)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
@@ -5463,8 +5452,8 @@
   "id": "invalid-sent-loosen",
   "guard": "The cells Excel says break their drop-down list go to the engine as each table's own [row, column], cut to the table, at most INVALID (1,000) a table (AH-213)",
   "file": "frontend/features/scan.js",
-  "old": "learned: learnedFor(t), off_list: invalid.length ? invalid : null, rules:",
-  "new": "learned: learnedFor(t), off_list: null, rules:",
+  "old": "learned: learnedFor(t), off_list: invalid.length ? invalid : null, formats:",
+  "new": "learned: learnedFor(t), off_list: null, formats:",
   "kind": "loosen",
   "tests": [
    "e2e"
@@ -5841,8 +5830,8 @@
   "id": "kept-rules-mute-tighten",
   "guard": "A rule the sheet kept is judged again on each scan's rows with /rules' own code, no AI: a row against one that still holds is flagged, Medium; one that no longer holds flags nothing (AH-217)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "\"validation\", \"group\", \"rule\", \"ledger\", \"total\", \"number_gap\", \"depreciation\")",
-  "new": "\"validation\", \"group\", \"ledger\", \"total\", \"number_gap\", \"depreciation\")",
+  "old": "\"validation\", \"group\", \"format\", \"rule\", \"ledger\", \"total\", \"number_gap\", \"depreciation\")",
+  "new": "\"validation\", \"group\", \"format\", \"ledger\", \"total\", \"number_gap\", \"depreciation\")",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_kept_rules.py::test_stop_checking_mutes_a_kept_rule_in_its_column_and_an_accepted_value_never_does"
@@ -10226,7 +10215,8 @@
   "new": "return []",
   "kind": "loosen",
   "tests": [
-   "backend/tests/test_student_ledger.py::test_a_correct_trial_balance_has_no_row_flagged_not_even_its_totals_row"
+   "backend/tests/test_student_ledger.py::test_a_correct_trial_balance_has_no_row_flagged_not_even_its_totals_row",
+   "backend/tests/test_student_ledger.py::test_a_trial_balance_with_25_small_credit_lines_does_not_call_its_honest_big_credits_wrong"
   ]
  },
  {
@@ -10288,8 +10278,8 @@
   "id": "ledger-skipped-totals-row-loosen",
   "guard": "A totals row the engine skips still says a trial balance's Debit and Credit differ (AH-286)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "and not bal[i] and not ledger[i] and not said_total[i]:",
-  "new": "and not bal[i] and not said_total[i]:",
+  "old": "and not bal[i] and not ledger[i] and not said_total[i] and not line[i]:",
+  "new": "and not bal[i] and not said_total[i] and not line[i]:",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_student_ledger.py::test_a_trial_balance_whose_debit_total_is_not_its_credit_total_names_both_totals"
@@ -10493,28 +10483,6 @@
   "kind": "tighten",
   "tests": [
    "backend/tests/test_small_student_sheets.py::test_float_noise_below_a_billionth_is_no_mismatch_even_on_tiny_sums"
-  ]
- },
- {
-  "id": "total-rounded-loosen",
-  "guard": "A typed Totals row that is not what the rows above add up to is flagged Medium naming both numbers, never a fix; float noise and a total rounded to its written digits are not (AH-292)",
-  "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "tol = 0.5 * 10.0 ** -_decimals(a[[i], k])",
-  "new": "tol = 5 * 10.0 ** -_decimals(a[[i], k])",
-  "kind": "loosen",
-  "tests": [
-   "backend/tests/test_small_student_sheets.py::test_a_total_rounded_to_the_dollar_over_cents_is_clean_until_it_is_off_by_more_than_half_a_dollar"
-  ]
- },
- {
-  "id": "total-rounded-tighten",
-  "guard": "A typed Totals row that is not what the rows above add up to is flagged Medium naming both numbers, never a fix; float noise and a total rounded to its written digits are not (AH-292)",
-  "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "tol = 0.5 * 10.0 ** -_decimals(a[[i], k])",
-  "new": "tol = 0.05 * 10.0 ** -_decimals(a[[i], k])",
-  "kind": "tighten",
-  "tests": [
-   "backend/tests/test_small_student_sheets.py::test_a_total_rounded_to_the_dollar_over_cents_is_clean_until_it_is_off_by_more_than_half_a_dollar"
   ]
  },
  {
@@ -10988,7 +10956,7 @@
   "new": "rows[j][\"severity\"] is not None",
   "kind": "tighten",
   "tests": [
-   "backend/tests/test_small_student_sheets.py::test_a_row_above_that_is_only_worth_a_check_does_not_hide_a_total_that_is_off"
+   "backend/tests/test_small_student_sheets.py::test_a_row_above_that_is_only_noted_does_not_hide_a_total_that_is_off"
   ]
  },
  {
@@ -11054,7 +11022,7 @@
   "new": "FEW_AMOUNTS = 1  # amounts",
   "kind": "loosen",
   "tests": [
-   "backend/tests/test_forum_round_two.py::test_one_lone_amount_in_a_column_of_zeros_is_still_past_its_limit"
+   "backend/tests/test_forum_round_two.py::test_one_lone_amount_in_a_short_column_of_zeros_is_noted_never_probably_wrong"
   ]
  },
  {
@@ -12534,8 +12502,8 @@
   "id": "balance-sheet-total-row-loosen",
   "guard": "A totals row the engine skips still says a balance sheet does not balance (AH-290)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "and not jump[i] and not bal[i] and not ledger[i] and not said_total[i]:",
-  "new": "and not jump[i] and not ledger[i] and not said_total[i]:",
+  "old": "and not jump[i] and not bal[i] and not ledger[i] and not said_total[i] and not line[i]:",
+  "new": "and not jump[i] and not ledger[i] and not said_total[i] and not line[i]:",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_balance_sheet.py::test_total_assets_that_is_not_liabilities_plus_equity_is_flagged_on_the_total_assets_row"
@@ -13067,17 +13035,6 @@
   "kind": "loosen",
   "tests": [
    "backend/tests/test_api_security.py::test_every_job_that_runs_the_website_test_itself_or_through_mutate_py_pins_the_same_node_before_it"
-  ]
- },
- {
-  "id": "security-web-parity-node-exact-loosen",
-  "guard": "The web-parity job pins the same exact Node as the website test before its first node step",
-  "file": ".github/workflows/security.yml",
-  "old": "contents: read\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7\n      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7\n        with:\n          node-version: 22.23.5",
-  "new": "contents: read\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7\n      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7\n        with:\n          node-version: 22",
-  "kind": "loosen",
-  "tests": [
-   "backend/tests/test_api_security.py::test_the_web_parity_job_pins_the_same_node_as_the_website_test_before_it_runs_node"
   ]
  },
  {
@@ -14231,29 +14188,6 @@
   ]
  },
  {
-  "id": "depreciation-said-once-loosen",
-  "guard": "Where the depreciation check names a slip, the sum and running-balance sentences about the cells it reads say nothing more (AH-323)",
-  "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "        cols = {c for r in said for c in r.cols}",
-  "new": "        cols = set()",
-  "kind": "loosen",
-  "tests": [
-   "backend/tests/test_depreciation_schedule.py::test_one_slip_in_a_long_schedule_is_said_once_by_the_depreciation_check_alone"
-  ]
- },
- {
-  "id": "depreciation-said-once-tighten",
-  "guard": "A row the depreciation check leaves alone, and a slip of its own in other columns of a row it names, keep the sum and running-balance sentences (AH-323)",
-  "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "        add[i], owed[i] = [r for r in add[i] if not cols & set(r.cols)], [r for r in owed[i] if not cols & set(r.cols)]",
-  "new": "        add[i], owed[i] = ([], []) if said else (add[i], owed[i])",
-  "kind": "tighten",
-  "tests": [
-   "backend/tests/test_depreciation_schedule.py::test_a_slip_the_depreciation_check_does_not_name_keeps_the_other_checks_sentences",
-   "backend/tests/test_depreciation_schedule.py::test_a_second_slip_on_the_same_row_in_other_columns_is_still_said"
-  ]
- },
- {
   "id": "site-caps-exact-loosen",
   "guard": "AH-347: every website page's size cap sits exactly 100 bytes over its real gzipped size",
   "file": "tools/test_site.mjs",
@@ -14671,6 +14605,1616 @@
   "kind": "loosen",
   "tests": [
    "backend/tests/test_small_student_sheets.py::test_a_column_of_formula_dates_is_never_given_a_swapped_date"
+  ]
+ },
+ {
+  "id": "subtotal-lone-loosen",
+  "guard": "A subtotal that stops short of the rows right above it is judged alone: only rows below its range, never the first row (AH-293)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "r > agg[i][1] and not any(",
+  "new": "r > agg[i][1] + 1 and not any(",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_lone_total.py::test_a_lone_total_that_leaves_out_the_row_right_above_it_is_flagged"
+  ]
+ },
+ {
+  "id": "subtotal-lone-tighten",
+  "guard": "A subtotal that stops short of the rows right above it is judged alone: only rows below its range, never the first row (AH-293)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "r > agg[i][1] and not any(",
+  "new": "r >= 0 and not any(",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_lone_total.py::test_a_lone_total_that_leaves_out_the_first_row_says_nothing_because_that_is_an_opening_balance_layout"
+  ]
+ },
+ {
+  "id": "subtotal-alone-loosen",
+  "guard": "Only a column's one and only subtotal is judged alone; where every subtotal of a column stops short, that is the column's way (AH-293)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if len(left) == 1 else []",
+  "new": "if len(left) == 0 else []",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_lone_total.py::test_a_lone_total_that_leaves_out_the_row_right_above_it_is_flagged"
+  ]
+ },
+ {
+  "id": "subtotal-alone-tighten",
+  "guard": "Only a column's one and only subtotal is judged alone; where every subtotal of a column stops short, that is the column's way (AH-293)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if len(left) == 1 else []",
+  "new": "if len(left) >= 1 else []",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_subtotals.py::test_every_subtotal_of_a_column_stopping_one_row_short_of_a_memo_row_is_the_columns_own_way"
+  ]
+ },
+ {
+  "id": "subtotal-aside-loosen",
+  "guard": "A lone total never flags a Memo, Less, Budget, Note or \"of which\" line it leaves out, but does flag a word that only starts like one (AH-293)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "|note)\\b|",
+  "new": "|note)|",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_lone_total.py::test_a_word_that_only_starts_like_a_memo_word_is_still_a_row"
+  ]
+ },
+ {
+  "id": "subtotal-aside-tighten",
+  "guard": "A lone total never flags a Memo, Less, Budget, Note or \"of which\" line it leaves out, but does flag a word that only starts like one (AH-293)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "|budget|note)",
+  "new": "|budget)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_lone_total.py::test_a_lone_total_that_skips_a_memo_line_says_nothing_but_a_plain_line_is_flagged"
+  ]
+ },
+ {
+  "id": "subtotal-aside-memorandum-tighten",
+  "guard": "A lone total never flags a Memo, Less, Budget, Note or \"of which\" line it leaves out, but does flag a word that only starts like one (AH-293)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "memo(randum)?|",
+  "new": "memo|",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_lone_total.py::test_a_lone_total_that_skips_a_memo_line_says_nothing_but_a_plain_line_is_flagged"
+  ]
+ },
+ {
+  "id": "subtotal-aside-punctuation-tighten",
+  "guard": "A lone total never flags a Memo, Less, Budget, Note or \"of which\" line it leaves out, but does flag a word that only starts like one (AH-293)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "^\\W*(memo",
+  "new": "^(memo",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_lone_total.py::test_a_lone_total_that_skips_a_memo_line_says_nothing_but_a_plain_line_is_flagged"
+  ]
+ },
+ {
+  "id": "short-list-loosen",
+  "guard": "a list shorter than PROVE votes only on a slip of two zeros or more",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "filled < PROVE and not (v < 0 and rare_minus)",
+  "new": "False and not (v < 0 and rare_minus)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_short_lists.py"
+  ]
+ },
+ {
+  "id": "detector-formula-cells-loosen",
+  "guard": "A formula's cell is never judged or named by the limits, nor one of the values a slip is judged against (AH-198, AH-294)",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "x = np.where(formula, np.nan, df[col].to_numpy(dtype=float))",
+  "new": "x = df[col].to_numpy(dtype=float)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_short_lists.py",
+   "backend/tests/test_formula_cells.py"
+  ]
+ },
+ {
+  "id": "short-list-typo-tighten",
+  "guard": "a x10 slip 4x past every other line still votes in a short list",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "filled < PROVE and not (v < 0 and rare_minus) and fix is None",
+  "new": "filled < PROVE and not (v < 0 and rare_minus)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_short_lists.py"
+  ]
+ },
+ {
+  "id": "short-list-size-loosen",
+  "guard": "a column's size counts its formulas too",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "filled = int(df[col].notna().sum())",
+  "new": "filled = int(np.isfinite(x).sum())",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_short_lists.py"
+  ]
+ },
+ {
+  "id": "short-list-edge-tighten",
+  "guard": "a list of exactly PROVE values is no short list",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "filled < PROVE and not (v < 0 and rare_minus) and fix is None",
+  "new": "filled <= PROVE and not (v < 0 and rare_minus) and fix is None",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_short_lists.py"
+  ]
+ },
+ {
+  "id": "limits-formula-cells-loosen",
+  "guard": "a Total =SUM cell is not one of the lines the limits are worked from",
+  "file": "backend/anomaly_hunter/engine/limits.py",
+  "old": "keep & ~(calc & (2 * calc.sum() < len(df)))",
+  "new": "keep",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_short_lists.py",
+   "backend/tests/test_short_lists.py::test_a_ten_times_slip_in_a_short_list_is_still_probably_wrong_beside_weekly_sums_that_are_formulas"
+  ]
+ },
+ {
+  "id": "limits-formula-cells-tighten",
+  "guard": "a column of mostly formulas keeps them in its limits",
+  "file": "backend/anomaly_hunter/engine/limits.py",
+  "old": "keep & ~(calc & (2 * calc.sum() < len(df)))",
+  "new": "keep & ~calc",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_formula_cells.py",
+   "backend/tests/test_honest_patterns.py"
+  ]
+ },
+ {
+  "id": "format-share-loosen",
+  "guard": "A cell of a money column shown another way (General, a percent) is a Low note when 80%+ of the column's numbers share one currency sign; a ratio row wearing the same look in every other money column is its own (AH-295)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "MONEY_LOOK = 0.8  #",
+  "new": "MONEY_LOOK = 0.77  #",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_mixed_formats.py::test_a_column_with_no_clear_money_majority_says_nothing"
+  ]
+ },
+ {
+  "id": "format-share-tighten",
+  "guard": "A cell of a money column shown another way (General, a percent) is a Low note when 80%+ of the column's numbers share one currency sign; a ratio row wearing the same look in every other money column is its own (AH-295)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "hits >= MONEY_LOOK * len(filled)",
+  "new": "hits > MONEY_LOOK * len(filled)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_mixed_formats.py::test_a_column_where_money_is_just_80_percent_still_names_the_other_cells"
+  ]
+ },
+ {
+  "id": "format-row-loosen",
+  "guard": "A cell of a money column shown another way (General, a percent) is a Low note when 80%+ of the column's numbers share one currency sign; a ratio row wearing the same look in every other money column is its own (AH-295)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if peers and all(p == look[i] for p in peers):",
+  "new": "if not peers and all(p == look[i] for p in peers):",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_mixed_formats.py::test_a_ratio_row_shown_as_a_percent_in_every_money_column_says_nothing"
+  ]
+ },
+ {
+  "id": "format-row-any-loosen",
+  "guard": "A cell of a money column shown another way (General, a percent) is a Low note when 80%+ of the column's numbers share one currency sign; a ratio row wearing the same look in every other money column is its own (AH-295)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if peers and all(p == look[i] for p in peers):",
+  "new": "if peers and any(p == look[i] for p in peers):",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_mixed_formats.py::test_a_ratio_row_shown_as_a_percent_in_every_money_column_says_nothing"
+  ]
+ },
+ {
+  "id": "format-row-tighten",
+  "guard": "A cell of a money column shown another way (General, a percent) is a Low note when 80%+ of the column's numbers share one currency sign; a ratio row wearing the same look in every other money column is its own (AH-295)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if peers and all(p == look[i] for p in peers):",
+  "new": "if len(peers) > 1 and all(p == look[i] for p in peers):",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_mixed_formats.py::test_a_ratio_row_across_just_two_money_columns_says_nothing_and_a_lone_money_column_still_names_its_cell"
+  ]
+ },
+ {
+  "id": "format-sign-loosen",
+  "guard": "A cell of a money column shown another way (General, a percent) is a Low note when 80%+ of the column's numbers share one currency sign; a ratio row wearing the same look in every other money column is its own (AH-295)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "        for i in filled:\n            if currency_sign(look[i]) == sign:\n                continue",
+  "new": "        for i in filled:\n            if currency_sign(look[i]) is not None:\n                continue",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_mixed_formats.py::test_a_dollar_column_with_a_cell_of_another_currency_names_it"
+  ]
+ },
+ {
+  "id": "format-sign-tighten",
+  "guard": "A cell of a money column shown another way (General, a percent) is a Low note when 80%+ of the column's numbers share one currency sign; a ratio row wearing the same look in every other money column is its own (AH-295)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "        for i in filled:\n            if currency_sign(look[i]) == sign:\n                continue",
+  "new": "        for i in filled:\n            if look[i] == usual:\n                continue",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_mixed_formats.py::test_every_way_of_writing_a_dollar_amount_counts_as_the_same_money_look"
+  ]
+ },
+ {
+  "id": "format-runs-loosen",
+  "guard": "A table sends at most 5000 [format, rows] runs, each format at most 255 characters, each column's runs adding up to the rows (AH-295)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "FORMAT_RUNS = 5000  #",
+  "new": "FORMAT_RUNS = 5001  #",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_mixed_formats.py::test_a_table_may_send_5000_runs_and_not_one_more"
+  ]
+ },
+ {
+  "id": "format-runs-tighten",
+  "guard": "A table sends at most 5000 [format, rows] runs, each format at most 255 characters, each column's runs adding up to the rows (AH-295)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "FORMAT_RUNS = 5000  #",
+  "new": "FORMAT_RUNS = 4999  #",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_mixed_formats.py::test_a_table_may_send_5000_runs_and_not_one_more"
+  ]
+ },
+ {
+  "id": "format-length-loosen",
+  "guard": "A table sends at most 5000 [format, rows] runs, each format at most 255 characters, each column's runs adding up to the rows (AH-295)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "EXCEL_FORMAT = 255  #",
+  "new": "EXCEL_FORMAT = 256  #",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_mixed_formats.py::test_formats_are_checked_before_any_work_at_their_limit"
+  ]
+ },
+ {
+  "id": "format-length-tighten",
+  "guard": "A table sends at most 5000 [format, rows] runs, each format at most 255 characters, each column's runs adding up to the rows (AH-295)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "EXCEL_FORMAT = 255  #",
+  "new": "EXCEL_FORMAT = 254  #",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_mixed_formats.py::test_formats_are_checked_before_any_work_at_their_limit"
+  ]
+ },
+ {
+  "id": "format-rows-loosen",
+  "guard": "A table sends at most 5000 [format, rows] runs, each format at most 255 characters, each column's runs adding up to the rows (AH-295)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "and all(sum(p[1] for p in c) == len(rows) for c in shown)",
+  "new": "and all(sum(p[1] for p in c) <= len(rows) for c in shown)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_mixed_formats.py::test_formats_are_checked_before_any_work_at_their_limit"
+  ]
+ },
+ {
+  "id": "format-rows-tighten",
+  "guard": "A table sends at most 5000 [format, rows] runs, each format at most 255 characters, each column's runs adding up to the rows (AH-295)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "and type(p[1]) is int and p[1] > 0 for c in shown",
+  "new": "and type(p[1]) is int and p[1] > 1 for c in shown",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_mixed_formats.py::test_a_table_may_send_5000_runs_and_not_one_more"
+  ]
+ },
+ {
+  "id": "format-runs-pane-loosen",
+  "guard": "A table sends at most 5000 [format, rows] runs, each format at most 255 characters, each column's runs adding up to the rows (AH-295)",
+  "file": "frontend/utils/layout.js",
+  "old": "export const FORMAT_RUNS = 5000;",
+  "new": "export const FORMAT_RUNS = 5001;",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "format-runs-pane-tighten",
+  "guard": "A table sends at most 5000 [format, rows] runs, each format at most 255 characters, each column's runs adding up to the rows (AH-295)",
+  "file": "frontend/utils/layout.js",
+  "old": "export const FORMAT_RUNS = 5000;",
+  "new": "export const FORMAT_RUNS = 4999;",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "format-unread-pane-loosen",
+  "guard": "A table sends at most 5000 [format, rows] runs, each format at most 255 characters, each column's runs adding up to the rows (AH-295)",
+  "file": "frontend/utils/layout.js",
+  "old": "if (!t.shown || t.shown.some((r) => !r)) return null;",
+  "new": "if (!t.shown) return null;",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "format-scan-sends-loosen",
+  "guard": "The pane sends each table's number formats with its /scan, so a money column's odd cell is named (AH-295)",
+  "file": "frontend/features/scan.js",
+  "old": "off_list: invalid.length ? invalid : null, formats: formatRuns(t), borders:",
+  "new": "off_list: invalid.length ? invalid : null, formats: null, borders:",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "flow3"
+ },
+ {
+  "id": "format-quoted-sign-loosen",
+  "guard": "A cell of a money column shown another way (General, a percent) is a Low note when 80%+ of the column's numbers share one currency sign; a ratio row wearing the same look in every other money column is its own (AH-295)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "rf'\"[^\"{CASH}]*\"|",
+  "new": "rf'\"[^\"]*\"|",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_mixed_formats.py::test_a_sign_written_in_quotes_or_after_a_backslash_is_still_the_money_look"
+  ]
+ },
+ {
+  "id": "format-escaped-sign-loosen",
+  "guard": "A cell of a money column shown another way (General, a percent) is a Low note when 80%+ of the column's numbers share one currency sign; a ratio row wearing the same look in every other money column is its own (AH-295)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "|\\\\(?![{CASH}]).|",
+  "new": "|\\\\.|",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_mixed_formats.py::test_a_sign_written_in_quotes_or_after_a_backslash_is_still_the_money_look"
+  ]
+ },
+ {
+  "id": "format-quote-wrap-loosen",
+  "guard": "A cell of a money column shown another way (General, a percent) is a Low note when 80%+ of the column's numbers share one currency sign; a ratio row wearing the same look in every other money column is its own (AH-295)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if '\"' in fmt else",
+  "new": "if False else",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_mixed_formats.py::test_a_format_that_holds_quotes_is_not_wrapped_in_quotes_again"
+  ]
+ },
+ {
+  "id": "format-peers-scan-tighten",
+  "guard": "A cell of a money column shown another way (General, a percent) is a Low note when 80%+ of the column's numbers share one currency sign; a ratio row wearing the same look in every other money column is its own (AH-295)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "            peers = [f for c, f in rows[i] if c != col]\n",
+  "new": "            peers = [o[0][i] for c, o in cols.items() if c != col and i in o[1]]\n",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_mixed_formats.py::test_ten_times_the_rows_of_money_columns_with_a_fifth_shown_as_percent_take_far_less_than_ten_squared_the_time"
+  ]
+ },
+ {
+  "id": "borders-cap-loosen",
+  "guard": "/scan's borders: {money: [column], double: [[row, column]]}, at most INVALID (1,000) double cells, all inside the table, checked before any work (AH-296)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "len(v[\"double\"]) <= INVALID and",
+  "new": "len(v[\"double\"]) <= INVALID + 1 and",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_double_underline.py::test_borders_are_checked_before_any_work_at_their_limit"
+  ]
+ },
+ {
+  "id": "borders-cap-tighten",
+  "guard": "/scan's borders: {money: [column], double: [[row, column]]}, at most INVALID (1,000) double cells, all inside the table, checked before any work (AH-296)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "len(v[\"double\"]) <= INVALID and",
+  "new": "len(v[\"double\"]) <= INVALID - 1 and",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_double_underline.py::test_borders_are_checked_before_any_work_at_their_limit"
+  ]
+ },
+ {
+  "id": "borders-cell-loosen",
+  "guard": "/scan's borders: {money: [column], double: [[row, column]]}, at most INVALID (1,000) double cells, all inside the table, checked before any work (AH-296)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "0 <= p[0] < rows and",
+  "new": "0 <= p[0] <= rows and",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_double_underline.py::test_borders_are_checked_before_any_work_at_their_limit"
+  ]
+ },
+ {
+  "id": "borders-cell-tighten",
+  "guard": "/scan's borders: {money: [column], double: [[row, column]]}, at most INVALID (1,000) double cells, all inside the table, checked before any work (AH-296)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "0 <= p[1] < cols",
+  "new": "0 <= p[1] < cols - 1",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_double_underline.py::test_borders_are_checked_before_any_work_at_their_limit"
+  ]
+ },
+ {
+  "id": "borders-money-loosen",
+  "guard": "/scan's borders: {money: [column], double: [[row, column]]}, at most INVALID (1,000) double cells, all inside the table, checked before any work (AH-296)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "type(c) is int and 0 <= c < cols",
+  "new": "type(c) is int and 0 <= c <= cols",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_double_underline.py::test_borders_are_checked_before_any_work_at_their_limit"
+  ]
+ },
+ {
+  "id": "borders-money-tighten",
+  "guard": "/scan's borders: {money: [column], double: [[row, column]]}, at most INVALID (1,000) double cells, all inside the table, checked before any work (AH-296)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "type(c) is int and 0 <= c < cols",
+  "new": "type(c) is int and 0 <= c < cols - 1",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_double_underline.py::test_borders_are_checked_before_any_work_at_their_limit"
+  ]
+ },
+ {
+  "id": "underline-final-loosen",
+  "guard": "The final total of a money column (the last SUM or SUBTOTAL 9/109 of the rows above, only totals rows under it) wears a double underline, and no other number does (AH-296)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if not skip[last + 1:].all():",
+  "new": "if False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_double_underline.py::test_a_total_with_rows_of_data_under_it_is_no_final_total"
+  ]
+ },
+ {
+  "id": "underline-final-tighten",
+  "guard": "The final total of a money column (the last SUM or SUBTOTAL 9/109 of the rows above, only totals rows under it) wears a double underline, and no other number does (AH-296)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if not skip[last + 1:].all():",
+  "new": "if not skip[last + 1:].any():",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_double_underline.py::test_a_final_total_with_no_double_underline_is_said_low_on_its_own_cell_with_no_fix"
+  ]
+ },
+ {
+  "id": "underline-adds-loosen",
+  "guard": "The final total of a money column (the last SUM or SUBTOTAL 9/109 of the rows above, only totals rows under it) wears a double underline, and no other number does (AH-296)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "(m[1] == \"SUM\" or m[2] in (\"9\", \"109\"))",
+  "new": "m",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_double_underline.py::test_an_average_row_is_no_total_to_underline"
+  ]
+ },
+ {
+  "id": "underline-adds-tighten",
+  "guard": "The final total of a money column (the last SUM or SUBTOTAL 9/109 of the rows above, only totals rows under it) wears a double underline, and no other number does (AH-296)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "m[2] in (\"9\", \"109\"))",
+  "new": "m[2] == \"109\")",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_double_underline.py::test_the_last_of_several_totals_is_the_final_one"
+  ]
+ },
+ {
+  "id": "underline-money-loosen",
+  "guard": "The final total of a money column (the last SUM or SUBTOTAL 9/109 of the rows above, only totals rows under it) wears a double underline, and no other number does (AH-296)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "for j in sorted(set(borders[\"money\"])):",
+  "new": "for j in range(len(df.columns)):",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_double_underline.py::test_a_column_with_no_money_format_says_nothing"
+  ]
+ },
+ {
+  "id": "underline-subtotal-loosen",
+  "guard": "The final total of a money column (the last SUM or SUBTOTAL 9/109 of the rows above, only totals rows under it) wears a double underline, and no other number does (AH-296)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "and not skip[i] and pd.notna",
+  "new": "and pd.notna",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_double_underline.py::test_a_double_underline_under_a_typed_subtotal_row_is_left_alone"
+  ]
+ },
+ {
+  "id": "underline-missing-tighten",
+  "guard": "The final total of a money column (the last SUM or SUBTOTAL 9/109 of the rows above, only totals rows under it) wears a double underline, and no other number does (AH-296)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if (last, j) not in double and",
+  "new": "if (last, j) in double and",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_double_underline.py::test_a_final_total_with_no_double_underline_is_said_low_on_its_own_cell_with_no_fix"
+  ]
+ },
+ {
+  "id": "borders-money-sign-loosen",
+  "guard": "The pane reads the bottom borders of each money column that holds a total (a currency sign or accounting padding on its last total's format) and sends each Double one as [row, column] of the table, at most INVALID, with every /scan (AH-296)",
+  "file": "frontend/utils/layout.js",
+  "old": "const MONEY = /[$€£¥]|_\\(/;",
+  "new": "const MONEY = /./;",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "borders-money-pad-tighten",
+  "guard": "The pane reads the bottom borders of each money column that holds a total (a currency sign or accounting padding on its last total's format) and sends each Double one as [row, column] of the table, at most INVALID, with every /scan (AH-296)",
+  "file": "frontend/utils/layout.js",
+  "old": "const MONEY = /[$€£¥]|_\\(/;",
+  "new": "const MONEY = /[$€£¥]/;",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "borders-double-loosen",
+  "guard": "The pane reads the bottom borders of each money column that holds a total (a currency sign or accounting padding on its last total's format) and sends each Double one as [row, column] of the table, at most INVALID, with every /scan (AH-296)",
+  "file": "frontend/utils/layout.js",
+  "old": "(x === \"Double\" ||",
+  "new": "(true ||",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "borders-double-cap-loosen",
+  "guard": "The pane reads the bottom borders of each money column that holds a total (a currency sign or accounting padding on its last total's format) and sends each Double one as [row, column] of the table, at most INVALID, with every /scan (AH-296)",
+  "file": "frontend/utils/layout.js",
+  "old": "double.length < INVALID",
+  "new": "double.length <= INVALID",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "borders-double-cap-tighten",
+  "guard": "The pane reads the bottom borders of each money column that holds a total (a currency sign or accounting padding on its last total's format) and sends each Double one as [row, column] of the table, at most INVALID, with every /scan (AH-296)",
+  "file": "frontend/utils/layout.js",
+  "old": "double.length < INVALID",
+  "new": "double.length < INVALID - 1",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "borders-sent-loosen",
+  "guard": "The pane reads the bottom borders of each money column that holds a total (a currency sign or accounting padding on its last total's format) and sends each Double one as [row, column] of the table, at most INVALID, with every /scan (AH-296)",
+  "file": "frontend/features/scan.js",
+  "old": "borders: t.borders || null,",
+  "new": "borders: null,",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "flow3"
+ },
+ {
+  "id": "underline-last-formula-tighten",
+  "guard": "The final total of a money column (the last SUM or SUBTOTAL 9/109 of the rows above, only totals rows under it) wears a double underline, and no other number does (AH-296)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if row[j] and ABOVE.search(row[j]))",
+  "new": "if i in adds)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_double_underline.py::test_a_net_income_line_under_the_totals_is_the_final_one"
+  ]
+ },
+ {
+  "id": "borders-font-loosen",
+  "guard": "The pane reads the bottom borders of each money column that holds a total (a currency sign or accounting padding on its last total's format) and sends each Double one as [row, column] of the table, at most INVALID, with every /scan (AH-296)",
+  "file": "frontend/utils/layout.js",
+  "old": "DOUBLE = new Set([\"Double\", \"DoubleAccounting\"])",
+  "new": "DOUBLE = new Set([\"Double\", \"DoubleAccounting\", \"Single\"])",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "borders-font-tighten",
+  "guard": "The pane reads the bottom borders of each money column that holds a total (a currency sign or accounting padding on its last total's format) and sends each Double one as [row, column] of the table, at most INVALID, with every /scan (AH-296)",
+  "file": "frontend/utils/layout.js",
+  "old": "DOUBLE = new Set([\"Double\", \"DoubleAccounting\"])",
+  "new": "DOUBLE = new Set([\"Double\"])",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "borders-table-loosen",
+  "guard": "The pane reads the bottom borders of each money column that holds a total (a currency sign or accounting padding on its last total's format) and sends each Double one as [row, column] of the table, at most INVALID, with every /scan (AH-296)",
+  "file": "frontend/utils/layout.js",
+  "old": "if (table || !MONEY",
+  "new": "if (!MONEY",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "borders-final-row-tighten",
+  "guard": "The pane reads the bottom borders of each money column that holds a total (a currency sign or accounting padding on its last total's format) and sends each Double one as [row, column] of the table, at most INVALID, with every /scan (AH-296)",
+  "file": "frontend/utils/layout.js",
+  "old": "x && /R\\[-\\d+\\]/.test(x)",
+  "new": "x && SUMMED.test(x)",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "borders-read-catch-loosen",
+  "guard": "The pane reads the bottom borders of each money column that holds a total (a currency sign or accounting padding on its last total's format) and sends each Double one as [row, column] of the table, at most INVALID, with every /scan (AH-296)",
+  "file": "frontend/services/excel.js",
+  "old": "  } catch {\n    for (const t of tables) t.borders = null;\n  }",
+  "new": "  } finally {\n  }",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "flow3"
+ },
+ {
+  "id": "underline-later-double-loosen",
+  "guard": "The final total of a money column (the last SUM or SUBTOTAL 9/109 of the rows above, only totals rows under it) wears a double underline, and no other number does (AH-296)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "and not any((i, j) in double for i in later)",
+  "new": "",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_double_underline.py::test_a_balance_sheet_with_a_check_row_under_its_two_double_lines_says_nothing"
+  ]
+ },
+ {
+  "id": "underline-later-double-tighten",
+  "guard": "The final total of a money column (the last SUM or SUBTOTAL 9/109 of the rows above, only totals rows under it) wears a double underline, and no other number does (AH-296)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "and not any((i, j) in double for i in later)",
+  "new": "and not all((i, j) in double for i in later)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_double_underline.py::test_a_balance_sheet_with_a_check_row_under_its_two_double_lines_says_nothing"
+  ]
+ },
+ {
+  "id": "underline-formula-row-loosen",
+  "guard": "The final total of a money column (the last SUM or SUBTOTAL 9/109 of the rows above, only totals rows under it) wears a double underline, and no other number does (AH-296)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "c == j and not (grid[i][j] and ABOVE.search(grid[i][j]))",
+  "new": "c == j and False",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_double_underline.py::test_a_double_underline_under_a_row_that_is_no_total_is_said_low_with_no_fix"
+  ]
+ },
+ {
+  "id": "underline-formula-row-tighten",
+  "guard": "The final total of a money column (the last SUM or SUBTOTAL 9/109 of the rows above, only totals rows under it) wears a double underline, and no other number does (AH-296)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "c == j and not (grid[i][j] and ABOVE.search(grid[i][j]))",
+  "new": "c == j",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_double_underline.py::test_a_balance_sheet_with_a_check_row_under_its_two_double_lines_says_nothing",
+   "backend/tests/test_double_underline.py::test_an_income_statement_stacked_over_a_schedule_with_its_own_final_total_says_nothing"
+  ]
+ },
+ {
+  "id": "typed-total-bound-loosen",
+  "guard": "A row labelled Total typed within 5% of the sum of the rows above it (3+ rows, a cell with no formula) but not equal is flagged naming the real sum (AH-307)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "<= TYPED_TOTAL * abs(real)",
+  "new": "<= 10 * TYPED_TOTAL * abs(real)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_typed_totals.py::test_a_second_total_a_tenth_off_is_not_called_a_slip_of_the_sum"
+  ]
+ },
+ {
+  "id": "typed-total-bound-tighten",
+  "guard": "A row labelled Total typed within 5% of the sum of the rows above it (3+ rows, a cell with no formula) but not equal is flagged naming the real sum (AH-307)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "<= TYPED_TOTAL * abs(real)",
+  "new": "<= 0.5 * TYPED_TOTAL * abs(real)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_typed_totals.py::test_the_limit_is_five_percent_of_the_sum"
+  ]
+ },
+ {
+  "id": "typed-total-rows-loosen",
+  "guard": "A row labelled Total typed within 5% of the sum of the rows above it (3+ rows, a cell with no formula) but not equal is flagged naming the real sum (AH-307)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if above.notna().sum() >= 3 and",
+  "new": "if above.notna().sum() >= 1 and",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_typed_totals.py::test_a_second_total_over_two_rows_is_not_judged_as_a_sum"
+  ]
+ },
+ {
+  "id": "typed-total-formula-loosen",
+  "guard": "A row labelled Total typed within 5% of the sum of the rows above it (3+ rows, a cell with no formula) but not equal is flagged naming the real sum (AH-307)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if grid and grid[i][df.columns.get_loc(c)]:",
+  "new": "if False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_lone_total.py::test_a_lone_total_that_adds_every_row_says_nothing"
+  ]
+ },
+ {
+  "id": "typed-total-ledger-loosen",
+  "guard": "A student trial balance's Totals cells are named once, by its own check, never again as a typed Total off its rows (AH-307)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if not totals.any() or trial_balance_amounts(df, column_types, skip):",
+  "new": "if not totals.any() or False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_student_ledger.py::test_a_totals_cell_typed_off_the_accounts_it_adds_is_flagged_naming_the_cell_and_the_real_sum"
+  ]
+ },
+ {
+  "id": "typed-total-section-loosen",
+  "guard": "A typed Total is judged against the rows of its own section only: the next section's Total is not summed with the rows of the one before (AH-307)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "        start = i + 1\n    return out\n\n\ndef ledger_pair(",
+  "new": "        pass\n    return out\n\n\ndef ledger_pair(",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_typed_totals.py::test_two_sections_each_with_a_total_typed_40_over_are_both_flagged"
+  ]
+ },
+ {
+  "id": "slip-equal-loosen",
+  "guard": "Two number columns equal on every filled row but one, the one apart a typo of its twin (digits swapped, one digit dropped or doubled, never one digit wrong, the decimal point moved; both 3+ digits, one sign): 8+ agreeing rows, 5+ distinct values, both cells filled, no labelled Total row, neither column mostly formulas, the first 40 number columns (AH-314)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "SLIP_COLS, SLIP_EQUAL, SLIP_DISTINCT = 40, 8, 5",
+  "new": "SLIP_COLS, SLIP_EQUAL, SLIP_DISTINCT = 40, 7, 5",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_posting_slips.py::test_eight_agreeing_rows_are_enough_and_seven_are_not"
+  ]
+ },
+ {
+  "id": "slip-equal-tighten",
+  "guard": "Two number columns equal on every filled row but one, the one apart a typo of its twin (digits swapped, one digit dropped or doubled, never one digit wrong, the decimal point moved; both 3+ digits, one sign): 8+ agreeing rows, 5+ distinct values, both cells filled, no labelled Total row, neither column mostly formulas, the first 40 number columns (AH-314)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "SLIP_COLS, SLIP_EQUAL, SLIP_DISTINCT = 40, 8, 5",
+  "new": "SLIP_COLS, SLIP_EQUAL, SLIP_DISTINCT = 40, 9, 5",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_posting_slips.py::test_eight_agreeing_rows_are_enough_and_seven_are_not"
+  ]
+ },
+ {
+  "id": "slip-distinct-loosen",
+  "guard": "Two number columns equal on every filled row but one, the one apart a typo of its twin (digits swapped, one digit dropped or doubled, never one digit wrong, the decimal point moved; both 3+ digits, one sign): 8+ agreeing rows, 5+ distinct values, both cells filled, no labelled Total row, neither column mostly formulas, the first 40 number columns (AH-314)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "SLIP_COLS, SLIP_EQUAL, SLIP_DISTINCT = 40, 8, 5",
+  "new": "SLIP_COLS, SLIP_EQUAL, SLIP_DISTINCT = 40, 8, 4",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_posting_slips.py::test_five_distinct_values_are_enough_and_four_are_not"
+  ]
+ },
+ {
+  "id": "slip-distinct-tighten",
+  "guard": "Two number columns equal on every filled row but one, the one apart a typo of its twin (digits swapped, one digit dropped or doubled, never one digit wrong, the decimal point moved; both 3+ digits, one sign): 8+ agreeing rows, 5+ distinct values, both cells filled, no labelled Total row, neither column mostly formulas, the first 40 number columns (AH-314)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "SLIP_COLS, SLIP_EQUAL, SLIP_DISTINCT = 40, 8, 5",
+  "new": "SLIP_COLS, SLIP_EQUAL, SLIP_DISTINCT = 40, 8, 6",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_posting_slips.py::test_five_distinct_values_are_enough_and_four_are_not"
+  ]
+ },
+ {
+  "id": "slip-cap-loosen",
+  "guard": "Two number columns equal on every filled row but one, the one apart a typo of its twin (digits swapped, one digit dropped or doubled, never one digit wrong, the decimal point moved; both 3+ digits, one sign): 8+ agreeing rows, 5+ distinct values, both cells filled, no labelled Total row, neither column mostly formulas, the first 40 number columns (AH-314)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "SLIP_COLS, SLIP_EQUAL, SLIP_DISTINCT = 40, 8, 5",
+  "new": "SLIP_COLS, SLIP_EQUAL, SLIP_DISTINCT = 41, 8, 5",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_posting_slips.py::test_the_pairs_are_looked_for_among_the_first_40_number_columns_only"
+  ]
+ },
+ {
+  "id": "slip-cap-tighten",
+  "guard": "Two number columns equal on every filled row but one, the one apart a typo of its twin (digits swapped, one digit dropped or doubled, never one digit wrong, the decimal point moved; both 3+ digits, one sign): 8+ agreeing rows, 5+ distinct values, both cells filled, no labelled Total row, neither column mostly formulas, the first 40 number columns (AH-314)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "SLIP_COLS, SLIP_EQUAL, SLIP_DISTINCT = 40, 8, 5",
+  "new": "SLIP_COLS, SLIP_EQUAL, SLIP_DISTINCT = 39, 8, 5",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_posting_slips.py::test_the_pairs_are_looked_for_among_the_first_40_number_columns_only"
+  ]
+ },
+ {
+  "id": "slip-apart-loosen",
+  "guard": "Two number columns equal on every filled row but one, the one apart a typo of its twin (digits swapped, one digit dropped or doubled, never one digit wrong, the decimal point moved; both 3+ digits, one sign): 8+ agreeing rows, 5+ distinct values, both cells filled, no labelled Total row, neither column mostly formulas, the first 40 number columns (AH-314)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if len(apart) != 1 or",
+  "new": "if len(apart) not in (1, 2) or",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_posting_slips.py::test_two_rows_apart_is_two_different_columns_not_a_slip"
+  ]
+ },
+ {
+  "id": "slip-total-loosen",
+  "guard": "Two number columns equal on every filled row but one, the one apart a typo of its twin (digits swapped, one digit dropped or doubled, never one digit wrong, the decimal point moved; both 3+ digits, one sign): 8+ agreeing rows, 5+ distinct values, both cells filled, no labelled Total row, neither column mostly formulas, the first 40 number columns (AH-314)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": " or total[apart[0]] or",
+  "new": " or",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_posting_slips.py::test_a_total_row_that_is_the_only_row_apart_is_a_wrong_total_not_a_posting_slip",
+   "backend/tests/test_balance_sheet.py::test_a_two_year_sheet_flags_only_the_year_that_is_off"
+  ]
+ },
+ {
+  "id": "slip-typo-loosen",
+  "guard": "Two number columns equal on every filled row but one, the one apart a typo of its twin (digits swapped, one digit dropped or doubled, never one digit wrong, the decimal point moved; both 3+ digits, one sign): 8+ agreeing rows, 5+ distinct values, both cells filled, no labelled Total row, neither column mostly formulas, the first 40 number columns (AH-314)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "or not _typo(x[a][apart[0]], x[b][apart[0]])",
+  "new": "or False",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_posting_slips.py::test_one_honest_difference_no_typo_explains_is_left_alone"
+  ]
+ },
+ {
+  "id": "slip-digit-loosen",
+  "guard": "Two number columns equal on every filled row but one, the one apart a typo of its twin (digits swapped, one digit dropped or doubled, never one digit wrong, the decimal point moved; both 3+ digits, one sign): 8+ agreeing rows, 5+ distinct values, both cells filled, no labelled Total row, neither column mostly formulas, the first 40 number columns (AH-314)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "        return True\n    short, long = sorted",
+  "new": "        return True\n    if len(s) == len(t):\n        return sum(p != q for p, q in zip(s, t, strict=True)) == 1\n    short, long = sorted",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_posting_slips.py::test_small_counts_years_and_price_points_one_digit_apart_are_left_alone"
+  ]
+ },
+ {
+  "id": "slip-drop-tighten",
+  "guard": "Two number columns equal on every filled row but one, the one apart a typo of its twin (digits swapped, one digit dropped or doubled, never one digit wrong, the decimal point moved; both 3+ digits, one sign): 8+ agreeing rows, 5+ distinct values, both cells filled, no labelled Total row, neither column mostly formulas, the first 40 number columns (AH-314)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "return len(long) == len(short) + 1 and",
+  "new": "return False and",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_posting_slips.py::test_a_dropped_digit_and_a_moved_decimal_point_are_typos_too"
+  ]
+ },
+ {
+  "id": "slip-scale-tighten",
+  "guard": "Two number columns equal on every filled row but one, the one apart a typo of its twin (digits swapped, one digit dropped or doubled, never one digit wrong, the decimal point moved; both 3+ digits, one sign): 8+ agreeing rows, 5+ distinct values, both cells filled, no labelled Total row, neither column mostly formulas, the first 40 number columns (AH-314)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "SLIP_SCALES = (10, 100, 1000)",
+  "new": "SLIP_SCALES = ()",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_posting_slips.py::test_a_dropped_digit_and_a_moved_decimal_point_are_typos_too"
+  ]
+ },
+ {
+  "id": "slip-formula-loosen",
+  "guard": "Two number columns equal on every filled row but one, the one apart a typo of its twin (digits swapped, one digit dropped or doubled, never one digit wrong, the decimal point moved; both 3+ digits, one sign): 8+ agreeing rows, 5+ distinct values, both cells filled, no labelled Total row, neither column mostly formulas, the first 40 number columns (AH-314)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if not (c in computed and 2 * computed[c].sum() > len(df))]",
+  "new": "if True]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_posting_slips.py::test_a_column_of_formula_copies_with_one_value_typed_over_is_left_alone"
+  ]
+ },
+ {
+  "id": "slip-digits-loosen",
+  "guard": "Two number columns equal on every filled row but one, the one apart a typo of its twin (digits swapped, one digit dropped or doubled, never one digit wrong, the decimal point moved; both 3+ digits, one sign): 8+ agreeing rows, 5+ distinct values, both cells filled, no labelled Total row, neither column mostly formulas, the first 40 number columns (AH-314)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "SLIP_DIGITS = 3",
+  "new": "SLIP_DIGITS = 2",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_posting_slips.py::test_a_dropped_digit_needs_three_digits_left_so_100_for_1000_is_a_slip_and_10_for_100_is_not",
+   "backend/tests/test_posting_slips.py::test_a_backorder_on_a_small_count_is_left_alone_though_it_reads_like_a_dropped_digit"
+  ]
+ },
+ {
+  "id": "slip-digits-tighten",
+  "guard": "Two number columns equal on every filled row but one, the one apart a typo of its twin (digits swapped, one digit dropped or doubled, never one digit wrong, the decimal point moved; both 3+ digits, one sign): 8+ agreeing rows, 5+ distinct values, both cells filled, no labelled Total row, neither column mostly formulas, the first 40 number columns (AH-314)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "SLIP_DIGITS = 3",
+  "new": "SLIP_DIGITS = 4",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_posting_slips.py::test_a_dropped_digit_needs_three_digits_left_so_100_for_1000_is_a_slip_and_10_for_100_is_not"
+  ]
+ },
+ {
+  "id": "slip-sign-loosen",
+  "guard": "Two number columns equal on every filled row but one, the one apart a typo of its twin (digits swapped, one digit dropped or doubled, never one digit wrong, the decimal point moved; both 3+ digits, one sign): 8+ agreeing rows, 5+ distinct values, both cells filled, no labelled Total row, neither column mostly formulas, the first 40 number columns (AH-314)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if a * b < 0 or min(",
+  "new": "if min(",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_posting_slips.py::test_a_flipped_sign_is_not_a_dropped_digit"
+  ]
+ },
+ {
+  "id": "slip-decimal-tighten",
+  "guard": "Two number columns equal on every filled row but one, the one apart a typo of its twin (digits swapped, one digit dropped or doubled, never one digit wrong, the decimal point moved; both 3+ digits, one sign): 8+ agreeing rows, 5+ distinct values, both cells filled, no labelled Total row, neither column mostly formulas, the first 40 number columns (AH-314)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "t == say(a * k) or s == say(b * k)",
+  "new": "b == a * k or a == b * k",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_posting_slips.py::test_a_decimal_point_moved_in_a_value_with_cents_is_a_slip"
+  ]
+ },
+ {
+  "id": "slip-swapword-loosen",
+  "guard": "Two number columns equal on every filled row but one, the one apart a typo of its twin (digits swapped, one digit dropped or doubled, never one digit wrong, the decimal point moved; both 3+ digits, one sign): 8+ agreeing rows, 5+ distinct values, both cells filled, no labelled Total row, neither column mostly formulas, the first 40 number columns (AH-314)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "return b in _swaps(a) and len(say(a)) == len(say(b))",
+  "new": "return b in _swaps(a)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_posting_slips.py::test_a_dropped_zero_is_never_called_swapped_digits"
+  ]
+ },
+ {
+  "id": "run-hold-loosen",
+  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row; a step where a group column (text, or a number filled and never 0; changing on at most a fifth of rows) changes is a reset, not a step; the first 12 number columns; one balance cell typed wrong (two breaks in a row that cancel) is one break; a row with a number in a column blank on every row that adds up is never a drift; equal to 1e-12 of the balance (AH-315); a balance equal to its row's amount alone (a year-to-date column back at January) is a restart; only where a date starts a new month or a label column that repeats one cycle all the way down comes round to its first (Jan, 1, Week 1 again) and the balance starts again at every such lap; a one-off number explains a break only when it closes the gap, and a column blank or 0 on every row that adds up is never a part; a part of 0 is not named.",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "RUN_COLS, RUN_HOLD, RESET = 12, 8, 0.2",
+  "new": "RUN_COLS, RUN_HOLD, RESET = 12, 7, 0.2",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_eight_rows_that_add_up_are_enough_and_seven_are_not"
+  ]
+ },
+ {
+  "id": "run-hold-tighten",
+  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row; a step where a group column (text, or a number filled and never 0; changing on at most a fifth of rows) changes is a reset, not a step; the first 12 number columns; one balance cell typed wrong (two breaks in a row that cancel) is one break; a row with a number in a column blank on every row that adds up is never a drift; equal to 1e-12 of the balance (AH-315); a balance equal to its row's amount alone (a year-to-date column back at January) is a restart; only where a date starts a new month or a label column that repeats one cycle all the way down comes round to its first (Jan, 1, Week 1 again) and the balance starts again at every such lap; a one-off number explains a break only when it closes the gap, and a column blank or 0 on every row that adds up is never a part; a part of 0 is not named.",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "RUN_COLS, RUN_HOLD, RESET = 12, 8, 0.2",
+  "new": "RUN_COLS, RUN_HOLD, RESET = 12, 9, 0.2",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_eight_rows_that_add_up_are_enough_and_seven_are_not"
+  ]
+ },
+ {
+  "id": "run-cap-loosen",
+  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row; a step where a group column (text, or a number filled and never 0; changing on at most a fifth of rows) changes is a reset, not a step; the first 12 number columns; one balance cell typed wrong (two breaks in a row that cancel) is one break; a row with a number in a column blank on every row that adds up is never a drift; equal to 1e-12 of the balance (AH-315); a balance equal to its row's amount alone (a year-to-date column back at January) is a restart; only where a date starts a new month or a label column that repeats one cycle all the way down comes round to its first (Jan, 1, Week 1 again) and the balance starts again at every such lap; a one-off number explains a break only when it closes the gap, and a column blank or 0 on every row that adds up is never a part; a part of 0 is not named.",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "RUN_COLS, RUN_HOLD, RESET = 12, 8, 0.2",
+  "new": "RUN_COLS, RUN_HOLD, RESET = 13, 8, 0.2",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_the_balance_is_looked_for_among_the_first_12_number_columns_only"
+  ]
+ },
+ {
+  "id": "run-cap-tighten",
+  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row; a step where a group column (text, or a number filled and never 0; changing on at most a fifth of rows) changes is a reset, not a step; the first 12 number columns; one balance cell typed wrong (two breaks in a row that cancel) is one break; a row with a number in a column blank on every row that adds up is never a drift; equal to 1e-12 of the balance (AH-315); a balance equal to its row's amount alone (a year-to-date column back at January) is a restart; only where a date starts a new month or a label column that repeats one cycle all the way down comes round to its first (Jan, 1, Week 1 again) and the balance starts again at every such lap; a one-off number explains a break only when it closes the gap, and a column blank or 0 on every row that adds up is never a part; a part of 0 is not named.",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "RUN_COLS, RUN_HOLD, RESET = 12, 8, 0.2",
+  "new": "RUN_COLS, RUN_HOLD, RESET = 11, 8, 0.2",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_the_balance_is_looked_for_among_the_first_12_number_columns_only"
+  ]
+ },
+ {
+  "id": "run-reset-loosen",
+  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row; a step where a group column (text, or a number filled and never 0; changing on at most a fifth of rows) changes is a reset, not a step; the first 12 number columns; one balance cell typed wrong (two breaks in a row that cancel) is one break; a row with a number in a column blank on every row that adds up is never a drift; equal to 1e-12 of the balance (AH-315); a balance equal to its row's amount alone (a year-to-date column back at January) is a restart; only where a date starts a new month or a label column that repeats one cycle all the way down comes round to its first (Jan, 1, Week 1 again) and the balance starts again at every such lap; a one-off number explains a break only when it closes the gap, and a column blank or 0 on every row that adds up is never a part; a part of 0 is not named.",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "RUN_COLS, RUN_HOLD, RESET = 12, 8, 0.2",
+  "new": "RUN_COLS, RUN_HOLD, RESET = 12, 8, 0.25",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_a_column_that_changes_on_a_fifth_of_rows_is_a_group_and_on_more_is_not"
+  ]
+ },
+ {
+  "id": "run-reset-tighten",
+  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row; a step where a group column (text, or a number filled and never 0; changing on at most a fifth of rows) changes is a reset, not a step; the first 12 number columns; one balance cell typed wrong (two breaks in a row that cancel) is one break; a row with a number in a column blank on every row that adds up is never a drift; equal to 1e-12 of the balance (AH-315); a balance equal to its row's amount alone (a year-to-date column back at January) is a restart; only where a date starts a new month or a label column that repeats one cycle all the way down comes round to its first (Jan, 1, Week 1 again) and the balance starts again at every such lap; a one-off number explains a break only when it closes the gap, and a column blank or 0 on every row that adds up is never a part; a part of 0 is not named.",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "RUN_COLS, RUN_HOLD, RESET = 12, 8, 0.2",
+  "new": "RUN_COLS, RUN_HOLD, RESET = 12, 8, 0.15",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_a_column_that_changes_on_a_fifth_of_rows_is_a_group_and_on_more_is_not"
+  ]
+ },
+ {
+  "id": "run-group-loosen",
+  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row; a step where a group column (text, or a number filled and never 0; changing on at most a fifth of rows) changes is a reset, not a step; the first 12 number columns; one balance cell typed wrong (two breaks in a row that cancel) is one break; a row with a number in a column blank on every row that adds up is never a drift; equal to 1e-12 of the balance (AH-315); a balance equal to its row's amount alone (a year-to-date column back at January) is a restart; only where a date starts a new month or a label column that repeats one cycle all the way down comes round to its first (Jan, 1, Week 1 again) and the balance starts again at every such lap; a one-off number explains a break only when it closes the gap, and a column blank or 0 on every row that adds up is never a part; a part of 0 is not named.",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": " & ~np.isnan(v[b][:-1]) & ~reset",
+  "new": " & ~np.isnan(v[b][:-1])",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_a_new_account_starting_its_own_balance_is_a_reset_not_a_drift",
+   "backend/tests/test_running_balance.py::test_a_drift_in_the_second_of_two_accounts_is_flagged_and_the_switch_between_them_is_not"
+  ]
+ },
+ {
+  "id": "run-broke-loosen",
+  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row; a step where a group column (text, or a number filled and never 0; changing on at most a fifth of rows) changes is a reset, not a step; the first 12 number columns; one balance cell typed wrong (two breaks in a row that cancel) is one break; a row with a number in a column blank on every row that adds up is never a drift; equal to 1e-12 of the balance (AH-315); a balance equal to its row's amount alone (a year-to-date column back at January) is a restart; only where a date starts a new month or a label column that repeats one cycle all the way down comes round to its first (Jan, 1, Week 1 again) and the balance starts again at every such lap; a one-off number explains a break only when it closes the gap, and a column blank or 0 on every row that adds up is never a part; a part of 0 is not named.",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "or len(broke) != 1 or any(",
+  "new": "or len(broke) not in (1, 2) or any(",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_two_rows_that_break_the_run_are_no_drift"
+  ]
+ },
+ {
+  "id": "run-move-loosen",
+  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row; a step where a group column (text, or a number filled and never 0; changing on at most a fifth of rows) changes is a reset, not a step; the first 12 number columns; one balance cell typed wrong (two breaks in a row that cancel) is one break; a row with a number in a column blank on every row that adds up is never a drift; equal to 1e-12 of the balance (AH-315); a balance equal to its row's amount alone (a year-to-date column back at January) is a restart; only where a date starts a new month or a label column that repeats one cycle all the way down comes round to its first (Jan, 1, Week 1 again) and the balance starts again at every such lap; a one-off number explains a break only when it closes the gap, and a column blank or 0 on every row that adds up is never a part; a part of 0 is not named.",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "held, broke = known & fit & (move != 0),",
+  "new": "held, broke = known & fit,",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_rows_that_do_not_move_the_balance_are_not_counted_as_adding_up"
+  ]
+ },
+ {
+  "id": "run-tol-loosen",
+  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row; a step where a group column (text, or a number filled and never 0; changing on at most a fifth of rows) changes is a reset, not a step; the first 12 number columns; one balance cell typed wrong (two breaks in a row that cancel) is one break; a row with a number in a column blank on every row that adds up is never a drift; equal to 1e-12 of the balance (AH-315); a balance equal to its row's amount alone (a year-to-date column back at January) is a restart; only where a date starts a new month or a label column that repeats one cycle all the way down comes round to its first (Jan, 1, Week 1 again) and the balance starts again at every such lap; a one-off number explains a break only when it closes the gap, and a column blank or 0 on every row that adds up is never a part; a part of 0 is not named.",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "noise = 1e-12 * np.fmax(np.abs(v[b][1:]), np.abs(v[b][:-1]))",
+  "new": "noise = 1e-9 * np.fmax(np.abs(v[b][1:]), np.abs(v[b][:-1]))",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_a_five_cent_fee_on_a_balance_of_millions_is_judged_against_the_balance_not_the_fee"
+  ]
+ },
+ {
+  "id": "run-tol-tighten",
+  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row; a step where a group column (text, or a number filled and never 0; changing on at most a fifth of rows) changes is a reset, not a step; the first 12 number columns; one balance cell typed wrong (two breaks in a row that cancel) is one break; a row with a number in a column blank on every row that adds up is never a drift; equal to 1e-12 of the balance (AH-315); a balance equal to its row's amount alone (a year-to-date column back at January) is a restart; only where a date starts a new month or a label column that repeats one cycle all the way down comes round to its first (Jan, 1, Week 1 again) and the balance starts again at every such lap; a one-off number explains a break only when it closes the gap, and a column blank or 0 on every row that adds up is never a part; a part of 0 is not named.",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "noise = 1e-12 * np.fmax(np.abs(v[b][1:]), np.abs(v[b][:-1]))",
+  "new": "noise = 0 * np.fmax(np.abs(v[b][1:]), np.abs(v[b][:-1]))",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_a_five_cent_fee_on_a_balance_of_millions_is_judged_against_the_balance_not_the_fee",
+   "backend/tests/test_running_balance.py::test_a_cent_of_drift_in_a_ledger_kept_in_cents_is_caught_and_its_honest_cents_are_not"
+  ]
+ },
+ {
+  "id": "run-pair-loosen",
+  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row; a step where a group column (text, or a number filled and never 0; changing on at most a fifth of rows) changes is a reset, not a step; the first 12 number columns; one balance cell typed wrong (two breaks in a row that cancel) is one break; a row with a number in a column blank on every row that adds up is never a drift; equal to 1e-12 of the balance (AH-315); a balance equal to its row's amount alone (a year-to-date column back at January) is a restart; only where a date starts a new month or a label column that repeats one cycle all the way down comes round to its first (Jan, 1, Week 1 again) and the balance starts again at every such lap; a one-off number explains a break only when it closes the gap, and a column blank or 0 on every row that adds up is never a part; a part of 0 is not named.",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": " and abs(step[broke[0]] - move[broke[0]] + step[broke[1]] - move[broke[1]]) <= noise[broke[1]]:",
+  "new": ":",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_two_breaks_in_a_row_that_do_not_cancel_are_no_drift"
+  ]
+ },
+ {
+  "id": "run-pair-tighten",
+  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row; a step where a group column (text, or a number filled and never 0; changing on at most a fifth of rows) changes is a reset, not a step; the first 12 number columns; one balance cell typed wrong (two breaks in a row that cancel) is one break; a row with a number in a column blank on every row that adds up is never a drift; equal to 1e-12 of the balance (AH-315); a balance equal to its row's amount alone (a year-to-date column back at January) is a restart; only where a date starts a new month or a label column that repeats one cycle all the way down comes round to its first (Jan, 1, Week 1 again) and the balance starts again at every such lap; a one-off number explains a break only when it closes the gap, and a column blank or 0 on every row that adds up is never a part; a part of 0 is not named.",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "                broke = broke[:1]\n",
+  "new": "                pass\n",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_one_balance_cell_typed_wrong_is_flagged_on_its_row_and_the_next_row_is_not"
+  ]
+ },
+ {
+  "id": "run-restart-loosen",
+  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row; a step where a group column (text, or a number filled and never 0; changing on at most a fifth of rows) changes is a reset, not a step; the first 12 number columns; one balance cell typed wrong (two breaks in a row that cancel) is one break; a row with a number in a column blank on every row that adds up is never a drift; equal to 1e-12 of the balance (AH-315); a balance equal to its row's amount alone (a year-to-date column back at January) is a restart; only where a date starts a new month or a label column that repeats one cycle all the way down comes round to its first (Jan, 1, Week 1 again) and the balance starts again at every such lap; a one-off number explains a break only when it closes the gap, and a column blank or 0 on every row that adds up is never a part; a part of 0 is not named.",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "restart = alone & (period | laps & alone[laps].all())",
+  "new": "restart = alone",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_a_balance_that_forgot_the_balance_above_is_caught_and_only_a_new_month_starts_again"
+  ]
+ },
+ {
+  "id": "run-restart-tighten",
+  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row; a step where a group column (text, or a number filled and never 0; changing on at most a fifth of rows) changes is a reset, not a step; the first 12 number columns; one balance cell typed wrong (two breaks in a row that cancel) is one break; a row with a number in a column blank on every row that adds up is never a drift; equal to 1e-12 of the balance (AH-315); a balance equal to its row's amount alone (a year-to-date column back at January) is a restart; only where a date starts a new month or a label column that repeats one cycle all the way down comes round to its first (Jan, 1, Week 1 again) and the balance starts again at every such lap; a one-off number explains a break only when it closes the gap, and a column blank or 0 on every row that adds up is never a part; a part of 0 is not named.",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": " & ~restart)",
+  "new": ")",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_a_year_to_date_column_that_starts_again_each_january_is_a_reset_not_a_drift"
+  ]
+ },
+ {
+  "id": "run-cycle-loosen",
+  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row; a step where a group column (text, or a number filled and never 0; changing on at most a fifth of rows) changes is a reset, not a step; the first 12 number columns; one balance cell typed wrong (two breaks in a row that cancel) is one break; a row with a number in a column blank on every row that adds up is never a drift; equal to 1e-12 of the balance (AH-315); a balance equal to its row's amount alone (a year-to-date column back at January) is a restart; only where a date starts a new month or a label column that repeats one cycle all the way down comes round to its first (Jan, 1, Week 1 again) and the balance starts again at every such lap; a one-off number explains a break only when it closes the gap, and a column blank or 0 on every row that adds up is never a part; a part of 0 is not named.",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if len(p) and (g[p[0]:] == g[:-p[0]]).all():",
+  "new": "if len(p) and g[p[0]] == g[0]:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_a_balance_that_forgot_the_balance_above_is_caught_though_its_label_repeats_the_first_rows"
+  ]
+ },
+ {
+  "id": "run-cycle-tighten",
+  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row; a step where a group column (text, or a number filled and never 0; changing on at most a fifth of rows) changes is a reset, not a step; the first 12 number columns; one balance cell typed wrong (two breaks in a row that cancel) is one break; a row with a number in a column blank on every row that adds up is never a drift; equal to 1e-12 of the balance (AH-315); a balance equal to its row's amount alone (a year-to-date column back at January) is a restart; only where a date starts a new month or a label column that repeats one cycle all the way down comes round to its first (Jan, 1, Week 1 again) and the balance starts again at every such lap; a one-off number explains a break only when it closes the gap, and a column blank or 0 on every row that adds up is never a part; a part of 0 is not named.",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "            laps[p[0] - 1::p[0]] = True",
+  "new": "            pass",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_a_year_to_date_beside_months_with_no_year_starts_again_when_the_months_come_round"
+  ]
+ },
+ {
+  "id": "run-every-lap-loosen",
+  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row; a step where a group column (text, or a number filled and never 0; changing on at most a fifth of rows) changes is a reset, not a step; the first 12 number columns; one balance cell typed wrong (two breaks in a row that cancel) is one break; a row with a number in a column blank on every row that adds up is never a drift; equal to 1e-12 of the balance (AH-315); a balance equal to its row's amount alone (a year-to-date column back at January) is a restart; only where a date starts a new month or a label column that repeats one cycle all the way down comes round to its first (Jan, 1, Week 1 again) and the balance starts again at every such lap; a one-off number explains a break only when it closes the gap, and a column blank or 0 on every row that adds up is never a part; a part of 0 is not named.",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "laps & alone[laps].all())",
+  "new": "laps)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_a_cash_book_that_forgot_the_balance_above_on_one_monday_is_caught_though_its_days_come_round"
+  ]
+ },
+ {
+  "id": "run-every-lap-tighten",
+  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row; a step where a group column (text, or a number filled and never 0; changing on at most a fifth of rows) changes is a reset, not a step; the first 12 number columns; one balance cell typed wrong (two breaks in a row that cancel) is one break; a row with a number in a column blank on every row that adds up is never a drift; equal to 1e-12 of the balance (AH-315); a balance equal to its row's amount alone (a year-to-date column back at January) is a restart; only where a date starts a new month or a label column that repeats one cycle all the way down comes round to its first (Jan, 1, Week 1 again) and the balance starts again at every such lap; a one-off number explains a break only when it closes the gap, and a column blank or 0 on every row that adds up is never a part; a part of 0 is not named.",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "laps & alone[laps].all())",
+  "new": "laps & alone[laps].all() & (laps.sum() > 1))",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_a_year_to_date_beside_months_with_no_year_starts_again_when_the_months_come_round"
+  ]
+ },
+ {
+  "id": "run-period-tighten",
+  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row; a step where a group column (text, or a number filled and never 0; changing on at most a fifth of rows) changes is a reset, not a step; the first 12 number columns; one balance cell typed wrong (two breaks in a row that cancel) is one break; a row with a number in a column blank on every row that adds up is never a drift; equal to 1e-12 of the balance (AH-315); a balance equal to its row's amount alone (a year-to-date column back at January) is a restart; only where a date starts a new month or a label column that repeats one cycle all the way down comes round to its first (Jan, 1, Week 1 again) and the balance starts again at every such lap; a one-off number explains a break only when it closes the gap, and a column blank or 0 on every row that adds up is never a part; a part of 0 is not named.",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "(d.dt.year * 12 + d.dt.month)",
+  "new": "(d.dt.year * 12 + 0 * d.dt.month)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_a_fiscal_year_to_date_that_starts_again_each_july_is_a_reset_not_a_drift"
+  ]
+ },
+ {
+  "id": "run-numgroup-loosen",
+  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row; a step where a group column (text, or a number filled and never 0; changing on at most a fifth of rows) changes is a reset, not a step; the first 12 number columns; one balance cell typed wrong (two breaks in a row that cancel) is one break; a row with a number in a column blank on every row that adds up is never a drift; equal to 1e-12 of the balance (AH-315); a balance equal to its row's amount alone (a year-to-date column back at January) is a restart; only where a date starts a new month or a label column that repeats one cycle all the way down comes round to its first (Jan, 1, Week 1 again) and the balance starts again at every such lap; a one-off number explains a break only when it closes the gap, and a column blank or 0 on every row that adds up is never a part; a part of 0 is not named.",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": " or t == \"number\" and np.nan_to_num(pd.to_numeric(df[c], errors=\"coerce\").to_numpy(float)).all()]",
+  "new": " or t == \"number\" and np.nan_to_num(pd.to_numeric(df[c], errors=\"coerce\").to_numpy(float)).any()]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_a_one_off_number_that_does_not_close_the_gap_does_not_hide_a_drift"
+  ]
+ },
+ {
+  "id": "run-numgroup-tighten",
+  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row; a step where a group column (text, or a number filled and never 0; changing on at most a fifth of rows) changes is a reset, not a step; the first 12 number columns; one balance cell typed wrong (two breaks in a row that cancel) is one break; a row with a number in a column blank on every row that adds up is never a drift; equal to 1e-12 of the balance (AH-315); a balance equal to its row's amount alone (a year-to-date column back at January) is a restart; only where a date starts a new month or a label column that repeats one cycle all the way down comes round to its first (Jan, 1, Week 1 again) and the balance starts again at every such lap; a one-off number explains a break only when it closes the gap, and a column blank or 0 on every row that adds up is never a part; a part of 0 is not named.",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": " or t == \"number\" and np.nan_to_num(pd.to_numeric(df[c], errors=\"coerce\").to_numpy(float)).all()]",
+  "new": "]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_items_numbered_with_codes_each_start_their_own_balance"
+  ]
+ },
+ {
+  "id": "run-sign-loosen",
+  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row; a step where a group column (text, or a number filled and never 0; changing on at most a fifth of rows) changes is a reset, not a step; the first 12 number columns; one balance cell typed wrong (two breaks in a row that cancel) is one break; a row with a number in a column blank on every row that adds up is never a drift; equal to 1e-12 of the balance (AH-315); a balance equal to its row's amount alone (a year-to-date column back at January) is a restart; only where a date starts a new month or a label column that repeats one cycle all the way down comes round to its first (Jan, 1, Week 1 again) and the balance starts again at every such lap; a one-off number explains a break only when it closes the gap, and a column blank or 0 on every row that adds up is never a part; a part of 0 is not named.",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": " or any(c and not np.nan_to_num(v[c][1:][held]).any() for c in (plus, minus)):",
+  "new": ":",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_a_column_of_zeros_with_one_interest_payment_is_never_read_as_taken_away"
+  ]
+ },
+ {
+  "id": "run-sign-tighten",
+  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row; a step where a group column (text, or a number filled and never 0; changing on at most a fifth of rows) changes is a reset, not a step; the first 12 number columns; one balance cell typed wrong (two breaks in a row that cancel) is one break; a row with a number in a column blank on every row that adds up is never a drift; equal to 1e-12 of the balance (AH-315); a balance equal to its row's amount alone (a year-to-date column back at January) is a restart; only where a date starts a new month or a label column that repeats one cycle all the way down comes round to its first (Jan, 1, Week 1 again) and the balance starts again at every such lap; a one-off number explains a break only when it closes the gap, and a column blank or 0 on every row that adds up is never a part; a part of 0 is not named.",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "any(c and not np.nan_to_num(v[c][1:][held]).any() for c in (plus, minus))",
+  "new": "any(c and not np.nan_to_num(v[c][1:][held]).all() for c in (plus, minus))",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_a_balance_that_gains_100_from_nowhere_on_one_row_is_flagged_there_naming_its_parts"
+  ]
+ },
+ {
+  "id": "run-parts-loosen",
+  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row; a step where a group column (text, or a number filled and never 0; changing on at most a fifth of rows) changes is a reset, not a step; the first 12 number columns; one balance cell typed wrong (two breaks in a row that cancel) is one break; a row with a number in a column blank on every row that adds up is never a drift; equal to 1e-12 of the balance (AH-315); a balance equal to its row's amount alone (a year-to-date column back at January) is a restart; only where a date starts a new month or a label column that repeats one cycle all the way down comes round to its first (Jan, 1, Week 1 again) and the balance starts again at every such lap; a one-off number explains a break only when it closes the gap, and a column blank or 0 on every row that adds up is never a part; a part of 0 is not named.",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if c and np.nan_to_num(v[c][k])]",
+  "new": "if c and not np.isnan(v[c][k])]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_the_running_balance_sentence_names_only_the_cells_with_numbers"
+  ]
+ },
+ {
+  "id": "run-lone-loosen",
+  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row; a step where a group column (text, or a number filled and never 0; changing on at most a fifth of rows) changes is a reset, not a step; the first 12 number columns; one balance cell typed wrong (two breaks in a row that cancel) is one break; a row with a number in a column blank on every row that adds up is never a drift; equal to 1e-12 of the balance (AH-315); a balance equal to its row's amount alone (a year-to-date column back at January) is a restart; only where a date starts a new month or a label column that repeats one cycle all the way down comes round to its first (Jan, 1, Week 1 again) and the balance starts again at every such lap; a one-off number explains a break only when it closes the gap, and a column blank or 0 on every row that adds up is never a part; a part of 0 is not named.",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": " and _closes(gap, v[c][k], _facing(((plus, 1), (minus, -1))) * _way(c), noise[k - 1]) for c",
+  "new": " for c",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_a_one_off_number_that_does_not_close_the_gap_does_not_hide_a_drift"
+  ]
+ },
+ {
+  "id": "run-lone-tighten",
+  "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row; a step where a group column (text, or a number filled and never 0; changing on at most a fifth of rows) changes is a reset, not a step; the first 12 number columns; one balance cell typed wrong (two breaks in a row that cancel) is one break; a row with a number in a column blank on every row that adds up is never a drift; equal to 1e-12 of the balance (AH-315); a balance equal to its row's amount alone (a year-to-date column back at January) is a restart; only where a date starts a new month or a label column that repeats one cycle all the way down comes round to its first (Jan, 1, Week 1 again) and the balance starts again at every such lap; a one-off number explains a break only when it closes the gap, and a column blank or 0 on every row that adds up is never a part; a part of 0 is not named.",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if any(not np.nan_to_num(v[c][1:][held]).any() and _closes(",
+  "new": "if any(False and _closes(",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_a_fee_in_a_column_filled_with_zeros_is_no_drift_like_one_in_a_blank_column"
+  ]
+ },
+ {
+  "id": "total-exact-loosen",
+  "guard": "A totals row typed off its rows is flagged however small the gap (float noise aside): no rounding allowance (John, 2026-12-04 and 2026-12-06)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if abs(t - above) > 1e-9 * (1 + abs(above)):",
+  "new": "if abs(t - above) > 0.5:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_total_rounded_to_the_dollar_over_cents_is_flagged_because_there_is_no_rounding_allowance"
+  ]
+ },
+ {
+  "id": "total-exact-tighten",
+  "guard": "A totals row typed off its rows is flagged however small the gap (float noise aside): no rounding allowance (John, 2026-12-04 and 2026-12-06)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if abs(t - above) > 1e-9 * (1 + abs(above)):",
+  "new": "if abs(t - above) >= 0:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_total_rounded_to_the_dollar_over_cents_is_flagged_because_there_is_no_rounding_allowance"
+  ]
+ },
+ {
+  "id": "balance-once-loosen",
+  "guard": "One wrong balance, one flag: a row the carry check already says for a balance column gets no second running-balance sentence for it, and AH-315 still says what the carry check misses (John, 2026-12-06)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if not any(w.cols[0] == k.cols[0] for k in said) and not {c for r in gone",
+  "new": "if not any(False for k in said) and not {c for r in gone",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_a_drift_the_carry_check_already_says_is_said_once_in_its_words"
+  ]
+ },
+ {
+  "id": "balance-once-tighten",
+  "guard": "One wrong balance, one flag: a row the carry check already says for a balance column gets no second running-balance sentence for it, and AH-315 still says what the carry check misses (John, 2026-12-06)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if not any(w.cols[0] == k.cols[0] for k in said) and not {c for r in gone",
+  "new": "if not any(True for k in [0]) and not {c for r in gone",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_a_cash_book_that_forgot_the_balance_above_on_one_monday_is_caught_though_its_days_come_round"
+  ]
+ },
+ {
+  "id": "total-once-loosen",
+  "guard": "One wrong total, one flag: a total the typed-totals check already says for a column gets no second AH-307 sentence for it; a total it does not judge still gets AH-307 (John, 2026-12-06)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "[w for w in k if not any(w.cols[0] in y.cols for y in said)]",
+  "new": "[w for w in k if not any(False for y in said)]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_totals_row_is_judged_in_the_column_that_is_off_and_the_other_stays_quiet"
+  ]
+ },
+ {
+  "id": "total-once-tighten",
+  "guard": "One wrong total, one flag: a total the typed-totals check already says for a column gets no second AH-307 sentence for it; a total it does not judge still gets AH-307 (John, 2026-12-06)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "[w for w in k if not any(w.cols[0] in y.cols for y in said)]",
+  "new": "[w for w in k if not any(True for y in [0])]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_typed_totals.py::test_two_sections_each_with_a_total_typed_40_over_are_both_flagged"
+  ]
+ },
+ {
+  "id": "short-list-lines-total-loosen",
+  "guard": "A short list is judged on its lines: the Totals row and the opening entry are no line, so a x10 slip in it still stands alone (AH-294 with AH-292)",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "carried_in = opens | df.index.isin(df.attrs.get(\"total_rows\", ()))",
+  "new": "carried_in = opens",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_total_is_not_said_off_when_a_row_above_it_in_the_same_column_is_already_flagged"
+  ]
+ },
+ {
+  "id": "short-list-lines-opening-loosen",
+  "guard": "A short list is judged on its lines: the Totals row and the opening entry are no line, so a x10 slip in it still stands alone (AH-294 with AH-292)",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "carried_in = opens | df.index.isin(df.attrs.get(\"total_rows\", ()))",
+  "new": "carried_in = df.index.isin(df.attrs.get(\"total_rows\", ()))",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_real_x10_slip_in_a_normal_row_of_that_ledger_is_still_caught"
+  ]
+ },
+ {
+  "id": "carry-one-off-loosen",
+  "guard": "A one-off number (a column blank or 0 on every row the balance holds on) that exactly closes a carry break is that row's fee or interest, never a slip (AH-292 with AH-315: a bank fee in a Fees column of zeros, one interest payment)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "_closes(gap[r - 1], x[c][r], _facing(moves) * _way(c), tol[r - 1]) for c in once",
+  "new": "True for c in once",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_a_one_off_number_that_does_not_close_the_gap_does_not_hide_a_drift"
+  ]
+ },
+ {
+  "id": "carry-one-off-tighten",
+  "guard": "A one-off number (a column blank or 0 on every row the balance holds on) that exactly closes a carry break is that row's fee or interest, never a slip (AH-292 with AH-315: a bank fee in a Fees column of zeros, one interest payment)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "and not np.nan_to_num(x[c][1:][held]).any()]",
+  "new": "and False]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_a_fee_in_a_column_filled_with_zeros_is_no_drift_like_one_in_a_blank_column",
+   "backend/tests/test_running_balance.py::test_a_column_of_zeros_with_one_interest_payment_is_never_read_as_taken_away"
+  ]
+ },
+ {
+  "id": "carry-one-off-only-loosen",
+  "guard": "A one-off number (a column blank or 0 on every row the balance holds on) that exactly closes a carry break is that row's fee or interest, never a slip (AH-292 with AH-315: a bank fee in a Fees column of zeros, one interest payment)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": " and not np.nan_to_num(x[c][1:][held]).any()]",
+  "new": "]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_a_column_with_a_number_on_every_row_never_explains_a_break_however_close_it_comes"
+  ]
+ },
+ {
+  "id": "direction-loosen",
+  "guard": "A one-off number explains a balance's break, by its size (a fee typed -15 is 15), only in the way a one-word header says (Fees, Charges, Tax take away; Deposits, Dividends, Refunds add; a longer header such as Tax rebate, and Interest, name no way), and only on a balance of money held, whose worded columns other than Payment, Credit and Debit move it that way (Deposits added, Withdrawals taken away); a card's balance owed or a ledger of Credits and Debits, either way (John, 2026-12-07, AH-352)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "return min(abs(gap - sign * abs(value)) for sign in ((way,) if way else (1, -1))) <= tol",
+  "new": "return min(abs(gap - sign * abs(value)) for sign in (1, -1)) <= tol",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_a_fee_added_to_the_balance_where_it_should_be_taken_away_is_flagged",
+   "backend/tests/test_running_balance.py::test_a_dividend_taken_from_the_balance_where_it_should_be_added_is_flagged"
+  ]
+ },
+ {
+  "id": "direction-tighten",
+  "guard": "A one-off number explains a balance's break, by its size (a fee typed -15 is 15), only in the way a one-word header says (Fees, Charges, Tax take away; Deposits, Dividends, Refunds add; a longer header such as Tax rebate, and Interest, name no way), and only on a balance of money held, whose worded columns other than Payment, Credit and Debit move it that way (Deposits added, Withdrawals taken away); a card's balance owed or a ledger of Credits and Debits, either way (John, 2026-12-07, AH-352)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "for sign in ((way,) if way else (1, -1))) <= tol",
+  "new": "for sign in ((way,) if way else (-1,))) <= tol",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_a_one_off_column_whose_header_names_no_direction_explains_a_break_either_way"
+  ]
+ },
+ {
+  "id": "facing-loosen",
+  "guard": "A one-off number explains a balance's break, by its size (a fee typed -15 is 15), only in the way a one-word header says (Fees, Charges, Tax take away; Deposits, Dividends, Refunds add; a longer header such as Tax rebate, and Interest, name no way), and only on a balance of money held, whose worded columns other than Payment, Credit and Debit move it that way (Deposits added, Withdrawals taken away); a card's balance owed or a ledger of Credits and Debits, either way (John, 2026-12-07, AH-352)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "    return 1 if signs == {1} else 0",
+  "new": "    return 0",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_a_fee_added_to_the_balance_where_it_should_be_taken_away_is_flagged",
+   "backend/tests/test_running_balance.py::test_a_dividend_taken_from_the_balance_where_it_should_be_added_is_flagged"
+  ]
+ },
+ {
+  "id": "facing-tighten",
+  "guard": "A one-off number explains a balance's break, by its size (a fee typed -15 is 15), only in the way a one-word header says (Fees, Charges, Tax take away; Deposits, Dividends, Refunds add; a longer header such as Tax rebate, and Interest, name no way), and only on a balance of money held, whose worded columns other than Payment, Credit and Debit move it that way (Deposits added, Withdrawals taken away); a card's balance owed or a ledger of Credits and Debits, either way (John, 2026-12-07, AH-352)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "    return 1 if signs == {1} else 0",
+  "new": "    return 1",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_on_a_card_whose_balance_is_money_owed_a_fee_that_adds_to_it_is_never_flagged"
+  ]
+ },
+ {
+  "id": "no-side-tighten",
+  "guard": "A one-off number explains a balance's break, by its size (a fee typed -15 is 15), only in the way a one-word header says (Fees, Charges, Tax take away; Deposits, Dividends, Refunds add; a longer header such as Tax rebate, and Interest, name no way), and only on a balance of money held, whose worded columns other than Payment, Credit and Debit move it that way (Deposits added, Withdrawals taken away); a card's balance owed or a ledger of Credits and Debits, either way (John, 2026-12-07, AH-352)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": " and _way(c) and not NO_SIDE.fullmatch(str(c).strip())}",
+  "new": " and _way(c)}",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_on_a_card_whose_balance_is_money_owed_a_fee_that_adds_to_it_is_never_flagged"
+  ]
+ },
+ {
+  "id": "way-words-charge-loosen",
+  "guard": "A one-off number explains a balance's break, by its size (a fee typed -15 is 15), only in the way a one-word header says (Fees, Charges, Tax take away; Deposits, Dividends, Refunds add; a longer header such as Tax rebate, and Interest, name no way), and only on a balance of money held, whose worded columns other than Payment, Credit and Debit move it that way (Deposits added, Withdrawals taken away); a card's balance owed or a ledger of Credits and Debits, either way (John, 2026-12-07, AH-352)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "(fees?|charges?|tax(es)?",
+  "new": "(fees?|tax(es)?",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_a_fee_added_to_the_balance_where_it_should_be_taken_away_is_flagged"
+  ]
+ },
+ {
+  "id": "way-words-dividend-loosen",
+  "guard": "A one-off number explains a balance's break, by its size (a fee typed -15 is 15), only in the way a one-word header says (Fees, Charges, Tax take away; Deposits, Dividends, Refunds add; a longer header such as Tax rebate, and Interest, name no way), and only on a balance of money held, whose worded columns other than Payment, Credit and Debit move it that way (Deposits added, Withdrawals taken away); a card's balance owed or a ledger of Credits and Debits, either way (John, 2026-12-07, AH-352)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "(deposits?|credits?|dividends?|refunds?)",
+  "new": "(deposits?|credits?|refunds?)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_a_dividend_taken_from_the_balance_where_it_should_be_added_is_flagged"
+  ]
+ },
+ {
+  "id": "direction-carried-loosen",
+  "guard": "A one-off number explains a balance's break, by its size (a fee typed -15 is 15), only in the way a one-word header says (Fees, Charges, Tax take away; Deposits, Dividends, Refunds add; a longer header such as Tax rebate, and Interest, name no way), and only on a balance of money held, whose worded columns other than Payment, Credit and Debit move it that way (Deposits added, Withdrawals taken away); a card's balance owed or a ledger of Credits and Debits, either way (John, 2026-12-07, AH-352)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "_closes(gap[r - 1], x[c][r], _facing(moves) * _way(c), tol[r - 1])",
+  "new": "_closes(gap[r - 1], x[c][r], 0, tol[r - 1])",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_each_balance_check_on_its_own_flags_a_fee_or_dividend_moved_the_wrong_way"
+  ]
+ },
+ {
+  "id": "direction-drift-loosen",
+  "guard": "A one-off number explains a balance's break, by its size (a fee typed -15 is 15), only in the way a one-word header says (Fees, Charges, Tax take away; Deposits, Dividends, Refunds add; a longer header such as Tax rebate, and Interest, name no way), and only on a balance of money held, whose worded columns other than Payment, Credit and Debit move it that way (Deposits added, Withdrawals taken away); a card's balance owed or a ledger of Credits and Debits, either way (John, 2026-12-07, AH-352)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "_closes(gap, v[c][k], _facing(((plus, 1), (minus, -1))) * _way(c), noise[k - 1])",
+  "new": "_closes(gap, v[c][k], 0, noise[k - 1])",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_each_balance_check_on_its_own_flags_a_fee_or_dividend_moved_the_wrong_way"
+  ]
+ },
+ {
+  "id": "size-not-sign-tighten",
+  "guard": "A one-off number explains a balance's break, by its size (a fee typed -15 is 15), only in the way a one-word header says (Fees, Charges, Tax take away; Deposits, Dividends, Refunds add; a longer header such as Tax rebate, and Interest, name no way), and only on a balance of money held, whose worded columns other than Payment, Credit and Debit move it that way (Deposits added, Withdrawals taken away); a card's balance owed or a ledger of Credits and Debits, either way (John, 2026-12-07, AH-352)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "abs(gap - sign * abs(value))",
+  "new": "abs(gap - sign * value)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_a_fee_typed_as_a_negative_number_and_taken_away_is_honest"
+  ]
+ },
+ {
+  "id": "no-side-ledger-tighten",
+  "guard": "A one-off number explains a balance's break, by its size (a fee typed -15 is 15), only in the way a one-word header says (Fees, Charges, Tax take away; Deposits, Dividends, Refunds add; a longer header such as Tax rebate, and Interest, name no way), and only on a balance of money held, whose worded columns other than Payment, Credit and Debit move it that way (Deposits added, Withdrawals taken away); a card's balance owed or a ledger of Credits and Debits, either way (John, 2026-12-07, AH-352)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "NO_SIDE = re.compile(r\"(?i)(payments?|credits?|debits?)\")",
+  "new": "NO_SIDE = re.compile(r\"(?i)(payments?)\")",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_a_ledger_of_credits_and_debits_may_be_money_owed_so_its_one_off_fee_counts_either_way"
+  ]
+ },
+ {
+  "id": "one-word-tighten",
+  "guard": "A one-off number explains a balance's break, by its size (a fee typed -15 is 15), only in the way a one-word header says (Fees, Charges, Tax take away; Deposits, Dividends, Refunds add; a longer header such as Tax rebate, and Interest, name no way), and only on a balance of money held, whose worded columns other than Payment, Credit and Debit move it that way (Deposits added, Withdrawals taken away); a card's balance owed or a ledger of Credits and Debits, either way (John, 2026-12-07, AH-352)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if word.fullmatch(str(name).strip())), 0)",
+  "new": "if word.search(str(name))), 0)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_a_header_of_more_than_one_word_names_no_direction_since_a_second_word_can_turn_it_round"
+  ]
+ },
+ {
+  "id": "interest-no-way-tighten",
+  "guard": "A one-off number explains a balance's break, by its size (a fee typed -15 is 15), only in the way a one-word header says (Fees, Charges, Tax take away; Deposits, Dividends, Refunds add; a longer header such as Tax rebate, and Interest, name no way), and only on a balance of money held, whose worded columns other than Payment, Credit and Debit move it that way (Deposits added, Withdrawals taken away); a card's balance owed or a ledger of Credits and Debits, either way (John, 2026-12-07, AH-352)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "(deposits?|credits?|dividends?|refunds?)",
+  "new": "(interest|deposits?|credits?|dividends?|refunds?)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_interest_names_no_direction_since_overdraft_interest_takes_away_what_interest_earned_adds"
+  ]
+ },
+ {
+  "id": "security-web-parity-node-exact-loosen",
+  "guard": "The web-parity job pins the same exact Node as the website test before its first node step",
+  "file": ".github/workflows/security.yml",
+  "old": "contents: read\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7\n      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7\n        with:\n          node-version: 22.23.5",
+  "new": "contents: read\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7\n      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7\n        with:\n          node-version: 22",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_api_security.py::test_the_web_parity_job_pins_the_same_node_as_the_website_test_before_it_runs_node"
+  ]
+ },
+ {
+  "id": "depreciation-said-once-loosen",
+  "guard": "Where the depreciation check names a slip, the sum and running-balance sentences about the cells it reads say nothing more (AH-323)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "        cols = {c for r in said for c in r.cols}",
+  "new": "        cols = set()",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_one_slip_in_a_long_schedule_is_said_once_by_the_depreciation_check_alone"
+  ]
+ },
+ {
+  "id": "depreciation-said-once-tighten",
+  "guard": "A row the depreciation check leaves alone, and a slip of its own in other columns of a row it names, keep the sum and running-balance sentences (AH-323)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "        add[i], owed[i] = [r for r in add[i] if not cols & set(r.cols)], [r for r in owed[i] if not cols & set(r.cols)]",
+  "new": "        add[i], owed[i] = ([], []) if said else (add[i], owed[i])",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_a_slip_the_depreciation_check_does_not_name_keeps_the_other_checks_sentences",
+   "backend/tests/test_depreciation_schedule.py::test_a_second_slip_on_the_same_row_in_other_columns_is_still_said"
+  ]
+ },
+ {
+  "id": "depreciation-said-once-drift-loosen",
+  "guard": "Where the depreciation check names a slip, the running-balance check's own sentence about the cells it reads says nothing more (AH-323 with AH-349)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "and not {c for r in gone for c in r.cols} & set(w.cols)]",
+  "new": "and not set() & set(w.cols)]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_one_slip_in_a_long_schedule_is_said_once_by_the_depreciation_check_alone"
+  ]
+ },
+ {
+  "id": "depreciation-said-once-drift-tighten",
+  "guard": "A slip of its own in other columns of a row the depreciation check names keeps the running-balance check's own sentence (AH-323 with AH-349)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "and not {c for r in gone for c in r.cols} & set(w.cols)]",
+  "new": "and not gone]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_a_cash_balance_slip_on_the_row_a_depreciation_slip_is_on_is_still_said"
   ]
  },
  {

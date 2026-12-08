@@ -81,11 +81,12 @@ def test_an_average_that_leaves_out_a_row_of_its_group_is_flagged_as_an_average(
 def test_a_subtotal_leaving_out_a_row_is_judged_only_where_two_other_subtotals_add_their_whole_group():
     # at the limit: two others add all of theirs, so this one's way is the odd one
     rows, formulas, subs, total = sheet()
-    formulas[subs[2]][3] = "=SUBTOTAL(9,R[-6]C:R[-2]C)"
+    formulas[subs[2]][3] = "=SUBTOTAL(9,R[-5]C:R[-1]C)"
     assert list(both_ways(rows, formulas, subs, total)[0]) == [subs[2]]
-    # one other only: an opening balance a "Total movements" leaves out is the sheet's own layout
+    # one other only: an opening balance a "Total movements" leaves out is the sheet's own layout (AH-293: a row left out
+    # right above it is judged alone, test_lone_total.py)
     rows, formulas, subs, total = sheet(groups=GROUPS[:2])
-    formulas[subs[1]][3] = "=SUBTOTAL(9,R[-6]C:R[-2]C)"
+    formulas[subs[1]][3] = "=SUBTOTAL(9,R[-5]C:R[-1]C)"
     assert both_ways(rows, formulas, subs, total)[0] == {}
 
 
@@ -167,3 +168,12 @@ def test_a_typed_subtotal_rounded_to_its_own_last_digit_still_adds_up():
     rows[subs[1] - 1][3] += 0.3  # the group adds up to x.3...
     rows[subs[1]][3] = round(sum(r[3] for r in rows[subs[1] - 6:subs[1]]))  # ...typed to the whole number: its own rounding
     assert said(scan(rows, formulas)) == {}
+
+
+def test_every_subtotal_of_a_column_stopping_one_row_short_of_a_memo_row_is_the_columns_own_way():
+    rows, formulas = [], []
+    for g in range(3):
+        rows += [[f"Item {g}{k}", 100 + 10 * k + g] for k in range(4)] + [["Adj (memo)", 7 + g], [f"Subtotal {g}", 0], ["", None]]
+        formulas += [[None, None]] * 5 + [[None, "=SUM(R[-5]C:R[-2]C)"], [None, None]]
+    r = APP.post("/scan", json={"columns": ["Account", "Amount"], "rows": rows, "strength": 5, "formulas": formulas})
+    assert said(r.get_json()["rows"]) == {}
