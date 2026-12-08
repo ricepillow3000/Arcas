@@ -2241,7 +2241,8 @@ if (mode === "flow3") {
     await his.route("**/scan", async (r) => { await his.unroute("**/scan");
       await his.click("#history-box summary");
       await his.waitForFunction(() => document.querySelectorAll("#history-list li").length === 2, null, { timeout: 3000 }).catch(() => {});
-      listed = await items(); m = await place();
+      await his.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.id === "fold" || a.id.startsWith("plus-")).map((a) => a.finished.catch(() => {}))));
+      m = await place(); listed = await items();
       await his.locator("#history-list li").nth(1).locator("button").click();
       waiting = await his.textContent("#history-state"); await r.continue(); });
     await his.reload(); await paneReady(his);
