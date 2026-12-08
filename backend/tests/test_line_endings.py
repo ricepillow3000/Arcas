@@ -40,3 +40,13 @@ def test_install_bat_keeps_crlf_for_cmd_and_the_files_read_line_by_line_keep_lf(
     for path in (".github/ISSUE_TEMPLATE/contact.yml", "tools/mutations.json", "tools/test_site.mjs"):
         assert files[path] == ("i/lf", ["text=auto", "eol=lf"]), path
     assert files[KEEP_BYTES][1] == ["-text"]
+
+
+def test_a_venv_that_is_a_link_is_ignored_too(tmp_path):
+    """A worktree's .venv was a link to the main checkout's, and `.venv/` matches only a folder, so a merge saved it."""
+    shutil.copy(ROOT / ".gitignore", tmp_path / ".gitignore")
+    (tmp_path / "real").mkdir()
+    (tmp_path / ".venv").symlink_to(tmp_path / "real")
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    seen = subprocess.run(["git", "check-ignore", "-q", ".venv"], cwd=tmp_path, check=False)
+    assert seen.returncode == 0, ".gitignore lets a .venv link in: write .venv without the slash"
