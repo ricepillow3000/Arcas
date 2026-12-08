@@ -850,3 +850,50 @@ def test_a_blank_expense_in_year_three_does_not_chain_year_two_to_year_four_to_p
     rows[2][2] = None
     rows[4][3] = 36000
     assert flagged(FIVE, rows) == {}
+
+
+def kinds_of(columns, rows, row):
+    r = APP.post("/scan", json={"columns": columns, "rows": rows, "strength": 5})
+    assert r.status_code == 200, r.get_json()
+    return r.get_json()["rows"][row].get("kinds", [])
+
+
+def test_one_slip_in_a_long_schedule_is_said_once_by_the_depreciation_check_alone():
+    for years in (12, 20):
+        long_five = schedule(200000, [9500] * years)
+        for columns, base, column in ((FIVE, long_five, "Accumulated Depreciation"), (FIVE, long_five, "Beginning Book Value"),
+                                      (FIVE, long_five, "Ending Book Value"),
+                                      (ONE_BOOK, without_beginning(long_five), "Accumulated Depreciation")):
+            rows = [list(r) for r in base]
+            rows[6][columns.index(column)] += 900
+            assert kinds_of(columns, rows, 6) == [["depreciation", column]], (years, column)
+
+
+def test_a_slip_the_depreciation_check_does_not_name_keeps_the_other_checks_sentences():
+    rows = [list(r) for r in schedule(200000, [9500] * 12)]
+    rows[6][2] += 900  # an expense slip: the depreciation check names no expense, so the sum and balance checks still speak
+    assert {k for k, _ in kinds_of(FIVE, rows, 6)} >= {"sum", "balance"}
+
+
+def test_a_second_slip_on_the_same_row_in_other_columns_is_still_said():
+    columns = FIVE + ["Units", "Rate", "Cost"]
+    rows = [r + [u, 5.0, u * 5.0] for r, u in zip(schedule(200000, [9500] * 12), [10, 11, 12] * 4, strict=True)]
+    rows[6][3] += 900
+    rows[6][7] = 56  # Units x Rate is 50: a slip of its own, in columns the depreciation sentence never reads
+    got = kinds_of(columns, rows, 6)
+    assert ["depreciation", "Accumulated Depreciation"] in got and ["sum", "Cost"] in got
+    assert not [k for k in got if k[0] in ("sum", "balance") and k[1] in FIVE]
+
+
+def test_a_cash_balance_slip_on_the_row_a_depreciation_slip_is_on_is_still_said():
+    columns = FIVE + ["Deposits", "Withdrawals", "Cash"]
+    rows, cash = [], 1000.0
+    for k, r in enumerate(schedule(200000, [9500] * 12)):
+        deposit, withdrawal = 300.0 + 7 * k, 120.0 + 3 * k
+        cash += deposit - withdrawal
+        rows.append(r + [deposit, withdrawal, cash])
+    rows[6][3] += 900
+    for r in rows[6:]:
+        r[7] += 50
+    got = kinds_of(columns, rows, 6)
+    assert ["depreciation", "Accumulated Depreciation"] in got and ["balance", "Cash"] in got, got

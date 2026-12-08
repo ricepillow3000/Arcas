@@ -2592,7 +2592,7 @@
   "id": "pinned-sum-loosen",
   "guard": "Where the formula check pins a row's broken cell, a sum about that cell names it alone (AH-198)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "if \" does not add up\" in r and pinned & set(r.cols) else r",
+  "old": "if (\" does not add up\" in r or \" do not add up: \" in r) and pinned & set(r.cols) else r",
   "new": "if False else r",
   "kind": "loosen",
   "tests": [
@@ -2603,8 +2603,8 @@
   "id": "pinned-sum-tighten",
   "guard": "Where the formula check pins a row's broken cell, a sum about that cell names it alone (AH-198)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "if \" does not add up\" in r and pinned & set(r.cols) else r",
-  "new": "if \" does not add up\" in r else r",
+  "old": "if (\" does not add up\" in r or \" do not add up: \" in r) and pinned & set(r.cols) else r",
+  "new": "if (\" does not add up\" in r or \" do not add up: \" in r) else r",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_formula_cells.py::test_a_sum_with_no_formula_to_pin_it_still_names_every_cell_it_reads"
@@ -4932,8 +4932,8 @@
   "id": "pinned-part-loosen",
   "guard": "Where the formula check pins a part of a sum, not only its total, the sum names that part alone (AH-211)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "if \" does not add up\" in r and pinned & set(r.cols) else r",
-  "new": "if \" does not add up\" in r and r.cols[0] in pinned else r",
+  "old": "if (\" does not add up\" in r or \" do not add up: \" in r) and pinned & set(r.cols) else r",
+  "new": "if (\" does not add up\" in r or \" do not add up: \" in r) and r.cols[0] in pinned else r",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_formula_cells.py::test_a_sum_about_a_part_the_formula_check_pins_names_that_part_alone"
@@ -15743,8 +15743,8 @@
   "id": "balance-once-loosen",
   "guard": "One wrong balance, one flag: a row the carry check already says for a balance column gets no second running-balance sentence for it, and AH-315 still says what the carry check misses (John, 2026-12-06)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "if not any(w.cols[0] == k.cols[0] for k in said)] for d, said in zip(running_drift(",
-  "new": "if not any(False for k in said)] for d, said in zip(running_drift(",
+  "old": "if not any(w.cols[0] == k.cols[0] for k in said) and not {c for r in gone",
+  "new": "if not any(False for k in said) and not {c for r in gone",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_running_balance.py::test_a_drift_the_carry_check_already_says_is_said_once_in_its_words"
@@ -15754,8 +15754,8 @@
   "id": "balance-once-tighten",
   "guard": "One wrong balance, one flag: a row the carry check already says for a balance column gets no second running-balance sentence for it, and AH-315 still says what the carry check misses (John, 2026-12-06)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "if not any(w.cols[0] == k.cols[0] for k in said)] for d, said in zip(running_drift(",
-  "new": "if not any(True for k in [0])] for d, said in zip(running_drift(",
+  "old": "if not any(w.cols[0] == k.cols[0] for k in said) and not {c for r in gone",
+  "new": "if not any(True for k in [0]) and not {c for r in gone",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_running_balance.py::test_a_cash_book_that_forgot_the_balance_above_on_one_monday_is_caught_though_its_days_come_round"
@@ -15982,6 +15982,250 @@
   "kind": "tighten",
   "tests": [
    "backend/tests/test_running_balance.py::test_interest_names_no_direction_since_overdraft_interest_takes_away_what_interest_earned_adds"
+  ]
+ },
+ {
+  "id": "security-web-parity-node-exact-loosen",
+  "guard": "The web-parity job pins the same exact Node as the website test before its first node step",
+  "file": ".github/workflows/security.yml",
+  "old": "contents: read\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7\n      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7\n        with:\n          node-version: 22.23.5",
+  "new": "contents: read\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7\n      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7\n        with:\n          node-version: 22",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_api_security.py::test_the_web_parity_job_pins_the_same_node_as_the_website_test_before_it_runs_node"
+  ]
+ },
+ {
+  "id": "depreciation-said-once-loosen",
+  "guard": "Where the depreciation check names a slip, the sum and running-balance sentences about the cells it reads say nothing more (AH-323)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "        cols = {c for r in said for c in r.cols}",
+  "new": "        cols = set()",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_one_slip_in_a_long_schedule_is_said_once_by_the_depreciation_check_alone"
+  ]
+ },
+ {
+  "id": "depreciation-said-once-tighten",
+  "guard": "A row the depreciation check leaves alone, and a slip of its own in other columns of a row it names, keep the sum and running-balance sentences (AH-323)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "        add[i], owed[i] = [r for r in add[i] if not cols & set(r.cols)], [r for r in owed[i] if not cols & set(r.cols)]",
+  "new": "        add[i], owed[i] = ([], []) if said else (add[i], owed[i])",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_a_slip_the_depreciation_check_does_not_name_keeps_the_other_checks_sentences",
+   "backend/tests/test_depreciation_schedule.py::test_a_second_slip_on_the_same_row_in_other_columns_is_still_said"
+  ]
+ },
+ {
+  "id": "depreciation-said-once-drift-loosen",
+  "guard": "Where the depreciation check names a slip, the running-balance check's own sentence about the cells it reads says nothing more (AH-323 with AH-349)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "and not {c for r in gone for c in r.cols} & set(w.cols)]",
+  "new": "and not set() & set(w.cols)]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_one_slip_in_a_long_schedule_is_said_once_by_the_depreciation_check_alone"
+  ]
+ },
+ {
+  "id": "depreciation-said-once-drift-tighten",
+  "guard": "A slip of its own in other columns of a row the depreciation check names keeps the running-balance check's own sentence (AH-323 with AH-349)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "and not {c for r in gone for c in r.cols} & set(w.cols)]",
+  "new": "and not gone]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_a_cash_balance_slip_on_the_row_a_depreciation_slip_is_on_is_still_said"
+  ]
+ },
+ {
+  "id": "sum-difference-never",
+  "guard": "A sum with one part of both signs names its three cells and blames none (AH-337)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "    return signed[0] if len(signed) == 1 else None",
+  "new": "    return None",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_debit_credit_sums.py::test_a_slip_in_a_ledger_or_trial_balance_names_the_three_cells_and_blames_none_never_a_debit_of_0",
+   "backend/tests/test_debit_credit_sums.py::test_a_balance_ten_times_too_big_on_a_trial_balance_is_offered_its_fix_in_power_bi_as_in_the_pane"
+  ]
+ },
+ {
+  "id": "sum-difference-two-signed",
+  "guard": "A sum whose parts take both signs in 2+ columns is still said as a sum (AH-337)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "    return signed[0] if len(signed) == 1 else None",
+  "new": "    return signed[0] if len(signed) >= 1 else None",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_debit_credit_sums.py::test_a_sum_whose_two_parts_both_take_both_signs_is_still_said_as_a_sum"
+  ]
+ },
+ {
+  "id": "sum-difference-share-loosen",
+  "guard": "A column negative on 5% of rows takes both signs (AH-337)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "SIGNED = 0.05  #",
+  "new": "SIGNED = 0.6  #",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_debit_credit_sums.py::test_a_slip_in_a_ledger_or_trial_balance_names_the_three_cells_and_blames_none_never_a_debit_of_0"
+  ]
+ },
+ {
+  "id": "sum-difference-share-tighten",
+  "guard": "One negative slip in 200 rows does not make a column of both signs (AH-337)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "SIGNED = 0.05  #",
+  "new": "SIGNED = 0.001  #",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_debit_credit_sums.py::test_one_negative_slip_in_a_column_of_positive_parts_does_not_make_the_sum_a_difference"
+  ]
+ },
+ {
+  "id": "pairs-difference-loosen",
+  "guard": "The pair check says a difference the way the sum check does, so the row has one sentence (AH-337)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "                signed = _signed({cols[j]: a[:, j] for j in (t, *cs)}) if op is np.add else None",
+  "new": "                signed = None",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_debit_credit_sums.py::test_a_slip_in_a_ledger_or_trial_balance_names_the_three_cells_and_blames_none_never_a_debit_of_0"
+  ]
+ },
+ {
+  "id": "card-reads-difference-loosen",
+  "guard": "The card reads a no-cell-blamed sum like any sum: its fix, its buttons, never 'nothing is broken' (AH-337)",
+  "file": "frontend/features/fix.js",
+  "old": "const d = /^.+ do not add up:",
+  "new": "const d = /^NEVER .+ do not add up:",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "powerbi-reads-difference-loosen",
+  "guard": "Power BI offers a no-cell-blamed sum's fix as the card does (AH-337)",
+  "file": "backend/anomaly_hunter/powerbi.py",
+  "old": "             {c for p in parts if (m := _DISAGREE.match(p)) for c in (m[2], m[4], m[5])}",
+  "new": "             set()",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_debit_credit_sums.py::test_a_balance_ten_times_too_big_on_a_trial_balance_is_offered_its_fix_in_power_bi_as_in_the_pane"
+  ]
+ },
+ {
+  "id": "sum-difference-one-sign",
+  "guard": "A part always below 0 (Churned MRR) is a part, not a difference: Net New MRR = New MRR + Churned MRR stays a sum (AH-337)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": " and (v > 0).mean() >= SIGNED]",
+  "new": "]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_engine.py::test_a_two_part_sum_is_checked_even_on_a_small_sheet_with_a_typo_elsewhere"
+  ]
+ },
+ {
+  "id": "card-dash-header-tighten",
+  "guard": "A header with ' - ' in it is one column to the card: a sum's proof is kept (AH-337 review)",
+  "file": "frontend/features/fix.js",
+  "old": "((.+?) [×+] (.+)) = \\S+$/.exec(s);",
+  "new": "((.+?) [×+-] (.+)) = \\S+$/.exec(s);",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "powerbi-dash-header-tighten",
+  "guard": "A header with ' - ' in it is one column to Power BI: a sum's fix is kept (AH-337 review)",
+  "file": "backend/anomaly_hunter/powerbi.py",
+  "old": "((.+?) [×+] (.+)) = \\S+$\")",
+  "new": "((.+?) [×+-] (.+)) = \\S+$\")",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_debit_credit_sums.py::test_headers_with_a_dash_keep_their_sum_and_its_fix_in_the_pane_and_power_bi"
+  ]
+ },
+ {
+  "id": "sum-p-and-l-blames-none",
+  "guard": "A P&L whose Adjustments take both signs blames no honest cell (AH-337 review)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "    if signed in parts:\n        cells =",
+  "new": "    if signed in parts and signed == parts[0]:\n        cells =",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_debit_credit_sums.py::test_a_p_and_l_whose_adjustments_take_both_signs_blames_no_honest_cell_and_offers_the_slips_fix"
+  ]
+ },
+ {
+  "id": "sum-blames-none-pinned-loosen",
+  "guard": "A cell typed over its formula is the one cell a no-cell-blamed sum names (AH-337)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if (\" does not add up\" in r or \" do not add up: \" in r) and pinned",
+  "new": "if \" does not add up\" in r and pinned",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_debit_credit_sums.py::test_an_amount_typed_over_its_formula_is_the_one_cell_named_on_a_ledger"
+  ]
+ },
+ {
+  "id": "live-disagree-blames-none-loosen",
+  "guard": "After an edit, the note for a sum whose cells disagree blames none of them: it says the cell changed (AH-337 review 2)",
+  "file": "frontend/features/live.js",
+  "old": "const at = / do not add up: /.test(why) ? null",
+  "new": "const at = false ? null",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "live-disagree-blames-none-tighten",
+  "guard": "A one-cell line still names its own cell in the note after an edit, even beside a sum that blames none (AH-337 review 3)",
+  "file": "frontend/features/live.js",
+  "old": "const at = / do not add up: /.test(why) ? null",
+  "new": "const at = true ? null",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "pairs-rounding-whole-total-loosen",
+  "guard": "Rounding explains part of a product's total, never all of it: a trial balance's period is not debit x credit (AH-343)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "within = good | ok & (np.abs(y - got) <= r[0] + own[t] + r[1]) & (np.abs(y - got) < np.abs(y))",
+  "new": "within = good | ok & (np.abs(y - got) <= r[0] + own[t] + r[1])",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_one_sided_products.py::test_a_trial_balances_period_is_never_read_as_debit_times_credit"
+  ]
+ },
+ {
+  "id": "pairs-rounding-whole-total-tighten",
+  "guard": "Rounding that is a third of a small total is still rounding: penny parts keep their rule (AH-343)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "within = good | ok & (np.abs(y - got) <= r[0] + own[t] + r[1]) & (np.abs(y - got) < np.abs(y))",
+  "new": "within = good | ok & (np.abs(y - got) <= r[0] + own[t] + r[1]) & (np.abs(y - got) < 0.25 * np.abs(y))",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_one_sided_products.py::test_penny_parts_whose_rounding_is_a_third_of_the_total_still_hold_their_rule_and_catch_a_slip"
+  ]
+ },
+ {
+  "id": "pairs-rounding-exact-zero-tighten",
+  "guard": "A row that fits exactly (Made 0 = Attempts x Rate 0) is a fit within rounding too: rounding never explaining a whole total does not drop it (AH-343 review)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "within = good | ok & (np.abs(y - got) <= r[0] + own[t] + r[1]) & (np.abs(y - got) < np.abs(y))",
+  "new": "within = ok & (np.abs(y - got) <= r[0] + own[t] + r[1]) & (np.abs(y - got) < np.abs(y))",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_rule_fits.py::test_a_held_product_missed_by_a_rounding_step_on_many_rows_is_rounding_and_a_real_slip_still_is_not"
   ]
  }
 ]
