@@ -950,7 +950,7 @@
   "guard": "a card still offers an ordinary spelling (AH-160)",
   "file": "frontend/features/fix.js",
   "old": "typeof v === \"string\" && !typedAsFormula(likely[c]);",
-  "new": "typeof v === \"string\" && !/^[-+=@＝＋－＠]/.test(likely[c]);",
+  "new": "typeof v === \"string\" && !/^[-+=@\uff1d\uff0b\uff0d\uff20]/.test(likely[c]);",
   "kind": "tighten",
   "tests": [
    "node frontend/selfcheck.js"
@@ -7955,8 +7955,8 @@
   "id": "trailing-minus-groups-loosen",
   "guard": "A minus after the number (\"830-\", \"1,234.50-\") is one exact shape, read as the negative number a card may type, in a number column only (AH-252)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "TRAILING_MINUS = re.compile(r\"[$€£]?((?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d+)?)-\")",
-  "new": "TRAILING_MINUS = re.compile(r\"[$€£]?((?:\\d{1,3}(?:,\\d+)+|\\d+)(?:\\.\\d+)?)-\")",
+  "old": "TRAILING_MINUS = re.compile(r\"[$\u20ac\u00a3]?((?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d+)?)-\")",
+  "new": "TRAILING_MINUS = re.compile(r\"[$\u20ac\u00a3]?((?:\\d{1,3}(?:,\\d+)+|\\d+)(?:\\.\\d+)?)-\")",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_trailing_minus.py::test_a_trailing_minus_that_is_no_exact_number_stays_the_old_text_in_a_number_column"
@@ -7966,7 +7966,7 @@
   "id": "trailing-minus-money-tighten",
   "guard": "A minus after the number (\"830-\", \"1,234.50-\") is one exact shape, read as the negative number a card may type, in a number column only (AH-252)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "TRAILING_MINUS = re.compile(r\"[$€£]?((?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d+)?)-\")",
+  "old": "TRAILING_MINUS = re.compile(r\"[$\u20ac\u00a3]?((?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d+)?)-\")",
   "new": "TRAILING_MINUS = re.compile(r\"((?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d+)?)-\")",
   "kind": "tighten",
   "tests": [
@@ -7988,8 +7988,8 @@
   "id": "trailing-minus-pane-groups-loosen",
   "guard": "A minus after the number (\"830-\", \"1,234.50-\") is one exact shape, read as the negative number a card may type, in a number column only (AH-252)",
   "file": "frontend/features/fix.js",
-  "old": "const TRAILING_MINUS = /^[$€£]?((?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d+)?)-$/;",
-  "new": "const TRAILING_MINUS = /^[$€£]?((?:\\d{1,3}(?:,\\d+)+|\\d+)(?:\\.\\d+)?)-$/;",
+  "old": "const TRAILING_MINUS = /^[$\u20ac\u00a3]?((?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d+)?)-$/;",
+  "new": "const TRAILING_MINUS = /^[$\u20ac\u00a3]?((?:\\d{1,3}(?:,\\d+)+|\\d+)(?:\\.\\d+)?)-$/;",
   "kind": "loosen",
   "tests": [
    "node frontend/selfcheck.js"
@@ -7999,7 +7999,7 @@
   "id": "trailing-minus-pane-money-tighten",
   "guard": "A minus after the number (\"830-\", \"1,234.50-\") is one exact shape, read as the negative number a card may type, in a number column only (AH-252)",
   "file": "frontend/features/fix.js",
-  "old": "const TRAILING_MINUS = /^[$€£]?((?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d+)?)-$/;",
+  "old": "const TRAILING_MINUS = /^[$\u20ac\u00a3]?((?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d+)?)-$/;",
   "new": "const TRAILING_MINUS = /^((?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d+)?)-$/;",
   "kind": "tighten",
   "tests": [
@@ -14257,8 +14257,8 @@
   "id": "site-caps-exact-loosen",
   "guard": "AH-347: every website page's size cap sits exactly 100 bytes over its real gzipped size",
   "file": "tools/test_site.mjs",
-  "old": "\"terms.html\": 76709",
-  "new": "\"terms.html\": 76809",
+  "old": "\"terms.html\": 76711",
+  "new": "\"terms.html\": 76811",
   "kind": "loosen",
   "tests": [
    "node tools/test_site.mjs"
@@ -14273,6 +14273,28 @@
   "kind": "loosen",
   "tests": [
    "backend/tests/test_site_node_pin.py::test_the_website_test_refuses_to_run_on_a_node_other_than_the_one_pages_yml_pins"
+  ]
+ },
+ {
+  "id": "site-loading-fade-even-loosen",
+  "guard": "AH-344: the loading screen fades evenly (about half clear at the middle of its fade), not mostly in the first moment",
+  "file": "site/styles.css",
+  "old": "out var(--land-fade) var(--ease-in-out) 1200ms both",
+  "new": "out var(--land-fade) var(--ease-out)   1200ms both",
+  "kind": "loosen",
+  "tests": [
+   "node tools/test_site.mjs --browser"
+  ]
+ },
+ {
+  "id": "site-loading-lift-even-loosen",
+  "guard": "AH-344: the early lift of the loading screen fades evenly too, not mostly in the first moment",
+  "file": "site/styles.css",
+  "old": "lift var(--land-fade) var(--ease-in-out) both",
+  "new": "lift var(--land-fade) var(--ease-out) both",
+  "kind": "loosen",
+  "tests": [
+   "node tools/test_site.mjs --browser"
   ]
  },
  {

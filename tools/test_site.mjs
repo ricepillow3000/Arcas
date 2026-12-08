@@ -926,7 +926,7 @@ function woff2(file) {
   // AH-276 raised support.html's by 50: the same Store version's removal steps, 21 bytes gzipped over
   // AH-276 raised privacy.html's by 100: the twins' two lines on the Microsoft Store version (the folder and the Excel
   // setting it leaves, a link to how to remove them), 61 bytes gzipped over, held word for word by test_store_package.py
-  const CAPS = { "index.html": 84806, "privacy.html": 83480, "support.html": 79920, "terms.html": 76709, "thanks.html": 75461, "checks.html": 76818, "cases.html": 76541, "code-signing.html": 76141 };
+  const CAPS = { "index.html": 84808, "privacy.html": 83482, "support.html": 79922, "terms.html": 76711, "thanks.html": 75463, "checks.html": 76820, "cases.html": 76543, "code-signing.html": 76143 };
   for (const p of PAGES) {
     const files = [p, ...new Set([...html[p].matchAll(/\s(?:src|href)="([a-z-]+\.(?:css|js))"/g)].map((m) => m[1]))];
     const sizes = files.map((f) => [f, zlib.gzipSync(fs.readFileSync(path.join(SITE, f)), { level: 9 }).length]);
@@ -4753,6 +4753,24 @@ const SK_UP = () => { const el = document.getElementById("loading"), b = el && e
     await t.page.reload({ waitUntil: "load" });
     assert.equal((await state(t.page)).opened, 1, "a reload of a page reached from elsewhere does not show the loading screen");
     await done(t, "AH-300 a reload", [API]);
+  }
+  for (const late of [false, true]) {
+    let release;
+    const held = new Promise((ok) => { release = ok; });
+    const t = await visit("index.html", { width: 1440, height: 900, setup: late ? (p) => p.route(/\/motion\.js$/, async (r) => { await held; await r.continue(); }) : null });
+    const half = await t.page.waitForFunction(() => {
+      const a = document.getElementById("loading")?.getAnimations().find((x) => (x.animationName === "out" || x.animationName === "lift") && x.playState === "running" && x.currentTime >= x.effect.getComputedTiming().delay);
+      if (!a) return null;
+      const { delay, duration } = a.effect.getComputedTiming();
+      a.pause();
+      a.currentTime = delay + duration / 2;
+      return { name: a.animationName, opacity: +getComputedStyle(a.effect.target).opacity };
+    }, null, { polling: "raf", timeout: 8000 }).then((h) => h.jsonValue());
+    release();
+    assert.equal(half.name, late ? "out" : "lift", `AH-344: the screen faded as ${half.name} when the page was ${late ? "late" : "on time"}`);
+    assert.ok(half.opacity >= 0.35 && half.opacity <= 0.65, `AH-344: the loading screen is ${half.opacity} opaque halfway through its ${half.name} fade, not about 0.5 (the fade is not even)`);
+    await t.page.waitForLoadState("load");
+    await done(t, `AH-344 the loading screen fades evenly (${half.name})`, [API]);
   }
   console.log("AH-300: every page's first visit opens behind the loading screen (the page's own first screen in bars), lifted 0.6 to 1.2 s after it showed with no focus taken and no layout shift; not when the visit comes from a page of the site, not with reduced motion or no script");
 }

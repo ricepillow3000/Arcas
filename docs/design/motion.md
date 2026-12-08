@@ -14,7 +14,7 @@ sample sheet's skeleton, detail box, tab mark, the download's skeleton and the C
    arrives: the bar's and the hero's entrance, the reveal, the card lift, the hairlines, the filters'
    fill, the raised cell, the page curtain, the browser's own page crossfade and the field's fade-in.
    `--ease-in-out: cubic-bezier(.65, 0, .35, 1)`, soft at both ends, drives what starts from rest and must not jerk:
-   the glide, the skeleton's band of light and the tab mark's slide. Linear is used once, on purpose: the
+   the glide, the skeleton's band of light, the tab mark's slide and the loading screen's fade. Linear is used once, on purpose: the
    depth drift of labels and headlines, because a parallax has to move in step with the scroll bar. No curve overshoots:
    every `cubic-bezier` keeps both control points' y within [0, 1] (no spring, no bounce; a static test holds it).
 3. Content moves once, by the clock, when it is seen (an IntersectionObserver, never a scroll listener). Decoration
@@ -639,6 +639,6 @@ header and the first two sections, laid out by `styles.css` linked inside it, so
 (`document.referrer` starts with `location.origin`), so only a fresh arrival or a reload from elsewhere sees it. Nothing is
 stored: privacy.html promises no cookie, no local storage and no session storage, and a static check keeps every script
 of the site off them. It is held 600 ms at the soonest (once the page has
-loaded) and lifted by 1200 ms whether the page has loaded or not, then fades over `--land-fade`. It is `aria-hidden`, takes
+loaded) and lifted by 1200 ms whether the page has loaded or not, then fades over `--land-fade` on `--ease-in-out`, half clear at the middle of the fade (AH-344). It is `aria-hidden`, takes
 no focus, and never exists under reduced motion, with no script or in print. The older checks of `tools/test_site.mjs` arrive
 with a same-site referrer (`open()`), so only the AH-300 checks ask for the screen.
