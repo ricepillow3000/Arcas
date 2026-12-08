@@ -16675,5 +16675,126 @@
   "tests": [
    "backend/tests/test_rule_fits.py::test_a_held_product_missed_by_a_rounding_step_on_many_rows_is_rounding_and_a_real_slip_still_is_not"
   ]
+ },
+ {
+  "id": "keep-alive-method-loosen",
+  "guard": "A POST, even with no body, closes its connection: only a GET or HEAD keeps it (AH-348)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "self.keep = self.command in (\"GET\", \"HEAD\") and not self.close_connection",
+  "new": "self.keep = not self.close_connection",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_server.py::test_a_request_with_a_body_still_closes_its_connection_so_a_body_is_never_read_as_the_next_request"
+  ]
+ },
+ {
+  "id": "keep-alive-asked-close-loosen",
+  "guard": "A client that asks to close gets Connection: close, not a kept connection (AH-348)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "self.keep = self.command in (\"GET\", \"HEAD\") and not self.close_connection",
+  "new": "self.keep = self.command in (\"GET\", \"HEAD\")",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_server.py::test_a_request_with_a_body_still_closes_its_connection_so_a_body_is_never_read_as_the_next_request"
+  ]
+ },
+ {
+  "id": "keep-alive-length-loosen",
+  "guard": "A GET with a body (one that may hide a second request) closes its connection (AH-348)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "and \"Content-Length\" not in self.headers and \"Transfer-Encoding\"",
+  "new": "and \"Transfer-Encoding\"",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_server.py::test_a_request_with_a_body_still_closes_its_connection_so_a_body_is_never_read_as_the_next_request"
+  ]
+ },
+ {
+  "id": "keep-alive-chunked-loosen",
+  "guard": "A GET with a chunked body closes its connection (AH-348)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "and \"Content-Length\" not in self.headers and \"Transfer-Encoding\" not in self.headers",
+  "new": "and \"Content-Length\" not in self.headers",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_server.py::test_a_request_with_a_body_still_closes_its_connection_so_a_body_is_never_read_as_the_next_request"
+  ]
+ },
+ {
+  "id": "keep-alive-reset-loosen",
+  "guard": "What one kept request decided never carries to the next: a broken request after a kept one still closes (AH-348)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "self.rfile, self.keep = rfile, False",
+  "new": "self.rfile = rfile",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_server.py::test_a_request_with_a_body_still_closes_its_connection_so_a_body_is_never_read_as_the_next_request"
+  ]
+ },
+ {
+  "id": "keep-alive-drain-loosen",
+  "guard": "Werkzeug's drain after an answer never eats Chromium's next request on a kept connection (AH-348)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "rfile, self.rfile = self.rfile, io.BytesIO()",
+  "new": "rfile = self.rfile",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_server.py::test_a_pane_load_asks_for_file_after_file_on_one_connection"
+  ]
+ },
+ {
+  "id": "keep-alive-tighten",
+  "guard": "A pane load asks for file after file on one connection, not 46 new TLS connections (AH-348)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "if not (getattr(self, \"keep\", False) and (key, value) == (\"Connection\", \"close\")):",
+  "new": "if True:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_server.py::test_a_pane_load_asks_for_file_after_file_on_one_connection"
+  ]
+ },
+ {
+  "id": "keep-alive-doubled-length-loosen",
+  "guard": "A second Content-Length behind a first one of 0 still closes: any Content-Length does (AH-348 review)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "\"Content-Length\" not in self.headers",
+  "new": "self.headers.get(\"Content-Length\", \"0\") == \"0\"",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_server.py::test_a_request_with_a_body_still_closes_its_connection_so_a_body_is_never_read_as_the_next_request"
+  ]
+ },
+ {
+  "id": "keep-alive-broken-loosen",
+  "guard": "An answer that breaks after its headers closes its connection, never leaving the next answer read as the rest of it (AH-348 review)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "environ[\"arcas.broken\"] = True",
+  "new": "environ[\"arcas.broken\"] = False",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_server.py::test_an_answer_that_breaks_after_its_headers_closes_its_connection_at_once"
+  ]
+ },
+ {
+  "id": "keep-alive-head-tighten",
+  "guard": "A HEAD keeps its connection like a GET (AH-348 review)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "(\"GET\", \"HEAD\")",
+  "new": "(\"GET\",)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_server.py::test_a_pane_load_asks_for_file_after_file_on_one_connection"
+  ]
+ },
+ {
+  "id": "keep-alive-close-once-loosen",
+  "guard": "An answer the pane stops reading part way is closed once, so its cleanup runs once (AH-348 review round 2)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "for chunk in answer:\n                    yield chunk",
+  "new": "yield from answer",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_server.py::test_an_answer_cut_short_by_the_pane_is_closed_once"
+  ]
  }
 ]

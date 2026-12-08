@@ -1,5 +1,6 @@
 """Local HTTPS server, 127.0.0.1 only. Engine API + serves frontend/ at same origin (no CORS, no build)."""
 import datetime
+import io
 import ipaddress
 import json
 import logging
@@ -20,6 +21,7 @@ from flask import Flask, abort, request
 from flask.json.provider import DefaultJSONProvider
 from werkzeug.exceptions import HTTPException
 from werkzeug.serving import WSGIRequestHandler
+from werkzeug.wsgi import ClosingIterator
 
 from anomaly_hunter import powerbi, sealed
 from anomaly_hunter.agents import checker, scan_agent
@@ -57,9 +59,50 @@ WSGIRequestHandler.version_string = lambda self: "Arcas"
 # Werkzeug logged every request line in full, refused or not: a 60 KB URL wrote 60 KB, about 600 MB a minute at flood
 # rate until a restart (stress test 2026-10-16). Its warnings and errors stay; the engine's own errors go to app.logger
 logging.getLogger("werkzeug").setLevel(logging.WARNING)
-# a connection that goes quiet mid-handshake or mid-upload is dropped, not kept a thread forever. Every answer closes
-# its connection (no keep-alive), so this never cuts off a scan, however long it runs.
 WSGIRequestHandler.timeout = 60
+_run_wsgi, _send_header = WSGIRequestHandler.run_wsgi, WSGIRequestHandler.send_header
+
+
+def _keep_file_loads_open(self):
+    """AH-348: Werkzeug ends every answer with Connection: close, so a pane load made 46 TLS connections for its 46
+    files and Windows ran out of socket buffers on one. Only a GET or HEAD with no body keeps its connection: a body
+    the app never read would be taken for the next request. After each answer Werkzeug drains what the client sent
+    next, which on a kept connection is Chromium's next request, so that request reads an empty stream instead."""
+    self.keep = self.command in ("GET", "HEAD") and not self.close_connection \
+        and "Content-Length" not in self.headers and "Transfer-Encoding" not in self.headers
+    if not self.keep:
+        return _run_wsgi(self)
+    rfile, self.rfile = self.rfile, io.BytesIO()
+    try:
+        return _run_wsgi(self)
+    finally:
+        self.rfile, self.keep = rfile, False
+        self.close_connection = self.close_connection or self.environ.get("arcas.broken", False)
+
+
+def _no_close_when_kept(self, key, value):
+    if not (getattr(self, "keep", False) and (key, value) == ("Connection", "close")):
+        _send_header(self, key, value)
+
+
+WSGIRequestHandler.run_wsgi, WSGIRequestHandler.send_header = _keep_file_loads_open, _no_close_when_kept
+
+
+def _hang_up_on_a_broken_answer(wsgi_app):
+    """AH-348 review: an answer that breaks after its headers is short of the bytes they promised, and on a kept
+    connection the next answer was read as the rest of it, so the request whose answer broke closes its connection."""
+    def run(environ, start_response):
+        answer = wsgi_app(environ, start_response)
+
+        def chunks():
+            try:
+                for chunk in answer:
+                    yield chunk
+            except Exception:
+                environ["arcas.broken"] = True
+                raise
+        return ClosingIterator(chunks(), getattr(answer, "close", None))
+    return run
 MAX_CELLS = 2_000_000  # same as the pane's maxCells (frontend/utils/sheet.js): it never sends more in one scan
 EXCEL_ROWS = 1_048_576  # a sheet's rows: the header can't sit lower
 EXCEL_FORMULA = 8_192  # Excel's longest formula: a cell's formula sent with /scan is at most this long (AH-152)
@@ -229,6 +272,7 @@ def create_app(scan_csv=None):
     # Flask takes DEBUG from FLASK_DEBUG when it builds the app: one variable on the user's PC put Werkzeug's debugger
     # and HTML tracebacks in place of our JSON errors (AH-87 audit). No debug switch, the environment's included (G1)
     app.debug = False
+    app.wsgi_app = _hang_up_on_a_broken_answer(app.wsgi_app)
     app.json = _JSON(app)
     app.logger.addFilter(_NO_KEYS)  # one instance: every app shares this logger (its name), and addFilter skips a repeat
     # Werkzeug reads a body into memory only safely with a cap; 256 MB is far above a 2M-cell sheet (~20 MB measured)
