@@ -22,6 +22,27 @@ rows[10][2] = -5; rows[21][2] = 7777; rows[50] = [...rows[49]]; rows[80][1] = "e
 // Playwright's own Chromium if installed, else the Edge every Windows PC has
 const args = trustArgs(DIR);
 const browser = await chromium.launch({ args }).catch(() => chromium.launch({ channel: "msedge", args }));
+const seen = new WeakMap();
+const newPage = browser.newPage.bind(browser);
+browser.newPage = async (o) => {
+  const p = await newPage(o), log = [];
+  seen.set(p, log);
+  p.on("console", (m) => log.push("console " + m.type() + ": " + m.text()));
+  p.on("requestfailed", (r) => log.push("requestfailed: " + r.url() + " " + r.failure()?.errorText));
+  return p;
+};
+const paneReady = (p) => p.waitForSelector("#main-ui", { state: "visible" }).catch(async (e) => {
+  const pane = await p.evaluate(async () => {
+    const hidden = (id) => document.getElementById(id)?.hidden;
+    const t = Date.now();
+    const health = await fetch("/health").then((r) => r.status, (x) => x.name + ": " + x.message);
+    return { main: hidden("main-ui") === false ? "shown" : "hidden", down: hidden("server-down") === false ? "shown" : "hidden", skeleton: !!document.getElementById("skeleton")?.checkVisibility(),
+      readyState: document.readyState, office: typeof Office, state: typeof __state, version: document.getElementById("engine-version")?.textContent, notice: document.getElementById("notice")?.textContent,
+      health, healthMs: Date.now() - t };
+  }).catch((x) => ({ evaluate: x.message }));
+  const tail = fs.readFileSync(process.env.AH_DATA ? path.join(DATA, "server.log") : DIR + "engine.out", "utf8").split("\n").slice(-15).join("\n");
+  throw new Error(`${e.message.split("\n")[0]}\npane: ${JSON.stringify(pane)}\npage log: ${JSON.stringify(seen.get(p))}\nengine log tail:\n${tail}`);
+});
 const page = await browser.newPage({ ignoreHTTPSErrors: true, viewport: { width: 360, height: 900 } });
 const errors = [];
 page.on("pageerror", (e) => errors.push(e.stack));
@@ -42,7 +63,8 @@ await page.addInitScript(() => {
 // AH-181: checking as you work is on unless turned off, and the other modes edit cells on purpose to test what a scan and
 // a fix do (a sort, a retyped cell): there it is off, so no check of its own adds a /scan call. Mode live turns it on, with
 // an AudioContext that counts the tones it is asked to play in place of the speaker
-if (mode !== "live") await page.addInitScript(() => localStorage.setItem("anomalyHunterLive", "0"));
+// AH-261: "keepLive" (sessionStorage, set by a test, then a reload) keeps the switch as the test left it: the open check needs it on
+if (mode !== "live") await page.addInitScript(() => { if (!sessionStorage.getItem("keepLive")) localStorage.setItem("anomalyHunterLive", "0"); });
 else await page.addInitScript(() => {
   window.__tones = 0;
   const node = () => ({ connect: (x) => x, frequency: {}, gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {} }, start() { window.__tones++; }, stop() {} });
@@ -111,7 +133,7 @@ const records = (file) => fs.readFileSync(file, "utf8").replace(/^﻿/, "").spli
 await page.route("https://appsforoffice.microsoft.com/**", (r) => r.fulfill({ contentType: "text/javascript", body: fs.readFileSync(DIR + "fake-office.js", "utf8") }));
 await page.goto("https://127.0.0.1:5055/taskpane.html");
 await page.evaluate((rows) => { __load("Sales", rows, [0]); for (const c of "ABCDE") __fill("Sales", c + "11", "#00B050"); __fill("Sales", "B22", "#00B0F0"); }, rows);
-await page.waitForSelector("#main-ui", { state: "visible" });
+await paneReady(page);
 // AH-169: what the pane says before a scan has had its say (or given up) before any test counts the pane's calls
 const profiled = () => page.waitForFunction(() => !document.getElementById("before-scan")?.hasAttribute("data-reading"), null, { timeout: 10000 }).catch(() => {});
 await profiled();
@@ -630,7 +652,7 @@ if (mode === "flow") {
   await page.evaluate(() => { const s = Office.context.document.settings, set = s.set; window.__sets = []; s.set = (k, v) => (__sets.push(k), set(k, v)); });
   await find();
   ok(await page.evaluate(() => !__sets.includes("Office.AutoShowTaskpaneWithDocument")), "a scan of a workbook that already opens with the pane does not set it again - " + (await page.evaluate(() => __sets)));
-  await page.reload(); await page.waitForSelector("#main-ui", { state: "visible" });
+  await page.reload(); await paneReady(page);
   // the user's own fills: a cell, and a cell and a whole row in Excel's own Bad and Neutral styles (one step off ours)
   await page.evaluate(() => { __fill("Sales", "A30", "#00B050"); __fill("Sales", "D40", "#FFC7CE"); for (const c of "ABCDE") __fill("Sales", c + "60", "#FFEB9C"); });
   const fillsAt = () => page.evaluate(() => ["C11", "E11", "A51", "B81", "C121", "B22", "A30", "D40", "A60", "E60"].map((a) => __cell("Sales", a).fill).join());
@@ -648,7 +670,7 @@ if (mode === "flow") {
   ok((await fillsAt()) === OWN, "removed again: the user's Bad and Neutral styles, a whole row too, stay - " + (await fillsAt()));
   // the workbook no longer holds the old fills (Forget, or a pane from before AH-150): a cell in our colour that a scan
   // flags again is our highlight, never the user's fill, so Remove highlights takes it off
-  await find(); await page.reload(); await page.waitForSelector("#main-ui", { state: "visible" });
+  await find(); await page.reload(); await paneReady(page);
   await page.evaluate(() => delete __settings.anomalyHunterHighlights); await find();
   await page.click("#clear-highlights"); await idle();
   ok(await page.evaluate(() => ["C11", "A51", "B81", "C121"].every((a) => __cell("Sales", a).fill === null)), "with no old fills kept, a scan then Remove highlights still takes every highlight off");
@@ -806,19 +828,60 @@ if (mode === "flow") {
   const s6 = scans.length;
   const book = await page.evaluate(() => JSON.stringify(__settings.anomalyHunterDecisions));
   ok(/^\{"Sales":\{("[0-9a-z]{1,11}\.\d+":"(fixed|dismissed)",?){2}\}\}$/.test(book), "only codes, never a cell value - " + book);
-  await page.reload(); await page.waitForSelector("#main-ui", { state: "visible" });
+  const paneList = () => page.$$eval("#flagged-list li > button", (bs) => bs.map((b) => +/^Row (\d+)/.exec(b.innerText)[1]).sort((a, b) => a - b).join());
+  const was = await paneList(); // AH-261: the list the open check must make again
+  await page.reload(); await paneReady(page);
+  // AH-261: the open check starts in the same moment the main view shows, so a pane at rest here started none
+  const started = await page.evaluate(() => __state.working);
   ok((await cell("C11")).v !== -5, "the reloaded pane sees the same workbook (the fix is in the cell)");
   // AH-157: the reopened pane says its last check at once, with no scan: from the numbers the workbook keeps, never a
   // value or a reason (it opened on "Click Find problems" as if the sheet had never been checked)
   { const last = await page.evaluate(() => ({ said: document.getElementById("last-scan")?.checkVisibility() && document.getElementById("last-scan").textContent,
       keys: Object.keys(__settings.anomalyHunterLastScan || {}).sort().join() }));
     const r = replies.at(-1).rows, sure = r.filter((x) => x.severity === "High" || x.severity === "Medium").length;
-    ok(last.keys === "at,high,level,low,medium,rows,sheet" && new RegExp(`^Last check on Sales, \\d+ [A-Z][a-z]{2}: ${sure} of 300 rows looked wrong`).test(last.said) && scans.length === s6,
+    ok(last.keys === "at,high,level,low,medium,rows,sheet" && new RegExp(`^Last check on Sales, \\d+ [A-Z][a-z]{2}: ${sure} of 300 rows looked wrong`).test(last.said) && scans.length === s6 && !started,
       `AH-157: reopened, the pane says the last check before any scan, from its numbers only - ${JSON.stringify(last)}, ${scans.length - s6} scans`);
     // its picture at rest: once the entrance has played (only when pictures are asked for)
     if (process.env.SHOTS) await page.waitForFunction(() => [...document.querySelectorAll("[data-enter]")].every((e) => !e.style.opacity && !e.style.transform)
       && document.getAnimations().every((a) => a.playState !== "running"), null, { timeout: 5000 }).catch(() => {});
     await shot("last-scan"); }
+  // AH-261 (replaces "never by scanning on its own"): a workbook Arcas checked before is checked once more when the pane
+  // opens, by Check as you work's own switch, and changes nothing in the workbook: no value, no fill, no format, no setting
+  // set or saved, so Excel never asks to save a file only opened. Off, the reload above made no scan
+  const touched = () => page.evaluate(() => [...__log.filter((l) => l[0] === "write"), ...__touches].map((l) => l.slice(0, 2).join(" ")));
+  const reopen = async () => { const k = scans.length;
+    await page.evaluate(() => { localStorage.removeItem("anomalyHunterLive"); sessionStorage.setItem("keepLive", "1"); });
+    await page.reload(); await paneReady(page);
+    const started = await page.evaluate(() => __state.working);
+    if (started) await page.waitForSelector("#results", { state: "visible", timeout: 20000 }).catch(() => {});
+    await idle();
+    const out = { scans: scans.length - k, started, touched: await touched(), said: await text("#notice"), bi: scans.length > k ? scans.at(-1).power_bi : null };
+    await page.evaluate(() => { localStorage.setItem("anomalyHunterLive", "0"); sessionStorage.removeItem("keepLive"); });
+    return out; };
+  { const o = await reopen(); // Power BI is on here (6d): a check nobody pressed keeps no copy either
+    ok(o.scans === 1 && (await paneList()) === was && !o.touched.length && o.said === "Checked when this file opened. Nothing in your workbook was changed." && o.bi === false,
+      `AH-261: reopened with Check as you work on, one scan by itself, the same list (${was}), said ready, no Power BI copy, and nothing written - ${JSON.stringify(o)}, list ${await paneList()}`);
+    // the fills the last check left in the cells are this list's: Accept takes its row's off (Undo puts them back), and one
+    // tap on Remove highlights takes them all off
+    const lit = { btn: await text("#clear-highlights"), b81: (await cell("B81")).fill, a51: (await cell("A51")).fill };
+    await openRow(81); await page.click("#fix-apply"); await idle();
+    const accepted = { v: (await cell("B81")).v, fill: (await cell("B81")).fill };
+    await page.click("#fix-undo"); await idle(); await page.click("#fix-back"); await idle();
+    await page.click("#clear-highlights"); await idle();
+    const off = { btn: await text("#clear-highlights"), b81: (await cell("B81")).fill, a51: (await cell("A51")).fill, v: (await cell("B81")).v };
+    ok(lit.btn === "Remove highlights" && lit.b81 && lit.a51 === "#FFEB9D" && accepted.v === "East" && accepted.fill === null && off.v === "east " && !off.b81 && !off.a51 && off.btn === "Show highlights again",
+      "AH-261: after the open check the highlight button and the fills agree: Accept clears its row, one tap clears them all - " + JSON.stringify({ lit, accepted, off }));
+    // only the sheet that check read: another tab in front, or that sheet grown past what Check as you work takes, waits for a tap
+    await page.evaluate(() => __load("Notes", [["Note", "Day"], ["call back", 1], ["send the form", 2], ["pay", 3]])); // in front from now on, a table any scan would send
+    const other = await reopen();
+    await page.evaluate(() => { __activate("Sales"); __fill("Sales", "A20002", "#FFFFFF"); }); // a formatted cell on row 20,002: 20,002 used rows
+    const grown = await reopen();
+    await page.evaluate(() => { __fill("Sales", "A20002", null); sessionStorage.setItem("__oldExcel", "1"); });
+    const old = await reopen(); // an Excel without ExcelApi 1.9 hides the switch that would turn it off: no open check there
+    await page.evaluate(() => sessionStorage.removeItem("__oldExcel"));
+    await page.reload(); await paneReady(page);
+    ok([other, grown, old].every((o) => !o.scans && !o.started && !o.touched.length && !o.said),
+      `AH-261: no open check with another tab in front, on the checked sheet grown past ${20000} rows, or in an Excel older than ExcelApi 1.9 - ${JSON.stringify({ other, grown, old })}`); }
   await find();
   ok((await tag(11)) === "Fixed" && (await tag(22)) === "Dismissed", `after a reload: row 11 Fixed, row 22 Dismissed - ${await tag(11)}, ${await tag(22)}`);
   ok((await cell("C22")).fill === null && (await cell("C11")).fill === null && (await cell("A51")).fill === "#FFEB9D",
@@ -887,7 +950,7 @@ if (mode === "flow") {
   ok((await held()).length === 0 && forgot.startsWith("Removed from this workbook: the limits you changed;") && forgot.includes("the codes of the rows you fixed or dismissed")
     && (await page.evaluate((n) => __log.length === n, wrote0)), "Forget, double-clicked, runs once: removes every key the pane saved, says which, and writes no cell - " + forgot);
   const book0 = await page.evaluate(() => JSON.stringify(__settings)), local0 = await page.evaluate(() => JSON.stringify(Object.entries(localStorage).sort()));
-  await page.reload(); await page.waitForSelector("#main-ui", { state: "visible" });
+  await page.reload(); await paneReady(page);
   ok((await held()).length === 0 && (await sheetNow()) === cellsBefore && !(await page.isVisible("#last-scan")), "after a reload the workbook holds none of them, says no last check, and every cell is as it was");
   // AH-169: Before you scan. On opening, the pane says what the sheet looks like and what a scan will check, each of the
   // engine's /profile lines on its own line, from the header and at most the first 500 rows read on this PC, and it saves
@@ -907,10 +970,10 @@ if (mode === "flow") {
     await contrast("the empty state with Before you scan");
     // a sheet longer than 500 rows: only its header and first 500 rows are read and sent
     await page.evaluate((rows) => __load("Long", [rows[0], ...Array.from({ length: 700 }, (_, k) => rows[1 + (k % 300)])], [0]), rows);
-    await page.reload(); await page.waitForSelector("#main-ui", { state: "visible" }); await profiled();
+    await page.reload(); await paneReady(page); await profiled();
     ok(calls.filter((c) => c[0] === "/profile").at(-1)?.[1].rows.length === 500, "on a 700-row sheet it sends the header and the first 500 rows only");
     await page.evaluate(() => { __drop("Long"); __activate("Sales"); });
-    await page.reload(); await page.waitForSelector("#main-ui", { state: "visible" }); await profiled();
+    await page.reload(); await paneReady(page); await profiled();
     // AH-193 fix round: opened on this 300-row sheet, its lines landed about 150 ms after the main view and grew the box
     // 33 px past its held height, pushing the options and the footer down (CLS 0.0156, the measurer's pane-shift.mjs):
     // from the first paint to the lines in place, nothing moves
@@ -948,7 +1011,7 @@ if (mode === "flow") {
     tx.on("pageerror", (e) => slipped.push(e.message));
     await tx.route("https://appsforoffice.microsoft.com/**", (r) => r.fulfill({ contentType: "text/javascript", body: fs.readFileSync(DIR + "fake-office.js", "utf8") }));
     await tx.goto("https://127.0.0.1:5055/taskpane.html");
-    await tx.waitForSelector("#main-ui", { state: "visible" });
+    await paneReady(tx);
     const ledger = [["Entry", "Account", "Amount", "Rate"]];
     for (let i = 0; i < 60; i++) ledger.push([`E-${100 + i}`, ["Rent", "Fuel", "Cafe", "Pay"][i % 4], 100 + ((i * 37) % 900) + 0.25 * (i % 4), 0.05 + (i % 9) / 100]);
     ledger[21][2] = "1234.5";
@@ -1129,6 +1192,30 @@ if (mode === "flow2") {
   await page.evaluate(() => __load("Empty", [["only a header"]]));
   await page.click("#scan"); await idle();
   ok((await text("#notice")).startsWith("Not enough data here."), "empty sheet explained");
+
+  await page.evaluate(() => __load("Bare", [[10], [11], [12], [110]]));
+  await find();
+  { const sent = scans.at(-1), rowsShown = await page.$$eval("#flagged-list li > button", (bs) => bs.map((b) => b.innerText.split("\n")[0]));
+    ok(sent.columns.join() === "Column A" && sent.rows.length === 4 && sent.start_row === -1, "AH-298: a sheet of numbers with no header row is sent as Column A, all 4 rows, from row 1 - " + JSON.stringify([sent.columns, sent.rows.length, sent.start_row]));
+    ok(!/Something went wrong/.test(await text("#notice")) && rowsShown.join() === "Row 4" && (await text("#summary")).startsWith("1 of 4 rows look wrong"),
+      "AH-298: that sheet scans and flags 110 on Row 4 - " + JSON.stringify([await text("#notice"), rowsShown, await text("#summary")])); }
+  { const bare = Array.from({ length: 30 }, (_, i) => { const u = 20 + ((i * 7) % 13), p = 2.5 + (i % 4) * 0.5; return [46028 + i, ["East", "West", "Central", "North"][i % 4], u, p, +(u * p).toFixed(2)]; });
+    bare[7][2] *= 100;
+    await page.evaluate((g) => __load("Bare sales", g, [0]), bare);
+    await find();
+    const sent = scans.at(-1), rowsShown = await page.$$eval("#flagged-list li > button", (bs) => bs.map((b) => b.innerText.split("\n")[0]));
+    ok(sent.columns.join() === "Column A,Column B,Column C,Column D,Column E" && sent.rows.length === 30 && sent.rows[0][0] === "2026-01-06" && sent.start_row === -1,
+      "AH-298: a sales table with no header row is sent from row 1 with letters for names - " + JSON.stringify([sent.columns, sent.rows.length, sent.rows[0], sent.start_row]));
+    ok(rowsShown.includes("Row 8") && !/Something went wrong/.test(await text("#notice")), "AH-298: its x100 Units is flagged on Row 8 - " + JSON.stringify(rowsShown));
+    bare[24] = [...bare[19]];
+    await page.evaluate((g) => __load("Bare twins", g, [0]), bare);
+    await find();
+    const twin = await page.$$eval("#flagged-list li > button", (bs) => bs.map((b) => b.innerText.replace(/\n/g, " ")).find((t) => t.startsWith("Row 25")));
+    ok(/Duplicate of row 20(?!\d)/.test(twin || ""), "AH-298: a copy on sheet row 25 names its twin on sheet row 20, not 21 - " + twin);
+    await page.evaluate(() => __activate("Bare")); await find(); }
+  await openRow(4);
+  ok((await text("#fix-explanation")).includes("Column A") && (await text("#fix-changes")).includes("A4: 110"), "AH-298: its card names Column A and cell A4 - " + (await text("#fix-explanation")) + " | " + (await text("#fix-changes")));
+  await back();
 
   // 8a) AH-150: a column holds dates when most of its first cells say so: a sort that put a text in row 2 sent the whole
   // OrderDate column as serial numbers
@@ -1799,7 +1886,7 @@ if (mode === "flow3") {
     await calm.route("https://appsforoffice.microsoft.com/**", (r) => r.fulfill({ contentType: "text/javascript", body: fs.readFileSync(DIR + "fake-office.js", "utf8") }));
     await calm.goto("https://127.0.0.1:5055/taskpane.html");
     await calm.evaluate((rows) => __load("Sales", rows, [0]), rows);
-    await calm.waitForSelector("#main-ui", { state: "visible" }).catch(async (e) => {
+    await paneReady(calm).catch(async (e) => {
       // #skeleton sits in #app-body, hidden until Office.onReady: app-body hidden beside sideload-msg = app.js never ran
       const shown = await calm.evaluate(() => ({ office: typeof Office, ...Object.fromEntries(["sideload-msg", "app-body", "skeleton", "server-down", "main-ui"]
         .map((id) => [id, document.getElementById(id)?.checkVisibility() ?? null])) })).catch(() => null);
@@ -1862,7 +1949,7 @@ if (mode === "flow3") {
   many.on("pageerror", (e) => slips.push(e.message));
   await many.route("https://appsforoffice.microsoft.com/**", (r) => r.fulfill({ contentType: "text/javascript", body: fs.readFileSync(DIR + "fake-office.js", "utf8") }));
   await many.goto("https://127.0.0.1:5055/taskpane.html");
-  await many.waitForSelector("#main-ui", { state: "visible" });
+  await paneReady(many);
   for (const [count, more] of [[6000, "+ 5,950 more"], [51, "+ 1 more"], [50, null]]) {
     const got = await many.evaluate(async (count) => {
       const { renderResults } = await import("./pages/results.js");
@@ -1899,7 +1986,7 @@ if (mode === "flow3") {
     lay.on("request", (r) => r.url().endsWith("/scan") && sent.push(JSON.parse(r.postData())));
     await lay.route("https://appsforoffice.microsoft.com/**", (r) => r.fulfill({ contentType: "text/javascript", body: fs.readFileSync(DIR + "fake-office.js", "utf8") }));
     await lay.goto("https://127.0.0.1:5055/taskpane.html");
-    await lay.waitForSelector("#main-ui", { state: "visible" });
+    await paneReady(lay);
     const sheet = [["Shop costs", "", "", "", "", ""], ["", "", "", "", "", ""], ["Item", "Region", "Costs", "", "", "Total"], ["", "", "Jan", "Feb", "Mar", ""]];
     const sums = [];
     for (const region of ["North", "South"]) {
@@ -1991,7 +2078,7 @@ if (mode === "flow3") {
     two.on("pageerror", (e) => slipped.push(e.message));
     await two.route("https://appsforoffice.microsoft.com/**", (r) => r.fulfill({ contentType: "text/javascript", body: fs.readFileSync(DIR + "fake-office.js", "utf8") }));
     await two.goto("https://127.0.0.1:5055/taskpane.html");
-    await two.waitForSelector("#main-ui", { state: "visible" });
+    await paneReady(two);
     const prices = [3.49, 5.99, 7.99, 8.75, 12.5, 24, 6.25, 2.99], shop = [["Order", "Qty", "Unit Price", "Total"]];
     for (let i = 0; i < 80; i++) { const q = 1 + ((i * 5) % 12), p = prices[(i * 3) % 8]; shop.push([`SO-${1000 + i}`, q, p, +(q * p).toFixed(2)]); }
     shop[12] = ["SO-1012", 10, 7.99, 7.99]; // B13 should be 1 (or D13 79.9)
@@ -2045,7 +2132,7 @@ if (mode === "flow3") {
     tri.on("pageerror", (e) => slipped.push(e.message));
     await tri.route("https://appsforoffice.microsoft.com/**", (r) => r.fulfill({ contentType: "text/javascript", body: fs.readFileSync(DIR + "fake-office.js", "utf8") }));
     await tri.goto("https://127.0.0.1:5055/taskpane.html");
-    await tri.waitForSelector("#main-ui", { state: "visible" });
+    await paneReady(tri);
     const shop = [["Order", "Qty", "Unit Price", "Total"]];
     for (let i = 0; i < 80; i++) { const q = 1 + ((i * 7) % 40), p = +(2 + ((i * 37) % 2800) / 100).toFixed(2); shop.push([`SO-${1000 + i}`, q, p, +(q * p).toFixed(2)]); }
     shop[31] = ["SO-1030", 30, 25.1, 75.3]; // row 32: B32 should be 3, or C32 2.51, or D32 753
@@ -2101,7 +2188,7 @@ if (mode === "flow3") {
     await gap.addInitScript(() => localStorage.setItem("anomalyHunterLive", "0"));
     await gap.route("https://appsforoffice.microsoft.com/**", (r) => r.fulfill({ contentType: "text/javascript", body: fs.readFileSync(DIR + "fake-office.js", "utf8") }));
     await gap.goto("https://127.0.0.1:5055/taskpane.html");
-    await gap.waitForSelector("#main-ui", { state: "visible" });
+    await paneReady(gap);
     await gap.evaluate((rs) => __load("Sales", rs, [0]), rows);
     await gap.click("#scan");
     await gap.waitForFunction(() => !document.getElementById("scan").disabled && !__state.working);
@@ -2131,7 +2218,7 @@ if (mode === "flow3") {
     his.on("pageerror", (e) => slipped.push(e.message));
     await his.route("https://appsforoffice.microsoft.com/**", (r) => r.fulfill({ contentType: "text/javascript", body: fs.readFileSync(DIR + "fake-office.js", "utf8") }));
     await his.goto("https://127.0.0.1:5055/taskpane.html");
-    await his.waitForSelector("#main-ui", { state: "visible" });
+    await paneReady(his);
     const ready = () => his.waitForFunction(() => !__state.working && !document.getElementById("scan").disabled);
     const accept = async (r) => {
       await his.click(`#flagged-list button:has-text("Row ${r} ")`);
@@ -2144,37 +2231,58 @@ if (mode === "flow3") {
     await his.click("#scan"); await ready();
     await accept(11); await accept(22);
     const fixed = await his.evaluate(() => [__cell("Sales", "C11").v, __cell("Sales", "C22").v]);
-    await his.reload(); await his.waitForSelector("#main-ui", { state: "visible" });
-    await his.click("#history-box summary");
-    await his.waitForFunction(() => document.querySelectorAll("#history-list li").length === 2, null, { timeout: 3000 }).catch(() => {});
     const items = () => his.$$eval("#history-list li", (ls) => ls.map((l) => l.innerText.replace(/\s+/g, " ").trim()));
-    const listed = await items();
+    // the list's place: the fold under it, measured from the list's own top (AH-261: the open check's list lands above it)
+    const place = () => his.evaluate(() => ({ h: [...document.querySelectorAll("#history-list button")].map((b) => b.getBoundingClientRect().height), list: document.getElementById("history-list").offsetHeight,
+      next: Math.round(document.querySelector("#history-box + details").getBoundingClientRect().top - document.getElementById("history-list").getBoundingClientRect().top) }));
+    // AH-261: Check as you work is on, so the reload checks the sheet by itself; the older fix's Undo is tapped while that
+    // check is out at the engine: it waits its turn, says so, and is done right after, never dropped
+    let listed = [], m = null, waiting = "";
+    await his.route("**/scan", async (r) => { await his.unroute("**/scan");
+      await his.click("#history-box summary");
+      await his.waitForFunction(() => document.querySelectorAll("#history-list li").length === 2, null, { timeout: 3000 }).catch(() => {});
+      listed = await items(); m = await place();
+      await his.locator("#history-list li").nth(1).locator("button").click();
+      waiting = await his.textContent("#history-state"); await r.continue(); });
+    await his.reload(); await paneReady(his);
+    await his.waitForFunction(() => document.getElementById("history-state").textContent.startsWith("Undone") || document.getElementById("history-state").textContent.includes("left"), null, { timeout: 10000 }).catch(() => {});
+    await ready();
     ok(listed.length === 2 && listed[0].startsWith(`Sales C22: 7777 → ${fixed[1]}`) && listed[1].startsWith(`Sales C11: -5 → ${fixed[0]}`) && fixed[0] !== -5,
       "AH-218: after a reload, Changes Arcas made lists both fixes, newest first, as the card shows a change - " + JSON.stringify({ listed, fixed }));
-    const m = await his.evaluate(() => ({ h: [...document.querySelectorAll("#history-list button")].map((b) => b.getBoundingClientRect().height), list: document.getElementById("history-list").offsetHeight,
-      next: Math.round(document.querySelector("#history-box + details").getBoundingClientRect().top + scrollY) }));
-    await his.locator("#history-list li").nth(1).locator("button").click(); await ready();
+    ok(waiting === "Arcas is still working on this sheet. Your Undo comes right after.", "AH-261: an Undo tapped while the open check runs says it waits its turn - " + waiting);
     const after = await his.evaluate(() => ({ c11: __cell("Sales", "C11").v, c22: __cell("Sales", "C22").v, notice: document.getElementById("history-state").textContent,
       kept: (__settings.anomalyHunterAcceptUndo || []).map((u) => u.cells.map((c) => c[0]).join()).join("|"), list: document.getElementById("history-list").offsetHeight,
       done: [...document.querySelectorAll("#history-list button")].map((b) => `${b.textContent}:${b.disabled}`).join(), foot: document.getElementById("notice").textContent,
-      next: Math.round(document.querySelector("#history-box + details").getBoundingClientRect().top + scrollY),
+      next: Math.round(document.querySelector("#history-box + details").getBoundingClientRect().top - document.getElementById("history-list").getBoundingClientRect().top),
       fixed: Object.values(__settings.anomalyHunterDecisions?.Sales || {}).join() }));
     ok(after.c11 === -5 && after.c22 === fixed[1] && after.kept === "C22" && after.fixed === "fixed" && after.notice === "Undone. C11 on Sales is back to what it was."
-      && after.done === "Undo:false,Undone:true" && after.list === m.list && after.next === m.next && !after.foot && m.h.every((h) => h >= 44),
+      && after.done === "Undo:false,Undone:true" && after.list === m?.list && after.next === m?.next && ["", "Checked when this file opened. Nothing in your workbook was changed."].includes(after.foot) && !!m?.h.every((h) => h >= 44),
       "AH-218: Undo of the older fix from the list puts its cell back, takes its Fixed and its record out, leaves the newer, and nothing moves - " + JSON.stringify({ after, m }));
+    // the record's own Undo, before any scan (Check as you work off, so the reload checks nothing): its refusal is its own
+    await his.evaluate(() => localStorage.setItem("anomalyHunterLive", "0"));
+    await his.reload(); await his.waitForSelector("#main-ui", { state: "visible" });
+    await his.click("#history-box summary"); await his.waitForFunction(() => document.querySelectorAll("#history-list li").length === 1, null, { timeout: 3000 }).catch(() => {});
     await his.evaluate(() => __edit("Sales", "C22", 12)); // changed by hand since the fix: the user's now
     await his.locator("#history-list li").nth(0).locator("button").click(); await ready();
     const refused = await his.evaluate(() => [__cell("Sales", "C22").v, document.getElementById("history-state").textContent, (__settings.anomalyHunterAcceptUndo || []).length]);
     ok(JSON.stringify(refused) === '[12,"C22 changed after the fix, so Undo left it alone.",1]', "AH-218: a fixed cell changed by hand since is left alone, and said - " + JSON.stringify(refused));
     await his.evaluate((v) => __edit("Sales", "C22", v), fixed[1]);
-    await his.click("#scan"); await ready(); // a scan finds the fixed row again: the card's own Undo puts it back
+    // AH-218 (the guard's other side): still holding the fix, with no scan showing, the record's own Undo puts it back. The
+    // Undo above, tapped with the open check's list showing, went through the card, so only this one reaches the guard
+    await his.locator("#history-list li").nth(0).locator("button").click(); await ready();
+    const viaRecord = await his.evaluate(() => [__cell("Sales", "C22").v, document.getElementById("history-state").textContent, (__settings.anomalyHunterAcceptUndo || []).length]);
+    ok(JSON.stringify(viaRecord) === '[7777,"Undone. C22 on Sales is back to what it was.",0]', "AH-218: a fixed cell that still holds the fix is put back by the record's own Undo - " + JSON.stringify(viaRecord));
+    await his.click("#scan"); await ready(); await accept(22); // a scan finds the row again and Accept fixes it again: the card's own Undo puts it back
     await his.click("#history-box summary"); await his.click("#history-box summary"); // closed, then opened again
     await his.waitForFunction(() => document.querySelectorAll("#history-list li").length === 1);
+    await his.evaluate(() => { window.__said = []; new MutationObserver(() => __said.push(document.getElementById("history-state").textContent)).observe(document.getElementById("history-state"), { childList: true, characterData: true, subtree: true }); });
     await his.locator("#history-list li button").click(); await ready();
-    const viaCard = await his.evaluate(() => ({ c22: __cell("Sales", "C22").v, notice: document.getElementById("history-state").textContent, kept: (__settings.anomalyHunterAcceptUndo || []).length,
+    const viaCard = await his.evaluate(() => ({ said: __said, c22: __cell("Sales", "C22").v, notice: document.getElementById("history-state").textContent, kept: (__settings.anomalyHunterAcceptUndo || []).length,
       tag: [...document.querySelectorAll("#flagged-list li > button")].find((b) => /^Row 22\b/.test(b.innerText))?.querySelector(".sev")?.textContent }));
     ok(viaCard.c22 === 7777 && viaCard.notice === "Undone. C22 on Sales is back to what it was." && viaCard.kept === 0 && viaCard.tag !== "Fixed" && slipped.length === 0,
       "AH-218: with a scan showing, the list's Undo goes through the card's Undo: the cell, the record and the row's tag - " + JSON.stringify({ viaCard, slipped }));
+    ok(viaCard.said.length > 0 && !viaCard.said.some((t) => t.startsWith("Arcas is still working")),
+      "AH-261: an Undo tapped when nothing else runs never says it is waiting - " + JSON.stringify(viaCard.said));
     await his.click("#history-box summary"); await his.click("#history-box summary"); // closed, then opened again
     await his.waitForFunction(() => !document.querySelectorAll("#history-list li").length, null, { timeout: 3000 }).catch(() => {});
     ok((await items()).length === 0 && await his.isVisible("#history-empty"), "AH-218: opened again, the list says it holds nothing");
@@ -2193,7 +2301,7 @@ if (mode === "flow3") {
       new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__shift += e.value; }).observe({ type: "layout-shift", buffered: true }); });
     await mem.route("https://appsforoffice.microsoft.com/**", (r) => r.fulfill({ contentType: "text/javascript", body: fs.readFileSync(DIR + "fake-office.js", "utf8") }));
     await mem.goto("https://127.0.0.1:5055/taskpane.html");
-    await mem.waitForSelector("#main-ui", { state: "visible" });
+    await paneReady(mem);
     const ready = () => mem.waitForFunction(() => !__state.working && !document.getElementById("scan").disabled);
     const twice = rows.map((r) => [...r]);
     // row 40: the same slip as row 22, its Total left blank, so its own numbers prove no value; row 60: the same slip,
@@ -2313,6 +2421,7 @@ if (mode === "live") { // AH-180, AH-181
   await page.click("#live-box summary"); // a press in the pane: the browser lets it make sound from now on
   ok(await page.isChecked("#live") && await page.isChecked("#live-sound"), "AH-181: Check the cells I change and Play a sound are on unless turned off");
   await page.waitForFunction(() => [...document.querySelectorAll("[data-enter]")].every((e) => !e.style.opacity && !e.style.transform), null, { timeout: 5000 });
+  ok(scans.length === 0 && !(await page.evaluate(() => __state.working)), `AH-261: with Check the cells I change on, a workbook Arcas never checked is not checked when it opens - ${scans.length} scans`);
   const scanAt = await page.evaluate(() => document.getElementById("scan").getBoundingClientRect().top);
   // a wild value typed into a tab that is not the one shown
   await page.evaluate(() => __edit("Sales", "C30", 77777));
@@ -2543,13 +2652,16 @@ if (mode === "live") {
   await page.route("**/rules", (r) => { asked++; return r.abort("connectionrefused"); });
   const log = () => fs.readFileSync(DIR + "ai.log", "utf8").trim().split("\n").length;
   const ai0 = log(), k1 = calls.length, s1 = scans.length;
-  await page.reload(); await page.waitForSelector("#main-ui", { state: "visible" }); await profiled();
   const typed = [["INV-1041", 4, 12.5, 0.93, 46.5, 61.5], ["INV-1042", 6, 14.5, 0.92, 105.04, 56.03]]; // Paid over Amount; a fee on top
-  await page.evaluate((r) => __paste("Ledger", "A42", [r]), typed[0]);
+  // AH-261: the row is typed while the reopened workbook's own check is out at the engine: it is checked right after, never dropped
+  let during = null;
+  await page.route("**/scan", async (r) => { await page.unroute("**/scan");
+    during = await page.evaluate((row) => { const busy = __state.working; __paste("Ledger", "A42", [row]); return busy; }, typed[0]); await r.continue(); });
+  await page.reload(); await paneReady(page); await profiled();
   await page.waitForFunction(() => document.getElementById("live-note").checkVisibility(), null, { timeout: 8000 }).catch(() => {});
   const said = await note();
-  ok(said.startsWith("You changed E42. F42 on Ledger looks wrong: Paid 61.5 is above Amount 46.5: " + RULE),
-    "AH-217: after a reload with no AI, a new row against the kept rule is said as you work - " + said);
+  ok(during === true && said.startsWith("You changed E42. F42 on Ledger looks wrong: Paid 61.5 is above Amount 46.5: " + RULE),
+    `AH-217, AH-261: after a reload with no AI, a new row typed while the open check runs is said as you work - ${during}, ${said}`);
   if (said) await page.click("#live-close");
   await page.evaluate((r) => __paste("Ledger", "A43", [r]), typed[1]);
   await page.waitForFunction(() => document.getElementById("notice").textContent.startsWith("Checked A43") || document.getElementById("live-note").checkVisibility(), null, { timeout: 8000 }).catch(() => {});
@@ -2607,7 +2719,7 @@ if (mode === "live") {
   await page.click("#live-close");
   // an Excel without SharedRuntime 1.1: the pane's code stops with the pane, as before AH-220, and the fold says so once
   await page.evaluate(() => sessionStorage.setItem("__noShared", "1"));
-  await page.reload(); await page.waitForSelector("#main-ui", { state: "visible" }); await profiled();
+  await page.reload(); await paneReady(page); await profiled();
   const said = await text("#live-hint");
   ok(said.includes(" This Excel checks your edits only while Arcas is open. ") && !said.includes("close this pane"), "AH-220: without SharedRuntime 1.1 the fold says checks run only while Arcas is open - " + said);
   await page.evaluate(() => __pane(false));
@@ -2744,6 +2856,18 @@ if (mode === "apply") {
     return { shown: !b.hidden && b.checkVisibility(), title: document.getElementById("ready-title").textContent, note: document.getElementById("ready-note").textContent,
       lines: [...document.querySelectorAll("#ready-list li")].map((l) => l.textContent), apply: !document.getElementById("ready-apply").hidden, undo: !document.getElementById("ready-undo").hidden,
       high: [...b.querySelectorAll("button")].filter((x) => x.checkVisibility()).every((x) => x.getBoundingClientRect().height >= 44), side: document.documentElement.scrollWidth <= innerWidth }; });
+  // AH-297: on the PC's engine too, an empty tab offers the practice sheet, a tab with data does not, and a tap fills it and scans
+  const practice = page.locator("#practice");
+  await page.evaluate(() => __activate("Sales"));
+  await practice.waitFor({ state: "hidden" });
+  await page.evaluate(() => { __load("Blank", []); __activate("Blank"); });
+  await practice.waitFor({ state: "visible" });
+  ok((await practice.textContent()) === "Try it on a practice sheet", "AH-297: the PC's pane offers the practice sheet on an empty tab");
+  await practice.click(); await idle();
+  await page.waitForSelector("#results", { state: "visible" });
+  const practiced = await page.evaluate(() => ({ head: __cell("Blank", "C1").v, last: __cell("Blank", "A13").v ?? "", rows: document.querySelectorAll("#flagged-list li").length }));
+  ok(practiced.head === "Credit" && practiced.last === "" && practiced.rows === 2 && !(await practice.isVisible()), "AH-297: a tap fills the empty tab and lists what the scan flagged - " + JSON.stringify(practiced));
+  await page.evaluate(() => __activate("Sales"));
   // the sales sheet's one x10 and one minus sign sit in rows that do not add up: their fixes are the row's own arithmetic, cards to read
   await find();
   const none = await bar();
@@ -2791,7 +2915,7 @@ if (mode === "apply") {
   // gold alone, never clears it
   await page.click("#ready-apply"); await idle();
   await page.evaluate(() => __fill("Ready", "C22", "#00B0F0")); // the person colours C22 blue after Apply all: theirs, kept
-  await page.reload(); await page.waitForSelector("#main-ui", { state: "visible" });
+  await page.reload(); await paneReady(page);
   await page.click("#history-box summary");
   await page.waitForFunction(() => document.querySelectorAll("#history-list li").length >= 2);
   for (let k = 0; k < 2; k++) { await page.locator("#history-list li button:not(:disabled)").first().click(); await page.waitForFunction((k) => document.querySelectorAll("#history-list button:disabled").length > k, k); }
@@ -2799,12 +2923,23 @@ if (mode === "apply") {
   const reopened = [await at("C12"), await at("C22")];
   ok(reopened[0].v === -41 && reopened[1].v === 420 && !reopened[0].fill && reopened[1].fill === "#00B0F0", "AH-255 round 2: after a reload Undo puts the values back, clears Arcas's own gold and leaves the person's blue - " + JSON.stringify(reopened));
   await page.evaluate(() => { __fill("Ready", "C12", null); __fill("Ready", "C22", null); });
-  await page.reload(); await page.waitForSelector("#main-ui", { state: "visible" }); // a new session: nothing is Undone in it yet
+  await page.reload(); await paneReady(page); // a new session: nothing is Undone in it yet
   // the switch: off at first, kept in the workbook, and a scan then fixes the proven ones by itself
   await page.$eval("#auto-proven", (c) => (c.closest("details").open = true));
   ok(!(await page.isChecked("#auto-proven")) && (await page.evaluate((k) => __settings[k] ?? null, KEY)) === null, "AH-255: Fix proven mistakes by itself is off at first");
   await page.check("#auto-proven");
   ok((await page.evaluate((k) => __settings[k], KEY)) === true, "AH-255: turning it on is kept in the workbook's settings");
+  // AH-261: reopened with both switches on, the open check lists the proven fixes and writes none (it is not a press)
+  { await page.evaluate(() => { localStorage.removeItem("anomalyHunterLive"); sessionStorage.setItem("keepLive", "1"); });
+    const s8 = scans.length;
+    await page.reload(); await paneReady(page);
+    await page.waitForSelector("#results", { state: "visible", timeout: 20000 }).catch(() => {});
+    await idle();
+    const open = await bar(), wrote = await page.evaluate(() => __log.filter((l) => l[0] === "write").length + __touches.length);
+    await page.evaluate(() => { localStorage.setItem("anomalyHunterLive", "0"); sessionStorage.removeItem("keepLive"); });
+    ok(scans.length === s8 + 1 && wrote === 0 && (await at("C12")).v === -41 && (await at("C22")).v === 420 && open.title === "2 fixes ready" && open.apply,
+      `AH-261: with Fix proven mistakes by itself on, the open check still writes no value - ${scans.length - s8} scans, ${wrote} writes, ${JSON.stringify(open)}`);
+    await page.$eval("#auto-proven", (c) => (c.closest("details").open = true)); } // the reload closed its fold
   await find();
   const b3 = await bar();
   ok((await at("C12")).v === 41 && (await at("C22")).v === 42 && (await at("B32")).v === "Wset" && b3.title === "2 fixes made" && b3.undo && !b3.apply && b3.note.startsWith("Fixed 2 proven mistakes by itself"),
@@ -2919,7 +3054,7 @@ if (mode === "ask") {
   await back();
   ok((await rowOf(32))?.ask === true, "AH-256: after Undo the row is a question again - " + JSON.stringify(await rowOf(32)));
   await page.click('#flagged-list li:has-text("Row 32 ") .ask-btns button:has-text("Yes")'); await idle();
-  await page.reload(); await page.waitForSelector("#main-ui", { state: "visible" });
+  await page.reload(); await paneReady(page);
   await find();
   const again = await asks();
   ok((await at("B32")).v === "West" && (await at("B52")).v === "East" && again.filter((x) => x.row === 32 || x.row === 52).every((x) => x.done && !x.ask), "AH-256: after a reload the written fixes stay written, listed Fixed, and are not asked again - " + JSON.stringify(again.map((x) => [x.row, x.tag])));

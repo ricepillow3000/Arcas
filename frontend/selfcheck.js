@@ -3,7 +3,7 @@ import assert from "node:assert";
 import { esc, asNumber, versionSaid } from "./utils/text.js";
 import { cutNote, r1c1ToA1, tableFromGrid, isDateFormat, excelDate, rowFromAddress, colLetter, cellAt, sameRow, readAs, spots } from "./utils/sheet.js";
 import * as fixFeature from "./features/fix.js";
-import { guessesOf, formatOf, issuesOf, numberOf, recommendFix, typoKind, afterFix, withPast } from "./features/fix.js";
+import { guessesOf, formatOf, issuesOf, numberOf, recommendFix, typoKind, UNCLEAR, afterFix, withPast } from "./features/fix.js";
 import { plainReason, summaryOf, legendOf, flaggedRows, fairnessNote, fairnessTests, listOrder, levelChange, asLastScan, lastScanSaid, doneOf, allClear, shareOf, checkedIn, otherTabSaid } from "./features/scan.js";
 import { MEASURED, COLOR, OLD_COLOR } from "./constants/index.js";
 import { oddLines, rulesLines } from "./features/ai.js";
@@ -23,7 +23,7 @@ import { remember, forget, recall, clearAll, pastFix, SAME_SLIP, MAX_KEPT, OFFER
 import { historyOf, cellsSaid } from "./features/history.js";
 import { measures, copiedTabs, copiedSaid, lastRowSaid } from "./features/tabs.js";
 import { tablesFromGrid, sentOf, unreadSaid, errorsSaid, formatRows, asSheet, place, local, biggest, rowAt, areaOf, invalidIn, INVALID } from "./utils/layout.js";
-import { findingsAt, inRange, ignored, liveable, liveOn, soundOn, noteSaid, wrongAt, inList, checkedSaid, LIVE_ROWS, onRow, heldBack, ROW_KINDS, HOLD, reopens, leftAlone, NOT_AGAIN } from "./features/live.js";
+import { findingsAt, inRange, ignored, liveable, liveOn, soundOn, noteSaid, wrongAt, inList, checkedSaid, LIVE_ROWS, onRow, heldBack, ROW_KINDS, HOLD, reopens, leftAlone, NOT_AGAIN, checkOnOpen } from "./features/live.js";
 import { stopWords, taughtSaid, stoppedOf } from "./features/learned.js";
 import { kindsOf, kindLabel, listed, shownCount, MORE, SHOWN_MAX, KIND_MIN } from "./features/scan.js";
 import { spaceParts, spaceNote } from "./components/fix-preview.js";
@@ -435,6 +435,19 @@ assert.equal(levelChange(null, at(10, sev("Low"))), "");
 assert.deepEqual([0, 10, 7, undefined, null, "3", 11, -1, 2.5].map(asStrength), [0, 10, 7, 5, 5, 5, 5, 5, 5]);
 // pointer anywhere on (or past) a 200px track starting at x=100 -> the nearest level
 assert.deepEqual([100, 110, 109, 200, 300, 0, 999, 141].map((x) => levelAt(x, 100, 200)), [0, 1, 0, 5, 10, 0, 10, 2]);
+{
+  const cols = ["Account", "Debit", "Credit"];
+  const ledger = (reason) => recommendFix(cols, [["Cash", 22250, null]], 0, {}, reason, 0, 0, {}, null, {}).explanation;
+  const sides = ledger("Cash adds up to a credit balance of 500 but an account like it normally has a debit balance");
+  const totals = ledger("Debit 22250 on the Totals row, but the accounts above add up to 23450");
+  const gap = ledger("Debit adds up to 23450 but Credit adds up to 22850 (off by 600): a trial balance needs both the same");
+  assert.ok(sides.includes("an amount typed in the wrong column (Debit for Credit) is the usual cause. Check it against the source."), sides);
+  assert.ok(totals.includes("a total typed by hand, or a SUM that misses a row, is the usual cause. Check it against the source."), totals);
+  assert.ok(gap.includes("an amount in the wrong column or one mistyped amount is the usual cause. Check it against the source."), gap);
+  for (const n of [sides, totals, gap]) assert.ok(!n.includes(UNCLEAR), "a probably-wrong ledger flag is never 'nothing is clearly broken'");
+  assert.ok(ledger("Debit 22250 on the Totals row, but the accounts above add up to 23450; Debit adds up to 23450 but Credit adds up to 22850 (off by 600): a trial balance needs both the same").split("is the usual cause").length === 3, "both ledger reasons on one row each get their line");
+  assert.ok(ledger("Debit-note adds up to 5 but Cash adds up to 6").includes(UNCLEAR), "a reason that only looks alike gets no ledger hint");
+}
 // AH-16: a number the engine did not offer is never guessed. A "maybe 1 with an extra 0" for a 10 among 1-5 answers was
 // dropped (John, 2026-10-22): real counts (household size, nights stayed) were offered a tenth
 {
@@ -585,6 +598,18 @@ assert.deepEqual(guessesOf("Q3 weird limit is 0.2; this is 0.04 (maybe 0.4)", [{
   const q = ask(sc(["Item"], [["Pencl"]]), [mis]);
   assert.deepEqual([q.kind, q.ask, q.i, q.changes], ["change", 'Change "Pencl" to "Pencil" in Item?', 0, [{ cell: "A2", new: "Pencil" }]], "a misspelling asks");
   assert.deepEqual(q.lines, [{ cell: "A2", old: "Pencl", new: "Pencil", kind: "guess", why: 'Item said "Pencl", probably "Pencil". You said yes.' }], "its receipt line");
+  const swapped = { severity: "Medium", reason: "Date 2024-04-03 is out of order in a column that is otherwise sorted, but read with day and month swapped, Date is 2024-03-04, which fits between 2024-03-03 and 2024-03-05", maybe: { Date: "2024-03-04" } };
+  const sw = ask(sc(["Date"], [["2024-04-03"]]), [swapped]);
+  assert.deepEqual([sw?.kind, sw?.ask], ["change", 'Change "2024-04-03" to "2024-03-04" in Date?'], "a swapped date asks");
+  const swCard = recommendFix(["Date"], [["2024-04-03"]], 0, {}, swapped.reason, 0, 0, {}, null, swapped.maybe);
+  assert.deepEqual([swCard.guess, swCard.proven], [true, []], "a swapped date is a guess, never proven");
+  assert.match(swCard.explanation, /maybe day and month the wrong way round: "2024-03-04"/, "the card says what it guesses");
+  assert.deepEqual(guessesOf(swapped.reason, [{ cell: "A2", new: "2024-03-04" }], ["Date"], 0), { Date: "2024-03-04" }, "an Undo kept in the workbook asks the swap again");
+  const pairWhy = "End 2024-02-04 is before Start 2024-03-04, where End is on or after Start on 49 of 50 rows, but read with day and month swapped, End is 2024-04-02, which is on or after Start";
+  assert.deepEqual(guessesOf(pairWhy, [{ cell: "B2", new: "2024-04-02" }], ["Start", "End"], 0), { End: "2024-04-02" }, "...and so does a pair's");
+  assert.deepEqual(guessesOf(pairWhy, [{ cell: "A2", new: "2024-04-02" }], ["Start", "End"], 0), {}, "...only for the date it swaps");
+  assert.match(recommendFix(["Start", "End"], [["2024-03-04", "2024-02-04"]], 0, {}, pairWhy, 0, 0, {}, null, { End: "2024-04-02" }).explanation,
+    /End says "2024-02-04", maybe day and month the wrong way round: "2024-04-02"/, "a pair's card says what it guesses");
   const weak = ask(sc(["Who", "Floors"], [["a", 20]]), [{ severity: "Low", reason: "Floors weird limit is 5; this is 20 (maybe 2)", maybe: { Floors: 2 } }], 0, {}, {}, { Floors: [1, 5, 0, 5] });
   assert.equal(weak?.ask, 'Change 20 to 2 in Floors?', "a number guess says the numbers plain");
   assert.equal(ask(sc(["Id", "Plan"], [["a", "Std"]]), [{ severity: "Low", reason: 'Plan "Std" looks like a short form of "Standard"', maybe: { Plan: "Standard" } }], 0), null, "a short form is proven: the Apply all bar's, never asked");
@@ -698,6 +723,21 @@ rec = recommendFix(ac, ad, 0, { Units: [30, 70, 0, 100] }, "Total 200 does not a
 assert.deepEqual(rec.changes, []);
 assert.ok(rec.explanation.startsWith("Total 200 does not add up: Units × UnitCost = 170.43, so one of these numbers is wrong") &&
   !rec.explanation.includes("Nothing here"), rec.explanation);
+// AH-337: a ledger's row whose three cells disagree, no cell blamed: read like any sum, never "nothing is broken"
+rec = recommendFix(["Debit", "Credit", "Amount"], [[0, 56529, -52929]], 0, {}, "Debit 0, Credit 56529 and Amount -52929 do not add up: Debit = Credit + Amount, off by 3600", 0, 0);
+assert.ok(rec.explanation.startsWith("Debit 0, Credit 56529 and Amount -52929 do not add up: Debit = Credit + Amount, off by 3600, so one of these numbers is wrong") &&
+  !rec.explanation.includes("Nothing here"), rec.explanation);
+rec = recommendFix(["debit_total", "credit_total", "balance"], [[0, 50451.55, -504515.5]], 0, {},
+  "debit_total 0, credit_total 50451.55 and balance -504515.5 do not add up: debit_total = credit_total + balance, off by 454063.95", 0, 0, { balance: -50451.55 });
+assert.deepEqual(rec.changes, [{ cell: "C2", new: "-50451.55" }]);
+assert.ok(rec.explanation.startsWith("balance is -504515.5, but the row's own numbers say -50451.55 (debit_total = credit_total + balance)"), rec.explanation);
+rec = recommendFix(["Revenue", "Adjustments", "Net"], [[7496, -310, 0]], 0, {},
+  "Revenue 7496, Adjustments -310 and Net 0 do not add up: Net = Revenue + Adjustments, off by 7186", 0, 0, {}, null, null, null, 0, { Net: 7186, Revenue: 310 });
+assert.deepEqual(rec.choices, [{ cell: "A2", new: "310", col: "Revenue" }, { cell: "C2", new: "7186", col: "Net" }], JSON.stringify(rec));
+// ...and a header with " - " in it is one column, never split: the card keeps the row's own numbers as the proof
+rec = recommendFix(["Sales - East", "Sales - West", "Sales - Total"], [[5990, 129, 728]], 0, {},
+  "Sales - Total 728 does not add up: Sales - East + Sales - West = 6119", 0, 0, { "Sales - East": 599 });
+assert.ok(rec.explanation.startsWith("Sales - East is 5990, but the row's own numbers say 599 (Sales - Total 728 = Sales - East + Sales - West)"), rec.explanation);
 
 // header below title rows; numeric year headers kept; dates converted using the first DATA row's format
 let tg = tableFromGrid([["Cost Report"], ["Period 9"], [""], ["Code", "Item", "Budget"], ["03-1", "Pour", 500], ["03-2", "Form", 700]],
@@ -707,6 +747,52 @@ tg = tableFromGrid([["($mm)", 2024, 2025], ["Revenue", 10, 12]], null, 4, 2);
 assert.deepEqual([tg.columns, tg.startRow, tg.startCol], [["($mm)", 2024, 2025], 4, 2], "a year header is still the header");
 tg = tableFromGrid([["Date", "Units"], [46028, 5]], [["General", "General"], ["m/d/yyyy", "0"]], 0, 0);
 assert.deepEqual(tg.rows, [["2026-01-06", 5]]);
+tg = tableFromGrid([[10], [11], [12], [110]], null, 0, 0);
+assert.deepEqual([tg.columns, tg.rows, tg.startRow], [["Column A"], [[10], [11], [12], [110]], -1], "AH-298: no header row: Column A, every row is data");
+tg = tableFromGrid([[2, 1], [3, 4]], null, 6, 2);
+assert.deepEqual([tg.columns, tg.rows, tg.startRow, tg.startCol], [["Column C", "Column D"], [[2, 1], [3, 4]], 5, 2], "AH-298: letters follow the sheet's columns");
+tg = tableFromGrid([[46028, 5], [46029, 6]], [["m/d/yyyy", "0"], ["m/d/yyyy", "0"]], 0, 0);
+assert.deepEqual([tg.columns, tg.rows], [["Column A", "Column B"], [["2026-01-06", 5], ["2026-01-07", 6]]], "AH-298: a top row of dates is data too");
+tg = tableFromGrid([[10]], null, 0, 0);
+assert.deepEqual([tg.columns, tg.rows], [["Column A"], [[10]]], "AH-298: one number alone is a table of one row");
+assert.deepEqual(tableFromGrid([["Amount"], [10], [11]], null, 0, 0).columns, ["Amount"], "AH-298: a text header is still the header");
+tg = tableFromGrid([[46028, "East", 20, 2.5, 50], [46029, "West", 21, 3, 63]], [["m/d/yyyy", "General", "0", "0.00", "0"], ["m/d/yyyy", "General", "0", "0.00", "0"]], 0, 0);
+assert.deepEqual([tg.columns, tg.rows[0], tg.startRow], [["Column A", "Column B", "Column C", "Column D", "Column E"], ["2026-01-06", "East", 20, 2.5, 50], -1], "AH-298: a first record with text and numbers is data, not the header");
+tg = tableFromGrid([["Item", 2024, 2025], ["Pen", 3, 4]], null, 0, 0);
+assert.deepEqual(tg.columns, ["Item", 2024, 2025], "AH-298: years over numbers are still a header");
+tg = tableFromGrid([["Item", 45292, 45323], ["Pen", 3, 4]], [["General", "mmm-yy", "mmm-yy"], ["General", "0", "0"]], 0, 0);
+assert.equal(tg.columns[0], "Item", "AH-298: month dates over plain numbers are still a header");
+tg = tableFromGrid([["Item", 1, 2, 3], ["Pen", 5, 6, 7]], null, 0, 0);
+assert.deepEqual(tg.columns, ["Item", 1, 2, 3], "AH-298: week numbers over numbers are still a header");
+tg = tableFromGrid([["Account", 202401, 202402, 202403], ["Rent", 1000, 1000, 1000], ["Wages", 5000, 5100, 5200]], null, 0, 0);
+assert.deepEqual([tg.columns, tg.startRow], [["Account", 202401, 202402, 202403], 0], "AH-298: YYYYMM periods over numbers are still a header");
+tg = tableFromGrid([["Dept", 4000, 5000, 6100], ["Sales", 10, 20, 30], ["Ops", 11, 21, 31]], null, 0, 0);
+assert.deepEqual([tg.columns, tg.startRow], [["Dept", 4000, 5000, 6100], 0], "AH-298: account codes over numbers are still a header");
+tg = tableFromGrid([[2022, 2023, 2024], [10, 12, 14], [11, 13, 15], [12, 14, 16]], null, 0, 0);
+assert.deepEqual([tg.columns, tg.startRow], [[2022, 2023, 2024], 0], "AH-298: a header of only years is still a header");
+tg = tableFromGrid([["Item", 2100], ["Pen", 3]], null, 0, 0);
+assert.deepEqual(tg.columns, ["Item", 2100], "AH-298: 2100 is the last year a header can hold");
+tg = tableFromGrid([["Item", 2101], ["Pen", 3]], null, 0, 0);
+assert.deepEqual(tg.columns, ["Column A", "Column B"], "AH-298: 2101 beside a label is a record");
+tg = tableFromGrid([["Item", 0], ["Pen", 3]], null, 0, 0);
+assert.deepEqual(tg.columns, ["Item", 0], "AH-298: 0 is the first whole number a header can hold");
+tg = tableFromGrid([["Item", -1], ["Pen", 3]], null, 0, 0);
+assert.deepEqual(tg.columns, ["Column A", "Column B"], "AH-298: -1 beside a label is a record");
+tg = tableFromGrid([["Item", 45292], ["Pen", 3]], [["General", "mmm-yy"], ["General", "0"]], 0, 0);
+assert.deepEqual(tg.columns, ["Item", 45292], "AH-298: a month date over plain numbers is a header");
+tg = tableFromGrid([["Item", 45292], ["Pen", 45293]], [["General", "mmm-yy"], ["General", "mmm-yy"]], 0, 0);
+assert.deepEqual(tg.columns, ["Column A", "Column B"], "AH-298: a date over dates is a record");
+tg = tableFromGrid([["Item", 3000, 4000], ["Pen", 3, 4]], null, 0, 0);
+assert.deepEqual(tg.columns, ["Item", 3000, 4000], "AH-298: numbers going up are a header");
+tg = tableFromGrid([["Item", 4000, 3000], ["Pen", 3, 4]], null, 0, 0);
+assert.deepEqual(tg.columns, ["Column A", "Column B", "Column C"], "AH-298: numbers going down are a record");
+tg = tableFromGrid([["Item", 3000, 3000], ["Pen", 3, 4]], null, 0, 0);
+assert.deepEqual(tg.columns, ["Column A", "Column B", "Column C"], "AH-298: a repeated number is no period list: a record");
+tg = tableFromGrid([["Item", 3000.5, 4000.5], ["Pen", 3, 4]], null, 0, 0);
+assert.deepEqual(tg.columns, ["Column A", "Column B", "Column C"], "AH-298: numbers with decimals going up are a record");
+assert.equal(tableFromGrid([[""]], null, 0, 0), null, "AH-298: an empty cell is no table");
+assert.equal(plainReason("Flagged by 1 of 4: Duplicate of row 5", {}, "\n", -1), "Duplicate of row 4", "AH-298: a table with no header row says the true sheet row of its twin");
+assert.equal(plainReason("Flagged by 1 of 4: Duplicate of row 5", {}), "Duplicate of row 5", "AH-298: a table with its header in row 1 says the row as the engine counts it");
 assert.equal(tableFromGrid([["Title only"]], null, 0, 0), null);
 assert.equal(tableFromGrid([["A", "B"]], null, 0, 0), null, "header with no data");
 
@@ -1178,7 +1264,11 @@ for (const f of readdirSync(new URL(".", import.meta.url)).filter((f) => f.endsW
 {
   assert.equal(ignored({ source: "Local", triggerSource: "ThisLocalAddin" }, false), true, "our own write");
   assert.equal(ignored({ source: "Remote", triggerSource: "Unknown" }, false), true, "a co-author's edit");
-  assert.equal(ignored({ source: "Local", triggerSource: "Unknown" }, true), true, "while a scan, Accept or Undo runs");
+  // AH-261: the user's edit while a scan runs (the open check, say) is checked right after it, never dropped; only an
+  // Excel that names no trigger (older than 1.14) skips edits then, as it cannot tell ours from the user's
+  assert.equal(ignored({ source: "Local", triggerSource: "Unknown" }, true), false, "AH-261: the user's edit while a scan runs");
+  assert.equal(ignored({ source: "Local", triggerSource: "ThisLocalAddin" }, true), true, "our own write while a scan runs");
+  assert.equal(ignored({ source: "Local" }, true), true, "while a scan, Accept or Undo runs, in an Excel that names no trigger");
   assert.equal(ignored({ source: "Local", triggerSource: "Unknown" }, false), false, "the user's own edit");
   assert.equal(ignored({ source: "Local" }, false), false, "the user's edit in an Excel older than 1.14 (no triggerSource)");
   assert.equal(LIVE_ROWS, 20000);
@@ -1216,6 +1306,13 @@ for (const f of readdirSync(new URL(".", import.meta.url)).filter((f) => f.endsW
   assert.deepEqual([f3.cell, wrongAt(f3)[1]], ["C2", "B2"]);
   assert.equal(noteSaid("Sales", f3, 0), "You changed C2. B2 on Sales looks wrong: Units 99999 is all 9s: often a stand-in for no value (over twice the next highest, 90).");
   assert.equal(noteSaid("Sales", { ...findingsAt(rows, s, {}, ["A5"])[0] }, 2), "You changed A5 on Sales. It is worth a check: Item is odd. And 2 more in what you changed.");
+  // AH-337: a sum that blames no cell (a P&L's Revenue, Adjustments and Net disagree) blames none in the note either: the
+  // first cell it names (Revenue, on the sheet first) is not the slip
+  const disagree = { reason: "Revenue 7047, Adjustments -117 and Net 0 do not add up: Net = Revenue + Adjustments, off by 6930", severity: "Medium",
+    spots: [["Revenue", "A10"], ["Adjustments", "B10"], ["Net", "C10"]] };
+  for (const [column, cell] of [["Net", "C10"], ["Adjustments", "B10"]])
+    assert.equal(noteSaid("Sheet1", { ...disagree, column, cell }, 0),
+      `You changed ${cell} on Sheet1. It looks wrong: Revenue 7047, Adjustments -117 and Net 0 do not add up: Net = Revenue + Adjustments, off by 6930.`);
   // AH-228 P-14: the note offers the row's card only when the list holds that very row of that sheet, as sized now
   const w = { sheet: "Sales", cell: "B2", i: 0, rows: 300 };
   assert.ok(inList(w, { sheet: "Sales", rows: 300, order: [4, 0] }));
@@ -1257,6 +1354,18 @@ for (const f of readdirSync(new URL(".", import.meta.url)).filter((f) => f.endsW
   assert.ok(leftAlone(1000, 1000 + NOT_AGAIN - 1), "AH-220: closed just under a minute after Arcas opened it: left alone");
   assert.ok(!leftAlone(1000, 1000 + NOT_AGAIN), "AH-220: closed a minute or more after: Arcas may open it again");
   assert.ok(!leftAlone(0, 5), "AH-220: a pane the person opened and closed is never taken as left alone");
+}
+// AH-261: a workbook is checked when it opens only when Check as you work is on, the workbook holds Arcas's last check (a
+// workbook Arcas never saw is left alone), the sheet in front is the one that check read, and it is no bigger now than a
+// sheet checked as you type
+{
+  const last = { sheet: "Sales", at: 1, level: 5, rows: 300, high: 1, medium: 2, low: 3 };
+  assert.ok(checkOnOpen(true, last, "Sales", 300), "AH-261: a checked workbook on its sheet, Check as you work on: checked when it opens");
+  assert.ok(!checkOnOpen(false, last, "Sales", 300), "AH-261: Check as you work off: never");
+  assert.ok(!checkOnOpen(true, null, "Sales", 300), "AH-261: a workbook Arcas never checked: never");
+  assert.ok(!checkOnOpen(true, last, "Notes", 300), "AH-261: another tab in front: never (only the sheet Arcas checked is read)");
+  assert.ok(checkOnOpen(true, last, "Sales", LIVE_ROWS), "AH-261: the sheet now of exactly LIVE_ROWS rows is checked");
+  assert.ok(!checkOnOpen(true, last, "Sales", LIVE_ROWS + 1), "AH-261: grown past LIVE_ROWS since: it waits for Find problems, as Check as you work does");
 }
 // AH-220: Arcas never starts by itself with a workbook (Office.addin.setStartupBehavior): only a workbook whose pane the
 // person opened has a page that listens, so the pane is never opened for a workbook that never ran Arcas

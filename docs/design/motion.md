@@ -1,9 +1,9 @@
-# Motion on the website (AH-83, AH-84, AH-85, AH-89 to AH-93, AH-138, AH-148, AH-183)
+# Motion on the website (AH-83, AH-84, AH-85, AH-89 to AH-93, AH-138, AH-148, AH-183, AH-283, AH-300)
 
 How the site moves, and how to change it. The real code is in `site/styles.css` (tokens and states), `site/boot.js`
 (the first mark), `site/motion.js` (entrance, reveal, glide, the wheel's catch-up, scroll fallback), `site/home.js` (the
-sample sheet's skeleton, page turn, detail box, tab mark, the download's skeleton and the Copy button), `site/field.js`
-(the background) and `site/transition.js` (page changes and the phone's menu). `tools/test_site.mjs --browser` checks every promise below.
+sample sheet's skeleton, detail box, tab mark, the download's skeleton and the Copy button), `site/field.js`
+(the background) and `site/transition.js` (page changes, the phone's menu and the laptop's wine mark). `tools/test_site.mjs --browser` checks every promise below.
 
 ## Rules
 
@@ -14,7 +14,7 @@ sample sheet's skeleton, page turn, detail box, tab mark, the download's skeleto
    arrives: the bar's and the hero's entrance, the reveal, the card lift, the hairlines, the filters'
    fill, the raised cell, the page curtain, the browser's own page crossfade and the field's fade-in.
    `--ease-in-out: cubic-bezier(.65, 0, .35, 1)`, soft at both ends, drives what starts from rest and must not jerk:
-   the glide, the page turn, the skeleton's band of light and the tab mark's slide. Linear is used once, on purpose: the
+   the glide, the skeleton's band of light and the tab mark's slide. Linear is used once, on purpose: the
    depth drift of labels and headlines, because a parallax has to move in step with the scroll bar. No curve overshoots:
    every `cubic-bezier` keeps both control points' y within [0, 1] (no spring, no bounce; a static test holds it).
 3. Content moves once, by the clock, when it is seen (an IntersectionObserver, never a scroll listener). Decoration
@@ -28,7 +28,7 @@ sample sheet's skeleton, page turn, detail box, tab mark, the download's skeleto
 ```css
 :root {
   --ease-out: cubic-bezier(.16, 1, .3, 1);
-  --ease-in-out: cubic-bezier(.65, 0, .35, 1); /* the glide, the page turn, the skeleton's light */
+  --ease-in-out: cubic-bezier(.65, 0, .35, 1); /* the glide, the skeleton's light */
   --enter-dur: 1400ms; --enter-step: 160ms; --enter-shift: 120px; /* the hero's entrance */
   --enter-bar-step: 75ms; --enter-lead: 120ms; /* the bar's blocks start 75 ms apart, the hero 120 ms after them (350 ms
      put a slow phone's headline past its 2.5 s budget) */
@@ -38,11 +38,11 @@ sample sheet's skeleton, page turn, detail box, tab mark, the download's skeleto
   --stagger-cap: 6;     /* after this many steps, later items start together, so a long list never drags */
   --lift-dur: 1200ms; --ease-lift: cubic-bezier(.33, 1, .68, 1); /* the checks' heading turned face up */
   --skeleton-dur: 1300ms; --land-step: 30ms; --land-fade: 280ms; /* the sample sheet loading (rows land 30 ms apart) */
-  --turn-dur: 700ms; --fill-dur: 350ms; --podium-dur: 250ms; /* page turn, filter and button fill, raised cell */
+  --fill-dur: 350ms; --podium-dur: 250ms; /* filter and button fill, raised cell */
   /* AH-138 */
   --stagger-row: 30ms;   /* list rows: a table's rows, a list's items, a ledger's cells (data-reveal-group="rows") */
   --press: .97; --press-dur: 120ms;       /* a press settles to 97% */
-  --pop-in: 200ms; --pop-out: 160ms; --pop-from: .95; /* a popover: in from .95 at its trigger, out 20% faster */
+  --pop-in: 200ms; --pop-out: 160ms; --pop-from: .95; /* a row's detail box: in from .95 at its trigger, out 20% faster; the phone's menu uses the two times too (AH-283) */
   --slide-dur: 300ms; --stretch: 1.12;    /* the tab mark's slide, 12% wider at its half way */
   --scroll-weight: 150ms;                 /* the wheel's catch-up time constant */
   --pulse-dur: 600ms;                     /* a success's ring, once */
@@ -322,12 +322,10 @@ less the paper (`#EFECE4`) is the navy `#0C1938` exactly, and less the navy text
 at every frame, half on paper and half on navy. The pressed filter stays filled. The tabs get the same sweep as a gold
 line under them on hover; the chosen tab's line is one shared mark that slides from tab to tab (AH-138, below).
 
-**The page turn.** John: "when I click it... on the right side of the sample sheet... it is being turned like a page".
-A copy of the visible panel (ids stripped, `aria-hidden`, `inert`, each row's opacity frozen as it was) is laid over
-it; the real panel takes the new state at once (the tests read the dimmed rows straight after a click, and the detail
-box is placed from the real rows, so the real panel never moves); the copy turns away, `rotateY(0)` to `-100deg` around
-its left edge in `perspective(2400px)` over `--turn-dur` on `--ease-in-out`, a shade deepening on it, clipped to the
-sheet, and is removed when it is gone, at the next click, or when the page leaves.
+**The page turn (removed).** John, 2026-12-04 (AH-301): "remove the book flipping thing when flipping tabs. Kind of
+throwing me off a little bit." The sample's tabs and filters now change the panel at once: no copy of the old panel, no
+`rotateY`, no `--turn-dur`. This overrules rulebook M21 and R13. `tools/test_site.mjs` watches every frame of every tab press
+for a rotation.
 
 **The podium.** John: "when I hover over the highlighted data... it enlarges up, not too much, but at a fairly
 noticeable size... like stepping up to a podium". A coloured cell steps up 3 px and grows 13% over its neighbours in
@@ -342,7 +340,7 @@ spreadsheet", and a button under it that goes on to the checks, "slow enough whe
 `--ease-in-out`: `data-glide="frame"` centres the sheet and the "See every check" button under it in the room below the
 sticky bar, with the checks still below the fold (1.6 to 2.4 s by distance; on a phone, where it cannot fit, the
 sheet's top goes to the top); `data-glide="top"` puts the checks' section just under the bar (2.4 to 3.2 s). A wheel, a
-touch, a key or a press ends it where it is. The checks table's "Row 22" links are `data-glide="frame"` too: they frame
+touch, a key or a press ends it where it is. The checks table's "Row 17" link is `data-glide="frame"` too: it frames
 the sample's own row (AH-98). Each glide sends `ah:glide-start` and `ah:glide-end` (detail `{ target,
 arrived }`) on `document`, and `AH.gliding()` is true while one runs: the sheet's skeleton waits for it. On arrival the target takes focus without scrolling and the address gets
 its `#hash` through `history.pushState`, never `location.hash`, which would fire the anchor rule above and show every
@@ -394,16 +392,16 @@ element reused across shared objects; and a heavy wheel scroll". Nothing of it p
 | Rule | Where it lives on the site |
 |---|---|
 | Ease-out for entrances | `--ease-out` on every arrival: the entrance, the reveal, the popovers, the press, the fills, the pulse |
-| Ease-in-out on screen | `--ease-in-out` on what moves across the screen from rest: the glide, the page turn, the tab mark |
+| Ease-in-out on screen | `--ease-in-out` on what moves across the screen from rest: the glide, the tab mark |
 | Dropdowns 150 to 250 ms | `--pop-in` 200 ms: the phone's menu and a row's detail box (the menu took 350 ms before) |
 | Exits 20% shorter | `--pop-out` 160 ms (0.8 of `--pop-in`); the button fill goes back in 0.8 of `--fill-dur`; the Copy icons return over `--pop-out` |
-| Popovers from their trigger, from 0.95 | the menu grows from the Menu button's centre (`--menu-x`, set by `transition.js`) and shrinks back there while `data-closing` keeps it drawn and inert; the detail box grows from its row's button's centre and a copy of it (no ids, `aria-hidden`, `inert`) shrinks back there while the box itself is already hidden |
+| Popovers from their trigger, from 0.95 | the phone's menu no longer pops from its button: since AH-283 it grows out of the bar (the section at the end); the detail box grows from its row's button's centre and a copy of it (no ids, `aria-hidden`, `inert`) shrinks back there while the box itself is already hidden |
 | Stagger when details settle | the detail box's head and each line of its details settle 4 px up, `--stagger-row` apart |
 | List rows stagger 30 ms | `data-reveal-group="rows"` steps `--stagger-row`; the skeleton's rows land `--land-step` (30 ms) apart |
 | Buttons scale to 0.97 | every element with a pressed look settles to `--press` over `--press-dur`, the gold line kept in every mode |
 | Masks for colour changes | a button's hover colour is a layer drawn across by `scaleX` from the left (the main button's navy under its label, the outlined buttons' difference fill over theirs, as the filters'); the hairlines and fills already draw by `scaleX` from an edge |
 | Masks for reveals | the hairlines (`span.rule`) and the filters' and tabs' lines draw from an edge by `scaleX`; the page curtain is a moving clip |
-| The new state comes in as the old leaves | the page turn (the old panel's copy turns away over the new one), the detail box (its copy leaves as the real box is gone), the curtain |
+| The new state comes in as the old leaves | the detail box (its copy leaves as the real box is gone), the curtain |
 | One shared element | the tabs' gold line is one `span.tab-mark`, the same node for every tab, posed by `translate` and `scaleX` |
 | A moving knob stretches 12% | the tab mark, half way between two tabs, is the two widths' average times `--stretch` |
 | Arcs for object movement | only where something travels in two directions: the tab mark between tabs on two lines (text at 200%), lifted a fifth of the rise at its half way. Nothing else on the site moves along two axes at once |
@@ -430,16 +428,15 @@ What the tests hold it to (`tools/test_site.mjs`, the AH-138 block): 400 px of w
 rises every frame, never passes its target, arrives within 1.5 s, and no frame is asked for in the second after; PageDown
 ends it; with reduced motion, and on a touch phone, the wheel scrolls the browser's way; over the support form's full
 message box the box scrolls and the page does not. The same block holds the press (0.97 held, 1 let go, the line in
-every mode), the main button's fill (seen part way, then whole; no layer under reduced motion), the menu and the detail
-box (from .95 at their trigger, out in 0.8 of the time, drawn while leaving, then gone), the tab mark (one node, 250 to
+every mode), the main button's fill (seen part way, then whole; no layer under reduced motion), the menu (its surface in over
+`--pop-in` and out in 0.8 of it, drawn and inert while leaving, then gone; since AH-283 it grows out of the bar, not from
+its button) and the detail box (from .95 at its trigger, out in 0.8 of the time, drawn while leaving, then gone), the tab mark (one node, 250 to
 350 ms, its widest at the average times 1.12, at rest under the chosen tab; none moving under reduced motion), the
 Copy button (hidden without a script; it copies the line, crossfades with a blur, pulses once and says Copy again 2 s
 later; refused, it selects the line and says to press Ctrl+C) and a group of blocks still 90 ms apart.
 
 ### Fix round 1 (a blind design review, 2026-11-06)
 
-- The page turn's copy is a still picture: `[data-turn] * { animation: none !important }`, and `turn()` writes each scan
-  meter's pose and each cell's marks onto the copy, so the bar no longer refills under "100%" while the page turns.
 - The phone's menu lies over the page under the bar (`position: absolute` in the bar's wrap, the bar's own paper and a
   hairline under it): opening it moves nothing below, and "Checks" lands on the checks.
 - A detail box carries a still shadow (`box-shadow`, never animated), so it reads as lying over the sheet.
@@ -456,7 +453,6 @@ later; refused, it selects the line and says to press Ctrl+C) and a group of blo
 - Not taken: the review asked a page change by a link to open at the very top with the notice line shown. The header
   stays mounted over the curtain, so it dropped 36 px at the swap; the first review praised that it stays put, so a page
   change keeps the header where it was (S4 holds that, from the bottom, from 400 px and from 10 px).
-- The page turn's copy grows to a taller new panel's height, so After fixes' lower rows stay under it until it passes.
 - The phone's download bar also hides while the contact form is on screen or focus is in a form.
 - The notice line balances its two lines on a phone, so "Download" is never alone; at 1280 x 720 the hero starts higher,
   its buttons and note 8 px or more inside the screen.
@@ -471,7 +467,7 @@ later; refused, it selects the line and says to press Ctrl+C) and a group of blo
 - **The Scanning tab plays once.** It looped the pane's three words and refilled its bar forever, so at 100% it was
   "still scanning and jumping from step 3 to 2". Now choosing it plays one run, as the pane does: "Step 1 of 3: reading
   your sheet…" with the bar empty; the bar fills once by WAAPI (`scaleX`, about 1.1 s on `--ease-in-out`); "… 100%" when it
-  is full; "Step 2 of 3: checking 60 rows…" 0.4 s later; 1.2 s after that the sheet turns to its findings. The list marks
+  is full; "Step 2 of 3: checking 16 rows…" 0.4 s later; 1.2 s after that the sheet turns to its findings. The list marks
   the step it is on (`aria-current="step"`) and the ones done. Another tab, Scanning chosen again or the page leaving ends
   the run; with reduced motion the bar jumps and the sheet does not turn. The bar's old infinite `fill` animation is gone.
 
@@ -495,7 +491,7 @@ the font's own numbers from the woff2; its browser AH-148 block measures the res
 | x-height | the mono font at the sans's x-height (`font-size-adjust: .536`, OS/2 sxHeight) on code, the checks' values and the facts' and steps' code (said after each `font:` shorthand); the PowerShell line at `--fs--1`, not 12 px |
 | Touch target | on a phone every link, button and field outside a sentence is 44 px tall: a row's button, Copy, Close (44 wide too), the brand, the contents, the support form's box; the notice's, the footer's and the checks' "Row N" links grow by padding an equal negative margin takes back, so no line moves |
 | Leading | a privacy or terms `§` heading at 1.05 (at .95 its two lines touched) |
-| Origin-aware animation | already: the menu and a detail box grow from their trigger (AH-138) |
+| Origin-aware animation | already: a detail box grows from its trigger (AH-138); the phone's menu grows out of the bar it hangs from (AH-283) |
 | OKLCH | the brand colours stay hex (the difference fills' arithmetic needs them exact); the tints made from them are `color-mix(in oklch, ...)`: a hovered row, its flagged cells' darker wine (its hue kept), the skeleton's bars, the turning page's shade. A browser without `color-mix` gets the same mixes as hex (`@supports`) |
 | Widow | `text-wrap: pretty` on paragraphs, list items, a list's values and the questions; `balance` on `h3` and the checks' names |
 | Safe area | the notice line's text, the skip link and every page's footer keep clear of a notch and the home bar |
@@ -503,8 +499,8 @@ the font's own numbers from the woff2; its browser AH-148 block measures the res
 | Line length | `--measure: 40ch` on the questions' answers, the steps' aside and the privacy and terms text: this font's zero is 1.58 average letters wide, so 40ch is about 63 letters and no line passes 75 (counted per rendered line at 1440). A table cell cannot take a max-width, so the checks' second column (to 44ch, about 69 letters, so its eight rows, now padded 12 and 16 px, still rise together on one 1440 x 900 screen) and privacy's middle one grow their right padding instead (a cell's percentage padding is of the table) |
 | Affordance | a link thickens its underline on hover and on keyboard focus, the contents' links are underlined then, the header keeps its bar; the whole finding's row takes the hover, its flagged cells too; the filters' label says "Show findings by type" |
 | Combo box | the two forms' choices are the browser's own `select`: nothing to build |
-| Interruptible animation | the phone's menu closed while it grows, or opened again while it shrinks, goes on from its pose: its opacity is its progress on `--ease-out`, so `transition.js` moves the new CSS animation to the moment of its own curve with that pose (`AH.ease.when`). A detail box closed while it grows leaves from the pose it reached (its lines frozen as they were, the exit that share of `--pop-out`), and opened again while its copy leaves, grows from the copy's pose |
-| Shared element transition | a checks-table "Row 22" link and the sample's row 22 share one gold frame (`span.row-mark`, the sample's `--gold`): when the link's glide lands on the row, the frame shows for 600 ms and fades, once, opacity only; while the link is pointed at or focused and the row is on screen (a tall screen), it shows round the row |
+| Interruptible animation | the phone's menu closed while it opens, or opened again while it closes, goes on from its pose: it is CSS transitions on its state, which the browser retargets from where they are (AH-283; AH-148 did it with an animation moved along its curve). A detail box closed while it grows leaves from the pose it reached (its lines frozen as they were, the exit that share of `--pop-out`), and opened again while its copy leaves, grows from the copy's pose |
+| Shared element transition | a checks-table "Row 17" link and the sample's row 17 share one gold frame (`span.row-mark`, the sample's `--gold`): when the link's glide lands on the row, the frame shows for 600 ms and fades, once, opacity only; while the link is pointed at or focused and the row is on screen (a tall screen), it shows round the row |
 
 Alive, and still plain to read:
 
@@ -543,7 +539,7 @@ Alive, and still plain to read:
   motion; focus moves to Close without a scroll of its own.
 - **The phone's sample** no longer pins the Finding to the right: each row is a grid of fixed columns, its Finding a
   full-width line under it, the Row number pinned at the left beside both. The table starts scrolled to its end, so Row,
-  Units, UnitCost and Total show whole and OrderDate and Region are a swipe away; the page turn's copy keeps that scroll.
+  Units, UnitCost and Total show whole and OrderDate and Region are a swipe away.
 - **Every tab keeps the sheet's height and columns:** each panel is held at the tallest tab's height (measured once, again
   when the width changes or the font arrives), and on a wide screen every column but the Finding is as narrow as its
   widest cell. "See every check" stays where it is.
@@ -553,10 +549,10 @@ Alive, and still plain to read:
 ### Final pass (a third blind design review, 2026-11-10)
 
 - **On a phone each tab is its own height.** The tallest tab's height is held only above 760 px, where "See every check"
-  stays put; on a phone After fixes (its verdict and note over the table) is 145 px taller than the findings, and holding
+  stays put; on a phone the old third tab (its verdict and note over the table) is 145 px taller than the findings, and holding
   it left an empty band under row 57. Instead, a tab pressed on a phone moves the page by the least that shows its
   panel's top and half a screen of it (all of Scanning, whose one run had played below the fold), gliding with motion
-  and jumping under reduced motion; the page turn's copy covers a panel that starts higher, its picture held in place.
+  and jumping under reduced motion.
   The swipe hint shows on the findings only.
 - **"Row N" lands on its flagged cell.** When a checks-table link's glide lands on its row, the table scrolls sideways
   by the least that shows the row's first flagged cell beside the pinned Row number (on a phone it starts scrolled to
@@ -567,34 +563,12 @@ Alive, and still plain to read:
   equal-height card, the room left under the credit; the footer's links take eight of the twelve columns, so the
   support page's seven fit on one line at 1280 and 1440.
 
-## AH-183 (John, 2026-11-17): the sample comes alive
+## AH-183 (John, 2026-11-17): the sample comes alive (gone with AH-308)
 
-John: "take out the boring stuff, add the fun stuff, keep the colours and look, do not over-engineer". The rule for
-picking: the visitor does something, or sees their sheet come alive; decoration alone stayed out. Every rule above holds:
-only `transform` and `opacity` move, on `--ease-out`, once, and under `prefers-reduced-motion` nothing below moves.
-`tools/test_site.mjs` (its AH-183 block) and `test_site_sample.py` hold each one.
+AH-308 (John, 2026-12-04: "really simplify this down") took out what AH-183 added: the sheet's map, the Scanning tab's
+lights on it, the fix that lands in its cell (there is no Accept, the engine gives these rows no fix) and the jump's chart of
+the Totals. The sample is a 16-row trial balance whose two flagged rows have no fix, so each of those had nothing to show.
 
-- **The sheet's map.** Beside "60 rows · 5 columns" lies a strip of the sheet's own paper with one mark a row, rows 2 to
-  61 (`.sheet-map`, `aria-hidden`, written in the page, never built from data): wine where the engine says probably
-  wrong, outlined where worth a check, as the key says. It sits on the title's line, so the bar keeps its height; on a
-  phone its marks are under 2 px wide, so they touch and a row worth a check is a half-height mark. A flagged mark's
-  colour is its `::before`, shown while the mark has its row's `data-kind`: a filter that leaves the row out, After fixes
-  for a row it mends, the skeleton and an Accept fade it over `--fill-dur`. Forced colours draw it in the theme's own.
-- **The Scanning tab reads the map.** While its bar fills (1.1 s), the marks light from 0.25 to full, one a fixed step
-  apart ((1100 - `--pop-in`) / 60 ms), each over `--pop-in`, so the last is lit as the bar is full and a flagged row shows
-  its colour as the scan reaches it. One run per choosing; leaving the tab cancels it (AH-147 holds).
-- **The fix lands in its cell.** The row is the After fixes row at once, as before (AH-171: the tests and readers read it
-  straight after the press). With motion a picture of the old cell, `span.roll` (its paint read before the swap, clipped
-  to the cell, `aria-hidden`), lies over the new one: the old value lifts 0.6em as the picture fades while the new cell
-  rises 0.6em into place, 360 ms; then the cell's gold line, now its `::after` (it was an inset shadow), draws from the
-  left by `scaleX` over `--fill-dur`. The picture is removed when it has faded.
-- **A picture for a jump.** The boxes of the rows flagged for a jump in Total (5, 21, 41 and 57) draw the sheet's 60
-  Totals as one navy line (`<symbol id="totals">`, its points the sample's own: a step a row, the lowest Total at the
-  foot), their own row a wine dot, under "Total, rows 2 to 61". The regular peaks show the jump may be real. As the box
-  opens, a paper mask over the chart slides off to the right by `scaleX`, 600 ms, once a box opened; at rest the mask is
-  `scaleX(0)`, so without the script, or with reduced motion, the chart is simply there. Never `stroke-dashoffset`.
-- Not built: step numbers lit by the scroll, a scroll progress line, a 201-square proof grid, a FLIP for the filters
-  (decoration, or page height the budget does not have).
 
 ## AH-193 (2026-11-18): the unslop pass
 
@@ -608,6 +582,66 @@ Nothing new moves. Every rule above holds; the pass takes out what read as a fau
   entrance's order is the page's order, unchanged.
 - **The drawn hairlines** (`span.rule`) on paper are the dark gold; they draw by `scaleX` as before.
 - **Speed.** `motion.js` is preloaded on every page that runs it (Loading order, above).
+
+## AH-283 (2026-12-03): the phone's menu grows out of the bar; the laptop's one wine mark
+
+John: "the menu grows out of the bar", "the bar stays in reach", "the mark slides". Every rule above holds: transform, translate
+and opacity only, `--ease-out` and `--ease-in-out` only, nothing loops, nothing bounces. No new token: the menu and the mark
+use the ones that were there.
+
+**The phone's bar** (`max-width: 760px`, with `data-js`) is `position: sticky`, one row of 59 px with its line (60 at most),
+the brand left, Menu right (44 px tall). Its `scroll-padding-top` is that height and 8 px (67 px, plus a notch), so an
+anchor or a "Row N" glide lands under it. With no script the bar is as it was: it scrolls away and the links wrap into it.
+
+**The phone's menu** is the nav, flush under the bar and clipping (`overflow: hidden auto`). Its paper-and-grain surface is the nav's
+`::before`, with a 1 px ink line of its own (below; the bar's own line steps aside while the menu is open or leaving, so the bar
+reads as grown taller). It is CSS transitions on the button's `aria-expanded`:
+
+| Part | Opening | Closing |
+|---|---|---|
+| Surface (`::before`) | `translateY(-100%)` to none over `--pop-in` (200 ms) on `--ease-out`, so the paper is always ahead of the links | back over `--pop-out` (160 ms) on `--ease-in-out`: it starts slowly, so the links, fading together, are gone before the paper passes them |
+| Links (`opacity`, `translate` 6 px) | the first with the surface, the rest `--stagger-row` (30 ms) apart, each over `--press-dur` (120 ms): no blank panel, and no link over the page where the paper has not reached (a per-frame test holds both); the first whole at about 85 ms, all at rest by about 250 ms | together, over `--press-dur` |
+| Line (`::after`, `opacity`) | fades in over `--stagger-row` once the surface is down (after `--pop-in`), so it is never above the paper's edge on a capped menu | gone at once |
+
+A closed menu is `display: none` (not focusable, not read); `@starting-style` gives its first opening the closed pose, and a
+browser without it just shows the menu. Transitions retarget from the pose they are in, so a press mid-way goes on from there
+(`tools/test_site.mjs` presses twice, 80 ms apart). `transition.js` writes "Close" or "Menu" on the button (the button's
+`min-width` keeps both the same width), and on closing keeps `data-closing` and `inert` until the exit's transitions have
+finished (a timer only if they never do). Under reduced motion there is no pose and no transition: the menu is there at once.
+Rows are one link each, 48 px, full width, body size, 600; the current page's line is a 2 px wine underline under its word.
+On a short screen (a phone on its side, text at 200%) the nav is capped to the room under the bar (`--under`, written by
+`transition.js` as it opens, with `100dvh` and a `100vh` fallback) and scrolls inside itself (`overflow: hidden auto`,
+`overscroll-behavior: contain`, so neither it nor its end moves the page or closes the menu). Its paper is a grid item over
+every row, so it scrolls with the links. The 1 px ink line at the foot is a second grid item (`::after`), `position: sticky; bottom: 0`, so the
+menu's visible bottom edge has it at every scroll position, shown only while the paper is at rest. `--under` is the
+bar's exact bottom, unrounded, so a capped menu ends at the screen's edge with no page pixel under it.
+`hidden`, not `clip`, so an iOS before 16 never draws the sliding surface over the Menu button.
+
+**The laptop's mark** (`min-width: 761px`): `transition.js` adds one `span.nav-mark` (`aria-hidden`) to the nav, a wine line 2 px tall,
+undrawn (`visibility: hidden`) until it is posed, so no speck shows at the nav's corner while the first load settles,
+posed like the tab mark by `translate(x, y) scaleX(width)` where the current link's own border is. When it is placed the nav
+gets `data-marked` and that link's own border is switched off. It waits for the fonts and the first load's entrance (the
+link keeps its border until then). A page change moves `aria-current` at the swap (`morph`, which skips the mark and keeps
+`data-marked`, `data-closing` and `inert`, so the menu's exit survives the swap and the close waits only on its own transitions). It starts at the press, not when the page lands: `go()` says `ah:going` with the destination's URL (a click, Back,
+Forward, or a change dropped for the page already shown), the bar link for that page, or none, is the target, and the swap
+(a `MutationObserver` on `aria-current`) only corrects the end if it differs. It slides from the old link's pose to the new one's over `--slide-dur`
+on `--ease-in-out`, 12% wider (`--stretch`) at the half way, as the tab mark does. From a page with no current link (terms,
+cases, code signing, thanks) it draws in from the new link's left edge by `scaleX`; to one, it fades out over `--pop-out`. A
+resize or the fonts arriving re-place it at once; under reduced motion it jumps; at 760 px and below there is none.
+
+## The loading screen (AH-300)
+
+John, 2026-12-04: "give the entire thing a loading screen so it looks like it's loading data, not just the sample chart."
+The first page of a visit opens behind a paper screen. Since AH-318 (John, 2026-12-05: "a loading skeleton that matches the
+dimensions and designs of our website") that screen is the page's own first screen as still bars: a shadow copy of the notice line, the
+header and the first two sections, laid out by `styles.css` linked inside it, so its notice line, logo, menu, headline, first paragraph, buttons and sample top bar sit within 2 px of the real ones
+(`tools/test_site.mjs`). Nothing in the copy moves. `boot.js` builds it before the first paint, on every page that loads it, unless the visitor came from a page of this site
+(`document.referrer` starts with `location.origin`), so only a fresh arrival or a reload from elsewhere sees it. Nothing is
+stored: privacy.html promises no cookie, no local storage and no session storage, and a static check keeps every script
+of the site off them. It is held 600 ms at the soonest (once the page has
+loaded) and lifted by 1200 ms whether the page has loaded or not, then fades over `--land-fade`. It is `aria-hidden`, takes
+no focus, and never exists under reduced motion, with no script or in print. The older checks of `tools/test_site.mjs` arrive
+with a same-site referrer (`open()`), so only the AH-300 checks ask for the screen.
 
 ## AH-285 (2026-12-03): the add-in's folds
 

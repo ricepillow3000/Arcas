@@ -67,6 +67,7 @@ caller gets the same routes. The only admin powers sit outside the code, in acco
 | Power | Where | Who can use it |
 |---|---|---|
 | Publish the installer every new user downloads | A push to `main`, the merge robot's dispatch of `build-exe.yml` on `main`, or anyone with write access pressing "Run workflow" on `main` (release job; AH-266) | The robot publishes a `claude/` pull request once its checks pass, with no review from John. A dispatch re-publishes main's own code. Keep write access to John, with 2FA |
+| Publish the Microsoft Store package (AH-276) | Microsoft Partner Center: John's free developer account, which holds the package identity and approves the restricted `unvirtualizedResources` capability per app | John's Microsoft login with 2FA. The package writes one registry key and one folder in the user's profile and nothing else (`test_store_package.py`); Microsoft re-signs it, the repo holds no signing key |
 | Change the relay, its Gemini key, the invite list, the daily caps | Cloudflare account (`wrangler deploy`, `wrangler secret put GEMINI_KEY / TOKENS`, `[vars]` in `relay/wrangler.toml`) | John's Cloudflare login |
 | Mint or revoke invite codes | `relay/tokens.json` on John's PC, then `wrangler secret put TOKENS` | John's PC |
 | The Google key itself | John's Google Cloud project | John |
@@ -225,7 +226,9 @@ must be "Selected branches" with `main` only** (and branch protection on `main`)
 What else is shared: the pane runs on `https://ricepillow3000.github.io`, an origin it shares with every other GitHub Pages
 site of this account. `'self'` in its policy, and its localStorage, are those of the whole origin, so another Pages site of the
 account could read what the pane keeps, and the pane's policy would let it load that site's scripts. That is acceptable while
-every Pages site there is the owner's; a custom domain for Arcas (its own origin) would end it.
+every Pages site there is the owner's; a custom domain for Arcas (its own origin) would end it. Another Pages site on that
+origin could also register a service worker at the origin root that controls `/Arcas/app/` and serves it other pane files; the
+custom domain ends that too.
 What a planted value can do was tried (AH-284): a planted remembered fix shows as a "your earlier fix" card that is
 written only when the person presses Accept, and a planted auto-fix switch turns on only the fixes the engine proved
 (capitals, spacing), each shown and undoable. Neither writes a value the planter chose (e2e mode flow3 `AH-284`).

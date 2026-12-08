@@ -3,6 +3,9 @@
   const L = (c) => { let s = ""; c++; while (c) { const r = (c - 1) % 26; s = String.fromCharCode(65 + r) + s; c = Math.floor((c - 1) / 26); } return s; };
   const parse = (a) => { const m = /^(?:.*!)?\$?([A-Z]+)\$?(\d+)$/.exec(a); let c = 0; for (const ch of m[1]) c = c * 26 + ch.charCodeAt(0) - 64; return [Number(m[2]) - 1, c - 1]; };
   const sheets = {}; let active = "Sheet1"; const log = [];
+  // AH-261: every other change the pane makes to the workbook (a fill, a number format, a setting set, removed or saved),
+  // apart from __log's values so its counts stay as they are: a workbook opened and only read has none
+  const touches = []; window.__touches = touches;
   // AH-181: the workbook's onChanged handlers, told once per write as Excel does, a moment later. A write the test makes
   // as the user (__edit, __paste) comes with triggerSource "Unknown", any other is the pane's own: "ThisLocalAddin"
   const bookChanged = []; let byUser = false;
@@ -25,7 +28,7 @@
     const range = (r0, c0, nr, nc) => {
       window.__ranges = (window.__ranges || 0) + 1; // Excel objects made: highlights must only touch flagged rows
       const grid = (fn) => Array.from({ length: nr }, (_, i) => Array.from({ length: nc }, (_, j) => fn(cell(r0 + i, c0 + j), r0 + i, c0 + j)));
-      const set = (vals, asFormula) => { if (ws.locked) throw new Error("The sheet is protected"); tell(); vals.forEach((row, i) => row.forEach((v, j) => {
+      const set = (vals, asFormula) => { window.__valueWrites = (window.__valueWrites || 0) + 1; if (ws.locked) throw new Error("The sheet is protected"); tell(); vals.forEach((row, i) => row.forEach((v, j) => {
         const k = cell(r0 + i, c0 + j);
         if (asFormula && typeof v === "string" && v.startsWith("=")) { k.f = v; k.v = v; }
         else { k.f = null; k.v = k.nf === "@" ? String(v) : typeof v === "string" && v.trim() !== "" && !isNaN(Number(v)) ? Number(v) : v; } // a Text-formatted cell keeps what it is given as text (AH-255)
@@ -56,18 +59,18 @@
             } }
           return { isNullObject: !bad.length, address: bad.join(","), load() { return this; } }; } }; },
         getCellProperties() { return { value: grid((k) => ({ format: { fill: { color: k.fill || "#FFFFFF" } } })) }; },
-        get numberFormat() { return grid((k) => k.nf); }, set numberFormat(v) { v.forEach((row, i) => row.forEach((f, j) => (cell(r0 + i, c0 + j).nf = f))); },
+        get numberFormat() { return grid((k) => k.nf); }, set numberFormat(v) { touches.push(["format", name]); v.forEach((row, i) => row.forEach((f, j) => (cell(r0 + i, c0 + j).nf = f))); },
         format: { autofitColumns() {}, fill: { load() { return this; }, get color() { const all = grid((k) => k.fill ?? null).flat(); return all.every((x) => x === all[0]) ? all[0] ?? "#FFFFFF" : null; },
-          set color(x) { for (let i = 0; i < nr; i++) for (let j = 0; j < nc; j++) cell(r0 + i, c0 + j).fill = x; },
+          set color(x) { touches.push(["fill", name]); for (let i = 0; i < nr; i++) for (let j = 0; j < nc; j++) cell(r0 + i, c0 + j).fill = x; },
           clear() { this.color = null; } } },
       };
     };
     // window.__usedFromData (AH-255): the used range starts at the first filled cell, as Excel's does, not always at A1
-    const used = () => { let R = -1, C = -1, r0 = 1e9, c0 = 1e9; for (const k in cells) { if (cells[k].v === "" && !cells[k].fill) continue; const [r, c] = k.split(",").map(Number); R = Math.max(R, r); C = Math.max(C, c); r0 = Math.min(r0, r); c0 = Math.min(c0, c); }
+    const used = (valuesOnly) => { let R = -1, C = -1, r0 = 1e9, c0 = 1e9; for (const k in cells) { if (cells[k].v === "" && (valuesOnly || !cells[k].fill)) continue; const [r, c] = k.split(",").map(Number); R = Math.max(R, r); C = Math.max(C, c); r0 = Math.min(r0, r); c0 = Math.min(c0, c); }
       return R < 0 ? null : window.__usedFromData ? range(r0, c0, R - r0 + 1, C - c0 + 1) : range(0, 0, R + 1, C + 1); };
     Object.assign(ws, {
       isNullObject: false, cell, load() { return this; }, activate() { active = name; },
-      getUsedRange: () => used(), getUsedRangeOrNullObject: () => used() || { isNullObject: true, load() { return this; } },
+      getUsedRange: () => used(), getUsedRangeOrNullObject: (valuesOnly) => used(valuesOnly) || { isNullObject: true, load() { return this; } },
       getRangeByIndexes: range, getRange: (a) => { const [r, c] = parse(a); return range(r, c, 1, 1); },
       onChanged: { add: (h) => { ws.changed.push(h); return handle(ws.changed, h); } },
       onSelectionChanged: { add: (h) => { ws.selected.push(h); return handle(ws.selected, h); } },
@@ -75,10 +78,15 @@
     return ws;
   }
   // AH-218: a write of several cells asks Excel once to hold its recalculation until the sync: counted, and logged in order
-  const ctx = { workbook: null, sync: async () => {}, application: { suspendApiCalculationUntilNextSync() { window.__suspended = (window.__suspended || 0) + 1; log.push(["suspend"]); } } };
+  // AH-297: as Office.js resolves "the active tab" again in every batch, never once for a whole call: a proxy that looks it up at each use.
+  // window.__onSync(fn): fn runs (and is awaited) at the next sync only: a tab switched, or a sync held, while a call is in flight
+  let onSync = null;
+  window.__onSync = (fn) => { onSync = fn; };
+  const lazyActive = () => { const p = new Proxy({}, { get: (_, k) => { const w = sheets[active]; if (k === "load") return () => p; const v = w[k]; return typeof v === "function" ? v.bind(w) : v; } }); return p; };
+  const ctx = { workbook: null, sync: async () => { const f = onSync; if (f) { onSync = null; await f(); } }, application: { suspendApiCalculationUntilNextSync() { window.__suspended = (window.__suspended || 0) + 1; log.push(["suspend"]); } } };
   const handle = (list, h) => ({ context: ctx, remove() { list.splice(list.indexOf(h), 1); } });
   ctx.workbook = { worksheets: {
-    getActiveWorksheet: () => sheets[active], getItem: (n) => { if (!sheets[n]) throw Object.assign(new Error("ItemNotFound"), { code: "ItemNotFound" }); return sheets[n]; }, // as Office.js names it
+    getActiveWorksheet: lazyActive, getItem: (n) => { if (!sheets[n]) throw Object.assign(new Error("ItemNotFound"), { code: "ItemNotFound" }); return sheets[n]; }, // as Office.js names it
     getItemOrNullObject: (n) => sheets[n] || { isNullObject: true, load() { return this; } },
     add: (n) => (sheets[n] = makeSheet(n)),
     load() { return this; }, get items() { return Object.values(sheets); }, // in the order the tabs were made
@@ -106,13 +114,13 @@
   } catch { /* a fresh workbook */ }
   addEventListener("pagehide", () => sessionStorage.setItem(KEEP, JSON.stringify({
     sheets: Object.fromEntries(Object.entries(sheets).map(([n, ws]) => [n, ws.cells])), settings: saved, active })));
-  const saveAsync = (cb) => { saved = JSON.parse(JSON.stringify(settings)); if (cb) cb({ status: "succeeded" }); };
+  const saveAsync = (cb) => { touches.push(["save"]); saved = JSON.parse(JSON.stringify(settings)); if (cb) cb({ status: "succeeded" }); };
   window.Office = {
     HostType: { Excel: "Excel" }, onReady: (cb) => setTimeout(() => cb({ host: "Excel" }), 0),
-    // window.__oldExcel = true (before the pane loads): an Excel without ExcelApi 1.9; window.__noApi = "1.6": without that one
+    // window.__oldExcel = true (before the pane loads), or sessionStorage "__oldExcel" then a reload: an Excel without ExcelApi 1.9; window.__noApi = "1.6": without that one
     // AH-220: sessionStorage "__noShared" (set, then a reload): an Excel without SharedRuntime 1.1
-    context: { requirements: { isSetSupported: (set, v) => !(set === "ExcelApi" && ((window.__oldExcel && v === "1.9") || v === window.__noApi))
-      && !(set === "SharedRuntime" && sessionStorage.getItem("__noShared")) }, document: { settings: { get: (k) => settings[k] ?? null, set: (k, v) => (settings[k] = v), remove: (k) => delete settings[k], saveAsync, refreshAsync: (cb) => cb() } } },
+    context: { requirements: { isSetSupported: (set, v) => !(set === "ExcelApi" && (((window.__oldExcel || sessionStorage.getItem("__oldExcel")) && v === "1.9") || v === window.__noApi))
+      && !(set === "SharedRuntime" && sessionStorage.getItem("__noShared")) }, document: { settings: { get: (k) => settings[k] ?? null, set: (k, v) => (touches.push(["set", k]), settings[k] = v), remove: (k) => (touches.push(["remove", k]), delete settings[k]), saveAsync, refreshAsync: (cb) => cb() } } },
   };
   // AH-220: the shared runtime's pane. __pane(false) closes it as the person does, __pane(true) opens it; Arcas's own
   // showAsTaskpane() is counted in __shown and opens it. Each tells the onVisibilityModeChanged handlers, as Office does
@@ -134,6 +142,7 @@
     const ws = (sheets[name] = makeSheet(name)); active = name;
     rows.forEach((row, r) => row.forEach((v, c) => { const k = ws.cell(r, c); k.v = v; if (r && dateCols.includes(c)) k.nf = "m/d/yyyy"; }));
   };
+  window.__switchTo = (name) => { active = name; };
   window.__edit = (name, a, v) => window.__paste(name, a, [[v]]); // fires onChanged, as the user's edit
   window.__paste = (name, a, grid) => { const [r, c] = parse(a); byUser = true; try { sheets[name].getRangeByIndexes(r, c, grid.length, grid[0].length).values = grid; } finally { byUser = false; } };
   window.__lock = (n, on = true) => { sheets[n].locked = on; }; // AH-255: a protected sheet refuses every write

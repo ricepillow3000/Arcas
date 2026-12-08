@@ -292,6 +292,62 @@ def test_every_workflow_action_is_pinned_to_a_commit():
     assert not loose, loose
 
 
+def test_every_job_that_runs_the_website_test_itself_or_through_mutate_py_pins_the_same_node_before_it():
+    import pathlib
+    import re
+
+    import yaml
+    workflows = pathlib.Path(__file__).resolve().parents[2] / ".github" / "workflows"
+    versions, jobs = set(), set()
+    for f in sorted(workflows.glob("*.yml")):
+        for job, body in yaml.safe_load(f.read_text())["jobs"].items():
+            steps = body.get("steps", [])
+            for at in [i for i, s in enumerate(steps) if re.search(r"test_site\.mjs|tools/mutate\.py(?![^\n]*--stale)", s.get("run", ""))]:
+                jobs.add((f.name, job))
+                nodes = [s for s in steps[:at] if str(s.get("uses", "")).startswith("actions/setup-node@")]
+                assert nodes, f"{f.name} {job}: no setup-node before the website test"
+                assert re.fullmatch(r"actions/setup-node@[0-9a-f]{40}", nodes[-1]["uses"]), (f.name, job)
+                version = str(nodes[-1].get("with", {}).get("node-version"))
+                assert re.fullmatch(r"\d+\.\d+\.\d+", version), (f.name, job, version)
+                versions.add(version)
+    assert jobs == {("pages.yml", "build"), ("security.yml", "checks"), ("security.yml", "mutation")}, jobs
+    assert len(versions) == 1, versions
+
+
+def test_the_web_parity_job_pins_the_same_node_as_the_website_test_before_it_runs_node():
+    import pathlib
+    import re
+
+    import yaml
+    workflows = pathlib.Path(__file__).resolve().parents[2] / ".github" / "workflows"
+    jobs = {f.name: yaml.safe_load(f.read_text())["jobs"] for f in sorted(workflows.glob("*.yml"))}
+    pinned = {
+        str(s["with"]["node-version"])
+        for name, job in (("pages.yml", "build"), ("security.yml", "checks"))
+        for s in jobs[name][job]["steps"]
+        if str(s.get("uses", "")).startswith("actions/setup-node@")
+    }
+    assert len(pinned) == 1, pinned
+    steps = jobs["security.yml"]["web-parity"]["steps"]
+    first = next(i for i, s in enumerate(steps) if re.search(r"(^|\s)node\s", s.get("run", "")))
+    nodes = [s for s in steps[:first] if str(s.get("uses", "")).startswith("actions/setup-node@")]
+    assert nodes, "web-parity: no setup-node before its first node step"
+    assert re.fullmatch(r"actions/setup-node@[0-9a-f]{40}", nodes[-1]["uses"]), nodes[-1]["uses"]
+    assert {str(nodes[-1]["with"]["node-version"])} == pinned
+
+
+def test_dependabot_proposes_newer_commits_for_the_pinned_github_actions_every_week():
+    import pathlib
+
+    import yaml
+    path = pathlib.Path(__file__).resolve().parents[2] / ".github" / "dependabot.yml"
+    assert path.is_file(), "no .github/dependabot.yml: nothing proposes a newer commit for an action pinned by sha"
+    config = yaml.safe_load(path.read_text())
+    updates = [u for u in config["updates"] if u["package-ecosystem"] == "github-actions" and u["directory"] == "/"]
+    assert len(updates) == 1, updates
+    assert updates[0]["schedule"]["interval"] == "weekly", updates[0]
+
+
 def test_a_merge_reaches_the_release_job_and_nothing_else_does():
     # AH-266: since the merge robot (GITHUB_TOKEN merges fire no push workflows) dispatches build-exe.yml itself, the
     # release job's `github.event_name == 'push'` was false on every merge, and the public download sat at the
@@ -837,6 +893,26 @@ def test_a_mutant_that_plants_nothing_is_an_error_never_a_survivor():
     # and a mutant whose text is not in the file is loud, never a quiet survivor
     with pytest.raises(RuntimeError, match="nothing was planted"):
         mutate.plant(windows, "    if not y.size:\n", "", "decimals-empty-loosen")
+
+
+def test_a_test_red_before_any_mutant_says_whether_it_failed_or_ran_out_of_time(tmp_path, monkeypatch):
+    """AH-353: PR #239's mutation job twice said only 'node tools/test_site.mjs --browser' was red before any mutant.
+    The browser test takes 868 s of the 900 s a test may take, and the run threw its output away, so a failure and a
+    time-out read the same."""
+    import os
+    import pathlib
+    import sys
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools"))
+    import mutate
+
+    monkeypatch.setattr(mutate, "WAIT", 2)
+    failing = "node -e console.log('the-fade-'+'is-not-even');process.exit(3)"
+    slow = "node -e setTimeout(()=>{},20000)"
+    with pytest.raises(SystemExit) as red:
+        mutate.baseline([{"tests": [failing, slow]}], tmp_path, dict(os.environ))
+    said = str(red.value)
+    assert "the-fade-is-not-even" in said.split(slow)[0], said
+    assert f"{slow}: ran out of time (2 s)" in said, said
 
 
 def test_the_pane_page_under_the_pcs_header_is_never_looser_than_the_header():

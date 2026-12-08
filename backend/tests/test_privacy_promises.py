@@ -199,6 +199,18 @@ def test_every_privacy_page_says_arcas_is_listed_in_installed_apps_and_removes_i
         assert "the app file too" in said and "except the app file itself" not in said, page
 
 
+def test_every_privacy_page_says_uninstall_clears_excels_add_in_cache_and_leaves_workbooks_alone():
+    """AH-276 review: sentences cut to fit a page-size cap made the pages untrue; app.uninstall deletes the Wef folder
+    (other add-ins forget their settings) and never opens a workbook."""
+    for page in PAGES:
+        said = words(page)
+        assert "may need to be added again and may forget their settings" in said, page
+        assert ("It never touches your workbooks, so settings a scan saved inside a workbook stay there until you use "
+                "Forget what this workbook saved in each one") in said, page
+        assert "the app file too, a few seconds after it closes" in said, page
+        assert "(the Wef folder)" in said, page
+
+
 def test_every_privacy_page_says_what_ask_ai_remembers_how_much_of_it_goes_and_how_to_forget_it():
     # AH-143 (John, 2026-11-06): Ask AI remembers the fixes the user accepted, on this PC, and will send up to 5 of the
     # flagged column's with each request once its memory is switched on. The numbers are the pane's (features/memory.js)
@@ -269,15 +281,17 @@ def test_every_privacy_page_says_where_the_free_ai_sends_what_it_counts_and_its_
 
 def test_every_privacy_page_says_the_workbook_keeps_the_numbers_of_the_last_check_and_forget_removes_them():
     """AH-157: the pane says the last check when a workbook opens again, from a record it keeps in the workbook: its
-    numbers only, never a value or a reason. The three privacy pages, the pane's own hint and Forget name it."""
+    numbers only, never a value or a reason. The three privacy pages, the pane's own hint and Forget name it. AH-261: that
+    record is also what lets the pane check that sheet again by itself when the file opens, changing nothing in the workbook."""
     kept = ("the numbers of the last check (the sheet's name, when it ran, the slider's level, and how many rows it read "
-            "and flagged, never a value or a reason, so the pane can say them when the file opens again)")
+            "and flagged, never a value or a reason, so the pane can say them when the file opens again, and check that sheet again then without changing anything)")
     for page in PAGES:
         said = words(page)
         assert kept in said, page
         assert "the colours your highlighted cells had before, the numbers of the last check, and the setting that opens the pane with the file" in said, page
     assert '"anomalyHunterLastScan"' in (ROOT / "frontend/constants/index.js").read_text(encoding="utf-8")
     assert "the numbers of the last check (how many rows it read and flagged, never a value)" in words("frontend/taskpane.html")
+    assert "When you open a workbook it checked before, it checks that sheet again by itself and changes nothing in the workbook until you tap." in words("frontend/taskpane.html")
 
 
 def test_every_privacy_page_says_apply_all_writes_a_what_arcas_changed_sheet_into_your_workbook_and_forget_leaves_it():
@@ -406,5 +420,20 @@ def test_every_privacy_page_opens_with_five_lines_in_short_each_said_again_below
     # each line is said again lower down: the scan, what AI help sends, the files, Remove key and the uninstall
     for page in PAGES:
         rest = words(page)
-        for p in ("Remove key", "Installed apps", "A scan never sends anything to the internet" if page != "PRIVACY.md" else "The scan runs in the engine"):
+        for p in ("Remove key", "Installed apps", "A scan never sends anything to the internet" if page != "PRIVACY.md" else "scan runs in the engine"):
             assert p in rest, (page, p)
+
+
+def test_every_privacy_page_says_how_a_scan_runs_and_who_hosts_the_pane_without_the_install():
+    """AH-270: with no install the pane runs the same engine in a web worker and loads from the website, so the pages
+    cannot say the scan always runs at 127.0.0.1."""
+    assert (ROOT / "frontend/engine/worker.js").is_file()
+    said = (
+        "Without the install, the same engine runs inside the pane itself, in Excel on your PC.",
+        "Without the install there is no engine listening at all: the checker runs inside the pane and answers only it.",
+        "With the install, the pane and its fonts are on your PC; without it, Excel loads the pane, its fonts and its "
+        "checker from the Arcas website, and GitHub, which hosts it, sees your IP address. Your sheet is never sent to it.",
+    )
+    for page in PAGES:
+        for sentence in said:
+            assert sentence in words(page), (page, sentence)

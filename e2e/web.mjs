@@ -283,6 +283,69 @@ if (await page.isVisible("#fix-view")) await back(); // Dismiss moves on to the 
 // ---- D: a reload keeps what the person decided ----
 await page.reload();
 await page.waitForSelector("#main-ui", { state: "visible" });
+await page.waitForFunction(() => document.getElementById("notice").textContent === "Checked when this file opened. Nothing in your workbook was changed.", null, LONG);
+const opened = await page.evaluate(() => ({ made: __w.made, ready: __w.ready, paths: __w.log.map((e) => e.path), wrote: __log.filter((l) => l[0] === "write").length, rows: [...document.querySelectorAll("#flagged-list li > button")].length }));
+ok(opened.made === 1 && opened.ready === 1 && opened.paths.filter((p) => p === "/scan").length === 1 && opened.paths.indexOf("/health") < opened.paths.indexOf("/scan") && opened.wrote === 0 && opened.rows > 0,
+  "AH-261: a reopened checked workbook gets exactly one scan, after the page's engine answered, with its list ready and no cell written - " + JSON.stringify(opened));
+// ---- AH-297: a practice sheet on an empty tab only: the button shows there, never on a tab with data, and never writes over data typed in since ----
+const practice = page.locator("#practice");
+await page.evaluate(() => __activate("Empty"));
+await page.click("#scan"); await idle();
+await page.evaluate(() => { __load("Blank", []); __activate("Blank"); });
+await practice.waitFor({ state: "visible" });
+ok((await practice.textContent()) === "Try it on a practice sheet", "AH-297: an empty tab offers the practice sheet button - " + (await practice.textContent()));
+await page.evaluate(() => __activate("Sales"));
+await practice.waitFor({ state: "hidden" });
+ok(!(await practice.isVisible()), "AH-297: a tab with data never offers it");
+await page.evaluate(() => __activate("Blank"));
+await practice.waitFor({ state: "visible" });
+await page.evaluate(() => __edit("Blank", "A1", "typed since"));
+const before = await page.evaluate(() => __log.length);
+await practice.click(); await idle();
+ok((await page.evaluate((n) => __log.slice(n).length, before)) === 0 && ((await cell("Blank", "B1")).v ?? "") === "" && (await cell("Blank", "A1")).v === "typed since" && !(await practice.isVisible()),
+  "AH-297: data typed in since the tab was read is never written over, and the button goes");
+const settle = () => page.evaluate(async () => (await import("./features/practice.js")).showPractice());
+await page.evaluate(() => { __load("Race", []); __activate("Race"); });
+await practice.waitFor({ state: "visible" });
+const sales = await page.evaluate(() => ({ writes: __log.filter((w) => w[0] === "write" && w[1] === "Sales").length, a1: __cell("Sales", "A1").v }));
+await page.evaluate(() => __onSync(() => __switchTo("Sales")));
+await practice.click(); await idle();
+const raced = await page.evaluate(() => ({ writes: __log.filter((w) => w[0] === "write" && (w[1] === "Sales" || w[1] === "Race")).length, a1: __cell("Sales", "A1").v, race: __cell("Race", "A1").v ?? "" }));
+ok(raced.writes === sales.writes && raced.a1 === sales.a1 && raced.race === "" && !(await practice.isVisible()),
+  "AH-297: a tab switched between the tap and the write is never written to, nor is the tab the button was shown for - " + JSON.stringify({ sales, raced }));
+await page.evaluate(() => { __load("Styled", []); __fill("Styled", "B2", "#FF0000"); __activate("Styled"); });
+await settle();
+ok(!(await practice.isVisible()), "AH-297: a tab with only formatting is not empty: no button");
+await page.evaluate(() => { __load("Late", []); __activate("Late"); });
+await practice.waitFor({ state: "visible" });
+const late = await page.evaluate(async () => {
+  const { showPractice } = await import("./features/practice.js");
+  let release;
+  const held = new Promise((go) => (release = go));
+  __onSync(() => held);
+  const first = showPractice();
+  __switchTo("Sales");
+  await showPractice();
+  release();
+  await first;
+  return !document.getElementById("practice").hidden;
+});
+ok(late === false, "AH-297: an answer that comes late, about a tab left since, never changes the button");
+await page.evaluate(() => { __load("Practice", []); __activate("Practice"); });
+await practice.waitFor({ state: "visible" });
+const sets0 = await page.evaluate(() => __valueWrites || 0);
+await practice.click(); await idle(); await page.waitForSelector("#results", { state: "visible" });
+const made = await page.evaluate(() => ({ head: __cell("Practice", "C1").v, totals: __cell("Practice", "A12").v, last: __cell("Practice", "A13").v ?? "", writes: __log.filter((w) => w[0] === "write" && w[1] === "Practice").length }));
+const sets = (await page.evaluate(() => __valueWrites)) - sets0;
+ok(made.head === "Credit" && made.totals === "Totals" && made.last === "" && made.writes === 36 && sets === 1, "AH-297: tapping it fills the empty tab with the 10-account trial balance and its Totals row, 36 cells in one write call - " + JSON.stringify({ ...made, sets }));
+const said = await page.$$eval("#flagged-list li", (ls) => ls.map((l) => l.innerText.replace(/\s+/g, " ")));
+ok(!(await practice.isVisible()) && (await text("#summary")).length > 0 && JSON.stringify((await shownRows()).map((r) => r[0]).sort((a, b) => a - b)) === "[9,12]", "AH-297: the same scan as Find problems runs and lists the Totals row and the Rent Expense row - " + JSON.stringify(await shownRows()));
+ok(said.some((t) => t.includes('Debit 22250 on the Totals row, but the accounts above add up to 23450 Debit adds up to 23450 but Credit adds up to 22850 (off by 600): a trial balance needs both the same')), "AH-297: the Totals row says the books are 600 off in the engine's own words - " + JSON.stringify(said));
+ok(said.some((t) => t.includes(`Debit "1200 " is a number typed as text, a space beside it: Excel's SUM and averages leave it out`)), "AH-297: the Rent Expense amount typed as text is named - " + JSON.stringify(said));
+await openRow(9);
+ok(await page.isVisible("#fix-apply"), "AH-297: the number typed as text has a fix card to accept");
+await back();
+await page.evaluate(() => __activate("Sales"));
 await find();
 ok((await shownRows()).some(([r, s]) => r === 81 && s === "Dismissed"), "AH-268: after a reload, row 81 is still dismissed");
 
@@ -316,6 +379,13 @@ await find();
 await openRow(13);
 await page.click("#fix-pick-1"); await waitFix("fix-undo");
 ok((await cell("Shop", "D13")).v === 79.9 && (await cell("Shop", "B13")).v === 10, "AH-268: one tap on a question writes only its answer");
+
+await back();
+await page.evaluate(() => __load("Bare", [[10], [11], [12], [110]]));
+await find();
+const bare = await page.evaluate(() => { const l = __w.log.filter((e) => e.path === "/scan" && e.body.startsWith("{")).at(-1); return { sent: JSON.parse(l.body), notice: document.getElementById("notice").textContent, summary: document.getElementById("summary").textContent }; });
+ok(!/Something went wrong/.test(bare.notice) && bare.sent.columns.join() === "Column A" && bare.sent.rows.length === 4 && bare.sent.start_row === -1 && bare.summary.startsWith("1 of 4 rows look wrong"),
+  "AH-298: a sheet of numbers with no header row scans on the page's engine and flags 110 - " + JSON.stringify([bare.sent.columns, bare.sent.rows.length, bare.sent.start_row, bare.notice, bare.summary]));
 
 // ---- F4: what the page stored, read before its tab is closed (one engine in memory at a time) ----
 const stored = await page.evaluate(async () => ({ keys: Object.keys(localStorage), cookie: document.cookie, idb: (await indexedDB.databases()).map((d) => d.name), caches: await caches.keys() }));

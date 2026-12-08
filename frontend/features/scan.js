@@ -7,7 +7,7 @@ import { engineReady, engineUp, inPage, post, stopped } from "../services/api.js
 import { getLimits, readSheet, watchSelection } from "../services/excel.js";
 import { shownAs } from "../utils/sheet.js";
 import { invalidIn, local, sentOf } from "../utils/layout.js";
-import { paint } from "./highlight.js";
+import { adopt, highlightWord, paint } from "./highlight.js";
 import { renderResults } from "../pages/results.js";
 import { onSelect } from "../pages/fix.js";
 import { strength } from "../pages/strength.js";
@@ -19,6 +19,7 @@ import { rulesFor } from "./rules.js";
 import { undosFor } from "./undo-store.js";
 import { hideProfile } from "./profile.js";
 import { bookNotes } from "./tabs.js";
+import { showPractice } from "./practice.js";
 
 // Keep each scan for Power BI (a plain-text copy of the sheet on this PC): off unless turned on, like auto-fix
 export const powerBiOn = () => { try { return !inPage && localStorage.getItem(POWER_BI_KEY) === "1"; } catch { return false; } };
@@ -39,7 +40,9 @@ let stopper = null;
 export const stopScan = () => stopper?.abort();
 const stopShown = (on) => { show("stop-scan", on); $("stop-scan").disabled = !on; };
 
-export async function runScan(auto, held = false) { // auto === false: the re-check right after auto-fix (never auto-fixes twice)
+// auto === false: the re-check right after auto-fix (never auto-fixes twice). open (AH-261): the sheet the open check reads;
+// it fills the list and writes nothing to the workbook
+export async function runScan(auto, held = false, open = null) {
   const t0 = Date.now();
   hideProfile(); // the scan says what it found: what it would check goes (AH-169)
   state.fix = null;
@@ -53,7 +56,7 @@ export async function runScan(auto, held = false) { // auto === false: the re-ch
   stopper = new AbortController();
   stopShown(true);
   try {
-    await scan(auto, held, t0, stopper.signal);
+    await scan(auto, held, t0, stopper.signal, open);
   } finally {
     stopShown(false);
     stopper = null;
@@ -61,12 +64,13 @@ export async function runScan(auto, held = false) { // auto === false: the re-ch
   }
 }
 
-async function scan(auto, held, t0, stop) {
+async function scan(auto, held, t0, stop, open) {
   busy("Step 1 of 3: reading your sheet…", 0);
-  const s = await readSheet((p) => busy(`Step 1 of 3: reading your sheet… ${Math.round(p * 100)}%`, p));
+  const s = await readSheet((p) => busy(`Step 1 of 3: reading your sheet… ${Math.round(p * 100)}%`, p), Infinity, open);
   if (stop.aborted) throw stopped();
   if (!s) {
     only("empty-state");
+    showPractice();
     return notice("Not enough data here. Put a row of column names on top, with at least one row of data below it.");
   }
   if (!engineUp()) { // AH-268: in a page the engine may still be loading; the seconds are counted, never promised
@@ -78,7 +82,7 @@ async function scan(auto, held, t0, stop) {
   counting(); // the seconds it has taken: the only true measure while the engine checks (AH-149)
   // the scan before this one, to say what a new level changed (not after auto-fix's own re-check: the level is the same)
   const before = auto !== false && state.lastRows ? { level: state.lastStrength, rows: state.lastRows, hashes: state.hashes, sheet: state.lastScan?.sheet } : null;
-  const { level, hashes, keys, decided, requests } = await scanRequest(s, powerBiOn());
+  const { level, hashes, keys, decided, requests } = await scanRequest(s, !open && powerBiOn());
   const body = await scanAll(s, requests, stop);
   const notes = await bookNotes(s); // AH-180: read before the results land, so nothing moves when they do
   if (stop.aborted) throw stopped();
@@ -111,6 +115,11 @@ async function scan(auto, held, t0, stop) {
     const said = levelChange(before, { level, rows: body.rows, hashes, sheet: s.sheet });
     $("level-change").textContent = said;
     show("level-change", !!said);
+  }
+  if (open) { // AH-261: no record, no fill, no save; the fills already in the cells are this list's
+    $("clear-highlights").textContent = highlightWord(!!adopt(body.rows, s));
+    await watchSelection(s.sheet, onSelect);
+    return notice("Checked when this file opened. Nothing in your workbook was changed.");
   }
   // AH-157: this check's numbers, never a value or a reason, for the empty state when the file opens again. Saved only by
   // the saves a scan makes anyway (its highlights' old fills just below, the opening setting): a save of its own made
@@ -210,7 +219,7 @@ export function lastScanSaid(r, now = Date.now()) {
   return `Last check on ${r.sheet}, ${day}: ${found}.`;
 }
 
-// The empty state says the workbook's last check, at once when the pane opens: no scan runs by itself (a scan paints)
+// The empty state says the workbook's last check, at once when the pane opens, until a scan's list takes its place (AH-261)
 export function sayLastScan() {
   const said = lastScanSaid(asLastScan(Office.context.document.settings.get(LAST_SCAN_KEY)));
   $("last-scan").textContent = said;
@@ -364,8 +373,9 @@ export function fairnessTests(fair) {
 
 // Pure: the engine's reason in plain words, for the list and the fix view (names: tableFromGrid's, a repeated header).
 // Each reason on its own line (AH-149: joined by " · " they read as one long sentence); sep "; " inside a sentence
-export function plainReason(reason, names = state.lastScan?.names, sep = "\n") {
+export function plainReason(reason, names = state.lastScan?.names, sep = "\n", shift = 0) {
   return shownAs(joinTwins(String(reason || "")
+    .replace(/Duplicate of row (\d+)/g, (_, r) => `Duplicate of row ${+r + shift}`)
     .replace(/^Flagged by \d+ of \d+: /, "")
     .replace(/(\S[^;]*?) weird limit is ([^;\s]+); this is ([^;\s]+)/g, (_, c, lim, v) => `${c} is ${v}, ${+v < +lim ? "below" : "above"} its usual limit of ${lim}`)
     .replace(/Unusual combination of values, mainly (.+?)(?=;|$)/g, "Unusual mix of values, mostly in $1")
