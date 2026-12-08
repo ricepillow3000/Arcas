@@ -293,7 +293,9 @@ for (const p of ["index.html", "privacy.html"]) assert.ok(/class="[^"]*\breveal-
   assert.ok(attr(page, "href").includes("https://www.linkedin.com/in/johnnguyen3000/"), "testers.html does not link John's LinkedIn");
   assert.ok(/never attach a real client's file/i.test(text), "testers.html does not tell testers never to attach a real client's file");
   const keyPage = (/<a href="(https:\/\/aistudio\.google\.com\/[^"]*)"/.exec(fs.readFileSync(path.join(SITE, "..", "frontend", "taskpane.html"), "utf8")) || [])[1];
-  const AI = "AI help is optional: Arcas finds and fixes mistakes without it. To try it, get your own free Google AI key at aistudio.google.com and paste it in Arcas. Don't use a free key on private business data.";
+  const webNoAI = /AI help is not in this version of Arcas\./.test(fs.readFileSync(path.join(SITE, "..", "frontend", "app.js"), "utf8"));
+  const AI = "AI help is optional, and only in the Windows install: Arcas finds and fixes mistakes without it. To try it, get your own free Google AI key at aistudio.google.com and paste it in Arcas. Don't use a free key on private business data.";
+  assert.ok(webNoAI, "frontend/app.js no longer says the web pane has no AI help: say so in the tester guide's AI line (AH-358)");
   assert.ok(text.includes(AI), `testers.html does not say AI help is optional, how to get your own free key, and not to use it on private business data (AH-358): ${AI}`);
   // AH-359: the guide leads with Excel on the web (no download, no Windows warning: John 2026-12-08), the home page's own
   // steps and photos, then the Windows download with its warning kept
@@ -967,7 +969,7 @@ function woff2(file) {
   // AH-276 raised privacy.html's by 100: the twins' two lines on the Microsoft Store version (the folder and the Excel
   // setting it leaves, a link to how to remove them), 61 bytes gzipped over, held word for word by test_store_package.py
   // AH-356 raised every cap by 5 (transition.js names testers.html, gzipped, shared by every page), index.html by 49 more (the tester guide link) and added testers.html
-  const CAPS = { "index.html": 84878, "privacy.html": 83485, "support.html": 79925, "terms.html": 76714, "thanks.html": 75466, "checks.html": 76823, "cases.html": 76546, "code-signing.html": 76146, "testers.html": 77325 };
+  const CAPS = { "index.html": 84878, "privacy.html": 83485, "support.html": 79925, "terms.html": 76714, "thanks.html": 75466, "checks.html": 76823, "cases.html": 76546, "code-signing.html": 76146, "testers.html": 77338 };
   for (const p of PAGES) {
     const files = [p, ...new Set([...html[p].matchAll(/\s(?:src|href)="([a-z-]+\.(?:css|js))"/g)].map((m) => m[1]))];
     const sizes = files.map((f) => [f, zlib.gzipSync(fs.readFileSync(path.join(SITE, f)), { level: 9 }).length]);
