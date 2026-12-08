@@ -50,4 +50,4 @@ Found a problem? [Open an issue](https://github.com/ricepillow3000/Arcas/issues)
 ## Say hi
 
 Have an idea, or want to build something together? Email me at john4000.nguyen@gmail.com or find me on
-[LinkedIn](https://www.linkedin.com/in/john-n-7978b72b8). I'm always happy to meet new people.
+[LinkedIn](https://www.linkedin.com/in/johnnguyen3000/). I'm always happy to meet new people.
