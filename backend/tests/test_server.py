@@ -9,11 +9,12 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from flask import Flask
+from flask import Flask, Response
 from cryptography import x509
 from cryptography.x509 import DNSName, IPAddress
 from cryptography.x509.verification import PolicyBuilder, Store, VerificationError
 from werkzeug.serving import WSGIRequestHandler, make_server
+from werkzeug.test import EnvironBuilder
 
 from anomaly_hunter.server import BROKE, _already_running, _JSON, create_app, make_cert, tls_context, version
 
@@ -66,6 +67,114 @@ def test_one_silent_connection_does_not_freeze_the_engine(tmp_path):
     finally:
         silent.close()
         srv.shutdown()
+
+
+def asks(port, folder, *requests):
+    """Sends raw requests on one TLS connection and returns the answers' status lines and Connection headers, stopping
+    where the engine hung up; an engine that goes quiet for 5 s raises instead. Each next request goes out once the last answer's headers are in and keep the connection,
+    while Werkzeug still drains the connection after that answer: Chromium's next request met that drain and was eaten,
+    but a client that waited for the whole answer (40 ms of delayed ACK behind it) never did."""
+    ctx = ssl.create_default_context(cafile=str(folder / "ca.pem"))
+    got = []
+    with socket.create_connection(("127.0.0.1", port), timeout=5) as raw, ctx.wrap_socket(raw, server_hostname="127.0.0.1") as s:
+        s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        f = s.makefile("rb")
+        s.sendall(requests[0])
+        for now, after in zip(requests, [*requests[1:], None]):
+            try:
+                status = f.readline().decode().strip()
+                if not status:
+                    break
+                head = {}
+                for line in iter(f.readline, b"\r\n"):
+                    if not line:
+                        break
+                    k, _, v = line.decode().partition(":")
+                    head[k.strip().lower()] = v.strip()
+                got.append((status, head.get("connection")))
+                if after and head.get("connection") != "close":
+                    s.sendall(after)
+                if not now.startswith(b"HEAD"):
+                    f.read(int(head.get("content-length", 0)))
+            except TimeoutError:
+                raise
+            except OSError:
+                break
+    return got
+
+
+def test_a_pane_load_asks_for_file_after_file_on_one_connection(tmp_path):
+    """AH-348: Werkzeug closed every connection, so one pane load opened 46 new TLS connections for its 46 files and
+    reused none, and CI's Windows new-user job hit net::ERR_NO_BUFFER_SPACE loading one of them."""
+    srv = live_engine(tmp_path)
+    try:
+        get = b"GET %s HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n"
+        got = asks(srv.server_port, tmp_path, *[get % path for path in (b"/taskpane.html", b"/app.js", b"/health") * 10], b"HEAD /app.js HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n", get % b"/health")
+    finally:
+        srv.shutdown()
+    assert [status for status, _ in got] == ["HTTP/1.1 200 OK"] * 32, got
+    assert all(connection != "close" for _, connection in got), got
+
+
+def test_a_request_with_a_body_still_closes_its_connection_so_a_body_is_never_read_as_the_next_request(tmp_path):
+    """AH-348: a body the app never reads would be read as the next request line on a kept connection, so only a
+    GET or HEAD with no body keeps it: a POST, with a body or none, a GET carrying a body that hides a second request
+    (behind a second Content-Length too), a client that asked to close, and a broken request after a kept one all close."""
+    srv = live_engine(tmp_path)
+    hidden = b"GET /health HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n"
+    try:
+        posted = asks(srv.server_port, tmp_path, b"POST /health HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: 2\r\n\r\n{}", hidden)
+        bare = asks(srv.server_port, tmp_path, b"POST /health HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n", hidden)
+        doubled = asks(srv.server_port, tmp_path,
+                       b"GET /health HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: 0\r\nContent-Length: %d\r\n\r\n" % len(hidden) + hidden)
+        asked = asks(srv.server_port, tmp_path, b"GET /health HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n", hidden)
+        broken = asks(srv.server_port, tmp_path, hidden, b"GET /health HTTP/1.1\r\n" + b"X: y\r\n" * 101 + b"\r\n")
+        smuggled = asks(srv.server_port, tmp_path,
+                        b"GET /health HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: %d\r\n\r\n" % len(hidden) + hidden)
+        chunked = asks(srv.server_port, tmp_path,
+                       b"GET /health HTTP/1.1\r\nHost: 127.0.0.1\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n", hidden)
+    finally:
+        srv.shutdown()
+    for got in (posted, bare, smuggled, chunked, doubled, asked):
+        assert len(got) == 1 and got[0][1] == "close", got
+    assert [connection for _, connection in broken] == [None, "close"], broken
+
+
+def test_an_answer_that_breaks_after_its_headers_closes_its_connection_at_once(tmp_path):
+    """AH-348 review: Connection: close used to end an answer that broke part way, and a kept connection would leave
+    the pane waiting 60 s for bytes that never come, so the engine hangs up the moment an answer breaks."""
+    def broken():
+        yield b"x" * 10
+        raise OSError("the file went away")
+
+    app = create_app()
+    app.add_url_rule("/broken", "broken", lambda: Response(broken(), headers={"Content-Length": "100"}))
+    make_cert(tmp_path)
+    srv = make_server("127.0.0.1", 0, app, threaded=True, ssl_context=tls_context(tmp_path / "cert.pem", tmp_path / "key.pem"))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        get = b"GET %s HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n"
+        got = asks(srv.server_port, tmp_path, get % b"/broken", get % b"/health")
+    finally:
+        srv.shutdown()
+    assert got == [("HTTP/1.1 200 OK", None)], got
+
+
+def test_an_answer_cut_short_by_the_pane_is_closed_once(tmp_path):
+    """AH-348 review round 2: the broken-answer wrapper closed an answer twice when the pane stopped reading part way,
+    so each cleanup an answer asks for on close would have run twice."""
+    closed = []
+    app = create_app()
+
+    def stream():
+        answer = Response(iter([b"a", b"b"]))
+        answer.call_on_close(lambda: closed.append(1))
+        return answer
+    app.add_url_rule("/stream", "stream", stream)
+    chunks = app(EnvironBuilder(path="/stream").get_environ(), lambda *_: None)
+    next(iter(chunks))
+    chunks.close()
+    assert closed == [1]
 
 
 def handshake(port, folder, lowest, highest):
