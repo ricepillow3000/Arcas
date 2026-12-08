@@ -99,20 +99,20 @@ HEAD = ["Year", "Beginning Book Value", "Depreciation Expense", "Accumulated Dep
 EXPENSES = [11000, 10500, 12000, 9800, 10200, 11800, 9900, 10100, 10400, 12000]
 
 
-def schedule(slip_col=None, slip_row=3):
+def schedule(slip_col=None, slip_row=3, head=HEAD):
     rows, begin, total = [], 120000, 0
     for year, expense in enumerate(EXPENSES, 1):
         total += expense
         rows.append([year, begin, expense, total, begin - expense])
         begin -= expense
     if slip_col:
-        rows[slip_row][HEAD.index(slip_col)] += 1000
+        rows[slip_row][head.index(slip_col)] += 1000
     return rows
 
 
-def coloured(slip_col, slip_row=3):
+def coloured(slip_col, slip_row=3, head=HEAD):
     from anomaly_hunter.server import create_app
-    out = create_app().test_client().post("/scan", json={"columns": HEAD, "rows": schedule(slip_col, slip_row), "strength": 5}).get_json()["rows"]
+    out = create_app().test_client().post("/scan", json={"columns": head, "rows": schedule(slip_col, slip_row, head), "strength": 5}).get_json()["rows"]
     return [(i, c) for i, o in enumerate(out) if o["severity"] for c in o.get("cells", [])]
 
 
@@ -125,6 +125,14 @@ def test_a_slip_in_an_ending_book_value_does_not_colour_the_honest_accumulated_d
         cells = coloured("Ending Book Value", row)
         assert (row, "Ending Book Value") in cells
         assert "Accumulated Depreciation" not in {c for _, c in cells}
+
+
+def test_a_slip_in_a_closing_stock_does_not_colour_the_honest_used_to_date_where_no_depreciation_check_speaks():
+    head = ["Year", "Opening Stock", "Used", "Used To Date", "Closing Stock"]
+    for row in (1, 3, 8):
+        cells = coloured("Closing Stock", row, head)
+        assert (row, "Closing Stock") in cells
+        assert "Used To Date" not in {c for _, c in cells}
 
 
 def test_a_slip_in_a_depreciation_expense_does_not_colour_the_honest_accumulated_depreciation():

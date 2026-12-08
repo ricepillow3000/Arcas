@@ -1359,10 +1359,32 @@ def sums(df, column_types, skip, held, grid=None):
             continue
         part = [c for c, o in zip(np.delete(np.array(cols, dtype=object), t), ones) if o]
         bad &= ~_left_out(a, y - got, [t, *(cols.index(c) for c in part)]) & ~x.index.isin(list(_across(grid, list(df.columns), [col, *part])))
+        signed = _signed({c: x[c].to_numpy(dtype=float) for c in [col, *part]})
         for i, v, g in zip(x.index[bad], y[bad], got[bad]):  # the total and every part: any one of them may be the slip
-            out[i].append(_needs(Why(f"{col} {say(v)} does not add up: {' + '.join(part)} = {g:.10g}", col, *part),
+            out[i].append(_needs(_added(col, v, part, {c: x.at[i, c] for c in part}, g, signed, list(df.columns)),
                                  {col: g, **{c: v - g + x.at[i, c] for c in part}}))
     return out
+
+
+SIGNED = 0.05  # a column negative and positive each on this share of rows takes both signs: the difference of a sum (AH-337), as `sums` allows 5% slips
+
+
+def _signed(columns):
+    """AH-337: the one column of a sum's that takes both signs, else None: Debit = Credit + Amount is Amount = Debit - Credit."""
+    signed = [c for c, v in columns.items() if (v < 0).mean() >= SIGNED and (v > 0).mean() >= SIGNED]  # Churned MRR, always below 0, is a part
+    return signed[0] if len(signed) == 1 else None
+
+
+def _added(total, v, parts, values, got, signed, order):
+    """A row a sum misses. Where one part takes both signs, a ledger (Debit = Credit + Amount) and a P&L (Net = Revenue +
+    Adjustments) look alike, so no column can be read as the result: "Debit 0 does not add up" was said of a slipped
+    Amount (AH-326), and leading with Amount instead blamed a P&L's honest Adjustments (AH-337 review). The three cells
+    are named and none is blamed; the row's own fix, where it has one, names the slip. values: the parts' cells."""
+    if signed in parts:
+        cells = [f"{c} {say(v if c == total else values[c])}" for c in order if c == total or c in parts]
+        return Why(f"{', '.join(cells[:-1])} and {cells[-1]} do not add up: {total} = {' + '.join(parts)}, off by {abs(v - got):.10g}",
+                   total, *parts)
+    return Why(f"{total} {say(v)} does not add up: {' + '.join(parts)} = {got:.10g}", total, *parts)
 
 
 SMALL = 20  # rows from which `sums`, `_totals` and `pairs` read a sheet: under them least squares fits anything
@@ -1467,6 +1489,18 @@ def small_sums(df, column_types, skip, grid=None, held=None):
                 for mask, text in (held or {}).get(c, ()):
                     if all(n in text for n in named):
                         mask[index[ok][row]] = False
+    for t, factors, rule, got in _small_products(a, cols):
+        y = a[:, t]
+        live = np.isfinite(y) & np.isfinite(got) & ((y != 0) | (got != 0))
+        if live.sum() < RELATION_ROWS or 3 > np.count_nonzero(a[live][:, [t, *factors]], axis=0).min():
+            continue
+        miss = np.abs(y - got) > np.maximum(1e-6 * np.abs(y), cent[t])
+        if (miss & live).sum() != 1:
+            continue
+        row = np.flatnonzero(miss & live)[0]
+        product = Why(f"{cols[t]} {say(y[row])} does not add up: {rule} = {got[row]:.10g}", cols[t], *(cols[j] for j in factors))
+        product.product = True
+        out[index[row]].append(product)
     return out
 
 
@@ -1508,6 +1542,32 @@ def header_rates(df, column_types, skip):
             out[index[row]].append(_needs(Why(f"{col} {say(y[row])} does not add up: {said.format(cols[x])} = {say(np.round(got, _decimals(y)))}", col, cols[x]),
                                           {col: got, cols[x]: y[row] / mult}))
     return out
+
+
+def _once(small, *said):
+    """AH-338: a small sheet's rate product speaks only for a row no other rule says: Tax 18.01 typed over 10.81 with the Total
+    added to match breaks Total = Service cost x (1 + Tax rate) too, and the blame names the Tax alone (AH-292 T1)."""
+    kept = [r for r in small if not getattr(r, "product", False)]
+    return small if not (kept or any(said)) else kept
+
+
+def _small_products(a, cols):
+    """What a small sheet's rate maths may be: Amount x (1 + Rate), Amount x (1 - Rate) with Rate a column of 0 to 1 (a flat
+    rate too), and Principal x Rate x Time, any column the result (AH-338; Amount x Rate alone is
+    `pairs`' on 8+ rows, and a flat rate of 0.5 is that: x (1 - 0.5)). A factor moves (3+ values) or is one flat rate; a product of 2+ flat columns says nothing. -> (result, factors, rule, product)."""
+    n = len(cols)
+    moves = [len(np.unique(a[:, j][np.isfinite(a[:, j])])) >= 3 for j in range(n)]
+    flat = [len(np.unique(a[:, j][np.isfinite(a[:, j])])) == 1 for j in range(n)]
+    rate = [(moves[j] or flat[j]) and np.nanmin(a[:, j]) >= 0 and np.nanmax(a[:, j]) <= 1 for j in range(n)]
+    for t in range(n):
+        for x, r in itertools.product([j for j in range(n) if moves[j] and j != t], [j for j in range(n) if rate[j] and j != t]):
+            if x != r:
+                yield t, (x, r), f"{cols[x]} × (1 + {cols[r]})", a[:, x] * (1 + a[:, r])
+                if (a[:, r] != 0.5).any():
+                    yield t, (x, r), f"{cols[x]} × (1 - {cols[r]})", a[:, x] * (1 - a[:, r])
+        for f in itertools.combinations([j for j in range(n) if j != t and (moves[j] or flat[j])], 3):
+            if sum(moves[j] for j in f) >= 2:
+                yield t, f, " × ".join(cols[j] for j in f), a[:, f[0]] * a[:, f[1]] * a[:, f[2]]
 
 
 SPARSE = 0.95  # a number column blank on this share of rows: where blank, it adds nothing to a total (AH-174)
@@ -1924,7 +1984,10 @@ def pairs(df, column_types, skip, limits=None, held=None, grid=None):
                                   and (good & full).sum() >= 5 and (full & ~good).sum() <= max(1, 0.05 * full.sum()))
             good, loose = ok & near(y, got, cent[t]), False
             r = rounded(y, cs, op, slice(None))
-            within = ok & (np.abs(y - got) <= r[0] + own[t] + r[1]) if r is not None else good
+            # rounding explains part of a total, never all of it: on a trial balance's one-sided row (debit 0.00, credit
+            # 59,177.61) a product's room is half a cent x 59,177.61, so period 1-12 sat "within rounding" of 0 and held
+            # as debit_total x credit_total on 577 of 602 rows, flagging the 25 two-sided ones (AH-343)
+            within = good | ok & (np.abs(y - got) <= r[0] + own[t] + r[1]) & (np.abs(y - got) < np.abs(y)) if r is not None else good
             if not holds(good):  # the exact rule first; then what rounding explains, never looser than that
                 good, loose = within, True
                 if not holds(good):
@@ -1991,8 +2054,10 @@ def pairs(df, column_types, skip, limits=None, held=None, grid=None):
                     out[index[i]].append(Why(f"{cols[c]} {_typed(df, cols[c], a[i, c])} does not fit {cols[t]} ÷ {cols[base]} ({_typed(df, cols[c], answer(i, c))}): either {cols[c]} or {'/'.join(involved)} is wrong", cols[c], *involved))
                     continue
                 other = "".join(f"; {cols[c]} would be {_typed(df, cols[c], answer(i, c))}" for c in lead)  # the slip may be the percent: on 6 rows the sum cannot say which
-                (rate if flat else out)[index[i]].append(_needs(Why(f"{cols[t]} {say(y[i])} does not add up: {said} = {shown:.10g}{other}", cols[t], *(cols[c] for c in cs if c < real)),
-                                                                {cols[j]: answer(i, j) for j in (t, *cs) if j < real}))
+                signed = _signed({cols[j]: a[:, j] for j in (t, *cs)}) if op is np.add else None
+                why = _added(cols[t], y[i], [cols[c] for c in cs], {cols[c]: a[i, c] for c in cs}, shown, signed, list(df.columns)) if signed \
+                    else Why(f"{cols[t]} {say(y[i])} does not add up: {said} = {shown:.10g}{other}", cols[t], *(cols[c] for c in cs if c < real))
+                (rate if flat else out)[index[i]].append(_needs(why, {cols[j]: answer(i, j) for j in (t, *cs) if j < real}))
                 if flat:  # said, never solved: a VAT of 3.16 for a net of 15.83 gives 15.8, rounded off
                     continue
                 if rated and any(usual(cs[0], a[i, cs[0]] * 10.0 ** k) and fits_with(i, cs[0], a[i, cs[0]] * 10.0 ** k) for k in (-3, -2, -1, 1, 2, 3)):  # a base a power of ten off explains the row better than a new rated cell: Net x10 left its Tax right
@@ -3596,7 +3661,7 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
     paired, solved, fits, picked, rate = pairs(df, column_types, skip, limits, held, grid)
     small = [e + h for e, h in zip(small_sums(df, column_types, skip, grid, held), header_rates(df, column_types, skip), strict=True)]
     add = [blame(df, i, list(dict.fromkeys(s + m + e + r)), held) or list(dict.fromkeys(s + m + e + (r if not (s or m or e) else [])))
-           for i, (s, m, e, r) in enumerate(zip(sums(df, column_types, skip, held, grid), paired, small, rate, strict=True))]
+           for i, (s, m, e, r) in enumerate((s, m, _once(e, s, m, r), r) for s, m, e, r in zip(sums(df, column_types, skip, held, grid), paired, small, rate, strict=True))]
     # a formula's value is worked out from its inputs: its odd value is theirs, so the limits never judge or name it (Net
     # =Debit-Credit said every big debit twice), and a column of formulas adds nothing to a mix of values (AH-198)
     computed = {c: np.array([row[j] is not None for row in grid]) for j, c in enumerate(df.columns)
@@ -3679,8 +3744,15 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
     # Gross Pay and three deductions that were right (8 valid cells in 2 payrolls, AH-211 episodes 17 and 20)
     for i, said in enumerate(calc):
         pinned = {c for r in said for c in r.cols}
-        add[i] = [Why(r, *[c for c in r.cols if c in pinned]) if " does not add up" in r and pinned & set(r.cols) else r
+        add[i] = [Why(r, *[c for c in r.cols if c in pinned]) if (" does not add up" in r or " do not add up: " in r) and pinned & set(r.cols) else r
                   for r in add[i]]
+    # AH-323: one depreciation slip, one sentence: on a 12-year schedule a wrong Accumulated Depreciation was also said by
+    # the sum (Year x Expense) and the running balance; the depreciation check reads the whole schedule, so it speaks alone
+    # about the cells it reads (a slip of its own in other columns of that row, a Cost not Units x Rate, is still said)
+    dep = depreciation(df, column_types, skip)
+    for i, said in enumerate(dep):
+        cols = {c for r in said for c in r.cols}
+        add[i], owed[i] = [r for r in add[i] if not cols & set(r.cols)], [r for r in owed[i] if not cols & set(r.cols)]
     genes = gene_dates(df, column_types, skip)  # AH-182: a gene name Excel turned into a date
     forms, many_forms = date_forms(df, column_types, skip)
     code, coded_top = codes(df, column_types, skip)
@@ -3702,7 +3774,7 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
            ("validation", outside_list(df, skip, errors_log, invalid)), ("group", wrong_group(df, column_types, skip)),
            ("series", jumps), ("type", text_numbers(df, column_types, skip)),
            ("ledger", accounted), ("total", sums_typed),
-           ("depreciation", depreciation(df, column_types, skip))] + (
+           ("depreciation", dep)] + (
               [("rule", ruled)] if ruled else [])
     # all "worth a check" (Low): a lone top value (AH-29), one its row's arithmetic confirms (AH-74), a placeholder code
     # (AH-45), many repeats (AH-48), a date column of many forms (AH-76), a column pasted twice (AH-182)

@@ -2481,8 +2481,8 @@
   "id": "live-ours-loosen",
   "guard": "check as you work never checks the pane's own write",
   "file": "frontend/features/live.js",
-  "old": " || e.triggerSource === \"ThisLocalAddin\";",
-  "new": ";",
+  "old": "e.source === \"Remote\" || e.triggerSource === \"ThisLocalAddin\" ||",
+  "new": "e.source === \"Remote\" ||",
   "kind": "loosen",
   "tests": [
    "node frontend/selfcheck.js"
@@ -2492,8 +2492,8 @@
   "id": "live-ours-tighten",
   "guard": "check as you work never checks the pane's own write",
   "file": "frontend/features/live.js",
-  "old": "e.triggerSource === \"ThisLocalAddin\";",
-  "new": "!!e.triggerSource;",
+  "old": "e.triggerSource === \"ThisLocalAddin\" ||",
+  "new": "!!e.triggerSource ||",
   "kind": "tighten",
   "tests": [
    "node frontend/selfcheck.js"
@@ -2603,7 +2603,7 @@
   "id": "pinned-sum-loosen",
   "guard": "Where the formula check pins a row's broken cell, a sum about that cell names it alone (AH-198)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "if \" does not add up\" in r and pinned & set(r.cols) else r",
+  "old": "if (\" does not add up\" in r or \" do not add up: \" in r) and pinned & set(r.cols) else r",
   "new": "if False else r",
   "kind": "loosen",
   "tests": [
@@ -2614,8 +2614,8 @@
   "id": "pinned-sum-tighten",
   "guard": "Where the formula check pins a row's broken cell, a sum about that cell names it alone (AH-198)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "if \" does not add up\" in r and pinned & set(r.cols) else r",
-  "new": "if \" does not add up\" in r else r",
+  "old": "if (\" does not add up\" in r or \" do not add up: \" in r) and pinned & set(r.cols) else r",
+  "new": "if (\" does not add up\" in r or \" do not add up: \" in r) else r",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_formula_cells.py::test_a_sum_with_no_formula_to_pin_it_still_names_every_cell_it_reads"
@@ -4943,8 +4943,8 @@
   "id": "pinned-part-loosen",
   "guard": "Where the formula check pins a part of a sum, not only its total, the sum names that part alone (AH-211)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "if \" does not add up\" in r and pinned & set(r.cols) else r",
-  "new": "if \" does not add up\" in r and r.cols[0] in pinned else r",
+  "old": "if (\" does not add up\" in r or \" do not add up: \" in r) and pinned & set(r.cols) else r",
+  "new": "if (\" does not add up\" in r or \" do not add up: \" in r) and r.cols[0] in pinned else r",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_formula_cells.py::test_a_sum_about_a_part_the_formula_check_pins_names_that_part_alone"
@@ -10686,6 +10686,205 @@
   ]
  },
  {
+  "id": "rate-rows-loosen",
+  "guard": "On a sheet under 20 rows an exact rate product (Amount x (1 + Rate), Amount x (1 - Rate), Principal x Rate x Time) holding in all but one row flags that row, never a fix (AH-338)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "live.sum() < RELATION_ROWS or",
+  "new": "live.sum() < RELATION_ROWS - 1 or",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_sheet_arithmetic.py::test_no_rate_rule_is_believed_where_it_holds_on_only_7_other_rows"
+  ]
+ },
+ {
+  "id": "rate-rows-tighten",
+  "guard": "On a sheet under 20 rows an exact rate product (Amount x (1 + Rate), Amount x (1 - Rate), Principal x Rate x Time) holding in all but one row flags that row, never a fix (AH-338)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "live.sum() < RELATION_ROWS or",
+  "new": "live.sum() < RELATION_ROWS + 1 or",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_sheet_arithmetic.py::test_a_rate_slip_is_flagged_where_the_rule_holds_on_exactly_8_other_rows"
+  ]
+ },
+ {
+  "id": "rate-live-factor-loosen",
+  "guard": "On a sheet under 20 rows an exact rate product (Amount x (1 + Rate), Amount x (1 - Rate), Principal x Rate x Time) holding in all but one row flags that row, never a fix (AH-338)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "3 > np.count_nonzero(a[live][:, [t, *factors]], axis=0).min()",
+  "new": "2 > np.count_nonzero(a[live][:, [t, *factors]], axis=0).min()",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_sheet_arithmetic.py::test_a_rate_that_is_paid_on_3_rows_makes_a_rule_and_on_2_rows_it_does_not"
+  ]
+ },
+ {
+  "id": "rate-live-factor-tighten",
+  "guard": "On a sheet under 20 rows an exact rate product (Amount x (1 + Rate), Amount x (1 - Rate), Principal x Rate x Time) holding in all but one row flags that row, never a fix (AH-338)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "3 > np.count_nonzero(a[live][:, [t, *factors]], axis=0).min()",
+  "new": "4 > np.count_nonzero(a[live][:, [t, *factors]], axis=0).min()",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_sheet_arithmetic.py::test_a_rate_that_is_paid_on_3_rows_makes_a_rule_and_on_2_rows_it_does_not"
+  ]
+ },
+ {
+  "id": "rate-one-miss-loosen",
+  "guard": "On a sheet under 20 rows an exact rate product (Amount x (1 + Rate), Amount x (1 - Rate), Principal x Rate x Time) holding in all but one row flags that row, never a fix (AH-338)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if (miss & live).sum() != 1:",
+  "new": "if (miss & live).sum() > 2:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_sheet_arithmetic.py::test_two_wrong_results_on_12_rows_are_no_rate_rule_to_judge_by"
+  ]
+ },
+ {
+  "id": "rate-one-miss-tighten",
+  "guard": "On a sheet under 20 rows an exact rate product (Amount x (1 + Rate), Amount x (1 - Rate), Principal x Rate x Time) holding in all but one row flags that row, never a fix (AH-338)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if (miss & live).sum() != 1:",
+  "new": "if (miss & live).sum() != 0:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_sheet_arithmetic.py::test_a_total_that_is_not_the_price_with_its_rate_added_is_flagged_on_12_rows"
+  ]
+ },
+ {
+  "id": "rate-cent-loosen",
+  "guard": "On a sheet under 20 rows an exact rate product (Amount x (1 + Rate), Amount x (1 - Rate), Principal x Rate x Time) holding in all but one row flags that row, never a fix (AH-338)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "np.maximum(1e-6 * np.abs(y), cent[t])",
+  "new": "np.maximum(1e-6 * np.abs(y), cent[t] * 10)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_sheet_arithmetic.py::test_a_total_that_is_5_cents_off_the_rate_rule_is_a_slip"
+  ]
+ },
+ {
+  "id": "rate-cent-tighten",
+  "guard": "On a sheet under 20 rows an exact rate product (Amount x (1 + Rate), Amount x (1 - Rate), Principal x Rate x Time) holding in all but one row flags that row, never a fix (AH-338)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "np.maximum(1e-6 * np.abs(y), cent[t])",
+  "new": "np.maximum(1e-6 * np.abs(y), cent[t] / 10)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_sheet_arithmetic.py::test_a_total_that_is_not_the_price_with_its_rate_added_is_flagged_on_12_rows"
+  ]
+ },
+ {
+  "id": "rate-bounds-loosen-top",
+  "guard": "On a sheet under 20 rows an exact rate product (Amount x (1 + Rate), Amount x (1 - Rate), Principal x Rate x Time) holding in all but one row flags that row, never a fix (AH-338)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "np.nanmin(a[:, j]) >= 0 and np.nanmax(a[:, j]) <= 1",
+  "new": "np.nanmin(a[:, j]) >= 0 and np.nanmax(a[:, j]) <= 100",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_sheet_arithmetic.py::test_a_rate_over_1_is_no_rate_and_a_negative_one_is_none_either"
+  ]
+ },
+ {
+  "id": "rate-bounds-loosen-bottom",
+  "guard": "On a sheet under 20 rows an exact rate product (Amount x (1 + Rate), Amount x (1 - Rate), Principal x Rate x Time) holding in all but one row flags that row, never a fix (AH-338)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "np.nanmin(a[:, j]) >= 0 and np.nanmax(a[:, j]) <= 1",
+  "new": "np.nanmin(a[:, j]) >= -1 and np.nanmax(a[:, j]) <= 1",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_sheet_arithmetic.py::test_a_rate_over_1_is_no_rate_and_a_negative_one_is_none_either"
+  ]
+ },
+ {
+  "id": "rate-moves-loosen",
+  "guard": "On a sheet under 20 rows an exact rate product (Amount x (1 + Rate), Amount x (1 - Rate), Principal x Rate x Time) holding in all but one row flags that row, never a fix (AH-338)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "np.unique(a[:, j][np.isfinite(a[:, j])])) >= 3 for j",
+  "new": "np.unique(a[:, j][np.isfinite(a[:, j])])) >= 2 for j",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_sheet_arithmetic.py::test_a_rate_of_three_different_values_is_a_rate_and_one_of_two_is_not"
+  ]
+ },
+ {
+  "id": "rate-moves-tighten",
+  "guard": "On a sheet under 20 rows an exact rate product (Amount x (1 + Rate), Amount x (1 - Rate), Principal x Rate x Time) holding in all but one row flags that row, never a fix (AH-338)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "np.unique(a[:, j][np.isfinite(a[:, j])])) >= 3 for j",
+  "new": "np.unique(a[:, j][np.isfinite(a[:, j])])) >= 4 for j",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_sheet_arithmetic.py::test_a_rate_of_three_different_values_is_a_rate_and_one_of_two_is_not"
+  ]
+ },
+ {
+  "id": "rate-two-movers-loosen",
+  "guard": "On a sheet under 20 rows an exact rate product (Amount x (1 + Rate), Amount x (1 - Rate), Principal x Rate x Time) holding in all but one row flags that row, never a fix (AH-338)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if sum(moves[j] for j in f) >= 2:",
+  "new": "if sum(moves[j] for j in f) >= 1:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_sheet_arithmetic.py::test_an_interest_with_one_flat_factor_is_a_rule_and_with_two_it_is_not"
+  ]
+ },
+ {
+  "id": "rate-two-movers-tighten",
+  "guard": "On a sheet under 20 rows an exact rate product (Amount x (1 + Rate), Amount x (1 - Rate), Principal x Rate x Time) holding in all but one row flags that row, never a fix (AH-338)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if sum(moves[j] for j in f) >= 2:",
+  "new": "if sum(moves[j] for j in f) >= 3:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_sheet_arithmetic.py::test_an_interest_with_one_flat_factor_is_a_rule_and_with_two_it_is_not"
+  ]
+ },
+ {
+  "id": "rate-says-a-sum-slip-once-loosen",
+  "guard": "A rate product never says again a slip small_sums' own sum rule says on the same row (AH-338)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "    return small if not (kept or any(said)) else kept\n",
+  "new": "    return small if not any(said) else kept\n",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_sheet_arithmetic.py::test_a_gross_that_breaks_both_its_sum_and_its_rate_product_is_said_once_on_a_small_sheet"
+  ]
+ },
+ {
+  "id": "rate-once-loosen",
+  "guard": "A rate product speaks only for a row no other rule says, so the blame names the one cell (AH-338 with AH-292 T1)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "    return small if not (kept or any(said)) else kept\n",
+  "new": "    return small\n",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_slip_blame.py::test_a_typed_tax_with_a_total_added_to_match_blames_the_tax_never_the_rate_column_that_is_the_same_on_every_row"
+  ]
+ },
+ {
+  "id": "rate-once-tighten",
+  "guard": "A rate product speaks only for a row no other rule says, so the blame names the one cell (AH-338 with AH-292 T1)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "    return small if not (kept or any(said)) else kept\n",
+  "new": "    return kept\n",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_small_sheet_arithmetic.py::test_a_rate_slip_is_flagged_where_the_rule_holds_on_exactly_8_other_rows"
+  ]
+ },
+ {
+  "id": "rate-half-is-pairs-loosen",
+  "guard": "A flat rate of 0.5 is Amount x Rate, pairs' own rule with its own bar, never said again as Amount x (1 - Rate) (AH-338)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "                if (a[:, r] != 0.5).any():\n                    yield",
+  "new": "                if True:\n                    yield",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_ten_rows_that_hold_are_enough_to_read_a_flat_rate_and_nine_are_not",
+   "backend/tests/test_forum_round_two.py::test_an_amount_that_is_miles_times_a_flat_rate_is_wrong_on_the_row_that_breaks_it"
+  ]
+ },
+ {
   "id": "opening-rows-loosen",
   "guard": "The entry that opens the books (a first row, of the first 2, whose words say opening, beginning or capital, and the same amount on its other line) is never judged by the limits: no vote, no guess, no note; a later row is (AH-292)",
   "file": "backend/anomaly_hunter/engine/detectors.py",
@@ -15069,6 +15268,29 @@
   ]
  },
  {
+  "id": "depreciation-said-once-loosen",
+  "guard": "Where the depreciation check names a slip, the sum and running-balance sentences about the cells it reads say nothing more (AH-323)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "        cols = {c for r in said for c in r.cols}",
+  "new": "        cols = set()",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_one_slip_in_a_long_schedule_is_said_once_by_the_depreciation_check_alone"
+  ]
+ },
+ {
+  "id": "depreciation-said-once-tighten",
+  "guard": "A row the depreciation check leaves alone, and a slip of its own in other columns of a row it names, keep the sum and running-balance sentences (AH-323)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "        add[i], owed[i] = [r for r in add[i] if not cols & set(r.cols)], [r for r in owed[i] if not cols & set(r.cols)]",
+  "new": "        add[i], owed[i] = ([], []) if said else (add[i], owed[i])",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_depreciation_schedule.py::test_a_slip_the_depreciation_check_does_not_name_keeps_the_other_checks_sentences",
+   "backend/tests/test_depreciation_schedule.py::test_a_second_slip_on_the_same_row_in_other_columns_is_still_said"
+  ]
+ },
+ {
   "id": "grand-no-subtotal-loosen",
   "guard": "A labelled Grand total whose every number is the sum of the labelled totals above it, or of all the rows above them, is a totals row, though no data rows lie between it and the last subtotal; a total with no subtotal above, or one number that is neither sum, is not (AH-292 X)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
@@ -15552,7 +15774,8 @@
   "new": "if False and not (broke[1:] & broke[:-1]).any() and (",
   "kind": "loosen",
   "tests": [
-   "backend/tests/test_short_running_totals.py::test_a_slip_in_an_ending_book_value_does_not_colour_the_honest_accumulated_depreciation"
+   "backend/tests/test_short_running_totals.py::test_a_slip_in_an_ending_book_value_does_not_colour_the_honest_accumulated_depreciation",
+   "backend/tests/test_short_running_totals.py::test_a_slip_in_a_closing_stock_does_not_colour_the_honest_used_to_date_where_no_depreciation_check_speaks"
   ]
  },
  {
@@ -16353,6 +16576,465 @@
   "kind": "loosen",
   "tests": [
    "backend/tests/test_small_student_sheets.py::test_a_column_of_formula_dates_is_never_given_a_swapped_date"
+  ]
+ },
+ {
+  "id": "sum-difference-never",
+  "guard": "A sum with one part of both signs names its three cells and blames none (AH-337)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "    return signed[0] if len(signed) == 1 else None",
+  "new": "    return None",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_debit_credit_sums.py::test_a_slip_in_a_ledger_or_trial_balance_names_the_three_cells_and_blames_none_never_a_debit_of_0",
+   "backend/tests/test_debit_credit_sums.py::test_a_balance_ten_times_too_big_on_a_trial_balance_is_offered_its_fix_in_power_bi_as_in_the_pane"
+  ]
+ },
+ {
+  "id": "sum-difference-two-signed",
+  "guard": "A sum whose parts take both signs in 2+ columns is still said as a sum (AH-337)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "    return signed[0] if len(signed) == 1 else None",
+  "new": "    return signed[0] if len(signed) >= 1 else None",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_debit_credit_sums.py::test_a_sum_whose_two_parts_both_take_both_signs_is_still_said_as_a_sum"
+  ]
+ },
+ {
+  "id": "sum-difference-share-loosen",
+  "guard": "A column negative on 5% of rows takes both signs (AH-337)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "SIGNED = 0.05  #",
+  "new": "SIGNED = 0.6  #",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_debit_credit_sums.py::test_a_slip_in_a_ledger_or_trial_balance_names_the_three_cells_and_blames_none_never_a_debit_of_0"
+  ]
+ },
+ {
+  "id": "sum-difference-share-tighten",
+  "guard": "One negative slip in 200 rows does not make a column of both signs (AH-337)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "SIGNED = 0.05  #",
+  "new": "SIGNED = 0.001  #",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_debit_credit_sums.py::test_one_negative_slip_in_a_column_of_positive_parts_does_not_make_the_sum_a_difference"
+  ]
+ },
+ {
+  "id": "pairs-difference-loosen",
+  "guard": "The pair check says a difference the way the sum check does, so the row has one sentence (AH-337)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "                signed = _signed({cols[j]: a[:, j] for j in (t, *cs)}) if op is np.add else None",
+  "new": "                signed = None",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_debit_credit_sums.py::test_a_slip_in_a_ledger_or_trial_balance_names_the_three_cells_and_blames_none_never_a_debit_of_0"
+  ]
+ },
+ {
+  "id": "card-reads-difference-loosen",
+  "guard": "The card reads a no-cell-blamed sum like any sum: its fix, its buttons, never 'nothing is broken' (AH-337)",
+  "file": "frontend/features/fix.js",
+  "old": "const d = /^.+ do not add up:",
+  "new": "const d = /^NEVER .+ do not add up:",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "powerbi-reads-difference-loosen",
+  "guard": "Power BI offers a no-cell-blamed sum's fix as the card does (AH-337)",
+  "file": "backend/anomaly_hunter/powerbi.py",
+  "old": "             {c for p in parts if (m := _DISAGREE.match(p)) for c in (m[2], m[4], m[5])}",
+  "new": "             set()",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_debit_credit_sums.py::test_a_balance_ten_times_too_big_on_a_trial_balance_is_offered_its_fix_in_power_bi_as_in_the_pane"
+  ]
+ },
+ {
+  "id": "sum-difference-one-sign",
+  "guard": "A part always below 0 (Churned MRR) is a part, not a difference: Net New MRR = New MRR + Churned MRR stays a sum (AH-337)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": " and (v > 0).mean() >= SIGNED]",
+  "new": "]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_engine.py::test_a_two_part_sum_is_checked_even_on_a_small_sheet_with_a_typo_elsewhere"
+  ]
+ },
+ {
+  "id": "card-dash-header-tighten",
+  "guard": "A header with ' - ' in it is one column to the card: a sum's proof is kept (AH-337 review)",
+  "file": "frontend/features/fix.js",
+  "old": "((.+?) [×+] (.+)) = \\S+$/.exec(s);",
+  "new": "((.+?) [×+-] (.+)) = \\S+$/.exec(s);",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "powerbi-dash-header-tighten",
+  "guard": "A header with ' - ' in it is one column to Power BI: a sum's fix is kept (AH-337 review)",
+  "file": "backend/anomaly_hunter/powerbi.py",
+  "old": "((.+?) [×+] (.+)) = \\S+$\")",
+  "new": "((.+?) [×+-] (.+)) = \\S+$\")",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_debit_credit_sums.py::test_headers_with_a_dash_keep_their_sum_and_its_fix_in_the_pane_and_power_bi"
+  ]
+ },
+ {
+  "id": "sum-p-and-l-blames-none",
+  "guard": "A P&L whose Adjustments take both signs blames no honest cell (AH-337 review)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "    if signed in parts:\n        cells =",
+  "new": "    if signed in parts and signed == parts[0]:\n        cells =",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_debit_credit_sums.py::test_a_p_and_l_whose_adjustments_take_both_signs_blames_no_honest_cell_and_offers_the_slips_fix"
+  ]
+ },
+ {
+  "id": "sum-blames-none-pinned-loosen",
+  "guard": "A cell typed over its formula is the one cell a no-cell-blamed sum names (AH-337)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if (\" does not add up\" in r or \" do not add up: \" in r) and pinned",
+  "new": "if \" does not add up\" in r and pinned",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_debit_credit_sums.py::test_an_amount_typed_over_its_formula_is_the_one_cell_named_on_a_ledger"
+  ]
+ },
+ {
+  "id": "live-disagree-blames-none-loosen",
+  "guard": "After an edit, the note for a sum whose cells disagree blames none of them: it says the cell changed (AH-337 review 2)",
+  "file": "frontend/features/live.js",
+  "old": "const at = / do not add up: /.test(why) ? null",
+  "new": "const at = false ? null",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "live-disagree-blames-none-tighten",
+  "guard": "A one-cell line still names its own cell in the note after an edit, even beside a sum that blames none (AH-337 review 3)",
+  "file": "frontend/features/live.js",
+  "old": "const at = / do not add up: /.test(why) ? null",
+  "new": "const at = true ? null",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "open-check-saw-loosen",
+  "guard": "A workbook is checked by itself when it opens only with Check as you work on, when it holds Arcas's last check, on that check's sheet, no bigger than LIVE_ROWS rows, and the open check writes nothing to the workbook (AH-261)",
+  "file": "frontend/features/live.js",
+  "old": "export const checkOnOpen = (on, last, sheet, rows) => on && !!last && last.sheet === sheet && liveable(rows);",
+  "new": "export const checkOnOpen = (on, last, sheet, rows) => on && (!last || last.sheet === sheet) && liveable(rows);",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "open-check-sheet-loosen",
+  "guard": "A workbook is checked by itself when it opens only with Check as you work on, when it holds Arcas's last check, on that check's sheet, no bigger than LIVE_ROWS rows, and the open check writes nothing to the workbook (AH-261)",
+  "file": "frontend/features/live.js",
+  "old": "export const checkOnOpen = (on, last, sheet, rows) => on && !!last && last.sheet === sheet && liveable(rows);",
+  "new": "export const checkOnOpen = (on, last, sheet, rows) => on && !!last && liveable(rows);",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "open-check-rows-loosen",
+  "guard": "A workbook is checked by itself when it opens only with Check as you work on, when it holds Arcas's last check, on that check's sheet, no bigger than LIVE_ROWS rows, and the open check writes nothing to the workbook (AH-261)",
+  "file": "frontend/features/live.js",
+  "old": "export const checkOnOpen = (on, last, sheet, rows) => on && !!last && last.sheet === sheet && liveable(rows);",
+  "new": "export const checkOnOpen = (on, last, sheet, rows) => on && !!last && last.sheet === sheet;",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "open-check-never-saw-loosen",
+  "guard": "A workbook is checked by itself when it opens only with Check as you work on, when it holds Arcas's last check, on that check's sheet, no bigger than LIVE_ROWS rows, and the open check writes nothing to the workbook (AH-261)",
+  "file": "frontend/app.js",
+  "old": "checkOnOpen(liveOn() && canListen(), last, at.sheet, at.rows)",
+  "new": "checkOnOpen(liveOn() && canListen(), last || { sheet: at.sheet }, at.sheet, at.rows)",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "live"
+ },
+ {
+  "id": "open-check-live-loosen",
+  "guard": "A workbook is checked by itself when it opens only with Check as you work on, when it holds Arcas's last check, on that check's sheet, no bigger than LIVE_ROWS rows, and the open check writes nothing to the workbook (AH-261)",
+  "file": "frontend/app.js",
+  "old": "checkOnOpen(liveOn() && canListen(), last, at.sheet, at.rows)",
+  "new": "checkOnOpen(true, last, at.sheet, at.rows)",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "flow"
+ },
+ {
+  "id": "open-check-tab-loosen",
+  "guard": "A workbook is checked by itself when it opens only with Check as you work on, when it holds Arcas's last check, on that check's sheet, no bigger than LIVE_ROWS rows, and the open check writes nothing to the workbook (AH-261)",
+  "file": "frontend/app.js",
+  "old": "checkOnOpen(liveOn() && canListen(), last, at.sheet, at.rows)",
+  "new": "checkOnOpen(liveOn() && canListen(), last, last?.sheet, at.rows)",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "flow"
+ },
+ {
+  "id": "open-check-size-loosen",
+  "guard": "A workbook is checked by itself when it opens only with Check as you work on, when it holds Arcas's last check, on that check's sheet, no bigger than LIVE_ROWS rows, and the open check writes nothing to the workbook (AH-261)",
+  "file": "frontend/app.js",
+  "old": "checkOnOpen(liveOn() && canListen(), last, at.sheet, at.rows)",
+  "new": "checkOnOpen(liveOn() && canListen(), last, at.sheet, 0)",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "flow"
+ },
+ {
+  "id": "open-check-writes-loosen",
+  "guard": "A workbook is checked by itself when it opens only with Check as you work on, when it holds Arcas's last check, on that check's sheet, no bigger than LIVE_ROWS rows, and the open check writes nothing to the workbook (AH-261)",
+  "file": "frontend/features/scan.js",
+  "old": "  if (open) { // AH-261",
+  "new": "  if (false) { // AH-261",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "flow"
+ },
+ {
+  "id": "open-check-press-loosen",
+  "guard": "A workbook is checked by itself when it opens only with Check as you work on, when it holds Arcas's last check, on that check's sheet, no bigger than LIVE_ROWS rows, and the open check writes nothing to the workbook (AH-261)",
+  "file": "frontend/app.js",
+  "old": "act(() => runScan(false, false, at.sheet))",
+  "new": "act(() => runScan())",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "apply"
+ },
+ {
+  "id": "open-check-tighten",
+  "guard": "A workbook is checked by itself when it opens only with Check as you work on, when it holds Arcas's last check, on that check's sheet, no bigger than LIVE_ROWS rows, and the open check writes nothing to the workbook (AH-261)",
+  "file": "frontend/app.js",
+  "old": "if (at && checkOnOpen(",
+  "new": "if (false && checkOnOpen(",
+  "kind": "tighten",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "flow"
+ },
+ {
+  "id": "open-check-web-tighten",
+  "guard": "A workbook is checked by itself when it opens only with Check as you work on, when it holds Arcas's last check, on that check's sheet, no bigger than LIVE_ROWS rows, and the open check writes nothing to the workbook (AH-261)",
+  "file": "frontend/app.js",
+  "old": "if (at && checkOnOpen(",
+  "new": "if (false && checkOnOpen(",
+  "kind": "tighten",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "web2"
+ },
+ {
+  "id": "open-check-powerbi-loosen",
+  "guard": "The open check keeps no Power BI copy (AH-261)",
+  "file": "frontend/features/scan.js",
+  "old": "scanRequest(s, !open && powerBiOn())",
+  "new": "scanRequest(s, powerBiOn())",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "flow"
+ },
+ {
+  "id": "open-check-adopt-loosen",
+  "guard": "After the open check the highlight button and the fills agree: the fills the last check left are the list's, so Remove highlights takes them off in one tap and Accept clears its row (AH-261)",
+  "file": "frontend/features/scan.js",
+  "old": "highlightWord(!!adopt(body.rows, s))",
+  "new": "highlightWord(false)",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "flow"
+ },
+ {
+  "id": "open-check-adopt-rows-loosen",
+  "guard": "After the open check the highlight button and the fills agree: the fills the last check left are the list's, so Remove highlights takes them off in one tap and Accept clears its row (AH-261)",
+  "file": "frontend/features/highlight.js",
+  "old": "    if (at.length) p.rows[i] = at;\n",
+  "new": "",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "flow"
+ },
+ {
+  "id": "open-check-adopt-sheet-tighten",
+  "guard": "After the open check the highlight button and the fills agree: the fills the last check left are the list's, so Remove highlights takes them off in one tap and Accept clears its row (AH-261)",
+  "file": "frontend/features/highlight.js",
+  "old": "if (!r || r.sheet !== s.sheet)",
+  "new": "if (!r || r.sheet === s.sheet)",
+  "kind": "tighten",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "flow"
+ },
+ {
+  "id": "open-check-old-excel-loosen",
+  "guard": "No open check in an Excel older than ExcelApi 1.9, which hides Check as you work's switch (AH-261)",
+  "file": "frontend/app.js",
+  "old": "checkOnOpen(liveOn() && canListen(),",
+  "new": "checkOnOpen(liveOn(),",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "flow"
+ },
+ {
+  "id": "open-check-old-excel-tighten",
+  "guard": "No open check in an Excel older than ExcelApi 1.9, which hides Check as you work's switch (AH-261)",
+  "file": "frontend/features/live.js",
+  "old": "isSetSupported?.(\"ExcelApi\", \"1.9\") !== false;",
+  "new": "isSetSupported?.(\"ExcelApi\", \"1.9\") === false;",
+  "kind": "tighten",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "flow"
+ },
+ {
+  "id": "history-wait-loosen",
+  "guard": "An Undo tapped in Changes Arcas made while a check or action runs waits its turn, says so, and is done right after (AH-261)",
+  "file": "frontend/features/history.js",
+  "old": "    await turn();\n",
+  "new": "    return;\n",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "flow3"
+ },
+ {
+  "id": "history-wait-said-loosen",
+  "guard": "An Undo tapped in Changes Arcas made while a check or action runs waits its turn, says so, and is done right after (AH-261)",
+  "file": "frontend/features/history.js",
+  "old": "    say(\"Arcas is still working on this sheet. Your Undo comes right after.\");\n",
+  "new": "",
+  "kind": "loosen",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "flow3"
+ },
+ {
+  "id": "history-wait-idle-tighten",
+  "guard": "An Undo tapped in Changes Arcas made while nothing else runs is done at once and never says it is waiting (AH-261)",
+  "file": "frontend/features/history.js",
+  "old": "  if (state.working) { // AH-261",
+  "new": "  if (true) { // AH-261",
+  "kind": "tighten",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "flow3"
+ },
+ {
+  "id": "live-busy-loosen",
+  "guard": "An edit the user makes while a scan runs is checked right after it; only an Excel that names no trigger skips edits while busy (AH-261)",
+  "file": "frontend/features/live.js",
+  "old": " || (busy && !e.triggerSource);",
+  "new": ";",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "live-busy-tighten",
+  "guard": "An edit the user makes while a scan runs is checked right after it; only an Excel that names no trigger skips edits while busy (AH-261)",
+  "file": "frontend/features/live.js",
+  "old": "(busy && !e.triggerSource);",
+  "new": "busy;",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "live-busy-wired-tighten",
+  "guard": "An edit the user makes while a scan runs is checked right after it; only an Excel that names no trigger skips edits while busy (AH-261)",
+  "file": "frontend/features/live.js",
+  "old": "if (!liveOn() || ignored(e, state.working)) return;",
+  "new": "if (!liveOn() || state.working || ignored(e, state.working)) return;",
+  "kind": "tighten",
+  "tests": [
+   "e2e"
+  ],
+  "modes": "live"
+ },
+ {
+  "id": "pairs-rounding-whole-total-loosen",
+  "guard": "Rounding explains part of a product's total, never all of it: a trial balance's period is not debit x credit (AH-343)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "within = good | ok & (np.abs(y - got) <= r[0] + own[t] + r[1]) & (np.abs(y - got) < np.abs(y))",
+  "new": "within = good | ok & (np.abs(y - got) <= r[0] + own[t] + r[1])",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_one_sided_products.py::test_a_trial_balances_period_is_never_read_as_debit_times_credit"
+  ]
+ },
+ {
+  "id": "pairs-rounding-whole-total-tighten",
+  "guard": "Rounding that is a third of a small total is still rounding: penny parts keep their rule (AH-343)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "within = good | ok & (np.abs(y - got) <= r[0] + own[t] + r[1]) & (np.abs(y - got) < np.abs(y))",
+  "new": "within = good | ok & (np.abs(y - got) <= r[0] + own[t] + r[1]) & (np.abs(y - got) < 0.25 * np.abs(y))",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_one_sided_products.py::test_penny_parts_whose_rounding_is_a_third_of_the_total_still_hold_their_rule_and_catch_a_slip"
+  ]
+ },
+ {
+  "id": "pairs-rounding-exact-zero-tighten",
+  "guard": "A row that fits exactly (Made 0 = Attempts x Rate 0) is a fit within rounding too: rounding never explaining a whole total does not drop it (AH-343 review)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "within = good | ok & (np.abs(y - got) <= r[0] + own[t] + r[1]) & (np.abs(y - got) < np.abs(y))",
+  "new": "within = ok & (np.abs(y - got) <= r[0] + own[t] + r[1]) & (np.abs(y - got) < np.abs(y))",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_rule_fits.py::test_a_held_product_missed_by_a_rounding_step_on_many_rows_is_rounding_and_a_real_slip_still_is_not"
   ]
  }
 ]

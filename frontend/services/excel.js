@@ -46,6 +46,16 @@ export async function writeIfEmpty(id, rows, formats) {
   });
 }
 
+// AH-261: the sheet in front and how many rows it uses, read before the open check decides to read it whole
+export async function sheetSize() {
+  return Excel.run(async (ctx) => {
+    const sheet = ctx.workbook.worksheets.getActiveWorksheet().load("name");
+    const used = sheet.getUsedRangeOrNullObject().load("rowCount");
+    await ctx.sync();
+    return { sheet: sheet.name, rows: used.isNullObject ? 0 : used.rowCount };
+  });
+}
+
 // Values and formulas, in slices (number formats only for the top 30 rows, where the header and the first 20 data rows
 // are: utils/sheet.js tells a date column by them). This was 3x the data in one call - the freeze on big sheets. AH-152:
 // each cell's R1C1 formula (null where it holds none) goes to the engine too, so a typed 250 among a column's
