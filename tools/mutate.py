@@ -74,13 +74,14 @@ def command(test):
     return [PY, "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider", test]
 
 
-def run(test, copy, env):
-    """True when the test passes."""
+def why_red(test, copy, env):
+    """None when the test passes, else why: PR #239's run said only which test was red, never whether it failed or ran
+    out of time (AH-353)."""
     try:
         r = subprocess.run(command(test), cwd=copy, env=env, capture_output=True, text=True, timeout=WAIT)  # noqa: S603
     except subprocess.TimeoutExpired:
-        return False
-    return r.returncode == 0
+        return f"ran out of time ({WAIT} s)"
+    return None if r.returncode == 0 else f"exit {r.returncode}:\n" + (r.stdout + r.stderr)[-3000:]
 
 
 def baseline(mutants, copy, env):
@@ -94,7 +95,7 @@ def baseline(mutants, copy, env):
         if r.returncode != 0:
             red.append("pytest:\n" + (r.stdout + r.stderr)[-3000:])
     modes = " ".join(dict.fromkeys(m.get("modes", "flow") for m in mutants))  # every mode a mutant is judged in
-    red += [t for t in tests if command(t)[0] != PY and not run(t, copy, {**env, "MODES": modes})]
+    red += [f"{t}: {why}" for t in tests if command(t)[0] != PY and (why := why_red(t, copy, {**env, "MODES": modes}))]
     if red:
         sys.exit("The listed tests are red before any mutant, so no mutant can be judged:\n" + "\n".join(red))
 
@@ -117,7 +118,7 @@ def judge(m, copy, env):
     try:
         target.write_bytes(plant(text, m["old"], m["new"], m["id"]).encode("utf-8"))
         env = {**env, "MODES": m.get("modes", "flow")}  # AH-207: Check as you work is caught only in mode live
-        by = next((test for test in m["tests"] if not run(test, copy, env)), None)
+        by = next((test for test in m["tests"] if why_red(test, copy, env)), None)
     finally:
         target.write_bytes(before)
     if target.read_bytes() != before:
