@@ -47,8 +47,8 @@
   "id": "release-any-branch-loosen",
   "guard": "Only main publishes the download",
   "file": ".github/workflows/build-exe.yml",
-  "old": "if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')",
-  "new": "if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'",
+  "old": "needs: [exe, new-user]\n    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')",
+  "new": "needs: [exe, new-user]\n    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_api_security.py::test_a_merge_reaches_the_release_job_and_nothing_else_does"
@@ -58,8 +58,8 @@
   "id": "release-push-only-tighten",
   "guard": "A robot dispatch on main publishes the download",
   "file": ".github/workflows/build-exe.yml",
-  "old": "if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')",
-  "new": "if: github.ref == 'refs/heads/main' && github.event_name == 'push'",
+  "old": "needs: [exe, new-user]\n    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')",
+  "new": "needs: [exe, new-user]\n    if: github.ref == 'refs/heads/main' && github.event_name == 'push'",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_api_security.py::test_a_merge_reaches_the_release_job_and_nothing_else_does"

@@ -1,5 +1,5 @@
 // Browser test of the REAL pane against the REAL engine, with fake-office.js standing in for Excel.
-// Run via e2e/all.sh (needs node + playwright with chromium, and the repo's .venv). Modes: flow flow2 flow3 apply ask ai live nokey.
+// Run via e2e/all.sh (needs node + playwright with chromium, and the repo's .venv). Modes: flow flow2 flow3 tester apply ask ai live nokey.
 import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import fs from "node:fs";
@@ -1074,6 +1074,52 @@ if (mode === "flow") {
     ok(t10.accept && t10.said.includes("lookalike letter") && t10.said.includes('"Rent"'),
       "AH-252: a code typed with a Cyrillic letter gets a card that offers the plain code the column holds - " + JSON.stringify(t10.said));
     ok(slipped.length === 0, "AH-250: no script error - " + JSON.stringify(slipped));
+    await tx.close();
+}
+
+// AH-355: what a stranger does with the app the website gave them (CI's tester job runs it on the installed exe): a broken
+// ledger, one tap on Accept, one on Undo, a picture at each step
+if (mode === "tester") {
+    const tx = await browser.newPage({ ignoreHTTPSErrors: true, viewport: { width: 360, height: 900 } });
+    const slipped = [];
+    tx.on("pageerror", (e) => slipped.push(e.message));
+    await tx.route("https://appsforoffice.microsoft.com/**", (r) => r.fulfill({ contentType: "text/javascript", body: fs.readFileSync(DIR + "fake-office.js", "utf8") }));
+    await tx.goto("https://127.0.0.1:5055/taskpane.html");
+    await paneReady(tx);
+    const snap = (name) => process.env.SHOTS && tx.screenshot({ path: `${process.env.SHOTS}/tester-${name}.png`, fullPage: true });
+    const ledger = [["Date", "Account", "Description", "Debit", "Credit", "Balance"]];
+    let balance = 5000;
+    for (let i = 0; i < 30; i++) {
+      const debit = i === 13 ? 412.5 : 120 + ((i * 53) % 400), credit = i === 23 ? 283 : 80 + ((i * 29) % 300);
+      balance += debit - credit;
+      ledger.push([46028 + i, ["Rent", "Fuel", "Cafe", "Pay"][i % 4], ["Office rent", "Van fuel", "Team lunch", "Wages"][i % 4], debit, credit, balance]);
+    }
+    ledger[14][3] = "412.5";
+    ledger[24][4] = "283-";
+    await tx.evaluate((rows) => { __load("Ledger", rows, [0]); __format("Ledger", "D15", "@"); __format("Ledger", "E25", "@"); }, ledger);
+    await snap("1-opened");
+    await tx.click("#scan");
+    await tx.waitForFunction(() => !document.getElementById("scan").disabled && !__state.working);
+    await snap("2-scanned");
+    const cell = () => tx.evaluate(() => ({ d15: __cell("Ledger", "D15"), e25: __cell("Ledger", "E25") }));
+    await tx.click('#flagged-list button:has-text("Row 15 ")');
+    await tx.waitForFunction(() => !__state.working && document.getElementById("fix-title").textContent.startsWith("Row 15") && !document.getElementById("fix-view").hasAttribute("data-opening"));
+    await snap("3-card");
+    const card = await tx.evaluate(() => ({ accept: document.getElementById("fix-apply").checkVisibility(), said: document.getElementById("fix-explanation").textContent }));
+    ok(card.accept && card.said.includes("Accept types the number 412.5") && (await cell()).d15.v === "412.5",
+      "AH-355: the ledger's amount typed as text gets an Accept card and nothing is written yet - " + JSON.stringify(card));
+    await tx.click("#fix-apply");
+    await tx.waitForFunction(() => !__state.working && document.getElementById("fix-undo").checkVisibility());
+    await snap("4-applied");
+    const applied = await cell();
+    ok(applied.d15.v === 412.5 && applied.d15.nf === "General" && applied.e25.v === "283-",
+      "AH-355: Accept wrote the number into that cell and no other - " + JSON.stringify(applied));
+    await tx.click("#fix-undo");
+    await tx.waitForFunction(() => !__state.working && document.getElementById("fix-apply").checkVisibility());
+    await snap("5-undone");
+    const undone = await cell();
+    ok(undone.d15.v === "412.5" && undone.d15.nf === "@", "AH-355: Undo put the original text back - " + JSON.stringify(undone));
+    ok(slipped.length === 0, "AH-355: no script error - " + JSON.stringify(slipped));
     await tx.close();
 }
 
