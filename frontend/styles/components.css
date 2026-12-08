@@ -178,6 +178,7 @@ the empty state, and held at its usual height while it reads, so nothing moves w
 .sev-High button:is(:hover, :focus-visible):not(:disabled) .row-head .sev { color: #2A3D68; } /* under the fill: gold, where wine would turn mint */
 /* the whole reason, each on its own line (AH-163): a two-line clamp cut a row's second reason to "...", and the list
    box scrolls on its own */
+.why-line { display: block; } .why-line + .why-line { margin-top: 6px; } /* AH-351: a second reason, never a wrapped line */
 .row-why { white-space: pre-line; display: block; margin: 2px 0 0 20px; font-size: var(--fs--1); color: var(--muted); word-break: break-word; }
 /* fixed or dismissed: still listed, so Undo is one click away, in the small print's grey with its "Fixed" / "Dismissed"
    word. It was faded to 0.6, which took the grey to 2.7:1 and a High's wine to 3.7:1 (AH-87) */

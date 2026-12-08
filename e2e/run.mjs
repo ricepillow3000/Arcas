@@ -325,7 +325,8 @@ if (mode === "flow") {
   await shot("landed");
   // AH-163: every row's whole reason shows in the list, its last word drawn inside its row: a two-line clamp cut a
   // reason's second sentence ("Units is ...") to "..." (John, the pane at 360 px). At 320 px too
-  const whole = () => page.$$eval("#flagged-list .row-why", (ws) => ws.map((w) => { const r = document.createRange(), t = w.firstChild;
+  const whole = () => page.$$eval("#flagged-list .row-why", (ws) => ws.map((w) => { const r = document.createRange(), k = document.createTreeWalker(w, NodeFilter.SHOW_TEXT); let t = null;
+    while (k.nextNode()) if (k.currentNode.length) t = k.currentNode; // the reason's last letters: each reason is its own span since AH-351
     r.setStart(t, t.length - 1); r.setEnd(t, t.length); const end = [...r.getClientRects()].at(-1), box = w.getBoundingClientRect();
     return { text: w.textContent, lines: w.textContent.split("\n").length, clipped: w.scrollHeight - w.clientHeight, under: end ? end.bottom - box.bottom : Infinity }; }));
   for (const width of [360, 320]) {
@@ -363,6 +364,14 @@ if (mode === "flow") {
   ok((await page.getAttribute("#strength", "aria-valuetext")) === "5 of 10, Recommended", "AH-149: the slider tells a screen reader its level's word - " + (await page.getAttribute("#strength", "aria-valuetext")));
   ok(since(c0) === "/scan" && calls[c0][1].strength === 5 && calls[c0][1].power_bi === false, "Find problems sends exactly one /scan, at the slider's level - " + since(c0));
   { const m = await matchesEngine(); ok(m.ok, "the list is exactly what the engine answered: each flagged row, its severity in words and its reason - " + m.why); }
+  // AH-351: a row's two reasons read as two, each on its own line with a gap a wrapped line never has: on a phone
+  // "... off by 1662804" over "balance is 1847560 ..." read as one sentence wrapped (the AH-337 verifier)
+  { const two = (sel) => page.$$eval(sel, (ws) => ws.filter((w) => w.textContent.includes("\n")).map((w) => {
+      const ls = [...w.querySelectorAll(".why-line")].map((l) => l.getBoundingClientRect());
+      return { lines: w.textContent.split("\n").length, apart: ls.length, gaps: ls.slice(1).map((b, k) => Math.round(b.top - ls[k].bottom)) }; }));
+    const rows = await two("#flagged-list .row-why");
+    ok(rows.length > 0 && rows.every((r) => r.apart === r.lines && r.gaps.every((g) => g >= 4)),
+      "AH-351: in the list, a row's two reasons stand apart, each its own line, 4 px or more between them - " + JSON.stringify(rows)); }
   ok((await text("#summary")).startsWith("5 of 300 rows look wrong."), "summary in plain words - " + (await text("#summary")));
   // AH-228 P-32 (was "Done in N seconds." in the notice box over the results): said in the summary's own line, and the
   // rows start higher: the progress's space is let go as the list is drawn (step 3 says its progress in the foot bar), so
@@ -517,6 +526,9 @@ if (mode === "flow") {
   await contrast("a row's card, Ask AI's box shown");
   ok((await text("#fix-reason")) === "Total 170.43 does not add up: Units × UnitCost = -14.95\nUnits is -5, below its usual limit of 0",
     "reason in plain words - " + (await text("#fix-reason")));
+  { const card = await page.$eval("#fix-reason", (w) => { const ls = [...w.querySelectorAll(".why-line")].map((l) => l.getBoundingClientRect());
+      return { apart: ls.length, gaps: ls.slice(1).map((b, k) => Math.round(b.top - ls[k].bottom)) }; });
+    ok(card.apart === 2 && card.gaps.every((g) => g >= 4), "AH-351: on the card too, the two reasons stand apart, 4 px or more between them - " + JSON.stringify(card)); }
   ok((await text("#fix-changes")).startsWith("C11: -5 → "), "preview old -> new");
   ok(await page.isVisible("#fix-dismiss") && !(await page.isVisible("#fix-next")), "card asks: Accept or Dismiss");
   const logged = await page.evaluate(() => __log.length); // every cell value Excel was asked to write, in order
