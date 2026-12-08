@@ -131,38 +131,9 @@ jobs:
           if ($left) { throw "Python still reachable: $($left.Source)" }
           "Downloads: $((Get-ChildItem "$env:USERPROFILE\Downloads").Name -join ', ')  |  python: not found"
 
-      # Explorer opens it, as a double-click does: Start-Process launches with Windows' "no UI" flag, so the warning for a
-      # file from the internet can't show and Windows reports "canceled by the user" (the first try of this test)
       - name: Double-click it
         shell: pwsh
-        run: |
-          $proof = "$env:RUNNER_TEMP\proof"; $exe = "$env:USERPROFILE\Downloads\Arcas.exe"
-          $hand = Start-Process powershell -PassThru -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File',
-            "$env:GITHUB_WORKSPACE\tests\packaging\click-like-a-user.ps1", $proof, '8'
-          $log = "$proof\clicks.log"   # (Select-String on a file not there yet stops the step, whatever -ErrorAction says)
-          for ($i = 0; $i -lt 120 -and -not ((Test-Path $log) -and (Select-String -Quiet 'ready' $log)); $i++) { Start-Sleep -Milliseconds 500 }
-          $t = [Diagnostics.Stopwatch]::StartNew()
-          Start-Process explorer.exe -ArgumentList "`"$exe`""
-          $p = $null   # the first Arcas.exe from Downloads (one-file apps start a second copy of themselves)
-          $tries = 1   # Windows' SmartScreen app sometimes never opens on a fresh runner (2026-10-15: 3 of ~10 runs), so
-          while (-not $p -and $t.Elapsed.TotalSeconds -lt 300) {   # nothing starts and nothing asks: a person double-clicks again
-            Start-Sleep -Milliseconds 500
-            $p = Get-Process Arcas -ErrorAction SilentlyContinue | Where-Object Path -eq $exe | Sort-Object StartTime | Select-Object -First 1
-            $asking = Get-Process CHXSmartScreen -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0   # its box is up: the clicker answers it
-            if (-not $p -and -not $asking -and $tries -lt 3 -and $t.Elapsed.TotalSeconds -gt 60 * $tries) {
-              $tries++; "nothing on screen after $([int]$t.Elapsed.TotalSeconds) s - double-clicking again (try $tries)"
-              Start-Process explorer.exe -ArgumentList "`"$exe`"" }
-            # still nothing after 3 double-clicks: the runner's SmartScreen is broken (2026-10-15, main too), not our app.
-            # Start the file itself - no shell, so no prompt - and say loudly that the warning path went untested
-            if (-not $p -and -not $asking -and $tries -eq 3 -and $t.Elapsed.TotalSeconds -gt 180) {
-              $tries++; "::warning::Windows never showed its SmartScreen box after 3 double-clicks - started Arcas.exe directly. The install, pane and uninstall are still tested; the 'Run anyway' step is NOT, this run."
-              $p = [Diagnostics.Process]::Start([Diagnostics.ProcessStartInfo]@{ FileName = $exe; UseShellExecute = $false }) } }
-          if ($p) { $null = $p.Handle; $done = $p.WaitForExit(300000) }   # (a handle taken while it runs keeps its exit code)
-          Start-Sleep 2; Stop-Process $hand -ErrorAction SilentlyContinue
-          Get-Content "$proof\clicks.log" -ErrorAction SilentlyContinue
-          if (-not $p) { throw "the double-clicked file never started (a Windows warning nobody answered? see the windows: lines above)" }
-          "install finished in {0:N0} s (from the double-click, warnings included), exit {1}" -f $t.Elapsed.TotalSeconds, $p.ExitCode
-          if (-not $done -or $p.ExitCode -ne 0) { Get-Content "$env:LOCALAPPDATA\AnomalyHunter\server.log" -ErrorAction SilentlyContinue; throw "install failed" }
+        run: '& "$env:GITHUB_WORKSPACE\tests\packaging\double-click.ps1" "$env:RUNNER_TEMP\proof"'
 
       - name: Check the install like the user's PC sees it
         shell: pwsh
@@ -334,3 +305,70 @@ jobs:
             --title "Arcas ${TAG#v}" \
             --notes "Download Arcas.exe below and double-click it. A blue \"Windows protected your PC\" box appears: click More info, then Run anyway (some PCs ask \"Open File - Security Warning\" instead: click Run). Then click Yes on the certificate question. Tested on a fresh Windows PC before publishing. SHA-256: $sum. Code signing policy: https://ricepillow3000.github.io/Arcas/code-signing.html. AnomalyHunter.exe is the same file under the app's old name, for links made before it was renamed Arcas."
           echo "published $TAG: https://github.com/$REPO/releases/latest/download/Arcas.exe ($sum)"
+
+  # What a stranger does after the release is out (AH-355): open the live website, click Download, double-click what the
+  # browser saved, and fix a broken ledger in the pane. The file must be the very one this run built
+  tester:
+    needs: release
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7 - test tools only: the app itself comes from the website
+        with:
+          sparse-checkout: |
+            e2e
+            packaging
+          path: tests
+
+      - name: This run's own build, to compare with what the website gives
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8
+        with:
+          name: AnomalyHunter-exe
+          path: ${{ runner.temp }}/built
+
+      - name: Click Download on the live website in Edge
+        shell: pwsh
+        run: |
+          npm install --prefix "$env:RUNNER_TEMP\pw" playwright@1.56.1 --no-save --silent
+          New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\proof" | Out-Null
+          $env:NODE_PATH = "$env:RUNNER_TEMP\pw\node_modules"; $env:SHOTS = "$env:RUNNER_TEMP\proof"; $env:BUILT = "$env:RUNNER_TEMP\built\Arcas.exe"
+          Set-Location tests\e2e
+          node site-download.mjs
+          if ($LASTEXITCODE) { throw "the website did not give this build" }
+
+      - name: Marked as from the internet, as Edge marks a download
+        shell: pwsh
+        run: |
+          $exe = "$env:USERPROFILE\Downloads\Arcas.exe"
+          Set-Content -Path $exe -Stream Zone.Identifier -Value "[ZoneTransfer]`r`nZoneId=3`r`nHostUrl=https://github.com/$env:GITHUB_REPOSITORY/releases/latest/download/Arcas.exe"
+          "mark of the web: $((Get-Content $exe -Stream Zone.Identifier) -join ' ')"
+
+      - name: Double-click it
+        shell: pwsh
+        run: '& "$env:GITHUB_WORKSPACE\tests\packaging\double-click.ps1" "$env:RUNNER_TEMP\proof"'
+
+      - name: The engine answers as this build
+        shell: pwsh
+        run: |
+          $h = $null
+          for ($i = 0; $i -lt 60; $i++) {
+            try { $h = Invoke-RestMethod https://127.0.0.1:5055/health } catch { $h = $null }
+            if ($h.version -like "v0.1.${{ github.run_number }} (*)") { break }
+            Start-Sleep 1 }
+          "engine: $($h | ConvertTo-Json -Compress)"
+          if ($h.version -notlike "v0.1.${{ github.run_number }} (*)") { throw "the engine answering is $($h.version), not this build" }
+
+      - name: Fix a broken ledger in the pane, with a picture at every step
+        shell: pwsh
+        run: |
+          $env:NODE_PATH = "$env:RUNNER_TEMP\pw\node_modules"; $env:SHOTS = "$env:RUNNER_TEMP\proof"; $env:AH_DATA = "$env:LOCALAPPDATA\AnomalyHunter"
+          Set-Location tests\e2e
+          node run.mjs tester
+          if ($LASTEXITCODE) { throw "the ledger walk failed" }
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
+        if: always()
+        with:
+          name: tester-proof
+          path: ${{ runner.temp }}/proof
