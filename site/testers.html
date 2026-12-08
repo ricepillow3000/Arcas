@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Arcas tester guide: try it on your ledger</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: https://*.goatcounter.com; font-src 'self'; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta name="description" content="How to try Arcas on an Excel ledger: what it finds, how to install it on Windows, how to scan a sheet, and how to report a problem.">
+<link rel="canonical" href="https://ricepillow3000.github.io/Arcas/testers.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Arcas">
+<meta property="og:title" content="Arcas tester guide: try it on your ledger">
+<meta property="og:description" content="How to try Arcas on an Excel ledger: what it finds, how to install it on Windows, how to scan a sheet, and how to report a problem.">
+<meta property="og:url" content="https://ricepillow3000.github.io/Arcas/testers.html">
+<meta property="og:image" content="https://ricepillow3000.github.io/Arcas/assets/og-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The Arcas crest beside the words: find the error before it reaches the board. Free for Windows, a scan never leaves your PC.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://ricepillow3000.github.io/Arcas/assets/og-card.png">
+<link rel="icon" href="assets/crest4-32.png" sizes="32x32">
+<link rel="icon" href="assets/crest4-64.png" sizes="64x64">
+<link rel="icon" href="assets/crest4-192.png" sizes="192x192">
+<link rel="apple-touch-icon" href="assets/crest4-180.png">
+<link rel="preload" href="assets/plus-jakarta-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css">
+<link rel="preload" href="motion.js" as="script">
+<script src="boot.js"></script>
+</head>
+<body id="testers-page">
+<a class="skip-link" href="#page">Skip to content</a>
+<aside class="notice-bar" aria-label="Announcement"><p>Free in Excel<span class="wide-only"> on the web · a scan never leaves your PC</span></p></aside>
+<header class="bar">
+  <div class="wrap cols">
+    <a class="brand" href="index.html" aria-label="Arcas home"><svg class="logo" viewBox="0 0 41 41" aria-hidden="true"><defs><radialGradient id="c41-d" cx="50%" cy="42%" r="62%"><stop offset="0" stop-color="#F7F5F0"/><stop offset="1" stop-color="#E3DBCA"/></radialGradient><filter id="c41-g" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="3" seed="3" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 .05 0 0 0 0 .1 0 0 0 0 .22 0 0 0 -2 1.25"/><feComponentTransfer><feFuncA type="linear" slope=".07"/></feComponentTransfer><feComposite in2="SourceGraphic" operator="in"/></filter><clipPath id="c41-r"><rect x="21" width="20" height="41"/></clipPath><clipPath id="c41-l"><rect width="20" height="41"/></clipPath><mask id="c41-m"><g clip-path="url(#c41-r)"><path class="sweep-a" d="M20.5 0 A20.5 20.5 0 0 1 20.5 41 Z" fill="#fff"/></g><g clip-path="url(#c41-l)"><path class="sweep-b" d="M20.5 41 A20.5 20.5 0 0 1 20.5 0 Z" fill="#fff"/></g></mask></defs><g><circle cx="20.5" cy="20.5" r="18.5" fill="url(#c41-d)"/><circle cx="20.5" cy="20.5" r="18.5" fill="#000" filter="url(#c41-g)"/><circle class="ring-sweep" cx="20.5" cy="20.5" r="19.5" fill="none" stroke="#997D3A" stroke-width="2" mask="url(#c41-m)"/><circle class="ring-whole" cx="20.5" cy="20.5" r="19.5" fill="none" stroke="#997D3A" stroke-width="2"/><path d="M15.5 9 L18.3 9 L18.1 12 L14.7 12Z" fill="#6B1E2E"/><path d="M19.3 9 L21.7 9 L21.9 12 L19.1 12Z" fill="#6B1E2E"/><path d="M22.7 9 L25.5 9 L26.3 12 L22.9 12Z" fill="#6B1E2E"/><path d="M14.5 13 L18 13 L17.7 16 L13.7 16Z" fill="#5B1E30"/><path d="M23 13 L26.5 13 L27.3 16 L23.3 16Z" fill="#5B1E30"/><path d="M13.5 17 L17.7 17 L17.4 20 L12.7 20Z" fill="#4B1C35"/><path d="M23.3 17 L27.5 17 L28.3 20 L23.6 20Z" fill="#4B1C35"/><path d="M12.5 21 L17.3 21 L17.1 24 L11.7 24Z" fill="#371C3A"/><path d="M18.3 21 L22.7 21 L22.9 24 L18.1 24Z" fill="#371C3A"/><path d="M23.7 21 L28.5 21 L29.3 24 L23.9 24Z" fill="#371C3A"/><path d="M11.4 25 L17 25 L16.7 28 L10.7 28Z" fill="#211B3C"/><path d="M24 25 L29.6 25 L30.3 28 L24.3 28Z" fill="#211B3C"/><path d="M10.4 29 L16.6 29 L16.4 32 L9.7 32Z" fill="#0C1938"/><path d="M24.4 29 L30.6 29 L31.3 32 L24.6 32Z" fill="#0C1938"/></g></svg><span>Arcas</span></a>
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="main-nav">Menu</button><nav class="links" id="main-nav" aria-label="Main"><a href="index.html">Product</a><a href="checks.html">Checks</a><a href="privacy.html">Privacy &amp; security</a><a href="support.html">Support</a><a class="btn-trim" href="index.html#download">Get Arcas</a></nav>
+  </div>
+</header>
+
+<main id="page" data-page="testers">
+  <section class="page-head">
+    <div class="wrap cols">
+      <h1 data-enter="left" id="testers-title">Try Arcas on your ledger</h1>
+      <p class="calm" data-enter="left">This guide is for accountants and accounting students who test Arcas on 13 December. It takes a few minutes to set up. Please tell John what you find, good or bad.</p>
+    </div>
+  </section>
+
+  <section class="section" id="what" aria-labelledby="what-title">
+    <div class="wrap cols" data-reveal-group>
+      <h2 class="sec-title reveal-item" data-depth="0.03" id="what-title">What Arcas does for your ledger</h2>
+      <div class="sec-lede calm reveal-item">
+        <p>Arcas reads an Excel sheet such as a journal, a trial balance or an invoice list. It finds mistakes it can prove, like a total that does not add up, a number typed as text, or an account name typed two ways. For each one it shows what looks wrong and why.</p>
+        <p>You decide what happens next. Tap <b>Accept</b> to use the fix Arcas suggests, or <b>Dismiss</b> to leave the row alone. <b>Undo</b> puts the old value back. Unless you switch on auto fixes, Arcas writes nothing to your sheet until you tap. A scan stays on your PC.</p>
+        <p>Arcas can be wrong, and real sheets are messier than test sheets. That is why we need you.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section band-panel" id="install" aria-labelledby="install-title">
+    <div class="wrap cols" data-reveal-group>
+      <h2 class="sec-title reveal-item" data-depth="0.03" id="install-title">Install it on Windows</h2>
+      <div class="sec-lede calm reveal-item">
+        <p>You need Windows and desktop Excel.</p>
+        <ol>
+          <li>Click the button below to download <code>Arcas.exe</code>. If your browser says it is not commonly downloaded, click the three dots beside it, then <b>Keep</b>, then <b>Keep anyway</b>.</li>
+          <li>Double-click <code>Arcas.exe</code> in your Downloads folder. Windows may show a blue box "Windows protected your PC". Click More info, then Run anyway. Then click Yes when it asks to install the Arcas certificate.</li>
+          <li>Excel opens a "Start here" workbook. It lists the clicks that add Arcas to Excel: In Excel: Home &gt; Add-ins &gt; More Add-ins &gt; SHARED FOLDER &gt; Arcas &gt; Add.</li>
+        </ol>
+        <p>You do the Excel step once. On a work computer, ask your IT team first.</p>
+        <p class="next-step"><a class="btn btn-primary" href="https://github.com/ricepillow3000/Arcas/releases/latest/download/Arcas.exe">Download Arcas.exe</a></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="try" aria-labelledby="try-title">
+    <div class="wrap cols" data-reveal-group>
+      <h2 class="sec-title reveal-item" data-depth="0.03" id="try-title">Try it on a ledger</h2>
+      <div class="sec-lede calm reveal-item">
+        <ol>
+          <li>Open your ledger in Excel. Use a copy, not the only copy. Never use a real client's file.</li>
+          <li>Click Arcas on the Home tab. A panel opens on the right.</li>
+          <li>Click <b>Find problems in this sheet</b>.</li>
+          <li>Click a row in the list to see what is wrong and why.</li>
+          <li>Click <b>Accept</b> to use the fix, then <b>Undo</b> to put the old value back.</li>
+        </ol>
+        <p>No ledger handy? On an empty tab the panel offers <b>Try it on a practice sheet</b>, a small trial balance with mistakes already planted in it.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section band-panel" id="report" aria-labelledby="report-title">
+    <div class="wrap cols" data-reveal-group>
+      <h2 class="sec-title reveal-item" data-depth="0.03" id="report-title">Report a problem</h2>
+      <div class="sec-lede calm reveal-item">
+        <p>Tell John what you did, what you expected, and what Arcas did instead. A flag that looked wrong to you, or a mistake Arcas missed, helps most. Please never attach a real client's file. Describe the sheet or type a few made up rows.</p>
+        <p class="web-btns"><a class="btn btn-primary" href="https://github.com/ricepillow3000/Arcas/issues/new?template=support_request.yml" target="_blank" rel="noopener">Report on GitHub (opens a new tab)</a><a class="btn btn-ghost" href="https://www.linkedin.com/in/johnnguyen3000/" target="_blank" rel="noopener">Message John on LinkedIn (opens a new tab)</a></p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap cols" data-reveal-group>
+    <span class="reveal-item">Arcas · made by one person · free, with no warranty<br>No cookies, no tracking of you.<br>Microsoft and Excel are trademarks of Microsoft Corporation. Arcas is not affiliated with Microsoft.</span>
+    <nav class="reveal-item" aria-label="Footer">
+      <a href="index.html#download">Download</a>
+      <a href="code-signing.html">Code signing policy</a>
+      <a href="privacy.html">Privacy &amp; security</a>
+      <a href="terms.html">Terms</a>
+      <a href="cases.html">Real examples</a>
+      <a href="support.html">Support</a>
+      <a href="https://github.com/ricepillow3000/Arcas">Source</a>
+    </nav>
+  </div>
+</footer>
+<script src="motion.js" defer></script>
+<script src="field.js" defer></script>
+<script src="home.js" defer></script>
+<script src="support.js" defer></script>
+<script src="transition.js" defer></script>
+<script src="count.js" defer></script>
+</body>
+</html>

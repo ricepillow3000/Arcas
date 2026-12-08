@@ -15,7 +15,7 @@ const SITE = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "site
 const PINNED = fs.readFileSync(path.join(SITE, "..", ".github", "workflows", "pages.yml"), "utf8").match(/node-version:\s*(\S+)/)[1];
 assert.equal(process.versions.node, PINNED, `page sizes are measured on Node ${PINNED} (the version CI pins in pages.yml); this is Node ${process.versions.node}: install ${PINNED}`);
 // AH-159: the checks table, the case studies and the code signing policy left the home page for pages of their own
-const PAGES = ["index.html", "privacy.html", "support.html", "terms.html", "thanks.html", "checks.html", "cases.html", "code-signing.html"];
+const PAGES = ["index.html", "privacy.html", "support.html", "terms.html", "thanks.html", "checks.html", "cases.html", "code-signing.html", "testers.html"];
 // the thank-you page the home page's contact form leads to (AH-133): a page of the site like the others, but kept out of
 // search (noindex) and out of the sitemap, and reached only through the form, so no link points to it
 const NOINDEX = ["thanks.html"];
@@ -34,6 +34,7 @@ const PUBLIC = Object.fromEntries(PAGES.map((p) => [p, p === "index.html" ? SITE
 const CSP = (counter) => `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:${counter ? " https://*.goatcounter.com" : ""}; font-src 'self'; connect-src 'self' ${new URL(API).origin}; base-uri 'none'; form-action 'none'`;
 const ROOT_PATH = new URL(SITE_URL).pathname; // "/Arcas/"
 const read = (f) => fs.readFileSync(path.join(SITE, f), "utf8");
+assert.ok(fs.existsSync(path.join(SITE, "testers.html")), "site/testers.html does not exist (AH-356: the tester guide)");
 const html = Object.fromEntries(PAGES.map((p) => [p, read(p)]));
 const TITLE = Object.fromEntries(PAGES.map((p) => [p, (/<title>([^<]*)<\/title>/.exec(html[p]) || [])[1]]));
 const ids = (src) => [...src.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
@@ -76,7 +77,7 @@ for (const p of PAGES) {
   assert.ok(/<body[^>]*>\s*(?:<!--[\s\S]*?-->\s*)?<a class="skip-link" href="#page">Skip to content<\/a>/.test(src), `${p}: "Skip to content" is not the first thing in <body>`);
   // page transitions (AH-73): one swappable container a page, and every script on every page (the document never
   // reloads, so a page reached by a transition runs only what the first page loaded)
-  assert.equal(src.match(/<main\b[^>]*>/g).join(), `<main id="page" data-page="${{ "index.html": "home", "privacy.html": "privacy", "support.html": "support", "terms.html": "terms", "thanks.html": "thanks", "checks.html": "checks", "cases.html": "cases", "code-signing.html": "signing" }[p]}">`, `${p}: not one <main id="page">`);
+  assert.equal(src.match(/<main\b[^>]*>/g).join(), `<main id="page" data-page="${{ "index.html": "home", "privacy.html": "privacy", "support.html": "support", "terms.html": "terms", "thanks.html": "thanks", "checks.html": "checks", "cases.html": "cases", "code-signing.html": "signing", "testers.html": "testers" }[p]}">`, `${p}: not one <main id="page">`);
   assert.deepEqual(attr(src, "src").filter((s) => s.endsWith(".js")), SCRIPTS, `${p}: does not load every script once`);
 }
 // a box that scrolls sideways must take keyboard focus, or a keyboard user can't read its end
@@ -270,6 +271,27 @@ for (const p of PAGES) assert.ok(/<footer[\s\S]*<a href="privacy\.html"[^>]*>[\s
 // every group of them that cascades is marked data-reveal-group
 for (const p of PAGES) assert.ok(!/data-scrub/.test(html[p]), `${p}: a data-scrub hook is left`);
 for (const p of ["index.html", "privacy.html"]) assert.ok(/class="[^"]*\breveal-item\b/.test(html[p]) && /\sdata-reveal-group[\s>]/.test(html[p]), `${p}: no reveal items in a group`);
+// AH-356: the tester guide for accountants and students (Dec 13). Its claims are read from the files they describe: the
+// download is the home page's own button, the install words are John's and the installer's, the buttons are the pane's
+{
+  const page = html["testers.html"], home = html["index.html"];
+  const text = (/<main[\s\S]*<\/main>/.exec(page) || [""])[0].replace(/<[^>]+>/g, "").replace(/&gt;/g, ">").replace(/&amp;/g, "&").replace(/\s+/g, " ");
+  const href = (src, label) => (new RegExp(`<a\\b[^>]*\\shref="([^"]+)"[^>]*>(?:<svg\\b[^>]*>(?:<path[^>]*>)*</svg>)?${label}</a>`).exec(src) || [])[1];
+  const download = href(home, "Download for Windows");
+  assert.ok(download, "index.html has no Download for Windows button");
+  assert.equal(href(page, "Download Arcas\\.exe"), download, "testers.html's download button does not go where the home page's Download for Windows goes");
+  assert.ok(attr(home, "href").includes("testers.html"), "index.html does not link testers.html");
+  assert.ok(text.includes('Windows may show a blue box "Windows protected your PC". Click More info, then Run anyway. Then click Yes when it asks to install the Arcas certificate.'), "testers.html does not hold John's warning sentence word for word");
+  const said = (/"\\n\\nIn Excel: ([^"]+)"/.exec(fs.readFileSync(path.join(SITE, "..", "backend", "anomaly_hunter", "app.py"), "utf8")) || [])[1];
+  assert.ok(said && text.includes(said), `testers.html does not quote the installer's own Excel line: ${said}`);
+  const button = (/<button id="scan"[^>]*>([^<]+)<\/button>/.exec(fs.readFileSync(path.join(SITE, "..", "frontend", "taskpane.html"), "utf8")) || [])[1];
+  assert.ok(button && text.includes(button), `testers.html does not name the pane's scan button: ${button}`);
+  assert.ok(text.includes("Keep anyway"), "testers.html does not carry the browser's Keep anyway note");
+  assert.ok(attr(page, "href").includes(href(html["support.html"], "Open on GitHub \\(opens a new tab\\)")), "testers.html does not link the support issue form");
+  assert.ok(attr(page, "href").includes("https://www.linkedin.com/in/johnnguyen3000/"), "testers.html does not link John's LinkedIn");
+  assert.ok(/never attach a real client's file/i.test(text), "testers.html does not tell testers never to attach a real client's file");
+}
+
 const css = read("styles.css").replace(/\/\*[\s\S]*?\*\//g, "");
 // the motion tokens as styles.css writes them (:root), in ms: the browser checks below take their bounds from these, so a
 // slower feel (AH-90, John 2026-11-02) moves the bound with it and the check still tests the same promise
@@ -872,7 +894,7 @@ function woff2(file) {
   want(!/§|counter\(sec\)/.test(css) && !/§/.test(html["privacy.html"] + html["terms.html"]), "W-31 a § number is still drawn");
   want(html["privacy.html"].includes('The parts listed under <a href="#use">What AI help sends</a>'), "W-31 privacy.html's card does not link What AI help sends");
   // W-32: the page states the contrast check reads, counted the way the browser half counts them
-  want(/on 39 page states/.test(sup) && !/51 page states/.test(sup), "W-32 support.html does not say 39 page states");
+  want(/on 42 page states/.test(sup) && !/51 page states/.test(sup), "W-32 support.html does not say 42 page states");
   // W-34: "the form below" is a link to it
   want(sectionOf(home, "maker").includes('or write with <a href="#contact">the form below</a>.'), "W-34 #maker: the form below is not a link");
   // W-12: the home page's reading text at body size, paid for by smaller section headings
@@ -926,7 +948,8 @@ function woff2(file) {
   // AH-276 raised support.html's by 50: the same Store version's removal steps, 21 bytes gzipped over
   // AH-276 raised privacy.html's by 100: the twins' two lines on the Microsoft Store version (the folder and the Excel
   // setting it leaves, a link to how to remove them), 61 bytes gzipped over, held word for word by test_store_package.py
-  const CAPS = { "index.html": 84806, "privacy.html": 83480, "support.html": 79920, "terms.html": 76709, "thanks.html": 75461, "checks.html": 76818, "cases.html": 76541, "code-signing.html": 76141 };
+  // AH-356 raised every cap by 5 (transition.js names testers.html, gzipped, shared by every page), index.html by 49 more (the tester guide link) and added testers.html
+  const CAPS = { "index.html": 84855, "privacy.html": 83485, "support.html": 79925, "terms.html": 76714, "thanks.html": 75466, "checks.html": 76823, "cases.html": 76546, "code-signing.html": 76146, "testers.html": 76502 };
   for (const p of PAGES) {
     const files = [p, ...new Set([...html[p].matchAll(/\s(?:src|href)="([a-z-]+\.(?:css|js))"/g)].map((m) => m[1]))];
     const sizes = files.map((f) => [f, zlib.gzipSync(fs.readFileSync(path.join(SITE, f)), { level: 9 }).length]);
