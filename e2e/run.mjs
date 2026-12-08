@@ -1,5 +1,5 @@
 // Browser test of the REAL pane against the REAL engine, with fake-office.js standing in for Excel.
-// Run via e2e/all.sh (needs node + playwright with chromium, and the repo's .venv). Modes: flow flow2 flow3 apply ask ai live nokey.
+// Run via e2e/all.sh (needs node + playwright with chromium, and the repo's .venv). Modes: flow flow2 flow3 apply ask ai live nokey ledger.
 import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import fs from "node:fs";
@@ -17,6 +17,11 @@ const ok = (c, m) => { if (!c) { console.error("FAIL:", m); process.exitCode = 1
 // "east " (row 81), a blank Units (row 121). Row 11 also wears the user's own green fill.
 const rows = [["OrderDate", "Region", "Units", "UnitCost", "Total"]];
 for (let i = 0; i < 300; i++) { const u = 40 + ((i * 7) % 23), c = 1.99 + (i % 4); rows.push([46028 + i, ["East", "West", "Central"][i % 3], u, c, +(u * c).toFixed(2)]); }
+// AH-355: mode ledger, a stranger's first sheet: 20 entries with a running Balance, one Balance typed with a zero too many
+const ledger = [["Date", "Description", "Debit", "Credit", "Balance"]];
+{ let bal = 1000; const ds = [0, 250, 0, 120, 0, 0, 180, 0, 300, 0, 160, 0, 0, 150, 0, 190, 0, 210, 0, 140], cs = [400, 0, 175, 0, 220, 195, 0, 310, 0, 130, 0, 170, 205, 0, 160, 0, 230, 0, 260, 0];
+  ds.forEach((d, i) => { bal += d - cs[i]; ledger.push([`2026-03-${String(i + 1).padStart(2, "0")}`, `Entry ${i + 1}`, d || "", cs[i] || "", bal]); }); }
+ledger[7][4] *= 10;
 rows[10][2] = -5; rows[21][2] = 7777; rows[50] = [...rows[49]]; rows[80][1] = "east "; rows[120][2] = "";
 
 // Playwright's own Chromium if installed, else the Edge every Windows PC has
@@ -132,7 +137,7 @@ const records = (file) => fs.readFileSync(file, "utf8").replace(/^﻿/, "").spli
 });
 await page.route("https://appsforoffice.microsoft.com/**", (r) => r.fulfill({ contentType: "text/javascript", body: fs.readFileSync(DIR + "fake-office.js", "utf8") }));
 await page.goto("https://127.0.0.1:5055/taskpane.html");
-await page.evaluate((rows) => { __load("Sales", rows, [0]); for (const c of "ABCDE") __fill("Sales", c + "11", "#00B050"); __fill("Sales", "B22", "#00B0F0"); }, rows);
+await page.evaluate((rows) => { __load("Sales", rows, [0]); for (const c of "ABCDE") __fill("Sales", c + "11", "#00B050"); __fill("Sales", "B22", "#00B0F0"); }, mode === "ledger" ? ledger : rows);
 await paneReady(page);
 // AH-169: what the pane says before a scan has had its say (or given up) before any test counts the pane's calls
 const profiled = () => page.waitForFunction(() => !document.getElementById("before-scan")?.hasAttribute("data-reading"), null, { timeout: 10000 }).catch(() => {});
@@ -2949,6 +2954,22 @@ if (mode === "ask") {
   await find();
   ok((await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)), "AH-256: no sideways scroll at 500 px");
   await contrast("AH-256: the list with its questions");
+}
+
+// AH-355: a stranger's first run on an accounting ledger: scan, the slip is flagged, the proven fix is written, Undo puts it back
+if (mode === "ledger") {
+  await find();
+  await shot("ledger-scan");
+  const was = (await cell("E8")).v;
+  ok(was === 5600, "the ledger's Balance on row 8 is typed with a zero too many - " + was);
+  await openRow(8);
+  ok(/does not follow the row above/.test(await text("#fix-reason")) || /560/.test(await text("#fix-changes")), "row 8 is flagged for a Balance that does not follow the row above - " + (await text("#fix-reason")));
+  await page.click("#fix-apply"); await idle();
+  ok((await cell("E8")).v === 560 && await page.isVisible("#fix-undo"), "Accept writes the Balance the row's own arithmetic gives, 560 - " + JSON.stringify(await cell("E8")));
+  await shot("ledger-fixed");
+  await page.click("#fix-undo"); await idle();
+  ok((await cell("E8")).v === 5600 && !(await page.isVisible("#fix-undo")), "Undo puts the typed Balance back - " + JSON.stringify(await cell("E8")));
+  await shot("ledger-undone");
 }
 
 // proof for people, at rest: the pointer off every button first (the full-page picture moved the page under it, and a

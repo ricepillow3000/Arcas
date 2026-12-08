@@ -15131,5 +15131,27 @@
   "tests": [
    "backend/tests/test_rule_fits.py::test_a_held_product_missed_by_a_rounding_step_on_many_rows_is_rounding_and_a_real_slip_still_is_not"
   ]
+ },
+ {
+  "id": "tester-tag-loosen",
+  "guard": "The tester fails when the website's link gives any build but the tag just published",
+  "file": ".github/workflows/build-exe.yml",
+  "old": "-notmatch \"/releases/download/$([regex]::Escape($env:TAG))/Arcas",
+  "new": "-notmatch \"/releases/download/$([regex]::Escape($env:TAG))?/Arcas",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_api_security.py::test_every_release_is_installed_from_the_website_link_like_a_tester"
+  ]
+ },
+ {
+  "id": "tester-after-release-loosen",
+  "guard": "The tester runs only after the release is published",
+  "file": ".github/workflows/build-exe.yml",
+  "old": "    needs: release\n    if:",
+  "new": "    needs: exe\n    if:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_api_security.py::test_every_release_is_installed_from_the_website_link_like_a_tester"
+  ]
  }
 ]

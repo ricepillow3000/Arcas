@@ -24,7 +24,7 @@ only_web || engine GEMINI_API_KEY=
 LIMIT=150 ROOM=30
 mode() { local t=$SECONDS s; (cd "$D" && timeout $LIMIT node run.mjs $1) || fail=1; s=$((SECONDS - t)); echo "== $1 took $s s of $LIMIT"
   [ -n "$MODES" ] || [ $s -le $((LIMIT - ROOM)) ] || { echo "== $1 took $s s of $LIMIT: over $((LIMIT - ROOM)), no room left. Split the mode in e2e/run.mjs (as AH-209 and AH-260 did); never raise the limit."; fail=1; }; }
-for m in ${MODES:-flow flow2 flow3 apply ask ai live}; do case $m in web|web2) ;; *) echo "== $m"; mode $m;; esac; done
+for m in ${MODES:-flow flow2 flow3 apply ask ai live ledger}; do case $m in web|web2) ;; *) echo "== $m"; mode $m;; esac; done
 if ! only_web; then
   echo "== launch"; (cd "$D" && timeout 60 node launch.mjs) || fail=1
   end "$ENGINE"; sleep 1; engine GEMINI_API_KEY=

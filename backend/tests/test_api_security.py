@@ -433,6 +433,33 @@ def test_a_merge_reaches_the_release_job_and_nothing_else_does():
     assert writers == ["release"]
 
 
+def test_every_release_is_installed_from_the_website_link_like_a_tester():
+    # AH-355: the new-user job installs the build artifact, never what a stranger gets. After each release a tester job
+    # reads the live site, follows its Download link, checks the file is the tag just published, installs it and
+    # fixes a broken ledger in the pane, and keeps the pictures.
+    import pathlib
+    import yaml
+    root = pathlib.Path(__file__).resolve().parents[2]
+    build = yaml.safe_load((root / ".github" / "workflows" / "build-exe.yml").read_text(encoding="utf-8"))
+    jobs = build["jobs"]
+    assert "tester" in jobs, "no tester job: nothing proves the website's link gives today's build"
+    tester, release = jobs["tester"], jobs["release"]
+    assert tester["needs"] == "release" and tester["if"] == release["if"]
+    assert tester["runs-on"] == "windows-latest"
+    assert release["outputs"]["tag"] == "${{ steps.publish.outputs.tag }}"
+    assert any(st.get("id") == "publish" for st in release["steps"])
+    text = "\n".join(st.get("run", "") for st in tester["steps"])
+    assert "https://ricepillow3000.github.io/Arcas/" in text
+    assert "releases/latest/download/Arcas" in text
+    assert any(st.get("env", {}).get("TAG") == "${{ needs.release.outputs.tag }}" for st in tester["steps"])
+    assert "run.mjs ledger" in text
+    assert "-notmatch \"/releases/download/$([regex]::Escape($env:TAG))/Arcas" in text and "throw" in text
+    assert "$latest -ne $env:TAG" in text
+    uploads = [st for st in tester["steps"] if str(st.get("uses", "")).startswith("actions/upload-artifact")]
+    assert [st["with"]["name"] for st in uploads] == ["tester-proof"]
+    assert "ledger" in (root / "e2e" / "all.sh").read_text(encoding="utf-8")
+
+
 def test_the_daily_probe_checks_the_public_website_and_the_download_link():
     # AH-124 (John's 20 before going public, "uptime"): the relay was probed every day, the website and Arcas.exe
     # never, so a broken Pages deploy or a release without its exe would have waited for a user to say so. Every

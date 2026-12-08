@@ -311,6 +311,8 @@ jobs:
     needs: [exe, new-user]
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.publish.outputs.tag }}
     permissions:
       contents: write   # this job only: create the Release
     steps:
@@ -319,6 +321,7 @@ jobs:
           name: AnomalyHunter-exe
           path: dist
       - name: Publish it as the latest Release
+        id: publish
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -334,3 +337,112 @@ jobs:
             --title "Arcas ${TAG#v}" \
             --notes "Download Arcas.exe below and double-click it. A blue \"Windows protected your PC\" box appears: click More info, then Run anyway (some PCs ask \"Open File - Security Warning\" instead: click Run). Then click Yes on the certificate question. Tested on a fresh Windows PC before publishing. SHA-256: $sum. Code signing policy: https://ricepillow3000.github.io/Arcas/code-signing.html. AnomalyHunter.exe is the same file under the app's old name, for links made before it was renamed Arcas."
           echo "published $TAG: https://github.com/$REPO/releases/latest/download/Arcas.exe ($sum)"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+  # A stranger's first run (AH-355): after the release, a Windows PC does what a tester does with the LIVE site, not the
+  # build artifact: read the page, follow its Download link, get the tag that was just published, install, and fix a
+  # broken ledger in the pane. The pictures are the proof.
+  tester:
+    needs: release
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7 - test tools only
+        with:
+          sparse-checkout: |
+            e2e
+            packaging
+          path: tests
+
+      - name: Download Arcas.exe through the website's own Download link, and it is the tag just published
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.release.outputs.tag }}
+        run: |
+          $site = "https://ricepillow3000.github.io/Arcas/"
+          $href = [regex]::Matches((Invoke-WebRequest $site -UseBasicParsing).Content, 'href="([^"]*releases/latest/download/Arcas\.exe)"') | ForEach-Object { $_.Groups[1].Value } | Select-Object -First 1
+          if (-not $href) { throw "no Download link to releases/latest/download/Arcas.exe on $site" }
+          $latest = gh api "repos/$env:GITHUB_REPOSITORY/releases/latest" --jq .tag_name
+          if ($latest -ne $env:TAG) { throw "GitHub's latest release is $latest, not the $env:TAG this run published" }
+          New-Item -ItemType Directory -Force "$env:USERPROFILE\Downloads" | Out-Null
+          $exe = "$env:USERPROFILE\Downloads\Arcas.exe"
+          $final = curl.exe -sSL --fail -o $exe -w '%{url_effective}' $href
+          "the website's link $href led to $final"
+          if ($final -notmatch "/releases/download/$([regex]::Escape($env:TAG))/Arcas\.exe$") { throw "the website gave $final, not the $env:TAG build" }
+          Set-Content -Path $exe -Stream Zone.Identifier -Value "[ZoneTransfer]`r`nZoneId=3`r`nHostUrl=$href"
+          foreach ($c in Get-Command python, python3, py -All -ErrorAction SilentlyContinue) {
+            Rename-Item $c.Source "$($c.Source).hidden" -ErrorAction SilentlyContinue }
+          Rename-Item "$env:RUNNER_TOOL_CACHE\Python" "Python.hidden" -ErrorAction SilentlyContinue
+          if (Get-Command python, python3, py -ErrorAction SilentlyContinue) { throw "Python still reachable" }
+
+      # Explorer opens it, as a double-click does: Start-Process launches with Windows' "no UI" flag, so the warning for a
+      # file from the internet can't show and Windows reports "canceled by the user" (the first try of this test)
+      - name: Double-click it
+        shell: pwsh
+        run: |
+          $proof = "$env:RUNNER_TEMP\proof"; $exe = "$env:USERPROFILE\Downloads\Arcas.exe"
+          $hand = Start-Process powershell -PassThru -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File',
+            "$env:GITHUB_WORKSPACE\tests\packaging\click-like-a-user.ps1", $proof, '8'
+          $log = "$proof\clicks.log"   # (Select-String on a file not there yet stops the step, whatever -ErrorAction says)
+          for ($i = 0; $i -lt 120 -and -not ((Test-Path $log) -and (Select-String -Quiet 'ready' $log)); $i++) { Start-Sleep -Milliseconds 500 }
+          $t = [Diagnostics.Stopwatch]::StartNew()
+          Start-Process explorer.exe -ArgumentList "`"$exe`""
+          $p = $null   # the first Arcas.exe from Downloads (one-file apps start a second copy of themselves)
+          $tries = 1   # Windows' SmartScreen app sometimes never opens on a fresh runner (2026-10-15: 3 of ~10 runs), so
+          while (-not $p -and $t.Elapsed.TotalSeconds -lt 300) {   # nothing starts and nothing asks: a person double-clicks again
+            Start-Sleep -Milliseconds 500
+            $p = Get-Process Arcas -ErrorAction SilentlyContinue | Where-Object Path -eq $exe | Sort-Object StartTime | Select-Object -First 1
+            $asking = Get-Process CHXSmartScreen -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0   # its box is up: the clicker answers it
+            if (-not $p -and -not $asking -and $tries -lt 3 -and $t.Elapsed.TotalSeconds -gt 60 * $tries) {
+              $tries++; "nothing on screen after $([int]$t.Elapsed.TotalSeconds) s - double-clicking again (try $tries)"
+              Start-Process explorer.exe -ArgumentList "`"$exe`"" }
+            # still nothing after 3 double-clicks: the runner's SmartScreen is broken (2026-10-15, main too), not our app.
+            # Start the file itself - no shell, so no prompt - and say loudly that the warning path went untested
+            if (-not $p -and -not $asking -and $tries -eq 3 -and $t.Elapsed.TotalSeconds -gt 180) {
+              $tries++; "::warning::Windows never showed its SmartScreen box after 3 double-clicks - started Arcas.exe directly. The install, pane and uninstall are still tested; the 'Run anyway' step is NOT, this run."
+              $p = [Diagnostics.Process]::Start([Diagnostics.ProcessStartInfo]@{ FileName = $exe; UseShellExecute = $false }) } }
+          if ($p) { $null = $p.Handle; $done = $p.WaitForExit(300000) }   # (a handle taken while it runs keeps its exit code)
+          Start-Sleep 2; Stop-Process $hand -ErrorAction SilentlyContinue
+          Get-Content "$proof\clicks.log" -ErrorAction SilentlyContinue
+          if (-not $p) { throw "the double-clicked file never started (a Windows warning nobody answered? see the windows: lines above)" }
+          "install finished in {0:N0} s (from the double-click, warnings included), exit {1}" -f $t.Elapsed.TotalSeconds, $p.ExitCode
+          if (-not $done -or $p.ExitCode -ne 0) { Get-Content "$env:LOCALAPPDATA\AnomalyHunter\server.log" -ErrorAction SilentlyContinue; throw "install failed" }
+
+      - name: Check the install like the user's PC sees it
+        shell: pwsh
+        run: |
+          $ah = "$env:LOCALAPPDATA\AnomalyHunter"
+          $cat = Get-ItemProperty 'HKCU:\Software\Microsoft\Office\16.0\WEF\TrustedCatalogs\{3f9a1c2e-7b4d-4e8a-9c61-5d2e8f0b7a13}'
+          $run = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run').AnomalyHunter
+          $ca = Get-ChildItem Cert:\CurrentUser\Root | Where-Object Subject -match 'Anomaly Hunter local CA'
+          $apps = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Arcas' -ErrorAction SilentlyContinue  # AH-136
+          $h = Invoke-RestMethod https://127.0.0.1:5055/health   # no certificate skipping: Windows trusts the engine now
+          "app copied:      $(Test-Path "$ah\Arcas.exe")"
+          "start here:      $(Test-Path "$ah\Start here.xlsx") (the workbook Excel opens on: the 5 Add steps + a Practice sheet)"
+          $mark = $null; try { $mark = Get-Item "$ah\Arcas.exe" -Stream Zone.Identifier -ErrorAction Stop } catch { }
+          "internet mark:   $(if ($mark) { 'still on the installed copy - Windows would warn at every logon' } else { 'gone from the installed copy (no warning at logon)' })"
+          if ($mark) { throw "the installed copy still carries the download's internet mark" }
+          "Excel add-in:    $($cat.Url)\manifest.xml exists = $(Test-Path (Join-Path $cat.Url 'manifest.xml'))"
+          "starts at logon: $run"
+          "certificate:     $($ca.Subject), trusted by Windows"
+          "installed apps:  $($apps.DisplayName) $($apps.DisplayVersion) by $($apps.Publisher), removed with $($apps.UninstallString)"
+          if (-not ($apps.DisplayName -eq 'Arcas' -and $apps.UninstallString -eq "`"$ah\Arcas.exe`" uninstall")) { throw "not listed in Settings > Apps > Installed apps" }
+          "engine:          $($h | ConvertTo-Json -Compress) over trusted HTTPS"
+          if (-not ($ca -and $h.status -eq 'ok' -and $run -match 'serve' -and (Test-Path (Join-Path $cat.Url 'manifest.xml')) -and (Test-Path "$ah\Start here.xlsx"))) { throw "install incomplete" }
+
+      - name: Use it - scan a broken ledger, fix it, undo it, a picture of each step
+        shell: pwsh
+        run: |
+          npm install --prefix "$env:RUNNER_TEMP\pw" playwright@1.56.1 --no-save --silent
+          $env:NODE_PATH = "$env:RUNNER_TEMP\pw\node_modules"; $env:SHOTS = "$env:RUNNER_TEMP\proof"; $env:AH_DATA = "$env:LOCALAPPDATA\AnomalyHunter"
+          Set-Location tests\e2e
+          node run.mjs ledger
+          if ($LASTEXITCODE) { throw "the ledger run failed" }
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
+        if: always()
+        with:
+          name: tester-proof
+          path: ${{ runner.temp }}/proof
