@@ -60,11 +60,13 @@ def summary_rows(df):
     return mask
 
 
-def typed_totals(df, column_types, skip, grid=None):
+def typed_totals(df, column_types, skip, grid=None, swaps=None):
     """A Totals row's typed number that is not what the rows above it add up to (AH-292: a journal's 6680 over rows adding
     to 8680, a bank rec's 138 over -162, a "Total" with no date, which was skipped unread). Only the first labelled one
     (a later Total adds Subtotals as well); never a trial balance's Debit and Credit (`ledger.accounts` says it), a cell a formula wrote (`subtotals`), nor a cell
-    that is no sum (`_reads_as_sum`); exact, float noise aside: no rounding allowance (John, 2026-12-04 and 2026-12-06). Neutral words, no fix: the total or one of the rows may be the slip. -> reasons per row."""
+    that is no sum (`_reads_as_sum`); exact, float noise aside: no rounding allowance (John, 2026-12-04 and 2026-12-06). Neutral words, no fix: the total or one of the rows may be the slip. -> reasons per row.
+    AH-365: with `swaps` (reasons per row, likely per row), a gap that two digits swapped in exactly one typed line above (and in
+    no other line, nor the total) put right is also said of that line, with its value as the "likely" fix."""
     out = [[] for _ in range(len(df))]
     said = sorted(df.attrs.get("total_rows", ()))
     cols = [c for c in numbers(column_types) if c not in trial_balance_amounts(df, column_types, skip)]
@@ -84,6 +86,13 @@ def typed_totals(df, column_types, skip, grid=None):
             continue
         above, t = np.nansum(a[:i][rows, k]), a[i, k]
         if abs(t - above) > 1e-9 * (1 + abs(above)):
+            if swaps is not None:
+                typed = [(cols[k], j, a[j, k], -1) for j in np.flatnonzero(rows) if not (grid and grid[j][list(df.columns).index(cols[k])] is not None)]
+                found = _swap_closes(t - above, typed + [(cols[k], i, t, 1)])
+                if len(found) == 1 and found[0][1] != i:
+                    c, j, v, w = found[0]
+                    swaps[0][j].append(_swap_said(c, v, w, f"{say(w)} makes the rows add up to the total {say(t)} on the totals row"))
+                    swaps[1][j][c] = float(w)
             out[i].append(Why(f"{cols[k]} {say(t)} on the totals row, but the rows above add up to {say(above)} "
                               f"(a difference of {say(round(abs(t - above), 9))}): the total or one of those rows may be the slip", cols[k]))
     return out
@@ -2651,11 +2660,89 @@ def by_scale(df, column_types, skip, k, computed=(), voted=()):
     return out, normal
 
 
+RELATION_OFF = 0.1
+
+
+def swapped_sums(df, column_types, skip, computed):
+    """AH-365: three typed number columns of which two add up to the third, a blank counting as 0 (a Balance Due is Amount -
+    Paid, with Paid blank on unpaid invoices), each not 0 on 3 rows that hold it, and break it on at most RELATION_OFF of
+    the rows read (so on 10+ rows, one break in a tenth): a row that breaks it by what two digits swapped in one of its cells would close is
+    flagged (Medium), the one cell said and its swapped value the "likely" fix, where exactly one cell has such a swap; where
+    two or three do (Amount 4308.09 and Paid 4380.09 with a Balance Due of 0), every one is named, no fix: which of them is
+    wrong is unknown. A total or parameter row (blank here) and a column with a formula on a data row say nothing, and a
+    row is said once; one a sum check already says (`score`) is not said again, nor written (a TotalComp hard-coded 9,000 over Salary + Bonus is no swap of the Salary). The first RELATION_COLS number columns; triples are tried on the first 64 rows read.
+    -> (reasons per row, likely per row)."""
+    n = len(df)
+    out, fix = [[] for _ in range(n)], [{} for _ in range(n)]
+    cols = [c for c in numbers(column_types) if not (computed.get(c, np.zeros(n, bool)) & ~skip).any()][:RELATION_COLS]
+    if len(cols) < 3:
+        return out, fix
+    x = np.column_stack([pd.to_numeric(df[c], errors="coerce").to_numpy(dtype=float) for c in cols])
+    live, y = ~skip & np.isfinite(x).any(axis=1), np.nan_to_num(x)
+    head = np.flatnonzero(live)[:64]
+    cent = [_cent(x[:, j]) for j in range(len(cols))]
+    for combo in itertools.combinations(range(len(cols)), 3):
+        for s in combo:
+            a, b = (j for j in combo if j != s)
+            tol = max(cent[j] for j in combo)
+            if (np.abs(y[head, a] + y[head, b] - y[head, s]) <= tol).mean() < 0.8:
+                continue
+            gap = y[:, a] + y[:, b] - y[:, s]
+            good, bad = live & (np.abs(gap) <= tol), live & (np.abs(gap) > tol)
+            if not bad.any() or bad.sum() > RELATION_OFF * live.sum() or 3 > (y[good][:, [a, b, s]] != 0).sum(axis=0).min():
+                continue
+            rule = f"{cols[s]} = {cols[a]} + {cols[b]}"
+            for i in np.flatnonzero(bad):
+                if out[i]:
+                    continue
+                found = _swap_closes(gap[i], [(cols[j], i, y[i, j], 1 if j != s else -1) for j in (a, b, s)])
+                if len(found) == 1:
+                    c, _, v, w = found[0]
+                    out[i].append(_swap_said(c, v, w, f"{rule} on {good.sum()} of {live.sum()} rows, and {say(w)} makes it hold here"))
+                    fix[i][c] = float(w)
+                elif found:
+                    said = " or ".join(f"{c} {say(v)} for {say(w)}" for c, _, v, w in found)
+                    out[i].append(Why(f"{rule} on {good.sum()} of {live.sum()} rows, but not here (off by {say(round(abs(gap[i]), 6))}): two digits swapped in "
+                                      f"{said} would close it, and which is wrong is unknown", *(c for c, *_ in found)))
+    return out, fix
+
+
 def _swaps(v):
     """Every value two neighbouring digits of v swapped give, as typed (6747.67 -> 7647.67, 6477.67, ...)."""
     t = say(v)
     return {float(t[:k] + t[k + 1] + t[k] + t[k + 2:]) for k in range(len(t) - 1)
             if t[k].isdigit() and t[k + 1].isdigit() and t[k] != t[k + 1]}
+
+
+def _swap_closes(gap, cells):
+    """AH-365: gap is what a row's typed side is over the side its arithmetic gives, and a cell (column, row, value, 1 or
+    -1: how the gap moves with it) is closed by the value it gets with two neighbouring digits swapped (`_swaps`, written as
+    long as it was: 12.00 for 21.00, never 1.2 for 01.20) when that value changes the gap by exactly -gap -> every such
+    (column, row, value, new value). The slip is named only where exactly one cell has such a swap."""
+    return [(c, r, v, w) for c, r, v, sign in cells if np.isfinite(v) for w in _swaps(v)
+            if len(say(w)) == len(say(v)) and abs(v - sign * gap - w) <= min(0.005, 1e-9 * max(abs(v), abs(w)))]
+
+
+def _swap_said(c, v, w, why):
+    return Why(f"{c} {say(v)} looks like {say(w)} with two digits swapped: {why}", c)
+
+
+def _swapped_balance(gap, t, r, parts, bal, prev, below, above):
+    """AH-365: balance column t breaks at row r alone by gap (bal there, prev above), its parts [(column, value, the sign it
+    moves t with)]: the one part, or t itself, that one swap puts right, so that t carries on from the row above. t itself
+    only where no row below carries on from it (below: False), and the balance above only where nothing above does
+    (above: False): a balance a row carries on from is no slip. -> (row, column, new value, sentence) or None."""
+    cells = [(c, r, v, -sign) for c, v, sign in parts]
+    if not below:
+        cells.append((t, r, bal, 1))
+    if not above:
+        cells.append((t, r - 1, prev, -1))
+    found = _swap_closes(gap, cells)
+    if len(found) != 1:
+        return None
+    c, row, v, w = found[0]
+    why = f"the {t} carries on from the row above with {say(w)}" if c != t else         f"the row below carries on from {say(w)}" if row == r - 1 else f"the row above carries on to {say(w)}"
+    return row, c, w, _swap_said(c, v, w, why)
 
 
 BALANCE_OFF = 0.02  # records of a pair that may be off, at most max(1, this share): 3 slips in a 181-entry journal
@@ -2797,6 +2884,11 @@ def carried(df, column_types, skip, computed):
                             fix[r][t] = float(want)
                 rows = singles
             for r in (r for r in rows if not out[r]):  # one problem, one flag: the row has said it already
+                if moves and (swap := _swapped_balance(gap[r - 1], t, r, [(c, x[c][r], sign) for c, sign in moves], x[t][r], x[t][r - 1],
+                                                       r + 1 < n and held[r], r >= 2 and held[r - 2])) and not out[swap[0]]:
+                    out[swap[0]].append(swap[3])
+                    fix[swap[0]][swap[1]] = float(swap[2])
+                    continue
                 above = f"{src} {say(x[src][r - 1])}{said}" if moves else f"the {src} of the row above"
                 out[r].append(Why(f"{t} {say(x[t][r])} does not follow the row above ({above}"
                                   + (f" = {say(x[src][r - 1] + step[r - 1])}" if moves else f", {say(x[src][r - 1])}")
@@ -3441,7 +3533,7 @@ def posting_slips(df, column_types, skip, computed=()):
 RUN_COLS, RUN_HOLD, RESET, RUN_MOST = 12, 8, 0.2, 4
 
 
-def running_drift(df, column_types, pins=None, computed=None):
+def running_drift(df, column_types, pins=None, computed=None, fixes=None):
     """AH-315: a balance that is the balance above plus one column minus another (or plus or minus one signed
     amount) on 8+ rows that move it, and breaks that on a few rows, 4 held for each (a student's Balance gained 100 from
     nowhere): Medium on each, the balance and its parts named; which of them is wrong is unknown, so never a
@@ -3457,7 +3549,9 @@ def running_drift(df, column_types, pins=None, computed=None):
     of the amount: float noise on 12 million is 2e-9, a cent is 0.01, and a rate's 0.0011 is never 0.0038 plus
     0.0037. Totals and parameter rows come blanked (`score`), so no step reads them. The first 12 number columns, in
     sheet order (a try is a column and an ordered pair). AH-362: with `pins` (see confirm) the rows where it holds pin the
-    balance and its parts, none of which is a formula (`computed`, AH-224): the balance carries a Debit of 412.5."""
+    balance and its parts, none of which is a formula (`computed`, AH-224): the balance carries a Debit of 412.5. AH-365: with
+    `fixes` (a list of dicts), a break on one row alone that two digits swapped in one typed cell put right (`_swapped_balance`)
+    is said of that cell and its value is `fixes`' "likely"."""
     out = [[] for _ in range(len(df))]
     cols = numbers(column_types)[:RUN_COLS]
     if len(df) < RUN_HOLD + 1:
@@ -3485,6 +3579,7 @@ def running_drift(df, column_types, pins=None, computed=None):
             restart = alone & (period | laps & alone[laps].all())
             held, broke = known & fit & (move != 0), np.flatnonzero(known & ~fit & ~restart)
             runs = [r for r in np.split(broke, np.flatnonzero(np.diff(broke) != 1) + 1) if len(r)]
+            alone_runs = {int(r[0]) + 1 for r in runs if len(r) == 1}
             broke = [int(r[0]) for r in runs if len(r) == 1 or len(r) == 2 and abs(step[r[0]] - move[r[0]] + step[r[1]] - move[r[1]]) <= noise[r[1]]]
             if held.sum() < RUN_HOLD or any(c and not np.nan_to_num(v[c][1:][held]).any() for c in (plus, minus)):
                 continue
@@ -3496,6 +3591,13 @@ def running_drift(df, column_types, pins=None, computed=None):
             for k in (j + 1 for j in broke):
                 gap = step[k - 1] - move[k - 1]
                 if any(not np.nan_to_num(v[c][1:][held]).any() and _closes(gap, v[c][k], _facing(((plus, 1), (minus, -1))) * _way(c), noise[k - 1]) for c in cols if c not in (b, plus, minus)):
+                    continue
+                typed = [(c, v[c][k], sign) for c, sign in ((plus, 1), (minus, -1)) if c and not (computed or {}).get(c, np.zeros(len(df), bool))[k]]
+                if fixes is not None and k in alone_runs and (swap := _swapped_balance(gap, b, k, typed, v[b][k], v[b][k - 1], bool(known[k] and fit[k]) if k < len(df) - 1 else False,
+                                                                                    bool(k >= 2 and known[k - 2] and fit[k - 2]))) and not out[swap[0]]:
+                    out[swap[0]].append(swap[3])
+                    fixes[swap[0]][swap[1]] = float(swap[2])
+                    said = True
                     continue
                 parts = [(sign, c) for sign, c in (("+", plus), ("-", minus)) if c and np.nan_to_num(v[c][k])]
                 terms = "".join(f" {sign} {c} {say(v[c][k])}" for sign, c in parts) + (f" = {say(v[b][k - 1] + move[k - 1])}" if parts else "")
@@ -3611,7 +3713,8 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
     n, skip = len(df), summary_rows(df)
     empty = df[[c for c in df.columns if c != "source_file"]].apply(_blank).all(axis=1).to_numpy()  # before totals are blanked
     under = underlines(df, skip, grid, borders)  # before the totals are blanked
-    sums_typed = typed_totals(df, column_types, skip, grid)  # AH-292: before the totals rows are blanked, like `tot`
+    line_swaps = ([[] for _ in range(n)], [{} for _ in range(n)])
+    sums_typed = typed_totals(df, column_types, skip, grid, line_swaps)  # AH-292: before the totals rows are blanked, like `tot`
     trial = trial_balance(df, column_types, skip)  # AH-287: before the totals rows' numbers are blanked
     above = ~skip & ~df.index.isin(df.attrs.get("total_rows", ()))
     sums_typed = [[r for r in s if not any(r.cols[0] in x.cols and abs(pd.to_numeric(df[r.cols[0]].iat[i]) - pd.to_numeric(df[next(o for o in x.cols if o != r.cols[0])][above]).sum()) < 0.005 for x in t)]
@@ -3636,6 +3739,10 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
     # =Debit-Credit said every big debit twice), and a column of formulas adds nothing to a mix of values (AH-198)
     computed = {c: np.array([row[j] is not None for row in grid]) for j, c in enumerate(df.columns)
                 if grid and any(row[j] is not None for row in grid)}
+    relation, relation_fix = swapped_sums(df, column_types, skip, computed)
+    fresh = [not a for a in add]
+    add = [a + r + t if f else a for a, r, t, f in zip(add, relation, line_swaps[0], fresh, strict=True)]
+    swap_fix = [{**r, **t} if f else {} for r, t, f in zip(relation_fix, line_swaps[1], fresh, strict=True)]
     records = _records(df, column_types, skip)  # AH-198: a journal entry's lines, an order's items
     # ...and a record's own arithmetic: an amount in an entry whose debits equal its credits is no lone slip, which would
     # break the balance (a 1,184,000 machine bought, "likely 11840", AH-198 fix round 2)
@@ -3718,7 +3825,8 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
     # the sum (Year x Expense) and the running balance; the depreciation check reads the whole schedule, so it speaks alone
     # about the cells it reads (a slip of its own in other columns of that row, a Cost not Units x Rate, is still said)
     dep = depreciation(df, column_types, skip)
-    drift = running_drift(df, column_types, held, computed)
+    drift_fix = [{} for _ in range(n)]
+    drift = running_drift(df, column_types, held, computed, drift_fix)
     for i, said in enumerate(dep):
         cols = {c for r in said for c in r.cols}
         add[i], owed[i] = [r for r in add[i] if not cols & set(r.cols)], [r for r in owed[i] if not cols & set(r.cols)]
@@ -3847,7 +3955,7 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
             "reason": (f"Flagged by {v} of {len(ran)}: " if v else "") + "; ".join(said),
             "cells": cells(said),
             "magnitude": float(max((d["magnitude"][i] for d in voted), default=0.0)),
-            "likely": only({**lim["likely"][i], **solved[i], **spell_fix[i], **owed_fix[i], **carry_fix[i]}),  # the row's own arithmetic beats a typo pattern
+            "likely": only({**lim["likely"][i], **solved[i], **spell_fix[i], **owed_fix[i], **carry_fix[i], **drift_fix[i], **swap_fix[i]}),  # the row's own arithmetic beats a typo pattern
             "maybe": only({**lim["maybe"][i], **spell_maybe[i], **before_maybe[i], **slipped_maybe[i]}),  # misspelling, or a typo the numbers cannot prove: a guess the user confirms
             "choices": only(picked[i]),  # AH-238: two or three cells that could each be the slip, every answer for the user to pick from
             "exact": only(spell_exact[i]),  # capitals/spaces where the usual spelling is 5x as common: safe to auto-fix
