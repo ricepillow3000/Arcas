@@ -74,9 +74,9 @@ def grade(d, t, res, recs):
             changes[r].append((col, ch["new"]))
     out = {"found": {}, "fixed": {}, "wrong": [], "fa": [], "fa_unplanted": [], "wrote": {}}
     for g, p in planted.items():
-        k = grid_rows.index(g)
-        out["found"][g] = flag(rows[k])
-        mine = changes.get(g, []) if flag(rows[k]) else []
+        seen = g in grid_rows and flag(rows[grid_rows.index(g)])
+        out["found"][g] = seen
+        mine = changes.get(g, []) if seen else []
         if p["true"] is not None:
             out["fixed"][g] = any(c == p["col"] and close(n, p["true"]) for c, n in mine)
         elif p["kind"] not in NO_VALUE and p["kind"] != "total_misses_rows":

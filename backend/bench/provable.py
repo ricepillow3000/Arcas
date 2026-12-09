@@ -16,14 +16,19 @@ def blank(v):
     return v is None or str(v).strip() == ""
 
 
+def at(head, p, name=None):
+    """The column a key names: its own index where a header repeats (Debit, Credit), else the first by name."""
+    return p["ci"] if name is None and p.get("ci") is not None else head.index(p["col"] if name is None else name)
+
+
 def clean(grid, planted):
     g = [list(r) for r in grid]
     head = list(g[0])
     for p in planted:
         if p["true"] is not None:
-            g[p["row"]][head.index(p["col"])] = p["true"]
+            g[p["row"]][at(head, p)] = p["true"]
         for c, v in p.get("also", {}).items():
-            g[p["row"]][head.index(c)] = v
+            g[p["row"]][at(head, p, c)] = v
     return g
 
 
@@ -97,7 +102,10 @@ def mark(grid, planted):
             r[k] = 0 if blank(r[k]) else r[k]
     texts = [k for k in range(len(head)) if k not in nums and 2 <= len({r[k] for r in body}) < len(body)]
     for p in planted:
-        c = head.index(p["col"])
+        if p["true"] is None:
+            p.setdefault("provable", False)
+            continue
+        c = at(head, p)
         p.setdefault("provable", p["kind"] in ("number_as_text", "date_as_text") or c in nums and (
             in_balance(g, p["row"], c, nums, texts) or in_total(g, p["row"], c) or in_identity(g, p["row"], c, nums)))
     return planted

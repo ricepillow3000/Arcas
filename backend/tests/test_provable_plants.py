@@ -42,6 +42,25 @@ def test_a_number_typed_as_text_is_always_provable():
     assert provable.mark(PAY, [plant(4, "Amount", "number_as_text", 128.5)])[0]["provable"]
 
 
+def test_a_duplicated_row_has_no_value_to_write_so_it_is_no_provable_fix():
+    p = {"row": 2, "col": "", "ci": None, "kind": "duplicated_row", "true": None}
+    assert provable.mark(PAY, [p])[0]["provable"] is False
+
+
+def test_a_repeated_header_is_read_at_the_column_the_key_names():
+    g = [["Item", "Cost", "Cost"], ["a", 3.3, 10], ["b", 7.1, 20.5], ["c", 1.9, 4], ["Total", None, 34.5]]
+    assert provable.mark(g, [dict(plant(2, "Cost", true=20.5), ci=2)])[0]["provable"]
+
+
+def test_a_slip_outside_the_table_arcas_read_counts_as_missed():
+    from test_ledger_scorecard import grade
+    d = {"planted": [plant(2, "Amt", true=5)], "totals": [], "dup_sources": []}
+    t = {"startRow": 3, "rows": [{}], "columns": ["Amt"]}
+    res = {"rows": [{"severity": "Low", "reason": ""}]}
+    out = grade(d, t, res, {"rows": [], "recs": []})
+    assert out["found"][2] is False and out["fixed"][2] is False
+
+
 def test_a_key_that_says_provable_is_kept():
     assert not provable.mark(BAL, [dict(plant(3, "Balance", true=300), provable=False)])[0]["provable"]
 
