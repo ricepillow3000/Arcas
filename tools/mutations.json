@@ -16895,5 +16895,193 @@
   "tests": [
    "backend/tests/test_explained_blanks.py::test_due_must_follow_amount_minus_paid_on_the_filled_rows_to_explain_a_blank"
   ]
+ },
+ {
+  "id": "paid-minus-loosen",
+  "guard": "A lone minus in a column of money paid out is flagged and offered no value, never a sign flip (AH-379)",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "    if fix == -v:\n        return _paid(col)",
+  "new": "    if fix == -v:\n        return False",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_likely_guesses.py::test_a_lone_negative_payment_line_is_flagged_but_never_offered_a_sign_flip"
+  ]
+ },
+ {
+  "id": "paid-minus-tighten",
+  "guard": "A lone minus in a column of money paid out is flagged and offered no value, never a sign flip (AH-379)",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "    if fix == -v:\n        return _paid(col)",
+  "new": "    if fix == -v:\n        return True",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_likely_guesses.py::test_a_lone_negative_where_the_quantity_cannot_be_negative_is_still_likely"
+  ]
+ },
+ {
+  "id": "paid-count-tighten",
+  "guard": "A lone minus in a column of money paid out is flagged and offered no value, never a sign flip (AH-379)",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "return bool(set(_words(col)) & PAID) and not set(_words(col)) & NOT_SIGNED",
+  "new": "return bool(set(_words(col)) & PAID)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_likely_guesses.py::test_a_lone_minus_in_a_money_column_the_header_says_counts_something_is_still_likely"
+  ]
+ },
+ {
+  "id": "paid-word-loosen",
+  "guard": "A lone minus in a column of money paid out is flagged and offered no value, never a sign flip (AH-379)",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "PAID = {\"amount\", ",
+  "new": "PAID = {",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_likely_guesses.py::test_a_lone_minus_in_a_column_of_money_paid_out_is_flagged_never_offered_a_value"
+  ]
+ },
+ {
+  "id": "thousand-span-loosen",
+  "guard": "A x1000 step is no proof in a column whose 1st-99th percentile sizes already span a thousandfold (AH-379)",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "THOUSAND = 1000\n",
+  "new": "THOUSAND = 1100\n",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_likely_guesses.py::test_a_x1000_step_is_no_slip_once_the_columns_usual_sizes_span_a_thousandfold"
+  ]
+ },
+ {
+  "id": "thousand-span-tighten",
+  "guard": "A x1000 step is no proof in a column whose 1st-99th percentile sizes already span a thousandfold (AH-379)",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "THOUSAND = 1000\n",
+  "new": "THOUSAND = 900\n",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_likely_guesses.py::test_a_x1000_slip_stays_likely_while_the_columns_usual_sizes_span_under_a_thousandfold"
+  ]
+ },
+ {
+  "id": "thousand-step-loosen",
+  "guard": "A x1000 step is no proof in a column whose 1st-99th percentile sizes already span a thousandfold (AH-379)",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "abs(v / fix) >= THOUSAND * 0.999",
+  "new": "abs(v / fix) >= THOUSAND * 10",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_likely_guesses.py::test_a_wire_a_thousand_times_the_usual_in_a_column_spanning_three_orders_is_no_x1000_slip"
+  ]
+ },
+ {
+  "id": "thousand-step-tighten",
+  "guard": "A x1000 step is no proof in a column whose 1st-99th percentile sizes already span a thousandfold (AH-379)",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "abs(v / fix) >= THOUSAND * 0.999",
+  "new": "abs(v / fix) >= 1",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_likely_guesses.py::test_a_x1000_slip_stays_likely_while_the_columns_usual_sizes_span_under_a_thousandfold",
+   "backend/tests/test_likely_guesses.py::test_a_x100_slip_stays_likely_in_a_column_spanning_a_thousandfold"
+  ]
+ },
+ {
+  "id": "thousand-low-loosen",
+  "guard": "A x1000 step is no proof in a column whose 1st-99th percentile sizes already span a thousandfold (AH-379)",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "mags[int(0.01 * (len(mags) - 1))]",
+  "new": "mags[int(0.05 * (len(mags) - 1))]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_likely_guesses.py::test_a_x1000_step_is_no_slip_once_the_columns_usual_sizes_span_a_thousandfold"
+  ]
+ },
+ {
+  "id": "thousand-high-loosen",
+  "guard": "A x1000 step is no proof in a column whose 1st-99th percentile sizes already span a thousandfold (AH-379)",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "mags[int(0.99 * (len(mags) - 1))] >=",
+  "new": "mags[int(0.9 * (len(mags) - 1))] >=",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_likely_guesses.py::test_a_x1000_step_is_no_slip_once_the_columns_usual_sizes_span_a_thousandfold"
+  ]
+ },
+ {
+  "id": "shouted-variant-loosen",
+  "guard": "A column's usual label written in capitals is no proof that its title-case twin is wrong: flagged, never rewritten (AH-379)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if shouted(right) and not shouted(raw):",
+  "new": "if False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_likely_guesses.py::test_a_capitals_only_variant_of_a_label_is_flagged_but_never_rewritten"
+  ]
+ },
+ {
+  "id": "shouted-variant-tighten",
+  "guard": "A column's usual label written in capitals is no proof that its title-case twin is wrong: flagged, never rewritten (AH-379)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if shouted(right) and not shouted(raw):",
+  "new": "if shouted(right) or shouted(raw):",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_likely_guesses.py::test_a_label_typed_in_capitals_beside_the_usual_title_case_is_still_rewritten"
+  ]
+ },
+ {
+  "id": "balance-proof-tighten",
+  "guard": "A lone minus in a money column stays a likely flip when a running balance of the sheet moves by exactly the flipped value (AH-379)",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "return _paid(col) and not repairs_balance(df, i, col, fix)",
+  "new": "return _paid(col)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_likely_guesses.py::test_a_lone_minus_the_running_balance_proves_is_still_a_likely_flip_in_a_money_column"
+  ]
+ },
+ {
+  "id": "balance-repair-loosen",
+  "guard": "A lone minus in a money column stays a likely flip when a running balance of the sheet moves by exactly the flipped value (AH-379)",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "abs(b[i] - b[i - 1] - fix) < 0.005",
+  "new": "True",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_likely_guesses.py::test_a_lone_minus_the_running_balance_does_not_repair_gets_no_value"
+  ]
+ },
+ {
+  "id": "balance-repair-tighten",
+  "guard": "A lone minus in a money column stays a likely flip when a running balance of the sheet moves by exactly the flipped value (AH-379)",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "abs(b[i] - b[i - 1] - fix) < 0.005",
+  "new": "abs(b[i] - b[i - 1] - fix) < 0.0",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_likely_guesses.py::test_a_lone_minus_the_running_balance_proves_is_still_a_likely_flip_in_a_money_column"
+  ]
+ },
+ {
+  "id": "balance-follows-loosen",
+  "guard": "A lone minus in a money column stays a likely flip when a running balance of the sheet moves by exactly the flipped value (AH-379)",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "BALANCE_FOLLOWS = 0.8\n",
+  "new": "BALANCE_FOLLOWS = 0.0\n",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_likely_guesses.py::test_a_column_that_is_no_running_balance_proves_nothing"
+  ]
+ },
+ {
+  "id": "balance-follows-tighten",
+  "guard": "A lone minus in a money column stays a likely flip when a running balance of the sheet moves by exactly the flipped value (AH-379)",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "BALANCE_FOLLOWS = 0.8\n",
+  "new": "BALANCE_FOLLOWS = 1.01\n",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_likely_guesses.py::test_a_lone_minus_the_running_balance_proves_is_still_a_likely_flip_in_a_money_column"
+  ]
  }
 ]

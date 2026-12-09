@@ -160,6 +160,50 @@ def rival_step(v, fix, st):
                and near(c) >= RIVAL_CROWD * len(mags) for c in (v / 10 ** k for k in (-3, -2, -1, 1, 2, 3)))
 
 
+THOUSAND = 1000
+PAID = {"amount", "amounts", "payment", "payments", "paid", "invoice", "invoiced", "charge", "charges", "expense", "expenses",
+        "expenditure", "expenditures", "disbursement", "disbursements", "fee", "fees"}
+
+
+def _paid(col):
+    """A column of money paid out or charged (Amount, Payment, Invoice, Expenditure): a refund, a credit or a reversal is a
+    negative line in it, so a lone minus there says nothing of a typo."""
+    return bool(set(_words(col)) & PAID) and not set(_words(col)) & NOT_SIGNED
+
+
+BALANCE_FOLLOWS = 0.8
+BALANCE_COLS = 12
+
+
+def repairs_balance(df, i, col, fix):
+    """Another column of the sheet is a running balance of `col` (it moves by col's value on 80%+ of the rows that have both
+    neighbours), and row i's balance moved by exactly `fix`, the flipped value: the sheet proves the sign (AH-379)."""
+    if i == 0:
+        return False
+    x = pd.to_numeric(df[col], errors="coerce").to_numpy(dtype=float)
+    for other in df.columns[:BALANCE_COLS]:
+        if other == col:
+            continue
+        b = pd.to_numeric(df[other], errors="coerce").to_numpy(dtype=float)
+        step = np.diff(b) - x[1:]
+        seen = ~np.isnan(step)
+        if seen.sum() >= 10 and (np.abs(step[seen]) < 0.005).mean() >= BALANCE_FOLLOWS and abs(b[i] - b[i - 1] - fix) < 0.005:
+            return True
+    return False
+
+
+def unproven_slip(v, fix, st, col, df, i):
+    """A typo pattern the numbers alone cannot prove, so the cell is flagged and offered no value, not even a "maybe" (AH-379:
+    the card is graded as a change): a lone minus in a column of money paid out (an honest -96.2 line of a payment whose other
+    lines are positive, an Office Depot refund), and a x1000 step in a column whose usual sizes (1st to 99th percentile)
+    already span THOUSAND (an honest 1,850,000 wire among payments of 32 to 270,000). A sign the sheet proves (a running
+    balance, a total, the row's own arithmetic) reaches the card by another way."""
+    mags = st["mags"]
+    if fix == -v:
+        return _paid(col) and not repairs_balance(df, i, col, fix)
+    return abs(v / fix) >= THOUSAND * 0.999 and len(mags) >= 2 and mags[int(0.99 * (len(mags) - 1))] >= THOUSAND * mags[int(0.01 * (len(mags) - 1))]
+
+
 def likely_value(v, st, lo, hi):
     """The typo behind v, if one is obvious: extra/missing 0s (x10^k, |k|<=3: % typed as 85 for 0.85, g for kg)
     or a flipped sign - one slip, not both - landing inside the baseline [lo, hi]. None when unsure. Never "corrects"
@@ -447,7 +491,7 @@ def limits_detector(df, column_types, limits, typos_only=False, listing=False, q
                     st["mags"][-2 if st["mags"][-1] == abs(v) else -1] <= 10
                 # ...and a column too short to prove its usual size gets a guess, never "likely": drug use by age, 17 age
                 # groups, read the oldest's real median of 364 days as "likely 3.64" (blind round 37, AH-54)
-                said = None if fix is None or small else "maybe" if (fix != -v and abs(fix) > abs(v)) or (fix == -v and _signed(col, column_types)) \
+                said = None if fix is None or small or unproven_slip(v, fix, st, col, df, i) else "maybe" if (fix != -v and abs(fix) > abs(v)) or (fix == -v and _signed(col, column_types)) \
                     or st["n"] < PROVE or (fix != -v and rival_step(v, fix, st)) else "likely"
                 if said:
                     r[said][i][col] = fix
