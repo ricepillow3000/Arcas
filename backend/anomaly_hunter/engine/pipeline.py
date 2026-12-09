@@ -803,6 +803,22 @@ STAGE = 0.2  # share of a label's rows left blank (5+) where the rest fill a col
 OPEN = 0.98  # rows (of DATE_ROWS+) on which a date column is on or after another before its blanks can be ends not reached
 
 
+def _unpaid(df, col, cols, column_types, skip, b):
+    """AH-370: an open invoice leaves Paid blank. A blank number cell is that row's nothing yet when two other number
+    columns A and D satisfy D = A - col on every row that fills all three, and D = A on the blank row (Due equals Amount:
+    nothing was paid). A blank on a row whose D is not A, or has no D, is still a slip. -> those blank rows."""
+    num = {c: pd.to_numeric(df[c], errors="coerce").to_numpy(float) for c in cols if column_types[c] == "number"}
+    if col not in num:
+        return np.zeros(len(b), bool)
+    x, live = num.pop(col), ~np.asarray(skip, bool)
+    for a, av in list(num.items())[:64]:
+        for d, dv in num.items():
+            both = live & ~np.isnan(x) & ~np.isnan(av) & ~np.isnan(dv)
+            if a != d and both.any() and np.allclose(dv[both], av[both] - x[both], atol=0.005, rtol=0):
+                return b & live & np.isclose(av, dv, atol=0.005, rtol=0)
+    return np.zeros(len(b), bool)
+
+
 def _open_end(df, col, cols, column_types, skip, b, when):
     """AH-210: an end date not reached yet (an item still out, a case still open): a date column on or after another on
     OPEN of the rows that fill both, blank on 5+ rows that fill the other, half of those among its latest quarter: what
@@ -900,6 +916,7 @@ def blanks(df, column_types, skip, errors_log, threshold=0.80, computed=None):
             continue
         firsts = _firsts(df, column_types, skip) if firsts is None else firsts
         blank[:, j] &= ~_first_rows(firsts, blank[:, j])
+        blank[:, j] &= ~_unpaid(df, col, cols, column_types, skip, blank[:, j])
         if (ended := _open_end(df, col, cols, column_types, skip, blank[:, j], when)) is not None:
             at, a = ended
             notes[df.index[np.flatnonzero(at)[0]]].append(Why(
