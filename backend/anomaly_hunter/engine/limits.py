@@ -4,7 +4,7 @@ import math
 import numpy as np
 import pandas as pd
 
-from anomaly_hunter.engine.detectors import _signed, spread
+from anomaly_hunter.engine.detectors import _signed, _steady, spread
 from anomaly_hunter.engine.load import numbers
 from anomaly_hunter.engine.pipeline import summary_rows
 from anomaly_hunter.powerbi import FORMULA_START, inert
@@ -45,7 +45,7 @@ def suggest_limits_dict(df, number_columns, k=6, formulas=None):
         x = df.loc[keep & ~(calc & (2 * calc.sum() < len(df))), c].dropna()
         try:
             if len(x):
-                out[c] = _limits(x, k, _signed(c, df.columns))
+                out[c] = _limits(x, k, _signed(c, df.columns), _steady(c, df.columns))
         except (ValueError, OverflowError):  # 1e-100 next to 1e99: no usual range exists - no limits, not a crash
             continue
     return out
@@ -77,7 +77,7 @@ def _log_shaped(pos, med, q10, q90):
     return lmed - l10 > 0 and abs(math.log((l90 - lmed) / (lmed - l10))) < abs(math.log(up / down))
 
 
-def _limits(x, k, signed=False):
+def _limits(x, k, signed=False, steady=False):
     """One column's (b_lo, b_hi, w_lo, w_hi) - see suggest_limits_dict."""
     # A column of 0s and 1s is a yes/no flag: a rare 1 is a "yes", never a value past a limit. Bob Ross's MOON, 1 in 3
     # of 403 paintings, read "weird limit is 0.056; this is 1", 36 Medium+ rows on a clean table (round 37, AH-56).
@@ -112,6 +112,10 @@ def _limits(x, k, signed=False):
     if (x >= 0).mean() < 0.95:  # signed columns only: in a positive one, 0 and "15x below typical" are hard bounds
         v[3] = max(v[3], _round(_end_of_run(x, v[3], sd), step, True))
         v[2] = min(v[2], _round(-_end_of_run(-x, -v[2], sd), step, False))
+    if steady and (x >= 0).mean() >= 0.95 and (x < 0).sum() >= max(5, 0.02 * len(x)) and (nsd := spread(x[x < 0])) > 0:
+        nmed, ng = float(x[x < 0].median()), np.log(-x[x < 0])
+        lmed, lsd = float(ng.median()), spread(ng)
+        v[0], v[2] = (min(v[j], _round(min(nmed - m * nsd, -math.exp(lmed + m * lsd)), step, False)) for j, m in ((0, 3), (2, k)))
     # A column of at most 5 whole values from 0 to 9 is a code (sex 0/1/2, an answer 1-3): a code it writes 5+ times is one
     # of its own, inside its limits. producer_male (1 x1081, 2 x84, 0 x7, 3 x1) had a weird low of 0.4, and its 7 honest
     # 0s were Medium: limits_detector excuses a value written 5+ times, but never a 0, a "missing" stand-in elsewhere

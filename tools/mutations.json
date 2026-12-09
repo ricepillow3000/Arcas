@@ -16812,8 +16812,8 @@
   "id": "running-drift-formula-witness-loosen",
   "guard": "A formula balance confirms nothing (AH-224, AH-362)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "if pins is not None and not any(c in (computed or {}) for c in (b, plus, minus)):",
-  "new": "if pins is not None:",
+  "old": "and not any(c in (computed or {}) for c in (b, plus, minus)):",
+  "new": "and not False:",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_running_balance.py::test_a_half_debit_a_formula_balance_carries_is_still_called_not_a_whole_number_since_a_formula_is_no_witness"
@@ -16894,6 +16894,162 @@
   "kind": "loosen",
   "tests": [
    "backend/tests/test_explained_blanks.py::test_due_must_follow_amount_minus_paid_on_the_filled_rows_to_explain_a_blank"
+  ]
+ },
+ {
+  "id": "steady-negatives-limit-loosen",
+  "guard": "Steady negatives are judged by their own scale, linear and log (AH-373)",
+  "file": "backend/anomaly_hunter/engine/limits.py",
+  "old": "if steady and (x >= 0).mean() >= 0.95 and (x < 0).sum() >= max(5, 0.02 * len(x)) and (nsd",
+  "new": "if steady and (x >= 0).mean() >= 0.95 and (x < 0).sum() >= max(4, 0.02 * len(x)) and (nsd",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_signed_amounts.py::test_four_negatives_in_a_positive_column_with_nothing_carrying_them_are_still_flagged",
+   "backend/tests/test_signed_amounts.py::test_a_negative_far_beyond_the_steady_negatives_is_still_flagged"
+  ]
+ },
+ {
+  "id": "steady-negatives-limit-tighten",
+  "guard": "Steady negatives are judged by their own scale, linear and log (AH-373)",
+  "file": "backend/anomaly_hunter/engine/limits.py",
+  "old": "if steady and (x >= 0).mean() >= 0.95 and (x < 0).sum() >= max(5, 0.02 * len(x)) and (nsd",
+  "new": "if steady and (x >= 0).mean() >= 0.95 and (x < 0).sum() >= max(8, 0.02 * len(x)) and (nsd",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_signed_amounts.py::test_five_or_more_negatives_in_a_money_column_are_its_own_steady_minority_with_no_balance_beside_it"
+  ]
+ },
+ {
+  "id": "steady-negatives-log-tighten",
+  "guard": "Steady negatives are judged by their own scale, linear and log (AH-373)",
+  "file": "backend/anomaly_hunter/engine/limits.py",
+  "old": "min(nmed - m * nsd, -math.exp(lmed + m * lsd))",
+  "new": "nmed - m * nsd",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_signed_amounts.py::test_steady_negatives_of_two_sizes_are_each_inside_the_limits"
+  ]
+ },
+ {
+  "id": "steady-negatives-reach-loosen",
+  "guard": "Steady negatives are judged by their own scale, linear and log (AH-373)",
+  "file": "backend/anomaly_hunter/engine/limits.py",
+  "old": "min(nmed - m * nsd, -math.exp(lmed + m * lsd))",
+  "new": "min(nmed - m * nsd, -math.exp(lmed + (m + 40) * lsd))",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_signed_amounts.py::test_a_negative_far_beyond_the_steady_negatives_is_still_flagged"
+  ]
+ },
+ {
+  "id": "running-balance-witness-before-limits-tighten",
+  "guard": "A negative amount the running balance carries is held by its row, never a vote (AH-373)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "drift = running_drift(df, column_types, held, computed)\n    reads =",
+  "new": "drift = running_drift(df, column_types, None, computed)\n    reads =",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_signed_amounts.py::test_a_negative_amount_the_running_balance_carries_is_no_weird_limit_alarm"
+  ]
+ },
+ {
+  "id": "running-balance-witness-loosen",
+  "guard": "A negative amount the running balance carries is held by its row, never a vote (AH-373)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "confirm(pins, len(df), np.flatnonzero(held) + 1,",
+  "new": "confirm(pins, len(df), np.arange(len(df)),",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_signed_amounts.py::test_a_negative_amount_whose_row_does_not_carry_into_the_balance_is_still_flagged"
+  ]
+ },
+ {
+  "id": "steady-header-loosen",
+  "guard": "A header that says it counts is never a steady-negatives column (AH-373)",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "return not _signed(col, columns) and not ws & (NOT_SIGNED | PRICES)",
+  "new": "return not _signed(col, columns)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_signed_amounts.py::test_seven_negatives_under_a_count_header_are_still_flagged"
+  ]
+ },
+ {
+  "id": "steady-header-tighten",
+  "guard": "A header that says it counts is never a steady-negatives column (AH-373)",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "return not _signed(col, columns) and not ws & (NOT_SIGNED | PRICES)",
+  "new": "return False",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_signed_amounts.py::test_five_or_more_negatives_in_a_money_column_are_its_own_steady_minority_with_no_balance_beside_it"
+  ]
+ },
+ {
+  "id": "steady-negatives-positive-only-loosen",
+  "guard": "Steady-negative limits apply only to a column the 95% rule calls positive; a column a fifth negative keeps its end-of-run limits (AH-373)",
+  "file": "backend/anomaly_hunter/engine/limits.py",
+  "old": "if steady and (x >= 0).mean() >= 0.95 and",
+  "new": "if steady and",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_signed_amounts.py::test_a_value_far_past_every_other_in_a_wide_column_with_a_fifth_negative_is_still_flagged"
+  ]
+ },
+ {
+  "id": "steady-negatives-positive-only-tighten",
+  "guard": "Steady-negative limits apply only to a column the 95% rule calls positive; a column a fifth negative keeps its end-of-run limits (AH-373)",
+  "file": "backend/anomaly_hunter/engine/limits.py",
+  "old": "if steady and (x >= 0).mean() >= 0.95 and",
+  "new": "if steady and (x >= 0).mean() >= 0.99 and",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_signed_amounts.py::test_five_or_more_negatives_in_a_money_column_are_its_own_steady_minority_with_no_balance_beside_it"
+  ]
+ },
+ {
+  "id": "steady-negatives-share-loosen",
+  "guard": "Steady negatives are a share of the column, not a few strays (AH-373)",
+  "file": "backend/anomaly_hunter/engine/limits.py",
+  "old": "max(5, 0.02 * len(x)) and (nsd",
+  "new": "max(5, 0 * len(x)) and (nsd",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_signed_amounts.py::test_five_stray_negatives_in_a_big_column_are_no_steady_minority_so_a_deep_one_still_votes"
+  ]
+ },
+ {
+  "id": "steady-negatives-share-tighten",
+  "guard": "Steady negatives are a share of the column, not a few strays (AH-373)",
+  "file": "backend/anomaly_hunter/engine/limits.py",
+  "old": "max(5, 0.02 * len(x)) and (nsd",
+  "new": "max(5, 0.2 * len(x)) and (nsd",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_signed_amounts.py::test_five_or_more_negatives_in_a_money_column_are_its_own_steady_minority_with_no_balance_beside_it"
+  ]
+ },
+ {
+  "id": "running-balance-varied-loosen",
+  "guard": "Only a column that moves like a running balance (not a 0/1 flag) confirms a neighbour (AH-373)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "4 * len(np.unique(v[b][~np.isnan(v[b])])) > (~np.isnan(v[b])).sum() and not",
+  "new": "not",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_signed_amounts.py::test_a_balance_that_repeats_a_few_values_is_no_running_balance_to_confirm_a_neighbour",
+   "backend/tests/test_round37_honesty.py::test_a_10_or_a_minus_1_typed_into_a_yes_no_column_is_still_past_its_limit"
+  ]
+ },
+ {
+  "id": "running-balance-varied-tighten",
+  "guard": "Only a column that moves like a running balance (not a 0/1 flag) confirms a neighbour (AH-373)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "4 * len(np.unique(v[b][~np.isnan(v[b])])) > (~np.isnan(v[b])).sum() and not",
+  "new": "False and not",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_signed_amounts.py::test_a_negative_amount_the_running_balance_carries_is_no_weird_limit_alarm"
   ]
  }
 ]

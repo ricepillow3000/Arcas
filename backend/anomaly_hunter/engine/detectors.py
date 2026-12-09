@@ -241,6 +241,12 @@ def _signed(col, columns=()):
     return False
 
 
+def _steady(col, columns=()):
+    """AH-373: a header that does not say it counts: Amount may hold refunds beside its payments, Units sold may not."""
+    ws = set(_words(col)) | set(re.findall(r"[a-z]+", str(col).casefold()))
+    return not _signed(col, columns) and not ws & (NOT_SIGNED | PRICES)
+
+
 def _sentinel(v):
     """0, -1 and all-9 numbers (99, -999, 9999.0): what people type for "missing"."""
     return v in (0, -1) or (v == int(v) and abs(v) >= 99 and set(str(int(abs(v)))) == {"9"})
