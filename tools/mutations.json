@@ -18542,5 +18542,49 @@
   "tests": [
    "backend/tests/test_newest_first.py::test_a_balance_typed_wrong_in_a_newest_first_ledger_is_flagged_with_the_value_the_row_below_carries"
   ]
+ },
+ {
+  "id": "reversal-twin-loosen",
+  "guard": "A reversal: the same number, of 3+ significant digits, with the opposite sign in its own column, a match and no habit (RARE), is no slip: no vote, no fix (AH-382)",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "if 0 < twins <= max(RARE[0], RARE[1] * n) and not (v < 0 and rare_minus):",
+  "new": "if 0 <= twins <= max(RARE[0], RARE[1] * n) and not (v < 0 and rare_minus):",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_reversals.py::test_a_minus_with_no_positive_twin_is_still_a_slip"
+  ]
+ },
+ {
+  "id": "reversal-habit-loosen",
+  "guard": "A reversal: the same number, of 3+ significant digits, with the opposite sign in its own column, a match and no habit (RARE), is no slip: no vote, no fix (AH-382)",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "if 0 < twins <= max(RARE[0], RARE[1] * n) and not (v < 0 and rare_minus):",
+  "new": "if 0 < twins <= n and not (v < 0 and rare_minus):",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_reversals.py::test_a_flipped_value_whose_positive_is_a_habit_of_the_column_is_still_a_slip"
+  ]
+ },
+ {
+  "id": "reversal-twin-tighten",
+  "guard": "A reversal: the same number, of 3+ significant digits, with the opposite sign in its own column, a match and no habit (RARE), is no slip: no vote, no fix (AH-382)",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "if 0 < twins <= max(RARE[0], RARE[1] * n) and not (v < 0 and rare_minus):",
+  "new": "if 1 < twins <= max(RARE[0], RARE[1] * n) and not (v < 0 and rare_minus):",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_reversals.py::test_a_payment_and_its_void_are_no_slips"
+  ]
+ },
+ {
+  "id": "reversal-minus-loosen",
+  "guard": "A reversal: the same number, of 3+ significant digits, with the opposite sign in its own column, a match and no habit (RARE), is no slip: no vote, no fix (AH-382)",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "if 0 < twins <= max(RARE[0], RARE[1] * n) and not (v < 0 and rare_minus):",
+  "new": "if 0 < twins <= max(RARE[0], RARE[1] * n):",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_reversals.py::test_a_column_with_no_minus_signs_of_its_own_has_no_voids"
+  ]
  }
 ]

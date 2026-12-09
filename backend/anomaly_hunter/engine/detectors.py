@@ -372,9 +372,14 @@ def limits_detector(df, column_types, limits, typos_only=False, listing=False, q
         """A typo changes one cell: the same value typed in another column a few rows away is the entry's other side (a
         storno's -18,400 debit and -18,400 credit, a 486,500 purchase and its payable), a real record twice over. Only a
         number of 3+ significant digits that column seldom writes (RARE), and odd there too (past its usual limit): a
-        hotel's 26 adults beside a week number 26 two rows down, a share of 87.5 beside an ordinary 87.5, met by chance."""
+        hotel's 26 adults beside a week number 26 two rows down, a share of 87.5 beside an ordinary 87.5, met by chance.
+        Or the same number with the opposite sign anywhere in its own column (AH-382): a void beside its payment, both
+        past the limits a column of mostly small amounts gives, a reversal and no slip; a flipped sign has no twin, and a column with no minus signs of its own (supply On Hand 264, -264 by chance) has no voids."""
         if len(say(abs(v)).replace(".", "").strip("0")) < 3:
             return False
+        twins = np.isclose(typed[:, j], -v, rtol=1e-12, atol=0).sum()  # AH-382: a payment and its void, one column
+        if 0 < twins <= max(RARE[0], RARE[1] * n) and not (v < 0 and rare_minus):
+            return True
         near = np.delete(typed[max(0, i - SIBLINGS):i + SIBLINGS + 1], min(i, SIBLINGS), axis=0)
         hit = np.isclose(near, v, rtol=1e-12, atol=0).any(axis=0)
         return any(hit[k] and np.isclose(typed[:, k], v, rtol=1e-12, atol=0).sum() <= max(RARE[0], RARE[1] * n)
