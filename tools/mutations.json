@@ -10215,8 +10215,9 @@
   "new": "return []",
   "kind": "loosen",
   "tests": [
-   "backend/tests/test_student_ledger.py::test_a_correct_trial_balance_has_no_row_flagged_not_even_its_totals_row",
-   "backend/tests/test_student_ledger.py::test_a_trial_balance_with_25_small_credit_lines_does_not_call_its_honest_big_credits_wrong"
+   "backend/tests/test_student_ledger.py",
+   "backend/tests/test_debit_credit_sums.py",
+   "backend/tests/test_ledger_checks.py"
   ]
  },
  {
@@ -16894,6 +16895,393 @@
   "kind": "loosen",
   "tests": [
    "backend/tests/test_explained_blanks.py::test_due_must_follow_amount_minus_paid_on_the_filled_rows_to_explain_a_blank"
+  ]
+ },
+ {
+  "id": "ledger-header-words-loosen",
+  "guard": "A header of 3+ words is a sentence, no money column",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "HEADER_WORDS = 2",
+  "new": "HEADER_WORDS = 3",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_or_not.py::test_a_header_that_is_a_sentence_is_no_money_column"
+  ]
+ },
+ {
+  "id": "ledger-header-words-tighten",
+  "guard": "A header of 2 words still names a money column",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "HEADER_WORDS = 2",
+  "new": "HEADER_WORDS = 1",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_or_not.py::test_a_header_that_is_a_sentence_is_no_money_column",
+   "backend/tests/test_ledger_or_not.py::test_a_ledger_is_known_by_its_headers_in_any_order_and_language"
+  ]
+ },
+ {
+  "id": "ledger-money-rows-loosen",
+  "guard": "A money column holds a number on 1 row in 5",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "MONEY_ROWS = 0.2",
+  "new": "MONEY_ROWS = 0.1",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_or_not.py::test_a_money_column_needs_a_number_on_one_row_in_five"
+  ]
+ },
+ {
+  "id": "ledger-money-rows-tighten",
+  "guard": "A money column at exactly 1 row in 5 counts",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "MONEY_ROWS = 0.2",
+  "new": "MONEY_ROWS = 0.3",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_or_not.py::test_a_money_column_needs_a_number_on_one_row_in_five"
+  ]
+ },
+ {
+  "id": "ledger-hundred-rows-loosen",
+  "guard": "100 rows and a money column make a ledger, 99 do not",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "LEDGER_ROWS = 100",
+  "new": "LEDGER_ROWS = 99",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_or_not.py::test_a_hundred_rows_and_a_money_column_are_a_ledger_whatever_the_headers_say"
+  ]
+ },
+ {
+  "id": "ledger-hundred-rows-tighten",
+  "guard": "100 rows is enough",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "LEDGER_ROWS = 100",
+  "new": "LEDGER_ROWS = 101",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_or_not.py::test_a_hundred_rows_and_a_money_column_are_a_ledger_whatever_the_headers_say"
+  ]
+ },
+ {
+  "id": "ledger-two-words-loosen",
+  "guard": "One ledger word is not a ledger",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "len(said) >= 2 and not said.isdisjoint(MONEY)",
+  "new": "len(said) >= 1 and not said.isdisjoint(MONEY)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_or_not.py::test_two_ledger_words_need_one_of_them_to_be_money"
+  ]
+ },
+ {
+  "id": "ledger-two-words-tighten",
+  "guard": "Two ledger words are enough",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "len(said) >= 2 and not said.isdisjoint(MONEY)",
+  "new": "len(said) >= 3 and not said.isdisjoint(MONEY)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_or_not.py::test_a_ledger_is_known_by_its_headers_in_any_order_and_language"
+  ]
+ },
+ {
+  "id": "ledger-money-word-loosen",
+  "guard": "Two words with no money word are no ledger",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "len(said) >= 2 and not said.isdisjoint(MONEY)",
+  "new": "len(said) >= 2",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_or_not.py::test_two_ledger_words_need_one_of_them_to_be_money"
+  ]
+ },
+ {
+  "id": "ledger-money-column-loosen",
+  "guard": "Ledger words over no filled money column are no ledger",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "return bool(money) and (",
+  "new": "return (",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_or_not.py::test_a_chart_of_accounts_with_no_amounts_is_not_a_ledger"
+  ]
+ },
+ {
+  "id": "ledger-money-column-tighten",
+  "guard": "A filled money column with ledger words is a ledger",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "return bool(money) and (",
+  "new": "return False and (",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_or_not.py::test_a_ledger_is_known_by_its_headers_in_any_order_and_language"
+  ]
+ },
+ {
+  "id": "report-headings-loosen",
+  "guard": "A form has headings with no number on 1 row in 20",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "FORM_HEADINGS = 0.05",
+  "new": "FORM_HEADINGS = 0.04",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_or_not.py::test_a_statement_with_two_heading_rows_in_forty_is_a_report_and_in_forty_eight_is_not"
+  ]
+ },
+ {
+  "id": "report-headings-tighten",
+  "guard": "One heading row in 20 makes a form",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "FORM_HEADINGS = 0.05",
+  "new": "FORM_HEADINGS = 0.06",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_or_not.py::test_a_statement_with_two_heading_rows_in_forty_is_a_report_and_in_forty_eight_is_not"
+  ]
+ },
+ {
+  "id": "report-fill-loosen",
+  "guard": "A table with half its cells filled is no form",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "FORM_FILL = 0.5",
+  "new": "FORM_FILL = 0.6",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_or_not.py::test_a_sheet_with_half_its_cells_empty_is_a_table_and_with_more_is_a_report"
+  ]
+ },
+ {
+  "id": "report-fill-tighten",
+  "guard": "A table with under half its cells filled is a form",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "FORM_FILL = 0.5",
+  "new": "FORM_FILL = 0.4",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_or_not.py::test_a_sheet_with_half_its_cells_empty_is_a_table_and_with_more_is_a_report"
+  ]
+ },
+ {
+  "id": "report-unnamed-loosen",
+  "guard": "A fifth of blank headers is no form",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "FORM_UNNAMED = 0.25",
+  "new": "FORM_UNNAMED = 0.2",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_or_not.py::test_two_blank_headers_in_eight_are_a_form_and_in_ten_are_not_and_one_alone_never_is"
+  ]
+ },
+ {
+  "id": "report-unnamed-tighten",
+  "guard": "A quarter of blank headers is a form",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "FORM_UNNAMED = 0.25",
+  "new": "FORM_UNNAMED = 0.3",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_or_not.py::test_two_blank_headers_in_eight_are_a_form_and_in_ten_are_not_and_one_alone_never_is"
+  ]
+ },
+ {
+  "id": "report-contents-loosen",
+  "guard": "Sheet alone is no contents page",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "\"sheet\" in heads and \"contents\" in heads",
+  "new": "\"sheet\" in heads or \"contents\" in heads",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_or_not.py::test_a_contents_page_is_a_report_and_a_list_of_sheets_alone_is_not"
+  ]
+ },
+ {
+  "id": "report-contents-tighten",
+  "guard": "Sheet and Contents make a contents page",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "\"sheet\" in heads and \"contents\" in heads",
+  "new": "\"sheet\" in heads and \"contentz\" in heads",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_or_not.py::test_a_contents_page_is_a_report_and_a_list_of_sheets_alone_is_not"
+  ]
+ },
+ {
+  "id": "report-ledger-loosen",
+  "guard": "A ledger laid out like a form is still a ledger",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "if not len(df) or is_ledger(df, column_types):",
+  "new": "if not len(df):",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_or_not.py::test_a_ledger_laid_out_like_a_form_is_still_a_ledger"
+  ]
+ },
+ {
+  "id": "report-ledger-tighten",
+  "guard": "A form is not shut out of being a report",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "if not len(df) or is_ledger(df, column_types):",
+  "new": "if True:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_or_not.py::test_a_statement_with_two_heading_rows_in_forty_is_a_report_and_in_forty_eight_is_not"
+  ]
+ },
+ {
+  "id": "report-numbers-loosen",
+  "guard": "A text-only list has no headings of numbers",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "return bool(nums and headings.sum()",
+  "new": "return bool(headings.sum()",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_or_not.py::test_a_table_filled_to_its_edge_and_a_text_only_list_are_never_a_report"
+  ]
+ },
+ {
+  "id": "report-gate-tighten",
+  "guard": "A report is scanned for text numbers and typed totals only",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "    if is_report(df, column_types, skip, errors_log):",
+  "new": "    if False:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_or_not.py::test_a_statement_gets_no_limit_vote_and_no_card_and_the_same_numbers_in_a_ledger_do",
+   "backend/tests/test_ledger_or_not.py::test_a_report_still_says_a_number_typed_as_text_and_a_total_that_is_wrong_and_never_offers_a_fix"
+  ]
+ },
+ {
+  "id": "report-profile-tighten",
+  "guard": "The profile says a report is one",
+  "file": "backend/anomaly_hunter/engine/profile.py",
+  "old": "\"report\": is_report(df, types, summary_rows(df), errors),",
+  "new": "\"report\": False,",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_or_not.py::test_the_profile_says_a_report_is_one_and_what_it_checks_and_a_ledger_does_not_say_it"
+  ]
+ },
+ {
+  "id": "accounts-date-loosen",
+  "guard": "A dated list is judged by its column's limits",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "if \"date\" in column_types.values() or not labels:",
+  "new": "if not labels:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_or_not.py::test_the_same_amounts_dated_or_one_account_to_many_rows_are_still_judged_by_their_column"
+  ]
+ },
+ {
+  "id": "accounts-unique-loosen",
+  "guard": "An account named on many rows is judged by its column's limits",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "df[c].notna().all() and df[c].is_unique\n",
+  "new": "df[c].notna().all()\n",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_or_not.py::test_the_same_amounts_dated_or_one_account_to_many_rows_are_still_judged_by_their_column"
+  ]
+ },
+ {
+  "id": "accounts-pairs-tighten",
+  "guard": "A trial balance's debit column is not judged by its account sizes",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "for k in (\"debit\", \"credit\"))]",
+  "new": "for k in (\"credit\",))]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_or_not.py::test_a_trial_balance_of_one_row_per_account_does_not_judge_one_account_by_the_others"
+  ]
+ },
+ {
+  "id": "report-two-headings-loosen",
+  "guard": "One blank row is a blank, not a heading",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "headings.sum() >= 2",
+  "new": "headings.sum() >= 1",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_or_not.py::test_a_statement_with_two_heading_rows_in_forty_is_a_report_and_in_forty_eight_is_not"
+  ]
+ },
+ {
+  "id": "report-two-headings-tighten",
+  "guard": "Two heading rows can make a form",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "headings.sum() >= 2",
+  "new": "headings.sum() >= 3",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_or_not.py::test_a_statement_with_two_heading_rows_in_forty_is_a_report_and_in_forty_eight_is_not"
+  ]
+ },
+ {
+  "id": "accounts-label-loosen",
+  "guard": "A line id is no account name",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "\n              and any(WORDS[k].search(str(c).lower()) for k in (\"account\", \"description\"))]",
+  "new": "]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_or_not.py::test_the_same_amounts_dated_or_one_account_to_many_rows_are_still_judged_by_their_column"
+  ]
+ },
+ {
+  "id": "report-repeats-loosen",
+  "guard": "A placeholder the column repeats 3 times is no heading",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "REPEATS = 3",
+  "new": "REPEATS = 4",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_or_not.py::test_a_totals_row_an_excel_error_or_a_placeholder_is_no_heading_but_a_word_in_a_totals_row_is"
+  ]
+ },
+ {
+  "id": "report-repeats-tighten",
+  "guard": "A word typed twice is still a heading",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "REPEATS = 3",
+  "new": "REPEATS = 2",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_or_not.py::test_a_totals_row_an_excel_error_or_a_placeholder_is_no_heading_but_a_word_in_a_totals_row_is"
+  ]
+ },
+ {
+  "id": "report-excel-error-loosen",
+  "guard": "An Excel error is no heading",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "not EXCEL_ERROR.match(str(t).strip()) and",
+  "new": "True and",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_or_not.py::test_a_totals_row_an_excel_error_or_a_placeholder_is_no_heading_but_a_word_in_a_totals_row_is"
+  ]
+ },
+ {
+  "id": "report-totals-row-loosen",
+  "guard": "A blank totals row is no heading",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "(~skip | np.isin(range(len(df)), words))",
+  "new": "np.isin(range(len(df)), words) | True",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_or_not.py::test_a_totals_row_an_excel_error_or_a_placeholder_is_no_heading_but_a_word_in_a_totals_row_is"
+  ]
+ },
+ {
+  "id": "report-totals-row-tighten",
+  "guard": "A word in a totals row is a heading",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "(~skip | np.isin(range(len(df)), words))",
+  "new": "~skip",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_or_not.py::test_a_totals_row_an_excel_error_or_a_placeholder_is_no_heading_but_a_word_in_a_totals_row_is"
   ]
  }
 ]

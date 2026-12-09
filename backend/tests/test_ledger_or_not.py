@@ -1,0 +1,194 @@
+"""AH-380: people lay their ledgers out their own way, so Arcas reads what a sheet is from its headers and shape, not from one
+layout. A ledger (a journal, GL, bank statement, register, trial balance) is checked in full; a report or form (a statement,
+a schedule, a contents page) only for numbers typed as text and a typed total that is wrong. 138 real GitHub sheets: 17
+wrong fixes and 232 Medium+ false alarms, most on forms. Synthetic sheets only; the limits are the ones in `ledger.py`."""
+import pytest
+
+from anomaly_hunter.engine.ledger import is_ledger, is_report
+from anomaly_hunter.engine.load import load_from_records
+from anomaly_hunter.engine.pipeline import summary_rows
+from anomaly_hunter.server import create_app
+
+APP = create_app().test_client()
+
+
+def read(cols, rows):
+    df, types, _ = load_from_records(cols, rows)
+    return df, types
+
+
+def ledger(cols, rows):
+    return is_ledger(*read(cols, rows))
+
+
+def report(cols, rows):
+    df, types, errors = load_from_records(cols, rows)
+    return is_report(df, types, summary_rows(df), errors)
+
+
+def scan(cols, rows):
+    r = APP.post("/scan", json={"columns": cols, "rows": rows, "strength": 5})
+    assert r.status_code == 200, r.get_json()
+    return r.get_json()["rows"]
+
+
+def lines(n=10, cells=2):
+    return [[f"Item {i}", *[1000 + 10 * i + c for c in range(cells)]] for i in range(n)]
+
+
+def statement(big=None, total_off=None, text_at=None):
+    rows = []
+    for k in range(2):
+        rows.append([f"Section {k}", "", ""])
+        rows += [[f"Item {k}-{j}", 40000 + 1700 * j + 9000 * k, 39000 + 1700 * j + 9000 * k] for j in range(10)]
+    if big:
+        rows[5][1] = big
+    if text_at:
+        rows[text_at][2] = str(rows[text_at][2])
+    if total_off is not None:
+        rows.append(["Total", sum(r[1] for r in rows if r[1] != "") + total_off, sum(int(r[2]) for r in rows if r[2] != "")])
+    return rows
+
+
+@pytest.mark.parametrize("cols", [
+    ["Date", "Description", "Debit", "Credit"], ["Credit", "Debit", "Description", "Date"],
+    ["日期", "摘要", "借方", "贷方"], ["Date", "Libellé", "Débit", "Crédit"], ["Datum", "Buchungstext", "Soll", "Haben"],
+    ["Fecha", "Concepto", "Importe"], ["Account", "Debit", "Credit"], ["Posting Date", "Details", "Balance"],
+    ["Date", "Montant"], ["科目", "金额"], ["Konto", "Saldo"], ["Ref", "Amount"],
+])
+def test_a_ledger_is_known_by_its_headers_in_any_order_and_language(cols):
+    rows = [[f"x{i}" if c not in ("Date", "Datum", "Fecha", "日期") else "2026-01-02" for c in cols] for i in range(6)]
+    rows = [[v if not (c in ("Debit", "Credit", "Débit", "Crédit", "Soll", "Haben", "Amount", "Montant", "Importe", "Balance", "Saldo", "借方", "贷方", "金额") or c.startswith("Importe")) else 100 + i
+             for c, v in zip(cols, r)] for i, r in enumerate(rows)]
+    assert ledger(cols, rows)
+
+
+def test_a_table_with_no_money_word_is_not_a_ledger_whatever_its_other_headers():
+    assert not ledger(["Date", "Description", "Qty"], [["2026-01-0%d" % (i + 1), f"Bolt {i}", 5 + i] for i in range(9)])
+
+
+def test_a_header_that_is_a_sentence_is_no_money_column():
+    cols = ["Ageing bucket", "Expected credit loss", "Net carrying amount"]
+    assert not ledger(cols, [[f"B{i}", 100 + i, 900 + i] for i in range(9)])
+    assert ledger(["Ageing bucket", "Credit loss", "Net amount"], [[f"B{i}", 100 + i, 900 + i] for i in range(9)])
+
+
+def test_a_chart_of_accounts_with_no_amounts_is_not_a_ledger():
+    cols = ["Code", "Account Name", "Type", "Opening Debit", "Opening Credit"]
+    assert not ledger(cols, [[1000 + i, f"Account {i}", "Asset", "", ""] for i in range(20)])
+
+
+def test_a_money_column_needs_a_number_on_one_row_in_five():
+    cols = ["Date", "Description", "Amount"]
+    rows = lambda filled: [["2026-01-02", f"Sale {i}", 100 + i if i < filled else ""] for i in range(20)]
+    assert ledger(cols, rows(4))
+    assert not ledger(cols, rows(3))
+
+
+def test_a_hundred_rows_and_a_money_column_are_a_ledger_whatever_the_headers_say():
+    cols = ["Alpha", "Beta", "Gamma"]
+    assert ledger(cols, [[f"r{i}", f"s{i}", 100 + i * 37 % 91 + 0.5] for i in range(100)])
+    assert not ledger(cols, [[f"r{i}", f"s{i}", 100 + i * 37 % 91 + 0.5] for i in range(99)])
+
+
+def test_two_ledger_words_need_one_of_them_to_be_money():
+    assert not ledger(["Date", "Description", "Reference"], [["2026-01-02", f"a{i}", f"R{i}"] for i in range(9)] and
+                      [["2026-01-02", f"a{i}", f"R{i}", 5] for i in range(9)][:0] or [["2026-01-02", f"a{i}", f"R{i}"] for i in range(9)])
+    assert not ledger(["Date", "Description", "Total"], [["2026-01-02", f"a{i}", 7 + i] for i in range(9)])
+    assert ledger(["Description", "Balance"], [[f"a{i}", 7 + i] for i in range(9)])
+    assert not ledger(["Balance", "Qty"], [[7 + i, 3] for i in range(9)])
+
+
+def test_a_statement_with_two_heading_rows_in_forty_is_a_report_and_in_forty_eight_is_not():
+    cols = ["Line", "FY2025", "FY2024"]
+    assert report(cols, [["Income", "", ""], ["Costs", "", ""]] + lines(38))
+    assert not report(cols, [["Income", "", ""], ["Costs", "", ""]] + lines(46))
+    assert not report(cols, [["Income", "", ""]] + lines(9))
+
+
+def test_a_totals_row_an_excel_error_or_a_placeholder_is_no_heading_but_a_word_in_a_totals_row_is():
+    cols = ["Line", "FY2025", "FY2024"]
+    title = ["Income", "", ""]
+    assert not report(cols, [title, ["Subtotal", "", ""]] + lines(38))
+    assert report(cols, [title, ["Subtotal", "see note", "see note"]] + lines(38))
+    assert not report(cols, [title, ["Bad", "#N/A", "#N/A"]] + lines(38))
+    assert not report(cols, [["A", "ERROR", ""], ["B", "ERROR", ""], ["C", "ERROR", ""]] + lines(37))
+    assert report(cols, [["A", "ERROR", ""], ["B", "ERROR", ""]] + lines(38))
+
+
+def test_a_sheet_with_half_its_cells_empty_is_a_table_and_with_more_is_a_report():
+    cols = ["Name", "A", "B", "C"]
+    half = [[f"Row {i}", i, "", ""] for i in range(10)]
+    assert not report(cols, half)
+    half[3][0] = ""
+    assert report(cols, half)
+
+
+def test_two_blank_headers_in_eight_are_a_form_and_in_ten_are_not_and_one_alone_never_is():
+    named = ["Name", "A", "B", "C", "D", "E", "F", "G", "H", "I"]
+    rows = lambda n: [[f"Row {i}"] + [i] * (n - 1) for i in range(10)]
+    assert report(named[:6] + ["", ""], rows(8))
+    assert not report(named[:8] + ["", ""], rows(10))
+    assert not report(named[:3] + [""], rows(4))
+
+
+def test_a_contents_page_is_a_report_and_a_list_of_sheets_alone_is_not():
+    rows = [[str(i), f"Note {i}", f"Notes {i}"] for i in range(9)]
+    assert report(["Ref", "Contents", "Sheet"], rows)
+    assert not report(["Ref", "Title", "Sheet"], rows)
+    assert not report(["Ref", "Contents", "Page"], rows)
+
+
+def test_a_ledger_laid_out_like_a_form_is_still_a_ledger():
+    cols = ["Date", "Description", "Debit", "Credit"]
+    rows = [["", f"Heading {i}", "", ""] if i % 3 == 0 else ["2026-01-02", f"Sale {i}", 100 + i, ""] for i in range(12)]
+    assert ledger(cols, rows) and not report(cols, rows)
+
+
+def test_a_table_filled_to_its_edge_and_a_text_only_list_are_never_a_report():
+    assert not report(["Item", "Price", "Stock"], [[f"Pen {i}", 3 + i, 40 + i] for i in range(12)])
+    assert not report(["City", "Country"], [[f"Town {i}", "Spain"] for i in range(12)])
+    assert not report(["Item", "Price"], [])
+
+
+def test_a_statement_gets_no_limit_vote_and_no_card_and_the_same_numbers_in_a_ledger_do():
+    form, books = scan(["Line", "FY2025", "FY2024"], statement(big=5300000)), scan(["Description", "Amount", "Prior"], statement(big=5300000))
+    assert all(r["severity"] is None for r in form)
+    assert books[5]["severity"] == "Medium" and books[5]["likely"] == {"Amount": 53000.0}
+
+
+def test_a_report_still_says_a_number_typed_as_text_and_a_total_that_is_wrong_and_never_offers_a_fix():
+    out = scan(["Line", "FY2025", "FY2024"], statement(total_off=500, text_at=3))
+    said = {i: r for i, r in enumerate(out) if r["severity"]}
+    assert set(said) == {3, 22}
+    assert "typed as text" in said[3]["reason"] and said[3]["cells"] == ["FY2024"]
+    assert "on the totals row" in said[22]["reason"] and "1043000" in said[22]["reason"]
+    assert all(not r["likely"] and not r["maybe"] and not r["choices"] and not r["exact"] and not r["formula"] for r in said.values())
+
+
+def test_a_report_with_everything_right_says_nothing_and_a_total_one_half_cent_out_is_still_said():
+    assert all(r["severity"] is None for r in scan(["Line", "FY2025", "FY2024"], statement(total_off=0)))
+    assert scan(["Line", "FY2025", "FY2024"], statement(total_off=0.01))[22]["severity"] == "Medium"
+
+
+def test_the_profile_says_a_report_is_one_and_what_it_checks_and_a_ledger_does_not_say_it():
+    r = APP.post("/profile", json={"columns": ["Line", "FY2025", "FY2024"], "rows": statement()}).get_json()
+    assert r["lines"] == ["This sheet looks like a report, not a ledger, so Arcas only checks totals and numbers typed as text."]
+    r = APP.post("/profile", json={"columns": ["Description", "Amount", "Prior"], "rows": statement()}).get_json()
+    assert not r["about"]["report"] and "report" not in r["lines"][0]
+
+
+def trial(date=False, unique=True, label="Particulars"):
+    cols = (["Date"] if date else []) + [label, "Debit", "Credit"]
+    rows = [[*(["2026-01-02"] if date else []), f"Account {i if unique else i % 3}", *([40000 + 1700 * i, ""] if i % 2 else ["", 40000 + 1700 * i])] for i in range(24)]
+    rows[5][-2] = 5300000
+    return cols, rows
+
+
+def test_a_trial_balance_of_one_row_per_account_does_not_judge_one_account_by_the_others():
+    assert not any(r.get("likely") or r.get("maybe") or r["severity"] for r in scan(*trial()))
+
+
+def test_the_same_amounts_dated_or_one_account_to_many_rows_are_still_judged_by_their_column():
+    for kw in ({"date": True}, {"unique": False}, {"label": "Line"}):
+        assert any("weird limit" in r["reason"] for r in scan(*trial(**kw))), kw

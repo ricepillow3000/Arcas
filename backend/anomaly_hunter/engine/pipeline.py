@@ -13,7 +13,7 @@ import pandas as pd
 
 from anomaly_hunter.engine import fairness
 from anomaly_hunter.engine.depreciation import check as depreciation
-from anomaly_hunter.engine.ledger import accounts, trial_balance_amounts
+from anomaly_hunter.engine.ledger import account_amounts, accounts, is_report, trial_balance_amounts
 from anomaly_hunter.engine.detectors import SIBLINGS as ENTRY_ROWS, Why, _result, ecod_detector, far_off, limits_detector, opens_books, say, sequence_detector, unexplained
 from anomaly_hunter.engine.load import EXCEL_ERROR, NO_VALUE_WORD, PLACEHOLDER, _blank, _dates, _in_sequence, _orders, numbers
 from anomaly_hunter.powerbi import FORMULA_START
@@ -3598,6 +3598,18 @@ def _about(reason):
     return (getattr(reason, "cols", ()) or (None,))[0]
 
 
+def report_rows(df, skip, texted, typed):
+    """AH-380: the rows of a report or form: a number typed as text and a typed total that is wrong, each Medium, no card."""
+    rows = []
+    for i in range(len(df)):
+        said = texted[i] + typed[i]
+        rows.append({"severity": "Medium", "bucket": "Irregularities", "reason": "; ".join(said), "magnitude": 0.0,
+                     "cells": [c for c in df.columns if any(c in r.cols for r in said)], "likely": {}, "maybe": {}, "choices": {}, "exact": {}, "formula": {},
+                     "kinds": [["type" if r in texted[i] else "total", r.cols[0]] for r in said]} if said and not skip[i] else
+                    {"severity": None, "bucket": None, "reason": "", "magnitude": 0.0})
+    return rows
+
+
 def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), grid=None, learned=None, invalid=None, ruled=None,
           start_row=None, shown=None, borders=None):
     """-> (rows, status). Severity = votes: 1 Low, 2 Medium, 3+ High. Weird limit or hygiene hit = at least Medium.
@@ -3612,6 +3624,8 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
     empty = df[[c for c in df.columns if c != "source_file"]].apply(_blank).all(axis=1).to_numpy()  # before totals are blanked
     under = underlines(df, skip, grid, borders)  # before the totals are blanked
     sums_typed = typed_totals(df, column_types, skip, grid)  # AH-292: before the totals rows are blanked, like `tot`
+    if is_report(df, column_types, skip, errors_log):
+        return report_rows(df, skip, text_numbers(df, column_types, skip), sums_typed), {k: "sat out: this sheet looks like a report" for k in ("limits", "sequence", "ecod")}
     trial = trial_balance(df, column_types, skip)  # AH-287: before the totals rows' numbers are blanked
     above = ~skip & ~df.index.isin(df.attrs.get("total_rows", ()))
     sums_typed = [[r for r in s if not any(r.cols[0] in x.cols and abs(pd.to_numeric(df[r.cols[0]].iat[i]) - pd.to_numeric(df[next(o for o in x.cols if o != r.cols[0])][above]).sum()) < 0.005 for x in t)]
@@ -3646,7 +3660,7 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
     in_step(df, column_types, skip, limits, reads, held)  # AH-208: a big row, not a slip
     # saved: the columns whose limits the user set - their limits win, so nothing is listed past the data's own band
     protected = fairness.protected(column_types)
-    pooled = {c: t for c, t in column_types.items() if c not in trial_balance_amounts(df, column_types, skip)}
+    pooled = {c: t for c, t in column_types.items() if c not in trial_balance_amounts(df, column_types, skip) + account_amounts(df, column_types)}
     lim = limits_detector(df, pooled, limits, typos_only=s < 1, listing=s >= ALONE,
                           quiet=set(protected) | set(saved), held=held, computed=computed)
     # protected columns (Age, Gender, Location...) are checked for slips like any column (limits, blanks, spellings), but

@@ -1,3 +1,4 @@
+import collections
 import json
 import re
 from pathlib import Path
@@ -6,6 +7,7 @@ import numpy as np
 import pandas as pd
 
 from anomaly_hunter.engine.detectors import Why, say
+from anomaly_hunter.engine.load import EXCEL_ERROR, _blank, numbers
 
 RULES = [(re.compile(rf"\b{re.escape(phrase)}\b"), side) for phrase, side in json.loads(Path(__file__).with_name("account_sides.json").read_text())["rules"]]
 ACCOUNT = re.compile(r"(gl |ledger )?accounts?( names?| titles?)?")
@@ -16,6 +18,62 @@ KNOWN_SHARE = 0.6
 EQUITY = re.compile(r"capital(?! lease)|retained earnings|common stock")
 NOISE = 1e-9
 NORMAL = {"D": "debit", "C": "credit"}
+MONEY = ("debit", "credit", "amount", "balance")
+WORDS = {
+    "debit": (r"debits?|dr|d[ée]bit|soll|debe", "借方|借"), "credit": (r"credits?|cr|cr[ée]dit|haben|haber", "贷方|贷"),
+    "amount": (r"amount|amt|montant|betrag|importe|monto", "金额|发生额"), "balance": (r"balance|solde|saldo", "余额"),
+    "date": (r"date|datum|fecha|jour", "日期|时间"), "ref": (r"ref|reference|voucher|journal|entry|transaction|trans|txn|cheque|beleg", "凭证|流水"),
+    "description": (r"description|particulars|narration|details|memo|buchungstext|descripci[óo]n", "摘要"),
+    "account": (r"accounts?|acct|gl|ledger|compte|konto|cuenta", "科目|账户")}
+WORDS = {k: re.compile(rf"(?<![^\W\d_])(?:{latin})(?![^\W\d_])|{cjk}") for k, (latin, cjk) in WORDS.items()}
+HEADER_WORDS = 2
+MONEY_ROWS = 0.2
+LEDGER_ROWS = 100
+FORM_HEADINGS = 0.05
+FORM_FILL = 0.5
+FORM_UNNAMED = 0.25
+REPEATS = 3
+UNNAMED = re.compile(r"(\.\d+|column [a-z]+)?")
+
+
+def is_ledger(df, column_types):
+    """Rows that are transactions or accounts with money: a money column (a number on 1 row in 5) and two ledger words in
+    the headers, one of them debit, credit, amount or balance; or 100 rows with such a column (AH-380)."""
+    heads = [str(c).lower() for c in df.columns if len(re.findall(r"[^\W\d_]+", str(c))) <= HEADER_WORDS]
+    money = [c for c in numbers(column_types) if (~_blank(df[c])).mean() >= MONEY_ROWS] if len(df) else []
+    said = {k for k, rx in WORDS.items() if any(rx.search(h) for h in heads)}
+    return bool(money) and (len(said) >= 2 and not said.isdisjoint(MONEY) or len(df) >= LEDGER_ROWS)
+
+
+def is_report(df, column_types, skip=None, errors=()):
+    """A statement, schedule, form or contents page laid out on a sheet, not a table of records (AH-380): not a ledger,
+    and it has rows that are headings with no number (2 or more, 5%: not a totals row, an Excel error or a placeholder the column repeats 3 times; a word typed in a number column is a heading even in a totals row), most of its cells empty,
+    a quarter of its headers (and two) blank, or the headers Sheet and Contents. Data tables are filled to the edge: no bench or census table has any of them."""
+    cols = [c for c in df.columns if c != "source_file"]
+    if not len(df) or is_ledger(df, column_types):
+        return False
+    nums = [c for c, t in column_types.items() if t in ("number", "id") and c in cols]
+    filled = ~df[cols].apply(_blank)
+    heads = [str(c).strip().lower() for c in cols]
+    unnamed = sum(bool(UNNAMED.fullmatch(h)) for h in heads)
+    skip = np.zeros(len(df), bool) if skip is None else np.asarray(skip)
+    seen = collections.Counter((c, str(t)) for _, c, t in errors)
+    words = [i for i, c, t in errors if not EXCEL_ERROR.match(str(t).strip()) and seen[(c, str(t))] < REPEATS]
+    broken = [i for i, _, _ in errors if i not in words]
+    headings = ~filled[nums].any(axis=1).to_numpy() & ~np.isin(range(len(df)), broken) & (~skip | np.isin(range(len(df)), words))
+    return bool(nums and headings.sum() >= 2 and headings.mean() >= FORM_HEADINGS or filled.to_numpy().mean() < FORM_FILL
+                or unnamed >= max(2, FORM_UNNAMED * len(cols)) or "sheet" in heads and "contents" in heads)
+
+
+def account_amounts(df, column_types):
+    """AH-380: the debit and credit columns of a sheet with a row for each account (no date, every account or description once), the opening,
+    movement and closing pairs of a trial balance: accounts differ by orders of magnitude, so one account's size is no limit
+    for another's (Sales 62,376,000 beside Other income 180,000 was "maybe 62376")."""
+    labels = [c for c, t in column_types.items() if t == "text" and df[c].notna().all() and df[c].is_unique
+              and any(WORDS[k].search(str(c).lower()) for k in ("account", "description"))]
+    if "date" in column_types.values() or not labels:
+        return []
+    return [c for c in numbers(column_types) if any(WORDS[k].search(str(c).lower()) for k in ("debit", "credit"))]
 
 
 def side(name):
