@@ -14522,8 +14522,8 @@
   "id": "date-swap-likely-loosen",
   "guard": "A swapped date is a maybe (a question), never likely (AH-253)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "**spell_fix[i], **owed_fix[i]})",
-  "new": "**spell_fix[i], **owed_fix[i], **before_maybe[i], **slipped_maybe[i]})",
+  "old": "**spell_fix[i], **owed_fix[i], **carry_fix[i]})",
+  "new": "**spell_fix[i], **owed_fix[i], **carry_fix[i], **before_maybe[i], **slipped_maybe[i]})",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_date_swaps.py::test_the_swapped_date_is_a_question_never_a_likely_fix_and_never_an_exact_one",
@@ -16828,6 +16828,39 @@
   "kind": "loosen",
   "tests": [
    "backend/tests/test_running_balance.py::test_a_half_debit_a_formula_balance_carries_is_still_called_not_a_whole_number_since_a_formula_is_no_witness"
+  ]
+ },
+ {
+  "id": "carried-fix-tighten",
+  "guard": "A balance the row above and the row below agree on carries its value as the likely fix (AH-363)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "fix[r][t] = float(want)",
+  "new": "pass",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_balance_fix_card.py::test_a_balance_the_row_above_and_the_row_below_both_disprove_is_flagged_with_its_right_value_as_the_likely_fix"
+  ]
+ },
+ {
+  "id": "carried-card-row-below-loosen",
+  "guard": "The pane writes a carried balance only where the row below agrees too (AH-363)",
+  "file": "frontend/features/fix.js",
+  "old": " && text.includes(\", and the row below starts from \")",
+  "new": "",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_balance_fix_card.py::test_the_pane_writes_nothing_for_a_likely_value_when_the_row_below_does_not_agree"
+  ]
+ },
+ {
+  "id": "carried-card-offered-tighten",
+  "guard": "The pane offers the change for a carried balance (AH-363)",
+  "file": "frontend/features/fix.js",
+  "old": "|| text || carried)) return;",
+  "new": "|| text)) return;",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_balance_fix_card.py::test_the_pane_offers_the_change_on_that_balance_cell"
   ]
  }
 ]

@@ -2722,13 +2722,14 @@ def carried(df, column_types, skip, computed):
     Hand above + Received - Sold, -25 for 25). The step that breaks it is the slip. A running total that starts again from
     0 is a new total, not a break, and neither is the first row of a group (a new asset, a new account). Never a formula's column (its inputs are judged), and a column that does not change
     from step to step (a flat code) is no rule. Where two steps in a row break a balance and the row above and the row
-    below agree on one value, that cell is the slip and the sentence says what they agree on; never a fix card, the pane
-    reads none of this sentence. -> reasons per row."""
+    below agree on one value, that cell is the slip, the sentence says what they agree on and that value is its "likely" fix
+    (two witnesses, AH-363); every other break is flagged with no fix. -> (reasons per row, likely per row)."""
     n = len(df)
     out = [[] for _ in range(n)]
+    fix = [{} for _ in range(n)]
     cols = [c for c in numbers(column_types) if not computed.get(c, np.zeros(n, bool)).any()][:CARRY_COLS]
     if len(cols) < 2 or n <= CARRY:
-        return out
+        return out, fix
     x = {c: df[c].to_numpy(dtype=float) for c in cols}
     # a column whose label changes are where the rule breaks (an asset, an account number: more than half of its changes) groups
     # the rows: there a new group starts and its first row is no step of the rule. A date with two moves a day, a price block
@@ -2774,6 +2775,7 @@ def carried(df, column_types, skip, computed):
                 if r + 1 < n and abs(x[t][r + 1] - step[r] - want) <= tol[r] and not out[r]:
                     out[r].append(Why(f"{t} {say(x[t][r])} does not follow the row above: {src} {say(x[src][r - 1])}{said} = {say(want)}, "
                                       f"and the row below starts from {say(want)} too ({t} follows the row above on {held.sum()} of {ok.sum()} rows)", t))
+                    fix[r][t] = float(want)
                 rows = []
             for r in (r for r in rows if not out[r]):  # one problem, one flag: the row has said it already
                 above = f"{src} {say(x[src][r - 1])}{said}" if moves else f"the {src} of the row above"
@@ -2781,7 +2783,7 @@ def carried(df, column_types, skip, computed):
                                   + (f" = {say(x[src][r - 1] + step[r - 1])}" if moves else f", {say(x[src][r - 1])}")
                                   + f"), where it does on {held.sum()} of {ok.sum()} rows", t, *(c for c, _ in moves)))
             break
-    return out
+    return out, fix
 
 
 REUSED = 8  # codes a column holds before its one repeat is read as a number used twice (AH-292)
@@ -3657,7 +3659,7 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
     slipped, slipped_maybe = date_swaps(df, column_types, skip, before_maybe, records, computed)
     same = same_in_record(df, column_types, skip, records, computed)
     owed, owed_fix = balances(df, column_types, skip, records, computed)
-    carry, twice = carried(df, column_types, skip, computed), reused_ids(df, column_types, skip)  # AH-292: a balance that does not carry, a number used twice
+    (carry, carry_fix), twice = carried(df, column_types, skip, computed), reused_ids(df, column_types, skip)  # AH-292: a balance that does not carry, a number used twice
     owed = [o + t + c for o, t, c in zip(owed, ledger, carry, strict=True)]
     dup = [d or n for d, n in zip(dup, document_numbers(df, column_types, skip), strict=True)]  # AH-287
     twice = [[r for r in t if not set(r.cols) <= {c for x in d for c in getattr(x, "cols", ())}] for d, t in zip(dup, twice, strict=True)]  # one number used twice, one flag
@@ -3823,7 +3825,7 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
             "reason": (f"Flagged by {v} of {len(ran)}: " if v else "") + "; ".join(said),
             "cells": cells(said),
             "magnitude": float(max((d["magnitude"][i] for d in voted), default=0.0)),
-            "likely": only({**lim["likely"][i], **solved[i], **spell_fix[i], **owed_fix[i]}),  # the row's own arithmetic beats a typo pattern
+            "likely": only({**lim["likely"][i], **solved[i], **spell_fix[i], **owed_fix[i], **carry_fix[i]}),  # the row's own arithmetic beats a typo pattern
             "maybe": only({**lim["maybe"][i], **spell_maybe[i], **before_maybe[i], **slipped_maybe[i]}),  # misspelling, or a typo the numbers cannot prove: a guess the user confirms
             "choices": only(picked[i]),  # AH-238: two or three cells that could each be the slip, every answer for the user to pick from
             "exact": only(spell_exact[i]),  # capitals/spaces where the usual spelling is 5x as common: safe to auto-fix

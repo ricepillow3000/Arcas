@@ -318,7 +318,7 @@ def test_a_balance_with_a_wrong_sign_on_one_day_is_the_slip_and_says_what_the_ro
     out = scan(*sheet(ONHAND), fair=False)[1]
     assert list(medium_plus(out)) == [2]
     assert "On Hand -25 does not follow the row above: On Hand 40 + Received - Sold = 25, and the row below starts from 25 too" in out[2]["reason"]
-    assert not out[2]["likely"] and not out[2]["maybe"] and not out[2]["choices"]
+    assert out[2]["likely"] == {"On Hand": 25} and not out[2]["maybe"] and not out[2]["choices"]
 
 
 def test_a_running_balance_that_carries_on_every_day_has_nothing_flagged():
