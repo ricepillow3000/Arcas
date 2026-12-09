@@ -2721,7 +2721,21 @@ def swapped_sums(df, column_types, skip, computed):
                     said = " or ".join(f"{c} {say(v)} for {say(w)}" for c, _, v, w in found)
                     out[i].append(Why(f"{rule} on {good.sum()} of {live.sum()} rows, but not here (off by {say(round(abs(gap[i]), 6))}): two digits swapped in "
                                       f"{said} would close it, and which is wrong is unknown", *(c for c, *_ in found)))
+                elif len(pairs := [(p, q) for p, q in itertools.combinations(combo, 2) if _closes_exchanged(gap[i], y[i], combo, s, p, q, tol, x[i])]) == 1:
+                    p, q = pairs[0]
+                    out[i].append(Why(f"{cols[p]} {say(y[i, p])} and {cols[q]} {say(y[i, q])} are in each other's column: {rule} on {good.sum()} "
+                                      f"of {live.sum()} rows, and it holds here when they change places", cols[p], cols[q]))
+                    fix[i][cols[p]], fix[i][cols[q]] = float(y[i, q]), float(y[i, p])
     return out, fix
+
+
+def _closes_exchanged(gap, y, combo, s, p, q, tol, typed):
+    """AH-383: two typed cells of a row's rule (neither 0, not equal) that put in each other's column make it hold: the gap
+    a + b - s after they change places."""
+    if not (np.isfinite(typed[[p, q]]).all() and y[p] != 0 and y[q] != 0 and y[p] != y[q]):
+        return False
+    way = lambda j: -1 if j == s else 1
+    return abs(gap + (way(p) - way(q)) * (y[q] - y[p])) <= tol
 
 
 def _swaps(v):
@@ -2854,6 +2868,30 @@ def _both_ways(carry):
     return either
 
 
+def _own_moves(x, src, cols, r):
+    """AH-383: the move of `cols` that carries column src on from the row above on CARRY+ steps (4 for each that does not)
+    and on row r too, where it is not 0 -> the move, or None: row r's own numbers say what the row above left."""
+    tol = np.maximum(_cent(x[src]), 1e-6 * np.abs(x[src][1:]))
+    for moves in _moves(cols):
+        with np.errstate(invalid="ignore"):
+            step = sum((sign * x[c][1:] for c, sign in moves), np.zeros(len(tol)))
+            gap = x[src][1:] - (x[src][:-1] + step)
+            ok = np.isfinite(gap)
+            held = ok & (np.abs(gap) <= tol)
+        if held.sum() >= CARRY and CARRY_MOST * (ok & ~held).sum() <= held.sum() and held[r - 1] and step[r - 1] != 0 and (step[held] != 0).mean() >= 0.5:
+            return moves
+    return None
+
+
+def _exchanged(gap, parts, tol):
+    """AH-383: a row breaks its balance by exactly -2 x its move, and its move is two cells of opposite signs (a Deposit and a
+    Withdrawal, neither 0, not equal): put in each other's column the balance carries on from the row above -> the two columns."""
+    if len(parts) != 2 or parts[0][2] == parts[1][2]:
+        return None
+    (a, v, sign), (b, w, _) = parts
+    return (a, b) if np.isfinite([v, w]).all() and v != 0 and w != 0 and v != w and abs(gap + 2 * sign * (v - w)) <= tol else None
+
+
 def _moves(others):
     """What a row may add to the balance above it: one column either way, or two as a difference or a sum."""
     yield from (((c, sign),) for c in others for sign in (1, -1))
@@ -2933,10 +2971,21 @@ def carried(df, column_types, skip, computed):
                     out[swap[0]].append(swap[3])
                     fix[swap[0]][swap[1]] = float(swap[2])
                     continue
+                if moves and (pair := _exchanged(gap[r - 1], [(c, x[c][r], sign) for c, sign in moves], tol[r - 1])):
+                    a, b = pair
+                    out[r].append(Why(f"{a} {say(x[a][r])} and {b} {say(x[b][r])} are in each other's column: {t} {say(x[t][r])} follows the row above "
+                                      f"({src} {say(x[src][r - 1])}{said}) when they change places, where it does on {held.sum()} of {ok.sum()} rows", a, b, t))
+                    fix[r][a], fix[r][b] = float(x[b][r]), float(x[a][r])
+                    continue
                 above = f"{src} {say(x[src][r - 1])}{said}" if moves else f"the {src} of the row above"
+                proof = None if moves else _own_moves(x, src, [c for c in cols if c not in {t, src}], r)
                 out[r].append(Why(f"{t} {say(x[t][r])} does not follow the row above ({above}"
                                   + (f" = {say(x[src][r - 1] + step[r - 1])}" if moves else f", {say(x[src][r - 1])}")
-                                  + f"), where it does on {held.sum()} of {ok.sum()} rows", t, *(c for c, _ in moves)))
+                                  + f"), where it does on {held.sum()} of {ok.sum()} rows"
+                                  + (f", and {src} {say(x[src][r])} = {src} {say(x[src][r - 1])}{''.join(f' {'+' if s > 0 else '-'} {c}' for c, s in proof)}"
+                                     f" on this row, so it starts from {say(x[src][r - 1])}" if proof else ""), t, *(c for c, _ in moves)))
+                if proof:
+                    fix[r][t] = float(x[src][r - 1])
             break
     return out, fix
 
@@ -3928,8 +3977,9 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
                 if grid and any(row[j] is not None for row in grid)}
     relation, relation_fix = swapped_sums(df, column_types, skip, computed)
     fresh = [not a for a in add]
-    add = [a + r + t if f else a for a, r, t, f in zip(add, relation, line_swaps[0], fresh, strict=True)]
-    swap_fix = [{**r, **t} if f else {} for r, t, f in zip(relation_fix, line_swaps[1], fresh, strict=True)]
+    both = [f or len(x) == 2 or bool(t) for f, x, t in zip(fresh, relation_fix, line_swaps[1], strict=True)]  # AH-383: an exchange or a typed total's proof is said beside a sum check's sentence
+    add = [a + (r if x or not t else []) + t if f else a for a, r, t, f, x in zip(add, relation, line_swaps[0], both, relation_fix, strict=True)]
+    swap_fix = [{**r, **t} if f else {} for r, t, f in zip(relation_fix, line_swaps[1], both, strict=True)]
     records = _records(df, column_types, skip)  # AH-198: a journal entry's lines, an order's items
     # ...and a record's own arithmetic: an amount in an entry whose debits equal its credits is no lone slip, which would
     # break the balance (a 1,184,000 machine bought, "likely 11840", AH-198 fix round 2)

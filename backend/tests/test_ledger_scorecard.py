@@ -83,7 +83,7 @@ def grade(d, t, res, recs):
             out["fixed"][g] = any(c == p["col"] and blank(n) for c, n in mine)
         also = p.get("also", {})
         for c, n in mine:
-            right = (p["true"] is not None and c == p["col"] and close(n, p["true"])) or (c in also and blank(n) and blank(also[c]))
+            right = (p["true"] is not None and c == p["col"] and close(n, p["true"])) or (c in also and blank(n) and blank(also[c])) or (c in also and not blank(also[c]) and close(n, also[c]))
             if not right:
                 out["wrong"].append((g, p["kind"], c, n))
         out["wrote"][g] = mine

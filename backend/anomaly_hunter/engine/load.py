@@ -177,7 +177,7 @@ def _num(s):
 
 
 # a row labelled like a summary. "Total"-words are almost never data; "Average" can be a category (a rating)
-TOTAL = re.compile(r"\s*(sub\s*-?\s*total|grand\s+total|totals?)\b", re.I)
+TOTAL = re.compile(r"\s*(?:(?:fy|cy)\s?\d{2,4}\s+)?(sub\s*-?\s*total|grand\s+total|totals?)\b", re.I)
 STAT = re.compile(r"\s*(sum|mean|median|average|avg)\b", re.I)
 
 

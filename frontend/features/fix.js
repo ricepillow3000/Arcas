@@ -22,6 +22,11 @@ export function issuesOf(reason) {
   return parts.reduce((a, p) => (/^this is /.test(p) && a.length ? (a[a.length - 1] += "; " + p) : a.push(p), a), []).map((text) => ({ text }));
 }
 
+// AH-383: "Date "31.08.2024" is written day-first where the column writes YYYY-MM-DD (read as 2024-08-31)": a day past 12 can be
+// no month, so the engine's reading is the one date it can be
+const dayFirstDate = (text, c, v) => /^(?:day|month)-first where the column writes YYYY-MM-DD \(read as (\d{4}-\d\d-\d\d)\)$/.exec(
+  text.startsWith(`${c} "${v}" is written `) ? text.slice(`${c} "${v}" is written `.length) : "")?.[1];
+
 // Pure: how a typo turned `fix` into `v`, in words: "extra zeros", "missing zeros", "sign flipped"
 export function typoKind(v, fix) {
   if (v * fix < 0) return "sign flipped"; // the engine's fix is one slip: a sign or zeros, never both
@@ -94,6 +99,12 @@ export function recommendFix(columns, rows, i, limits, reason, startRow, startCo
     // AH-365: the engine's own proof that two digits swapped in this cell make its row's arithmetic hold: written as it says
     const swapped = typeof v === "number" && likely && typeof likely[c] === "number"
       && issuesOf(reason).some(({ text }) => text.startsWith(`${c} ${v} looks like ${likely[c]} with two digits swapped: `));
+    // AH-383: the engine's proof that this cell and another of the row, in each other's column, make the row's rule hold; or that the row's own numbers start from the row above's value
+    const exchanged = typeof v === "number" && likely && typeof likely[c] === "number"
+      && issuesOf(reason).some(({ text }) => text.includes(" are in each other's column: ") && (text.startsWith(`${c} ${v} and `) || text.includes(` and ${c} ${v} are in each other's column: `)));
+    const owned = typeof v === "number" && likely && typeof likely[c] === "number"
+      && issuesOf(reason).some(({ text }) => text.startsWith(`${c} ${v} does not follow the row above (`) && text.includes(", so it starts from "));
+    const dated = typeof v === "string" && issuesOf(reason).map(({ text }) => dayFirstDate(text, c, v)).find(Boolean);
     const blank = !!lim && (v === "" || v === null) && reason.includes(`Blank cell in column ${c},`);
     // only a value the engine flagged: it never votes on a regular repeated value (a 5.76 toll), so neither do we
     // or past the usual limit with the engine's exact typo behind it: a lone x10 in a skewed column (wide weird limit)
@@ -102,7 +113,7 @@ export function recommendFix(columns, rows, i, limits, reason, startRow, startCo
     // is the engine's typo, kept over the arithmetic where the rule holds with it within its rounding: "the row's own
     // numbers say 3314.28" was untrue beside Clicks × CPC = 3314.7 (AH-128)
     const sum = typeof v === "number" && likely && likely[c] != null && likely[c] !== -v ? sums.find((s) => s.cols.includes(c)) : null;
-    if (!(variant || miss || weak || blank || outside || sum || text || carried || swapped)) return;
+    if (!(variant || miss || weak || blank || outside || sum || text || carried || swapped || exchanged || owned || dated)) return;
     seen.add(c);
     if (calc && String(calc[j]).startsWith("=")) return void calcCells.push(cell); // never type over a formula
     if (text) {
@@ -141,6 +152,18 @@ export function recommendFix(columns, rows, i, limits, reason, startRow, startCo
     if (swapped) {
       changes.push({ cell, new: String(typo) });
       return void typos.push(`${c} is ${v}, but with two digits swapped (${typo}) the row's own numbers hold`);
+    }
+    if (exchanged) {
+      changes.push({ cell, new: String(typo) });
+      return void typos.push(`${c} is ${v}, but typed in the wrong column: with this cell and the other swapped (${typo} here) the row's own numbers hold`);
+    }
+    if (owned) {
+      changes.push({ cell, new: String(typo) });
+      return void typos.push(`${c} is ${v}, but the row's own numbers start from ${typo}, where the row above left off`);
+    }
+    if (dated) {
+      changes.push({ cell, new: dated });
+      return void typos.push(`${c} "${v}" is the date ${dated}, written day-first with a day past 12 where the column writes YYYY-MM-DD`);
     }
     if (sum) {
       changes.push({ cell, new: String(typo) });

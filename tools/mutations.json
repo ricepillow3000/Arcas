@@ -16846,8 +16846,8 @@
   "id": "carried-card-offered-tighten",
   "guard": "The pane offers the change for a carried balance (AH-363)",
   "file": "frontend/features/fix.js",
-  "old": "|| text || carried || swapped)) return;",
-  "new": "|| text || swapped)) return;",
+  "old": "|| text || carried || swapped || exchanged || owned || dated)) return;",
+  "new": "|| text || swapped || exchanged || owned || dated)) return;",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_balance_fix_card.py::test_the_pane_offers_the_change_on_that_balance_cell"
@@ -17298,8 +17298,8 @@
   "id": "swap-card-offered-tighten",
   "guard": "The pane writes a likely value as a swap only where the engine says so in the row's own sentence, and offers it (AH-365)",
   "file": "frontend/features/fix.js",
-  "old": "|| text || carried || swapped)) return;",
-  "new": "|| text || carried)) return;",
+  "old": "|| text || carried || swapped || exchanged || owned || dated)) return;",
+  "new": "|| text || carried || exchanged || owned || dated)) return;",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_transposed_digits.py::test_a_debit_with_two_digits_swapped_in_a_running_balance_ledger_gets_the_swap_as_its_likely_fix"
@@ -17331,8 +17331,8 @@
   "id": "swap-sum-fresh-loosen",
   "guard": "Three typed number columns of which two add up to the third on 10+ rows (a blank counting as 0, each not 0 on 3 of them, the first 64 rows 80% of them) and break it on at most a tenth of the rows read: a break that one swap of one cell puts right is said of that cell with the swapped value as the likely fix, and where two cells could each, of both with no fix; a row another sum already says, or a column with a formula on a data row, says nothing (AH-365)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "add = [a + r + t if f else a for a, r, t, f in",
-  "new": "add = [a + r + t for a, r, t, f in",
+  "old": "add = [a + (r if x or not t else []) + t if f else a for a, r, t, f, x in",
+  "new": "add = [a + (r if x or not t else []) + t for a, r, t, f, x in",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_transposed_digits.py::test_a_row_the_sum_check_already_says_is_not_said_again_as_a_swap"
@@ -17342,8 +17342,8 @@
   "id": "swap-sum-fresh-tighten",
   "guard": "Three typed number columns of which two add up to the third on 10+ rows (a blank counting as 0, each not 0 on 3 of them, the first 64 rows 80% of them) and break it on at most a tenth of the rows read: a break that one swap of one cell puts right is said of that cell with the swapped value as the likely fix, and where two cells could each, of both with no fix; a row another sum already says, or a column with a formula on a data row, says nothing (AH-365)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "add = [a + r + t if f else a for a, r, t, f in",
-  "new": "add = [a if True else a + r + t for a, r, t, f in",
+  "old": "add = [a + (r if x or not t else []) + t if f else a for a, r, t, f, x in",
+  "new": "add = [a if True else a + (r if x or not t else []) + t for a, r, t, f, x in",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_transposed_digits.py::test_a_due_that_only_one_cell_could_be_swapped_to_close_gets_the_swap_as_its_likely_fix"
@@ -18585,6 +18585,182 @@
   "kind": "loosen",
   "tests": [
    "backend/tests/test_reversals.py::test_a_column_with_no_minus_signs_of_its_own_has_no_voids"
+  ]
+ },
+ {
+  "id": "own-moves-row-loosen",
+  "guard": "An Opening Balance that is not the row above's Closing is written as that Closing only where the row's own Closing carries on from it by the row's other columns (a rule that holds on CARRY+ steps and on this row, the move not 0) (AH-383)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "and held[r - 1] and step[r - 1] != 0 and (step[held] != 0).mean() >= 0.5:",
+  "new": "and (step[held] != 0).mean() >= 0.5:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_treasury_fixes.py::test_an_opening_balance_whose_row_does_not_carry_the_closing_above_on_is_flagged_but_gets_no_fix"
+  ]
+ },
+ {
+  "id": "own-moves-hold-tighten",
+  "guard": "An Opening Balance that is not the row above's Closing is written as that Closing only where the row's own Closing carries on from it by the row's other columns (a rule that holds on CARRY+ steps and on this row, the move not 0) (AH-383)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if held.sum() >= CARRY and CARRY_MOST * (ok & ~held).sum() <= held.sum() and held[r - 1]",
+  "new": "if held.sum() >= 99 and CARRY_MOST * (ok & ~held).sum() <= held.sum() and held[r - 1]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_treasury_fixes.py::test_an_opening_balance_that_is_not_the_closing_above_gets_the_closing_above_when_the_rows_own_closing_carries_on_from_it"
+  ]
+ },
+ {
+  "id": "exchanged-balance-loosen",
+  "guard": "Two cells of a balance row's move (a Deposit and a Withdrawal, neither 0, not equal) are in each other's column when the balance follows the row above only with them exchanged: both written (AH-383)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "abs(gap + 2 * sign * (v - w)) <= tol else None",
+  "new": "abs(gap + 2 * sign * (v - w)) <= tol + 1 else None",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_treasury_fixes.py::test_a_balance_that_follows_neither_order_of_the_two_cells_is_flagged_but_gets_no_fix"
+  ]
+ },
+ {
+  "id": "exchanged-balance-tighten",
+  "guard": "Two cells of a balance row's move (a Deposit and a Withdrawal, neither 0, not equal) are in each other's column when the balance follows the row above only with them exchanged: both written (AH-383)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "abs(gap + 2 * sign * (v - w)) <= tol else None",
+  "new": "abs(gap + 2 * sign * (v - w)) < 0 else None",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_treasury_fixes.py::test_deposits_and_withdrawals_typed_in_each_others_column_swap_back_when_the_balance_carries_on_from_the_swap"
+  ]
+ },
+ {
+  "id": "exchanged-sum-loosen",
+  "guard": "Two typed cells of a row's sum rule (neither 0, not equal) are in each other's column when the rule holds only with them exchanged: both written (AH-383)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "return abs(gap + (way(p) - way(q)) * (y[q] - y[p])) <= tol",
+  "new": "return abs(gap + (way(p) - way(q)) * (y[q] - y[p])) <= tol + 1",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_treasury_fixes.py::test_a_surplus_one_off_the_swapped_cells_is_flagged_but_gets_no_fix"
+  ]
+ },
+ {
+  "id": "exchanged-sum-tighten",
+  "guard": "Two typed cells of a row's sum rule (neither 0, not equal) are in each other's column when the rule holds only with them exchanged: both written (AH-383)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "return abs(gap + (way(p) - way(q)) * (y[q] - y[p])) <= tol",
+  "new": "return abs(gap + (way(p) - way(q)) * (y[q] - y[p])) < 0",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_treasury_fixes.py::test_receipts_and_outlays_typed_in_each_others_column_swap_back_when_the_surplus_holds_with_the_swap"
+  ]
+ },
+ {
+  "id": "period-total-loosen",
+  "guard": "A label that starts with a fiscal year (FY2022 Total) is a Totals row (AH-383)",
+  "file": "backend/anomaly_hunter/engine/load.py",
+  "old": "TOTAL = re.compile(r\"\\s*(?:(?:fy|cy)\\s?\\d{2,4}\\s+)?(sub",
+  "new": "TOTAL = re.compile(r\"\\s*(?:\\w+\\s+)?(sub",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_treasury_fixes.py::test_a_name_before_total_is_no_year_total_and_names_no_month"
+  ]
+ },
+ {
+  "id": "period-total-tighten",
+  "guard": "A label that starts with a fiscal year (FY2022 Total) is a Totals row (AH-383)",
+  "file": "backend/anomaly_hunter/engine/load.py",
+  "old": "TOTAL = re.compile(r\"\\s*(?:(?:fy|cy)\\s?\\d{2,4}\\s+)?(sub",
+  "new": "TOTAL = re.compile(r\"\\s*(?:(?:cy)\\s?\\d{2,4}\\s+)?(sub",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_treasury_fixes.py::test_a_typed_year_total_names_the_one_month_whose_two_digits_swapped_and_that_month_gets_its_value"
+  ]
+ },
+ {
+  "id": "iso-date-loosen",
+  "guard": "The pane writes the ISO date the engine read for a day-first or month-first date where the column writes YYYY-MM-DD (AH-383)",
+  "file": "frontend/features/fix.js",
+  "old": "where the column writes YYYY-MM-DD \\(read as",
+  "new": "where the column writes \\S+ \\(read as",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_treasury_fixes.py::test_a_date_in_a_column_that_writes_slashes_is_not_typed_with_dashes"
+  ]
+ },
+ {
+  "id": "iso-date-tighten",
+  "guard": "The pane writes the ISO date the engine read for a day-first or month-first date where the column writes YYYY-MM-DD (AH-383)",
+  "file": "frontend/features/fix.js",
+  "old": "\\(read as (\\d{4}-\\d\\d-\\d\\d)\\)$/.exec(",
+  "new": "\\(read as (\\d{4}-\\d\\d-\\d\\d)\\) $/.exec(",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_treasury_fixes.py::test_a_date_written_day_first_with_a_day_past_12_is_typed_the_way_its_column_writes_dates"
+  ]
+ },
+ {
+  "id": "pane-exchanged-loosen",
+  "guard": "The pane writes a swapped pair or an opening balance only where the engine's sentence says so and gives the value (AH-383)",
+  "file": "frontend/features/fix.js",
+  "old": "&& issuesOf(reason).some(({ text }) => text.includes(\" are in each other's column: \") && (",
+  "new": "&& issuesOf(reason).some(({ text }) => (",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_treasury_fixes.py::test_the_pane_writes_nothing_for_a_swap_or_an_opening_the_engine_did_not_prove"
+  ]
+ },
+ {
+  "id": "pane-exchanged-tighten",
+  "guard": "The pane writes a swapped pair or an opening balance only where the engine's sentence says so and gives the value (AH-383)",
+  "file": "frontend/features/fix.js",
+  "old": "text.startsWith(`${c} ${v} and `) || text.includes(` and ${c} ${v} are in each other's column: `)",
+  "new": "text.startsWith(`${c} ${v} an `) || text.includes(` and ${c} ${v} are in each other's column: `)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_treasury_fixes.py::test_deposits_and_withdrawals_typed_in_each_others_column_swap_back_when_the_balance_carries_on_from_the_swap"
+  ]
+ },
+ {
+  "id": "pane-owned-loosen",
+  "guard": "The pane writes a swapped pair or an opening balance only where the engine's sentence says so and gives the value (AH-383)",
+  "file": "frontend/features/fix.js",
+  "old": "&& text.includes(\", so it starts from \"));",
+  "new": "&& true);",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_treasury_fixes.py::test_the_pane_writes_nothing_for_a_swap_or_an_opening_the_engine_did_not_prove"
+  ]
+ },
+ {
+  "id": "pane-owned-tighten",
+  "guard": "The pane writes a swapped pair or an opening balance only where the engine's sentence says so and gives the value (AH-383)",
+  "file": "frontend/features/fix.js",
+  "old": "&& text.includes(\", so it starts from \"));",
+  "new": "&& text.includes(\", so it starts form \"));",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_treasury_fixes.py::test_an_opening_balance_that_is_not_the_closing_above_gets_the_closing_above_when_the_rows_own_closing_carries_on_from_it"
+  ]
+ },
+ {
+  "id": "swap-both-loosen",
+  "guard": "AH-383: a sum check's sentence on a row is not said again as a digit swap, but an exchange of two cells or a typed total's proof is said beside it",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "both = [f or len(x) == 2 or bool(t) for",
+  "new": "both = [True for",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_transposed_digits.py::test_a_row_the_sum_check_already_says_is_not_said_again_as_a_swap"
+  ]
+ },
+ {
+  "id": "swap-both-tighten",
+  "guard": "AH-383: a sum check's sentence on a row is not said again as a digit swap, but an exchange of two cells or a typed total's proof is said beside it",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "both = [f or len(x) == 2 or bool(t) for",
+  "new": "both = [f for",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_treasury_fixes.py::test_receipts_and_outlays_typed_in_each_others_column_swap_back_when_the_sum_check_already_speaks"
   ]
  }
 ]
