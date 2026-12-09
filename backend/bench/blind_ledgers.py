@@ -1,11 +1,14 @@
 """AH-361: the real-ledger blind round, graded like the ledger scorecard (tests/test_ledger_scorecard.py).
 python backend/bench/blind_ledgers.py scan GRIDS.json OUT.json   - the real pane code and engine on the grids, no key
-python backend/bench/blind_ledgers.py grade GRIDS.json OUT.json KEY.json - the four numbers against John's bar
+python backend/bench/blind_ledgers.py grade GRIDS.json OUT.json KEY.json - the four numbers against John's bar (fixed counts only plants the sheet's own arithmetic proves, AH-384)
 The grids and the key live outside the repo (blind_round1_plant.py makes them); only this script and the planter are kept."""
 import importlib.util
 import json
 import os
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import provable
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 spec = importlib.util.spec_from_file_location("card", os.path.join(HERE, "..", "tests", "test_ledger_scorecard.py"))
@@ -32,7 +35,7 @@ def scan(books):
 def grade(books, scanned, key):
     graded = []
     for d, s in zip(books, scanned):
-        d = dict(d, planted=sorted(key[d["name"]], key=lambda p: p["row"]), dup_sources=d.get("dup_sources", []))
+        d = dict(d, planted=provable.mark(d["grid"], sorted(key[d["name"]], key=lambda p: p["row"])), dup_sources=d.get("dup_sources", []))
         graded.append((d, card.grade(d, s["table"], s["res"], s["recs"])))
     result = card.tally([d for d, _ in graded], [g for _, g in graded])
     result["seconds"] = 0.0

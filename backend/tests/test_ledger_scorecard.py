@@ -148,6 +148,9 @@ def tally(books, graded):
                 if row in g["fixed"]:
                     tab["fixable"] += 1
                     tab["fixed"] += g["fixed"][row]
+                    if p.get("provable", True):
+                        tab["fixable_p"] += 1
+                        tab["fixed_p"] += g["fixed"][row]
             if not g["found"][row]:
                 missed.append((d["name"], row, p["kind"]))
         for row, kind, col, new in g["wrong"]:
@@ -163,22 +166,23 @@ def tally(books, graded):
     return {"per": per, "kinds": dict(kinds), "total": total, "missed": missed, "wrong": wrong,
             "fa": [(d["name"], *x) for d, g in zip(books, graded) for x in g["fa"]],
             "fa_unplanted": [(d["name"], *x) for d, g in zip(books, graded) for x in g["fa_unplanted"]],
-            "found": 100 * total["found"] / max(1, total["planted"]), "fixed": 100 * total["fixed"] / max(1, total["fixable"])}
+            "found": 100 * total["found"] / max(1, total["planted"]), "fixed": 100 * total["fixed_p"] / max(1, total["fixable_p"]),
+            "fixed_all": 100 * total["fixed"] / max(1, total["fixable"])}
 
 
 def show(r):
-    line = "{:26s} planted {:3d} found {:3d} fixed {:3d}/{:<3d} wrong {:3d} clean-FA {:3d} other-FA {:3d}"
+    line = "{:26s} planted {:3d} found {:3d} fixed {:3d}/{:<3d} (all {:3d}/{:<3d}) wrong {:3d} clean-FA {:3d} other-FA {:3d}"
     print()
     for name, c in r["per"]:
-        print(line.format(name, c["planted"], c["found"], c["fixed"], c["fixable"], c["wrong"], c["fa"], c["fa_unplanted"]))
+        print(line.format(name, c["planted"], c["found"], c["fixed_p"], c["fixable_p"], c["fixed"], c["fixable"], c["wrong"], c["fa"], c["fa_unplanted"]))
     print("--- per kind")
     for kind, c in sorted(r["kinds"].items()):
-        print(line.format(kind, c["planted"], c["found"], c["fixed"], c["fixable"], c["wrong"], 0, 0))
+        print(line.format(kind, c["planted"], c["found"], c["fixed_p"], c["fixable_p"], c["fixed"], c["fixable"], c["wrong"], 0, 0))
     print("MISSED:", *r["missed"], sep="\n  ")
     print("WRONG FIXES:", *r["wrong"], sep="\n  ")
     print("CLEAN-LEDGER FALSE ALARMS:", *r["fa"], sep="\n  ")
     print("OTHER-ROW FALSE ALARMS (broken ledgers):", *r["fa_unplanted"], sep="\n  ")
-    print(f"SCORECARD found {r['found']:.0f}% fixed {r['fixed']:.0f}% wrong {r['total']['wrong']} "
+    print(f"SCORECARD found {r['found']:.0f}% fixed {r['fixed']:.0f}% of provable (all {r['fixed_all']:.0f}%) wrong {r['total']['wrong']} "
           f"clean-FA {r['total']['fa']}  ({r['seconds']:.1f}s)")
 
 
