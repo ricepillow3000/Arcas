@@ -2828,6 +2828,32 @@ CARRY_MOST = 4  # ...and it holds on this many steps for each that does not (a b
 CARRY_COLS = 12  # number columns tried as the rule's parts, in sheet order: a crafted wide sheet stays fast
 
 
+def _from_below(df, skip, computed):
+    """AH-374: the sheet upside down (a bank export lists the newest row first, so a balance is the balance of the row below
+    plus this row's amounts): df, skip and the formula marks, last row first."""
+    return df.iloc[::-1].reset_index(drop=True), np.asarray(skip)[::-1], {c: m[::-1] for c, m in (computed or {}).items()}
+
+
+def _upright(reasons):
+    """AH-374: reasons said of the upside-down sheet, said of the real one: last row first, and an above there is a below here."""
+    flip = lambda m: "below" if m[0] == "above" else "above"
+    return [[Why(re.sub(r"(?<![A-Za-z])(above|below)(?![A-Za-z])", flip, r), *r.cols) for r in row] for row in reasons[::-1]]
+
+
+def _both_ways(carry):
+    """AH-374: a row-to-row check that reads the sheet from the top and, where that says nothing, from the bottom (a
+    newest-first export): its rule needs 4 held steps for each break, so only the way the balance really runs can speak, and
+    a sheet that fits neither says nothing. Its fix cards come back to their own rows."""
+    @functools.wraps(carry)
+    def either(df, column_types, skip, computed):
+        got = carry(df, column_types, skip, computed)
+        if any(got[0] if isinstance(got, tuple) else got):
+            return got
+        back = carry(_from_below(df, skip, computed)[0], column_types, *_from_below(df, skip, computed)[1:])
+        return (_upright(back[0]), back[1][::-1]) if isinstance(back, tuple) else _upright(back)
+    return either
+
+
 def _moves(others):
     """What a row may add to the balance above it: one column either way, or two as a difference or a sum."""
     yield from (((c, sign),) for c in others for sign in (1, -1))
@@ -2835,6 +2861,7 @@ def _moves(others):
         yield from (((c, 1), (e, -1)), ((c, -1), (e, 1)), ((c, 1), (e, 1)))
 
 
+@_both_ways
 def carried(df, column_types, skip, computed):
     """AH-292: a number column that starts each row where the row above left off, on 4 steps in 5 of 8+: an
     opening stock that is last month's closing (Opening 1400 under a Closing of 1420), or a running balance (On Hand = On
@@ -2917,6 +2944,7 @@ def carried(df, column_types, skip, computed):
 GROUP_HOLD = 2  # steps that move the balance a group list's rule holds on before its slip is said (a pipe's two: 5 rows)
 
 
+@_both_ways
 def carried_by_group(df, column_types, skip, computed):
     """AH-375: a balance kept per group in one list (a running balance for each account, customer or pipe, its rows in
     blocks or in turn): a number column that carries from the row above in its own group, never from the row above in the
@@ -2981,6 +3009,7 @@ def carried_by_group(df, column_types, skip, computed):
 FLIP_HOLD = 3  # steps with a movement a cash book's rule holds on before one sign slip is said
 
 
+@_both_ways
 def flipped_balance(df, column_types, skip, computed):
     """AH-375: a short cash book (under CARRY rows, where `carried` is silent) whose balance is the balance above plus
     and minus its columns (Credit - Debit) on FLIP_HOLD+ steps that move it, and breaks on one step alone, by exactly
@@ -3659,7 +3688,7 @@ def posting_slips(df, column_types, skip, computed=()):
 RUN_COLS, RUN_HOLD, RESET, RUN_MOST = 12, 8, 0.2, 4
 
 
-def running_drift(df, column_types, pins=None, computed=None, fixes=None):
+def _running_drift(df, column_types, pins=None, computed=None, fixes=None):
     """AH-315: a balance that is the balance above plus one column minus another (or plus or minus one signed
     amount) on 8+ rows that move it, and breaks that on a few rows, 4 held for each (a student's Balance gained 100 from
     nowhere): Medium on each, the balance and its parts named; which of them is wrong is unknown, so never a
@@ -3732,6 +3761,24 @@ def running_drift(df, column_types, pins=None, computed=None, fixes=None):
             if said:
                 break
     return out
+
+
+def running_drift(df, column_types, pins=None, computed=None, fixes=None):
+    """AH-374: `_running_drift` of the sheet from the top and, where that says and pins nothing, from the bottom (a newest-first
+    export, see `_both_ways`): the pins and cards of that way come back to their own rows."""
+    pinned = lambda: sum(map(len, pins.values())) if pins is not None else 0
+    before = pinned()
+    out = _running_drift(df, column_types, pins, computed, fixes)
+    if any(out) or pinned() > before:
+        return out
+    d, _, comp = _from_below(df, np.zeros(len(df), bool), computed)
+    back_pins, back_fixes = {} if pins is not None else None, [{} for _ in range(len(df))] if fixes is not None else None
+    back = _running_drift(d, column_types, back_pins, comp, back_fixes)
+    for c, rules in (back_pins or {}).items():
+        pins.setdefault(c, []).extend((m[::-1], rule) for m, rule in rules)
+    for row, f in zip(fixes or (), (back_fixes or [])[::-1]):
+        row.update(f)
+    return _upright(back)
 
 
 COUNTED = 0.95

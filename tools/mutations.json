@@ -18475,5 +18475,72 @@
   "tests": [
    "backend/tests/test_ledger_checks.py::test_an_invoice_number_typed_as_a_plain_number_on_two_rows_of_a_short_ledger_names_the_first"
   ]
+ },
+ {
+  "id": "newest-first-carry-loosen",
+  "guard": "A row-to-row balance check that finds nothing reading the sheet from the top reads it from the bottom (a newest-first export: a balance is the row below's plus this row's amounts); a sheet that already says something from the top is read from the top only (AH-374)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if any(got[0] if isinstance(got, tuple) else got):",
+  "new": "if False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_newest_first.py::test_an_oldest_first_slip_still_says_the_row_above"
+  ]
+ },
+ {
+  "id": "newest-first-carry-tighten",
+  "guard": "A row-to-row balance check that finds nothing reading the sheet from the top reads it from the bottom (a newest-first export: a balance is the row below's plus this row's amounts); a sheet that already says something from the top is read from the top only (AH-374)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if any(got[0] if isinstance(got, tuple) else got):",
+  "new": "if True:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_newest_first.py::test_a_balance_typed_wrong_in_a_newest_first_ledger_is_flagged_with_the_value_the_row_below_carries",
+   "backend/tests/test_newest_first.py::test_a_debit_with_two_digits_swapped_in_a_newest_first_ledger_is_named_with_its_card"
+  ]
+ },
+ {
+  "id": "newest-first-drift-loosen",
+  "guard": "The running-balance drift check reads the sheet from the bottom, and pins what holds there, only where the top says and pins nothing (a newest-first export, AH-374)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if any(out) or pinned() > before:",
+  "new": "if False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_newest_first.py::test_the_running_drift_check_still_reads_an_oldest_first_ledger_from_the_top"
+  ]
+ },
+ {
+  "id": "newest-first-drift-tighten",
+  "guard": "The running-balance drift check reads the sheet from the bottom, and pins what holds there, only where the top says and pins nothing (a newest-first export, AH-374)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if any(out) or pinned() > before:",
+  "new": "if True:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_newest_first.py::test_the_running_drift_check_reads_a_newest_first_ledger_from_the_bottom_and_pins_what_holds"
+  ]
+ },
+ {
+  "id": "newest-first-card-loosen",
+  "guard": "The pane offers the change for a newest-first balance only where the sentence says the row above starts from it too (AH-374)",
+  "file": "frontend/features/fix.js",
+  "old": "|| text.includes(\" does not follow the row below: \") && text.includes(\", and the row above starts from \")",
+  "new": "|| text.includes(\" does not follow the row below: \")",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_newest_first.py::test_the_pane_writes_nothing_for_a_likely_value_when_the_row_above_does_not_agree"
+  ]
+ },
+ {
+  "id": "newest-first-card-tighten",
+  "guard": "The pane offers the change for a newest-first balance only where the sentence says the row above starts from it too (AH-374)",
+  "file": "frontend/features/fix.js",
+  "old": "|| text.includes(\" does not follow the row below: \") && text.includes(\", and the row above starts from \")",
+  "new": "|| false",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_newest_first.py::test_a_balance_typed_wrong_in_a_newest_first_ledger_is_flagged_with_the_value_the_row_below_carries"
+  ]
  }
 ]
