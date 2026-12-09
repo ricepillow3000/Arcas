@@ -2900,6 +2900,115 @@ def carried(df, column_types, skip, computed):
     return out, fix
 
 
+GROUP_HOLD = 2  # steps that move the balance a group list's rule holds on before its slip is said (a pipe's two: 5 rows)
+
+
+def carried_by_group(df, column_types, skip, computed):
+    """AH-375: a balance kept per group in one list (a running balance for each account, customer or pipe, its rows in
+    blocks or in turn): a number column that carries from the row above in its own group, never from the row above in the
+    sheet, plus or minus the row's amounts. A text column of 2 to GROUPS labels that splits the rows, a move found by
+    `_moves`, held in 2+ groups on GROUP_HOLD+ steps that move it, and broken by no step but the slips: a cell the group's own
+    next row carries on from (it starts from the value the row above makes, the card), or the group's last row after a
+    step that held. One slip alone, or 4 held steps for each, and no step broken that is neither (a real movement
+    nobody can prove). A total that starts again from the amount alone is no break. -> (reasons per row, likely per row)."""
+    n = len(df)
+    out, fix = [[] for _ in range(n)], [{} for _ in range(n)]
+    cols = [c for c in numbers(column_types) if not computed.get(c, np.zeros(n, bool)).any()][:CARRY_COLS]
+    if len(cols) < 2 or n < 4:
+        return out, fix
+    x = {c: df[c].to_numpy(dtype=float) for c in cols}
+    for g in [c for c, t in column_types.items() if t == "text"][:64]:
+        lab = df[g].astype(str).str.strip().where(~skip & ~_blank(df[g])).to_numpy(object)
+        groups = collections.defaultdict(list)
+        for i in range(n):
+            if not pd.isna(lab[i]):
+                groups[lab[i]].append(i)
+        if not 2 <= len(groups) <= GROUPS:
+            continue
+        prev = np.array([i for rows in groups.values() for i in rows[:-1]])
+        cur = np.array([i for rows in groups.values() for i in rows[1:]])
+        for t in cols:
+            if len(np.unique(x[t][np.isfinite(x[t])])) < 3 or not len(cur):
+                continue
+            tol = np.maximum(_cent(x[t]), 1e-6 * np.abs(x[t]))
+            others = [c for c in cols if c != t]
+            for moves in _moves(others):
+                with np.errstate(invalid="ignore"):
+                    move = lambda r: sum((sign * x[c][r] for c, sign in moves), np.zeros(len(r)))
+                    want = x[t][prev] + move(cur)
+                    gap = x[t][cur] - want
+                    ok = np.isfinite(gap)
+                    held = ok & (np.abs(gap) <= tol[cur])
+                    again = ok & ~held & (np.abs(x[t][cur] - move(cur)) <= tol[cur])
+                slips, used = {}, set()
+                for k in np.flatnonzero(ok & ~held & ~again):
+                    below, above = k + 1 < len(cur) and prev[k + 1] == cur[k], k and cur[k - 1] == prev[k]
+                    if k in used:
+                        continue
+                    if below and ok[k + 1] and not held[k + 1] and abs(x[t][cur[k + 1]] - want[k] - move(cur[k + 1:k + 2])[0]) <= tol[cur[k + 1]]:
+                        slips[int(cur[k])], used = (float(want[k]), "below"), used | {k, k + 1}
+                    elif not below and above and held[k - 1]:
+                        slips[int(cur[k])], used = (float(want[k]), "last"), used | {k}
+                stray = (ok & ~held & ~again).sum() - len(used)
+                steps = held.sum()
+                if stray or not slips or len({lab[i] for i in cur[held]}) < 2 or (np.abs(move(cur))[held] > 0).sum() < GROUP_HOLD                         or len(slips) > 1 and CARRY_MOST * len(slips) > steps:
+                    continue
+                said = "".join(f" {'+' if sign > 0 else '-'} {c}" for c, sign in moves)
+                for r, (value, kind) in slips.items():
+                    k = int(np.flatnonzero(cur == r)[0])
+                    ending = f"the row below it in the group starts from {say(value)} too" if kind == "below" else "it is the last row of the group"
+                    out[r].append(Why(f"{t} {say(x[t][r])} does not follow the row above in its group: {t} {say(x[t][prev[k]])}{said} = {say(value)} "
+                                      f"({g} {_shown(df[g].iat[r])}), and {ending} ({t} follows its group's row above on {steps} of {ok.sum()} rows)", t))
+                    fix[r][t] = value
+                return out, fix
+    return out, fix
+
+
+FLIP_HOLD = 3  # steps with a movement a cash book's rule holds on before one sign slip is said
+
+
+def flipped_balance(df, column_types, skip, computed):
+    """AH-375: a short cash book (under CARRY rows, where `carried` is silent) whose balance is the balance above plus
+    and minus its columns (Credit - Debit) on FLIP_HOLD+ steps that move it, and breaks on one step alone, by exactly
+    twice a part of that row: a debit of 12 that raised the balance (a poster's real slip: 5 became 17, not -7). A blank
+    part is 0. Only a rule whose worded columns (`_way`: Debit, Credit, Deposit) all move the balance the way
+    their headers say is tried: with one debit in the whole book, adding it fits as well as taking it off. Medium on the row, the balance and the part named; no card, since every row below carries on from the
+    wrong balance and one cell put right would break them. -> reasons per row."""
+    n = len(df)
+    out = [[] for _ in range(n)]
+    cols = [c for c in numbers(column_types) if not computed.get(c, np.zeros(n, bool)).any()][:CARRY_COLS]
+    if len(cols) < 2 or n < FLIP_HOLD + 2:
+        return out
+    x = {c: df[c].to_numpy(dtype=float) for c in cols}
+    for t in cols:
+        if len(np.unique(x[t][np.isfinite(x[t])])) < 3:
+            continue
+        tol = np.maximum(_cent(x[t]), 1e-6 * np.abs(x[t][1:]))
+        tries = []
+        for moves in _moves([c for c in cols if c != t]):
+            if len({sign * _way(c) for c, sign in moves if _way(c)}) != 1:
+                continue
+            with np.errstate(invalid="ignore"):
+                step = sum((sign * np.nan_to_num(x[c][1:]) for c, sign in moves), np.zeros(n - 1))
+                gap = x[t][1:] - (x[t][:-1] + step)
+                ok = np.isfinite(gap)
+                held = ok & (np.abs(gap) <= tol)
+            if (step[held] != 0).sum() >= FLIP_HOLD:
+                tries.append((moves, gap, np.flatnonzero(ok & ~held), held.sum(), ok.sum()))
+        if any(not len(broke) for _, _, broke, _, _ in tries):
+            continue
+        for moves, gap, broke, held, ok in tries:
+            if len(broke) != 1:
+                continue
+            k = int(broke[0])
+            for c, sign in moves:
+                if np.nan_to_num(x[c][k + 1]) and abs(gap[k] + 2 * sign * x[c][k + 1]) <= tol[k]:
+                    out[k + 1].append(Why(f"{t} {say(x[t][k + 1])} is {say(x[t][k])} {'+' if sign < 0 else '-'} {c} {say(x[c][k + 1])}, "
+                                          f"where every other row of {t} {'takes' if sign < 0 else 'puts'} {c} {'off' if sign < 0 else 'on'} "
+                                          f"({t} follows the row above on {held} of {ok} rows)", t, c))
+                    return out
+    return out
+
 REUSED = 8  # codes a column holds before its one repeat is read as a number used twice (AH-292)
 
 
@@ -3808,6 +3917,10 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
     same = same_in_record(df, column_types, skip, records, computed)
     owed, owed_fix = balances(df, column_types, skip, records, computed)
     (carry, carry_fix), twice = carried(df, column_types, skip, computed), reused_ids(df, column_types, skip)  # AH-292: a balance that does not carry, a number used twice
+    grouped, grouped_fix = carried_by_group(df, column_types, skip, computed)  # AH-375: ...kept per group in one list
+    carry_fix = [f if c else g for c, f, g in zip(carry, carry_fix, grouped_fix, strict=True)]
+    carry = [c or g for c, g in zip(carry, grouped, strict=True)]
+    carry = [c or f for c, f in zip(carry, flipped_balance(df, column_types, skip, computed), strict=True)]
     owed = [o + t + c for o, t, c in zip(owed, ledger, carry, strict=True)]
     dup = [d or n for d, n in zip(dup, document_numbers(df, column_types, skip), strict=True)]  # AH-287
     twice = [[r for r in t if not set(r.cols) <= {c for x in d for c in getattr(x, "cols", ())}] for d, t in zip(dup, twice, strict=True)]  # one number used twice, one flag

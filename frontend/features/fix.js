@@ -87,7 +87,8 @@ export function recommendFix(columns, rows, i, limits, reason, startRow, startCo
     const weak = typeof v === "number" && maybe && typeof maybe[c] === "number"
       && issuesOf(reason).some(({ text }) => text.startsWith(`${c} weird limit is`) && text.includes(" (maybe "));
     const carried = typeof v === "number" && likely && typeof likely[c] === "number"
-      && issuesOf(reason).some(({ text }) => text.startsWith(`${c} `) && text.includes(" does not follow the row above: ") && text.includes(", and the row below starts from "));
+      && issuesOf(reason).some(({ text }) => text.startsWith(`${c} `) && (text.includes(" does not follow the row above: ") && text.includes(", and the row below starts from ")
+        || text.includes(" does not follow the row above in its group: ") && (text.includes(", and the row below it in the group starts from ") || text.includes(", and it is the last row of the group"))));
     // AH-365: the engine's own proof that two digits swapped in this cell make its row's arithmetic hold: written as it says
     const swapped = typeof v === "number" && likely && typeof likely[c] === "number"
       && issuesOf(reason).some(({ text }) => text.startsWith(`${c} ${v} looks like ${likely[c]} with two digits swapped: `));

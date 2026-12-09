@@ -18189,5 +18189,225 @@
   "tests": [
    "backend/tests/test_ledger_or_not.py::test_a_list_of_balances_one_row_per_account_in_each_company_is_not_one_population_of_amounts"
   ]
+ },
+ {
+  "id": "group-balance-stray-loosen",
+  "guard": "A balance kept per group in one list carries from its own group's row above (AH-375): no other break is left unexplained",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if stray or not slips or len(",
+  "new": "if not slips or len(",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_group_balance.py::test_a_second_break_in_the_accounts_is_a_movement_nobody_can_prove_so_nothing_is_said"
+  ]
+ },
+ {
+  "id": "group-balance-stray-tighten",
+  "guard": "A balance kept per group in one list carries from its own group's row above (AH-375): a clean list with one slip is let in",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if stray or not slips or len(",
+  "new": "if stray or True or not slips or len(",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_group_balance.py::test_a_balance_typed_wrong_among_interleaved_accounts_is_flagged_with_the_value_its_account_carries"
+  ]
+ },
+ {
+  "id": "group-balance-two-groups-loosen",
+  "guard": "A balance kept per group in one list carries from its own group's row above (AH-375): two groups must show the rule",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "for i in cur[held]}) < 2 or",
+  "new": "for i in cur[held]}) < 1 or",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_group_balance.py::test_a_list_where_only_one_group_shows_the_rule_is_left_to_the_balance_check_of_the_whole_list"
+  ]
+ },
+ {
+  "id": "group-balance-two-groups-tighten",
+  "guard": "A balance kept per group in one list carries from its own group's row above (AH-375): two groups showing the rule are enough",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "for i in cur[held]}) < 2 or",
+  "new": "for i in cur[held]}) < 3 or",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_group_balance.py::test_two_pipes_in_one_five_row_list_catch_the_one_on_hand_that_is_not_the_pipes_own_stock"
+  ]
+ },
+ {
+  "id": "group-balance-moving-loosen",
+  "guard": "A balance kept per group in one list carries from its own group's row above (AH-375): the held steps must move the balance",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "> 0).sum() < GROUP_HOLD",
+  "new": "> 0).sum() < 0",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_group_balance.py::test_a_code_that_stays_the_same_inside_each_group_is_no_balance_to_carry"
+  ]
+ },
+ {
+  "id": "group-balance-moving-tighten",
+  "guard": "A balance kept per group in one list carries from its own group's row above (AH-375): two held steps that move it are enough",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "> 0).sum() < GROUP_HOLD",
+  "new": "> 0).sum() < 99",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_group_balance.py::test_two_pipes_in_one_five_row_list_catch_the_one_on_hand_that_is_not_the_pipes_own_stock"
+  ]
+ },
+ {
+  "id": "group-balance-ratio-loosen",
+  "guard": "A balance kept per group in one list carries from its own group's row above (AH-375): 4 held steps for each slip",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "len(slips) > 1 and CARRY_MOST * len(slips) > steps",
+  "new": "False",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_group_balance.py::test_slips_in_most_of_the_accounts_are_a_list_that_does_not_carry_not_slips"
+  ]
+ },
+ {
+  "id": "group-balance-ratio-tighten",
+  "guard": "A balance kept per group in one list carries from its own group's row above (AH-375): one slip needs no ratio",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "len(slips) > 1 and CARRY_MOST * len(slips) > steps",
+  "new": "len(slips) > 0 and CARRY_MOST * len(slips) > steps",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_group_balance.py::test_two_pipes_in_one_five_row_list_catch_the_one_on_hand_that_is_not_the_pipes_own_stock"
+  ]
+ },
+ {
+  "id": "group-balance-last-loosen",
+  "guard": "A balance kept per group in one list carries from its own group's row above (AH-375): a group's last row is a slip only after a step that held",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "elif not below and above and held[k - 1]:",
+  "new": "elif not below:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_group_balance.py::test_a_tiny_list_where_the_row_above_in_the_group_started_again_is_never_given_a_card"
+  ]
+ },
+ {
+  "id": "group-balance-last-tighten",
+  "guard": "A balance kept per group in one list carries from its own group's row above (AH-375): a group's last row after a step that held is a slip",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "elif not below and above and held[k - 1]:",
+  "new": "elif False:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_group_balance.py::test_the_last_row_of_an_account_is_flagged_with_the_value_its_row_above_carries_on_to"
+  ]
+ },
+ {
+  "id": "group-balance-card-loosen",
+  "guard": "The pane writes a group's balance only where its own next row or its last row proves it (AH-375)",
+  "file": "frontend/features/fix.js",
+  "old": " && (text.includes(\", and the row below it in the group starts from \") || text.includes(\", and it is the last row of the group\"))))",
+  "new": "))",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_group_balance.py::test_the_pane_writes_nothing_for_a_group_balance_where_the_group_does_not_prove_it"
+  ]
+ },
+ {
+  "id": "group-balance-card-tighten",
+  "guard": "The pane writes a group's balance where it is its last row (AH-375)",
+  "file": "frontend/features/fix.js",
+  "old": " || text.includes(\", and it is the last row of the group\")",
+  "new": "",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_group_balance.py::test_the_last_row_of_an_account_is_flagged_with_the_value_its_row_above_carries_on_to"
+  ]
+ },
+ {
+  "id": "flipped-balance-hold-loosen",
+  "guard": "A short cash book's one sign slip is flagged (AH-375): 3 steps that move the balance show the rule",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if (step[held] != 0).sum() >= FLIP_HOLD:",
+  "new": "if (step[held] != 0).sum() >= 2:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_group_balance.py::test_a_cash_book_of_too_few_credits_to_show_its_rule_flags_nothing"
+  ]
+ },
+ {
+  "id": "flipped-balance-hold-tighten",
+  "guard": "A short cash book's one sign slip is flagged (AH-375): 3 steps are enough",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if (step[held] != 0).sum() >= FLIP_HOLD:",
+  "new": "if (step[held] != 0).sum() >= 7:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_group_balance.py::test_a_debit_that_raises_the_balance_where_every_other_debit_takes_it_off_is_flagged_with_no_card"
+  ]
+ },
+ {
+  "id": "flipped-balance-one-break-loosen",
+  "guard": "A short cash book's one sign slip is flagged (AH-375): one break alone",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "            if len(broke) != 1:\n                continue\n            k = int(broke[0])",
+  "new": "            if len(broke) < 1:\n                continue\n            k = int(broke[0])",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_group_balance.py::test_a_second_break_in_the_cash_book_is_no_sign_slip"
+  ]
+ },
+ {
+  "id": "flipped-balance-one-break-tighten",
+  "guard": "A short cash book's one sign slip is flagged (AH-375): a book with one break is let in",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "            if len(broke) != 1:\n                continue\n            k = int(broke[0])",
+  "new": "            if len(broke) != 1 or True:\n                continue\n            k = int(broke[0])",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_group_balance.py::test_a_debit_that_raises_the_balance_where_every_other_debit_takes_it_off_is_flagged_with_no_card"
+  ]
+ },
+ {
+  "id": "flipped-balance-twice-loosen",
+  "guard": "A short cash book's one sign slip is flagged (AH-375): the gap is exactly twice the part",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "and abs(gap[k] + 2 * sign * x[c][k + 1]) <= tol[k]:",
+  "new": ":",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_group_balance.py::test_a_balance_that_jumps_by_an_amount_that_is_not_twice_a_part_of_its_row_is_no_sign_slip"
+  ]
+ },
+ {
+  "id": "flipped-balance-twice-tighten",
+  "guard": "A short cash book's one sign slip is flagged (AH-375): twice the part is let in",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "and abs(gap[k] + 2 * sign * x[c][k + 1]) <= tol[k]:",
+  "new": "and abs(gap[k] + 2 * sign * x[c][k + 1]) <= -1:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_group_balance.py::test_a_debit_that_raises_the_balance_where_every_other_debit_takes_it_off_is_flagged_with_no_card"
+  ]
+ },
+ {
+  "id": "flipped-balance-headers-loosen",
+  "guard": "A short cash book's one sign slip is flagged (AH-375): only a rule that moves the balance the way the headers say",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if len({sign * _way(c) for c, sign in moves if _way(c)}) != 1:",
+  "new": "if False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_group_balance.py::test_a_debit_that_raises_the_balance_where_every_other_debit_takes_it_off_is_flagged_with_no_card"
+  ]
+ },
+ {
+  "id": "flipped-balance-headers-tighten",
+  "guard": "A short cash book's one sign slip is flagged (AH-375): a rule the headers agree with is tried",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if len({sign * _way(c) for c, sign in moves if _way(c)}) != 1:",
+  "new": "if True:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_group_balance.py::test_a_debit_that_raises_the_balance_where_every_other_debit_takes_it_off_is_flagged_with_no_card"
+  ]
  }
 ]
