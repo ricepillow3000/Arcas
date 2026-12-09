@@ -16862,5 +16862,49 @@
   "tests": [
    "backend/tests/test_balance_fix_card.py::test_the_pane_offers_the_change_on_that_balance_cell"
   ]
+ },
+ {
+  "id": "unpaid-blank-tighten",
+  "guard": "An open invoice's blank Paid is no slip where Due equals Amount and Due = Amount - Paid on every filled row (AH-370)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "blank[:, j] &= ~_unpaid(df, col, cols, column_types, skip, blank[:, j])",
+  "new": "blank[:, j] &= ~np.zeros(len(df), bool)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_explained_blanks.py::test_unpaid_invoices_whose_due_equals_the_amount_are_no_blank_paid"
+  ]
+ },
+ {
+  "id": "unpaid-blank-row-loosen",
+  "guard": "An open invoice's blank Paid is no slip where Due equals Amount and Due = Amount - Paid on every filled row (AH-370)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "return b & live & np.isclose(av, dv, atol=0.005, rtol=0)",
+  "new": "return b & live",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_explained_blanks.py::test_a_blank_paid_on_a_row_whose_due_says_it_was_paid_is_still_flagged"
+  ]
+ },
+ {
+  "id": "unpaid-blank-no-due-loosen",
+  "guard": "An open invoice's blank Paid is no slip where Due equals Amount and Due = Amount - Paid on every filled row (AH-370)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "return b & live & np.isclose(av, dv, atol=0.005, rtol=0)",
+  "new": "return b & live & ~(np.abs(av - dv) > 0.005)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_explained_blanks.py::test_a_lone_blank_paid_with_no_due_beside_it_is_still_flagged"
+  ]
+ },
+ {
+  "id": "unpaid-blank-proof-loosen",
+  "guard": "An open invoice's blank Paid is no slip where Due equals Amount and Due = Amount - Paid on every filled row (AH-370)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "both.any() and np.allclose(dv[both], av[both] - x[both], atol=0.005, rtol=0)",
+  "new": "both.any() and np.isclose(dv[both], av[both] - x[both], atol=0.005, rtol=0).any()",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_explained_blanks.py::test_due_must_follow_amount_minus_paid_on_the_filled_rows_to_explain_a_blank"
+  ]
  }
 ]
