@@ -88,6 +88,9 @@ export function recommendFix(columns, rows, i, limits, reason, startRow, startCo
       && issuesOf(reason).some(({ text }) => text.startsWith(`${c} weird limit is`) && text.includes(" (maybe "));
     const carried = typeof v === "number" && likely && typeof likely[c] === "number"
       && issuesOf(reason).some(({ text }) => text.startsWith(`${c} `) && text.includes(" does not follow the row above: ") && text.includes(", and the row below starts from "));
+    // AH-365: the engine's own proof that two digits swapped in this cell make its row's arithmetic hold: written as it says
+    const swapped = typeof v === "number" && likely && typeof likely[c] === "number"
+      && issuesOf(reason).some(({ text }) => text.startsWith(`${c} ${v} looks like ${likely[c]} with two digits swapped: `));
     const blank = !!lim && (v === "" || v === null) && reason.includes(`Blank cell in column ${c},`);
     // only a value the engine flagged: it never votes on a regular repeated value (a 5.76 toll), so neither do we
     // or past the usual limit with the engine's exact typo behind it: a lone x10 in a skewed column (wide weird limit)
@@ -96,7 +99,7 @@ export function recommendFix(columns, rows, i, limits, reason, startRow, startCo
     // is the engine's typo, kept over the arithmetic where the rule holds with it within its rounding: "the row's own
     // numbers say 3314.28" was untrue beside Clicks × CPC = 3314.7 (AH-128)
     const sum = typeof v === "number" && likely && likely[c] != null && likely[c] !== -v ? sums.find((s) => s.cols.includes(c)) : null;
-    if (!(variant || miss || weak || blank || outside || sum || text || carried)) return;
+    if (!(variant || miss || weak || blank || outside || sum || text || carried || swapped)) return;
     seen.add(c);
     if (calc && String(calc[j]).startsWith("=")) return void calcCells.push(cell); // never type over a formula
     if (text) {
@@ -131,6 +134,10 @@ export function recommendFix(columns, rows, i, limits, reason, startRow, startCo
     if (carried) {
       changes.push({ cell, new: String(typo) });
       return void typos.push(`${c} is ${v}, but the row above and the row below both carry on from ${typo}`);
+    }
+    if (swapped) {
+      changes.push({ cell, new: String(typo) });
+      return void typos.push(`${c} is ${v}, but with two digits swapped (${typo}) the row's own numbers hold`);
     }
     if (sum) {
       changes.push({ cell, new: String(typo) });

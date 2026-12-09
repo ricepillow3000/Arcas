@@ -14544,8 +14544,8 @@
   "id": "date-swap-likely-loosen",
   "guard": "A swapped date is a maybe (a question), never likely (AH-253)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "**spell_fix[i], **owed_fix[i], **carry_fix[i]})",
-  "new": "**spell_fix[i], **owed_fix[i], **carry_fix[i], **before_maybe[i], **slipped_maybe[i]})",
+  "old": "**carry_fix[i], **drift_fix[i], **swap_fix[i]})",
+  "new": "**carry_fix[i], **drift_fix[i], **swap_fix[i], **before_maybe[i], **slipped_maybe[i]})",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_date_swaps.py::test_the_swapped_date_is_a_question_never_a_likely_fix_and_never_an_exact_one",
@@ -16845,11 +16845,507 @@
   "id": "carried-card-offered-tighten",
   "guard": "The pane offers the change for a carried balance (AH-363)",
   "file": "frontend/features/fix.js",
-  "old": "|| text || carried)) return;",
-  "new": "|| text)) return;",
+  "old": "|| text || carried || swapped)) return;",
+  "new": "|| text || swapped)) return;",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_balance_fix_card.py::test_the_pane_offers_the_change_on_that_balance_cell"
+  ]
+ },
+ {
+  "id": "swap-length-loosen",
+  "guard": "A swap is two digits traded in a number written as long as it was (AH-365)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if len(say(w)) == len(say(v)) and abs(v - sign * gap - w)",
+  "new": "if abs(v - sign * gap - w)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_transposed_digits.py::test_a_swap_that_puts_a_zero_first_is_not_two_digits_swapped"
+  ]
+ },
+ {
+  "id": "swap-length-tighten",
+  "guard": "A swap is two digits traded in a number written as long as it was (AH-365)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if len(say(w)) == len(say(v)) and abs(v - sign * gap - w)",
+  "new": "if len(say(w)) != len(say(v)) and abs(v - sign * gap - w)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_transposed_digits.py::test_a_debit_with_two_digits_swapped_in_a_running_balance_ledger_gets_the_swap_as_its_likely_fix"
+  ]
+ },
+ {
+  "id": "swap-close-tighten",
+  "guard": "A swap closes the gap to within float noise, never a cent (AH-365)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "<= min(0.005, 1e-9 * max(abs(v), abs(w)))]",
+  "new": "<= min(0.005, 1e-30 * max(abs(v), abs(w)))]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_transposed_digits.py::test_a_debit_with_two_digits_swapped_in_a_running_balance_ledger_gets_the_swap_as_its_likely_fix",
+   "backend/tests/test_transposed_digits.py::test_a_line_with_two_digits_swapped_in_a_list_with_a_typed_total_gets_the_swap_as_its_likely_fix"
+  ]
+ },
+ {
+  "id": "swap-balance-one-loosen",
+  "guard": "A running balance that breaks on one row alone, with exactly one cell whose swap puts it right (the Debit or Credit of the row, the balance itself only where no row carries on from it, the balance above only where nothing above does), names that cell (AH-365)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "    if len(found) != 1:\n        return None\n    c, row, v, w = found[0]",
+  "new": "    if len(found) < 1:\n        return None\n    c, row, v, w = found[0]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_transposed_digits.py::test_a_break_that_a_debit_and_the_last_balance_could_each_be_swapped_to_close_gets_no_fix"
+  ]
+ },
+ {
+  "id": "swap-balance-one-tighten",
+  "guard": "A running balance that breaks on one row alone, with exactly one cell whose swap puts it right (the Debit or Credit of the row, the balance itself only where no row carries on from it, the balance above only where nothing above does), names that cell (AH-365)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "    if len(found) != 1:\n        return None\n    c, row, v, w = found[0]",
+  "new": "    if True:\n        return None\n    c, row, v, w = found[0]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_transposed_digits.py::test_a_debit_with_two_digits_swapped_in_a_running_balance_ledger_gets_the_swap_as_its_likely_fix"
+  ]
+ },
+ {
+  "id": "swap-balance-below-loosen",
+  "guard": "A running balance that breaks on one row alone, with exactly one cell whose swap puts it right (the Debit or Credit of the row, the balance itself only where no row carries on from it, the balance above only where nothing above does), names that cell (AH-365)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "    if not below:\n",
+  "new": "    if True:\n",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_transposed_digits.py::test_a_balance_the_row_below_carries_on_from_is_never_the_swapped_cell"
+  ]
+ },
+ {
+  "id": "swap-balance-below-tighten",
+  "guard": "A running balance that breaks on one row alone, with exactly one cell whose swap puts it right (the Debit or Credit of the row, the balance itself only where no row carries on from it, the balance above only where nothing above does), names that cell (AH-365)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "    if not below:\n",
+  "new": "    if False:\n",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_transposed_digits.py::test_a_balance_swapped_on_the_last_row_gets_the_swap_as_its_likely_fix"
+  ]
+ },
+ {
+  "id": "swap-balance-above-loosen",
+  "guard": "A running balance that breaks on one row alone, with exactly one cell whose swap puts it right (the Debit or Credit of the row, the balance itself only where no row carries on from it, the balance above only where nothing above does), names that cell (AH-365)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "    if not above:\n",
+  "new": "    if True:\n",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_transposed_digits.py::test_a_balance_the_row_above_carries_on_to_is_never_the_swapped_cell"
+  ]
+ },
+ {
+  "id": "swap-balance-above-tighten",
+  "guard": "A running balance that breaks on one row alone, with exactly one cell whose swap puts it right (the Debit or Credit of the row, the balance itself only where no row carries on from it, the balance above only where nothing above does), names that cell (AH-365)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "    if not above:\n",
+  "new": "    if False:\n",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_transposed_digits.py::test_the_opening_balance_swapped_gets_the_swap_as_its_likely_fix"
+  ]
+ },
+ {
+  "id": "swap-carried-below-loosen",
+  "guard": "A running balance that breaks on one row alone, with exactly one cell whose swap puts it right (the Debit or Credit of the row, the balance itself only where no row carries on from it, the balance above only where nothing above does), names that cell (AH-365)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "r + 1 < n and held[r], r >= 2 and held[r - 2])",
+  "new": "False, r >= 2 and held[r - 2])",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_transposed_digits.py::test_the_carry_check_alone_names_the_one_cell_a_swap_puts_right"
+  ]
+ },
+ {
+  "id": "swap-carried-below-tighten",
+  "guard": "A running balance that breaks on one row alone, with exactly one cell whose swap puts it right (the Debit or Credit of the row, the balance itself only where no row carries on from it, the balance above only where nothing above does), names that cell (AH-365)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "r + 1 < n and held[r], r >= 2 and held[r - 2])",
+  "new": "True, r >= 2 and held[r - 2])",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_transposed_digits.py::test_the_carry_check_alone_names_the_one_cell_a_swap_puts_right"
+  ]
+ },
+ {
+  "id": "swap-carried-above-loosen",
+  "guard": "A running balance that breaks on one row alone, with exactly one cell whose swap puts it right (the Debit or Credit of the row, the balance itself only where no row carries on from it, the balance above only where nothing above does), names that cell (AH-365)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "r + 1 < n and held[r], r >= 2 and held[r - 2])",
+  "new": "r + 1 < n and held[r], False)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_transposed_digits.py::test_the_carry_check_alone_names_the_one_cell_a_swap_puts_right"
+  ]
+ },
+ {
+  "id": "swap-carried-above-tighten",
+  "guard": "A running balance that breaks on one row alone, with exactly one cell whose swap puts it right (the Debit or Credit of the row, the balance itself only where no row carries on from it, the balance above only where nothing above does), names that cell (AH-365)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "r + 1 < n and held[r], r >= 2 and held[r - 2])",
+  "new": "r + 1 < n and held[r], True)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_transposed_digits.py::test_the_carry_check_alone_names_the_one_cell_a_swap_puts_right"
+  ]
+ },
+ {
+  "id": "swap-drift-below-loosen",
+  "guard": "A running balance that breaks on one row alone, with exactly one cell whose swap puts it right (the Debit or Credit of the row, the balance itself only where no row carries on from it, the balance above only where nothing above does), names that cell (AH-365)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "bool(known[k] and fit[k]) if k < len(df) - 1 else False",
+  "new": "False",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_transposed_digits.py::test_the_running_balance_check_alone_names_the_one_cell_a_swap_puts_right"
+  ]
+ },
+ {
+  "id": "swap-drift-below-tighten",
+  "guard": "A running balance that breaks on one row alone, with exactly one cell whose swap puts it right (the Debit or Credit of the row, the balance itself only where no row carries on from it, the balance above only where nothing above does), names that cell (AH-365)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "bool(known[k] and fit[k]) if k < len(df) - 1 else False",
+  "new": "True",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_transposed_digits.py::test_the_running_balance_check_alone_names_the_one_cell_a_swap_puts_right"
+  ]
+ },
+ {
+  "id": "swap-drift-above-loosen",
+  "guard": "A running balance that breaks on one row alone, with exactly one cell whose swap puts it right (the Debit or Credit of the row, the balance itself only where no row carries on from it, the balance above only where nothing above does), names that cell (AH-365)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "bool(k >= 2 and known[k - 2] and fit[k - 2])",
+  "new": "False",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_transposed_digits.py::test_the_running_balance_check_alone_names_the_one_cell_a_swap_puts_right"
+  ]
+ },
+ {
+  "id": "swap-drift-above-tighten",
+  "guard": "A running balance that breaks on one row alone, with exactly one cell whose swap puts it right (the Debit or Credit of the row, the balance itself only where no row carries on from it, the balance above only where nothing above does), names that cell (AH-365)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "bool(k >= 2 and known[k - 2] and fit[k - 2])",
+  "new": "True",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_transposed_digits.py::test_the_running_balance_check_alone_names_the_one_cell_a_swap_puts_right"
+  ]
+ },
+ {
+  "id": "swap-drift-alone-loosen",
+  "guard": "A running balance that breaks on one row alone, with exactly one cell whose swap puts it right (the Debit or Credit of the row, the balance itself only where no row carries on from it, the balance above only where nothing above does), names that cell (AH-365)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "fixes is not None and k in alone_runs and (swap",
+  "new": "fixes is not None and (swap",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_transposed_digits.py::test_the_running_balance_check_alone_writes_nothing_for_a_break_two_cells_could_close_a_formula_or_a_pair_of_breaks"
+  ]
+ },
+ {
+  "id": "swap-drift-alone-tighten",
+  "guard": "A running balance that breaks on one row alone, with exactly one cell whose swap puts it right (the Debit or Credit of the row, the balance itself only where no row carries on from it, the balance above only where nothing above does), names that cell (AH-365)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "fixes is not None and k in alone_runs and (swap",
+  "new": "fixes is not None and k not in alone_runs and (swap",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_transposed_digits.py::test_the_running_balance_check_alone_names_the_one_cell_a_swap_puts_right"
+  ]
+ },
+ {
+  "id": "swap-drift-typed-loosen",
+  "guard": "A cell a formula wrote is never the swapped one (AH-365)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if c and not (computed or {}).get(c, np.zeros(len(df), bool))[k]]",
+  "new": "if c]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_transposed_digits.py::test_the_running_balance_check_alone_writes_nothing_for_a_break_two_cells_could_close_a_formula_or_a_pair_of_breaks"
+  ]
+ },
+ {
+  "id": "swap-drift-typed-tighten",
+  "guard": "A cell a formula wrote is never the swapped one (AH-365)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if c and not (computed or {}).get(c, np.zeros(len(df), bool))[k]]",
+  "new": "if c and False]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_transposed_digits.py::test_the_running_balance_check_alone_names_the_one_cell_a_swap_puts_right"
+  ]
+ },
+ {
+  "id": "swap-total-one-loosen",
+  "guard": "A typed total's gap that one swap of one typed line above puts right names that line, with the swapped value as its likely fix; the total itself, a line a formula wrote, or a second line with such a swap is no one slip (AH-365)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if len(found) == 1 and found[0][1] != i:",
+  "new": "if len(found) >= 1 and found[0][1] != i:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_transposed_digits.py::test_two_lines_that_could_each_be_swapped_to_close_a_total_get_no_fix"
+  ]
+ },
+ {
+  "id": "swap-total-one-tighten",
+  "guard": "A typed total's gap that one swap of one typed line above puts right names that line, with the swapped value as its likely fix; the total itself, a line a formula wrote, or a second line with such a swap is no one slip (AH-365)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if len(found) == 1 and found[0][1] != i:",
+  "new": "if len(found) == 1 and found[0][1] != i and False:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_transposed_digits.py::test_a_line_with_two_digits_swapped_in_a_list_with_a_typed_total_gets_the_swap_as_its_likely_fix"
+  ]
+ },
+ {
+  "id": "swap-total-itself-loosen",
+  "guard": "A typed total's gap that one swap of one typed line above puts right names that line, with the swapped value as its likely fix; the total itself, a line a formula wrote, or a second line with such a swap is no one slip (AH-365)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if len(found) == 1 and found[0][1] != i:",
+  "new": "if len(found) == 1:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_transposed_digits.py::test_a_typed_total_that_is_itself_the_swapped_number_gets_no_fix_for_any_line"
+  ]
+ },
+ {
+  "id": "swap-total-formula-loosen",
+  "guard": "A typed total's gap that one swap of one typed line above puts right names that line, with the swapped value as its likely fix; the total itself, a line a formula wrote, or a second line with such a swap is no one slip (AH-365)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "for j in np.flatnonzero(rows) if not (grid and grid[j][list(df.columns).index(cols[k])] is not None)]",
+  "new": "for j in np.flatnonzero(rows)]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_transposed_digits.py::test_a_line_a_formula_wrote_is_never_the_swapped_cell_of_a_typed_total"
+  ]
+ },
+ {
+  "id": "swap-total-formula-tighten",
+  "guard": "A typed total's gap that one swap of one typed line above puts right names that line, with the swapped value as its likely fix; the total itself, a line a formula wrote, or a second line with such a swap is no one slip (AH-365)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "for j in np.flatnonzero(rows) if not (grid and grid[j][list(df.columns).index(cols[k])] is not None)]",
+  "new": "for j in np.flatnonzero(rows) if False]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_transposed_digits.py::test_a_line_a_formula_wrote_is_never_the_swapped_cell_of_a_typed_total"
+  ]
+ },
+ {
+  "id": "swap-sum-sample-loosen",
+  "guard": "Three typed number columns of which two add up to the third on 10+ rows (a blank counting as 0, each not 0 on 3 of them, the first 64 rows 80% of them) and break it on at most a tenth of the rows read: a break that one swap of one cell puts right is said of that cell with the swapped value as the likely fix, and where two cells could each, of both with no fix; a row another sum already says, or a column with a formula on a data row, says nothing (AH-365)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "<= tol).mean() < 0.8:",
+  "new": "<= tol).mean() < 0.5:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_transposed_digits.py::test_a_rule_that_holds_on_80_percent_of_the_first_64_rows_is_read_and_on_less_is_not"
+  ]
+ },
+ {
+  "id": "swap-sum-sample-tighten",
+  "guard": "Three typed number columns of which two add up to the third on 10+ rows (a blank counting as 0, each not 0 on 3 of them, the first 64 rows 80% of them) and break it on at most a tenth of the rows read: a break that one swap of one cell puts right is said of that cell with the swapped value as the likely fix, and where two cells could each, of both with no fix; a row another sum already says, or a column with a formula on a data row, says nothing (AH-365)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "<= tol).mean() < 0.8:",
+  "new": "<= tol).mean() < 0.82:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_transposed_digits.py::test_a_rule_that_holds_on_80_percent_of_the_first_64_rows_is_read_and_on_less_is_not"
+  ]
+ },
+ {
+  "id": "swap-sum-off-loosen",
+  "guard": "Three typed number columns of which two add up to the third on 10+ rows (a blank counting as 0, each not 0 on 3 of them, the first 64 rows 80% of them) and break it on at most a tenth of the rows read: a break that one swap of one cell puts right is said of that cell with the swapped value as the likely fix, and where two cells could each, of both with no fix; a row another sum already says, or a column with a formula on a data row, says nothing (AH-365)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "RELATION_OFF = 0.1\n",
+  "new": "RELATION_OFF = 0.2\n",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_transposed_digits.py::test_two_swapped_amounts_in_24_invoices_are_both_found_and_three_are_not"
+  ]
+ },
+ {
+  "id": "swap-sum-off-tighten",
+  "guard": "Three typed number columns of which two add up to the third on 10+ rows (a blank counting as 0, each not 0 on 3 of them, the first 64 rows 80% of them) and break it on at most a tenth of the rows read: a break that one swap of one cell puts right is said of that cell with the swapped value as the likely fix, and where two cells could each, of both with no fix; a row another sum already says, or a column with a formula on a data row, says nothing (AH-365)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "RELATION_OFF = 0.1\n",
+  "new": "RELATION_OFF = 0.05\n",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_transposed_digits.py::test_two_swapped_amounts_in_24_invoices_are_both_found_and_three_are_not"
+  ]
+ },
+ {
+  "id": "swap-sum-nonzero-loosen",
+  "guard": "Three typed number columns of which two add up to the third on 10+ rows (a blank counting as 0, each not 0 on 3 of them, the first 64 rows 80% of them) and break it on at most a tenth of the rows read: a break that one swap of one cell puts right is said of that cell with the swapped value as the likely fix, and where two cells could each, of both with no fix; a row another sum already says, or a column with a formula on a data row, says nothing (AH-365)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "3 > (y[good][:, [a, b, s]] != 0).sum(axis=0).min()",
+  "new": "2 > (y[good][:, [a, b, s]] != 0).sum(axis=0).min()",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_transposed_digits.py::test_a_paid_column_filled_on_3_rows_is_a_part_of_the_rule_and_on_2_is_not"
+  ]
+ },
+ {
+  "id": "swap-sum-nonzero-tighten",
+  "guard": "Three typed number columns of which two add up to the third on 10+ rows (a blank counting as 0, each not 0 on 3 of them, the first 64 rows 80% of them) and break it on at most a tenth of the rows read: a break that one swap of one cell puts right is said of that cell with the swapped value as the likely fix, and where two cells could each, of both with no fix; a row another sum already says, or a column with a formula on a data row, says nothing (AH-365)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "3 > (y[good][:, [a, b, s]] != 0).sum(axis=0).min()",
+  "new": "4 > (y[good][:, [a, b, s]] != 0).sum(axis=0).min()",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_transposed_digits.py::test_a_paid_column_filled_on_3_rows_is_a_part_of_the_rule_and_on_2_is_not"
+  ]
+ },
+ {
+  "id": "swap-sum-both-tighten",
+  "guard": "Three typed number columns of which two add up to the third on 10+ rows (a blank counting as 0, each not 0 on 3 of them, the first 64 rows 80% of them) and break it on at most a tenth of the rows read: a break that one swap of one cell puts right is said of that cell with the swapped value as the likely fix, and where two cells could each, of both with no fix; a row another sum already says, or a column with a formula on a data row, says nothing (AH-365)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "                elif found:\n",
+  "new": "                elif False:\n",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_transposed_digits.py::test_a_due_that_two_cells_could_each_be_swapped_to_close_is_flagged_and_gets_no_fix"
+  ]
+ },
+ {
+  "id": "swap-sum-formula-loosen",
+  "guard": "Three typed number columns of which two add up to the third on 10+ rows (a blank counting as 0, each not 0 on 3 of them, the first 64 rows 80% of them) and break it on at most a tenth of the rows read: a break that one swap of one cell puts right is said of that cell with the swapped value as the likely fix, and where two cells could each, of both with no fix; a row another sum already says, or a column with a formula on a data row, says nothing (AH-365)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if not (computed.get(c, np.zeros(n, bool)) & ~skip).any()][:RELATION_COLS]\n    if len(cols) < 3:",
+  "new": "if True][:RELATION_COLS]\n    if len(cols) < 3:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_transposed_digits.py::test_a_column_with_a_formula_on_a_data_row_is_no_part_of_the_rule"
+  ]
+ },
+ {
+  "id": "swap-sum-formula-tighten",
+  "guard": "Three typed number columns of which two add up to the third on 10+ rows (a blank counting as 0, each not 0 on 3 of them, the first 64 rows 80% of them) and break it on at most a tenth of the rows read: a break that one swap of one cell puts right is said of that cell with the swapped value as the likely fix, and where two cells could each, of both with no fix; a row another sum already says, or a column with a formula on a data row, says nothing (AH-365)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if not (computed.get(c, np.zeros(n, bool)) & ~skip).any()][:RELATION_COLS]\n    if len(cols) < 3:",
+  "new": "if not computed.get(c, np.zeros(n, bool)).any()][:RELATION_COLS]\n    if len(cols) < 3:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_transposed_digits.py::test_a_due_read_where_the_total_row_holds_formulas_is_still_checked"
+  ]
+ },
+ {
+  "id": "swap-card-text-loosen",
+  "guard": "The pane writes a likely value as a swap only where the engine says so in the row's own sentence, and offers it (AH-365)",
+  "file": "frontend/features/fix.js",
+  "old": " && issuesOf(reason).some(({ text }) => text.startsWith(`${c} ${v} looks like ${likely[c]} with two digits swapped: `));",
+  "new": ";",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_transposed_digits.py::test_the_pane_writes_nothing_for_a_likely_value_the_engine_does_not_say_is_two_digits_swapped"
+  ]
+ },
+ {
+  "id": "swap-card-offered-tighten",
+  "guard": "The pane writes a likely value as a swap only where the engine says so in the row's own sentence, and offers it (AH-365)",
+  "file": "frontend/features/fix.js",
+  "old": "|| text || carried || swapped)) return;",
+  "new": "|| text || carried)) return;",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_transposed_digits.py::test_a_debit_with_two_digits_swapped_in_a_running_balance_ledger_gets_the_swap_as_its_likely_fix"
+  ]
+ },
+ {
+  "id": "swap-sum-once-loosen",
+  "guard": "Three typed number columns of which two add up to the third on 10+ rows (a blank counting as 0, each not 0 on 3 of them, the first 64 rows 80% of them) and break it on at most a tenth of the rows read: a break that one swap of one cell puts right is said of that cell with the swapped value as the likely fix, and where two cells could each, of both with no fix; a row another sum already says, or a column with a formula on a data row, says nothing (AH-365)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "                if out[i]:\n",
+  "new": "                if False:\n",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_transposed_digits.py::test_two_columns_that_hold_the_same_rule_say_a_swapped_row_once"
+  ]
+ },
+ {
+  "id": "swap-sum-once-tighten",
+  "guard": "Three typed number columns of which two add up to the third on 10+ rows (a blank counting as 0, each not 0 on 3 of them, the first 64 rows 80% of them) and break it on at most a tenth of the rows read: a break that one swap of one cell puts right is said of that cell with the swapped value as the likely fix, and where two cells could each, of both with no fix; a row another sum already says, or a column with a formula on a data row, says nothing (AH-365)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "                if out[i]:\n",
+  "new": "                if True:\n",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_transposed_digits.py::test_a_due_that_only_one_cell_could_be_swapped_to_close_gets_the_swap_as_its_likely_fix"
+  ]
+ },
+ {
+  "id": "swap-sum-fresh-loosen",
+  "guard": "Three typed number columns of which two add up to the third on 10+ rows (a blank counting as 0, each not 0 on 3 of them, the first 64 rows 80% of them) and break it on at most a tenth of the rows read: a break that one swap of one cell puts right is said of that cell with the swapped value as the likely fix, and where two cells could each, of both with no fix; a row another sum already says, or a column with a formula on a data row, says nothing (AH-365)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "add = [a + r + t if f else a for a, r, t, f in",
+  "new": "add = [a + r + t for a, r, t, f in",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_transposed_digits.py::test_a_row_the_sum_check_already_says_is_not_said_again_as_a_swap"
+  ]
+ },
+ {
+  "id": "swap-sum-fresh-tighten",
+  "guard": "Three typed number columns of which two add up to the third on 10+ rows (a blank counting as 0, each not 0 on 3 of them, the first 64 rows 80% of them) and break it on at most a tenth of the rows read: a break that one swap of one cell puts right is said of that cell with the swapped value as the likely fix, and where two cells could each, of both with no fix; a row another sum already says, or a column with a formula on a data row, says nothing (AH-365)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "add = [a + r + t if f else a for a, r, t, f in",
+  "new": "add = [a if True else a + r + t for a, r, t, f in",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_transposed_digits.py::test_a_due_that_only_one_cell_could_be_swapped_to_close_gets_the_swap_as_its_likely_fix"
+  ]
+ },
+ {
+  "id": "swap-close-loosen",
+  "guard": "A swap closes the gap to within float noise, never a cent (AH-365)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "<= min(0.005, 1e-9 * max(abs(v), abs(w)))]",
+  "new": "<= 0.001 * max(abs(v), abs(w))]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_transposed_digits.py::test_a_gap_a_cent_wider_than_the_swap_closes_gets_no_fix"
+  ]
+ },
+ {
+  "id": "swap-close-cap-loosen",
+  "guard": "A swap closes the gap to within float noise, never a cent (AH-365)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "<= min(0.005, 1e-9 * max(abs(v), abs(w)))]",
+  "new": "<= 1e-9 * max(abs(v), abs(w))]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_transposed_digits.py::test_on_hundreds_of_millions_a_gap_a_cent_wider_than_the_swap_closes_gets_no_fix"
+  ]
+ },
+ {
+  "id": "swap-sum-fresh-fix-loosen",
+  "guard": "Three typed number columns of which two add up to the third on 10+ rows (a blank counting as 0, each not 0 on 3 of them, the first 64 rows 80% of them) and break it on at most a tenth of the rows read: a break that one swap of one cell puts right is said of that cell with the swapped value as the likely fix, and where two cells could each, of both with no fix; a row another sum already says, or a column with a formula on a data row, says nothing (AH-365)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "{**r, **t} if f else {} for",
+  "new": "{**r, **t} for",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_transposed_digits.py::test_a_total_typed_over_a_sum_is_not_a_swapped_salary_where_the_sum_check_already_says_it"
+  ]
+ },
+ {
+  "id": "swap-sum-fresh-fix-tighten",
+  "guard": "Three typed number columns of which two add up to the third on 10+ rows (a blank counting as 0, each not 0 on 3 of them, the first 64 rows 80% of them) and break it on at most a tenth of the rows read: a break that one swap of one cell puts right is said of that cell with the swapped value as the likely fix, and where two cells could each, of both with no fix; a row another sum already says, or a column with a formula on a data row, says nothing (AH-365)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "{**r, **t} if f else {} for",
+  "new": "{} for",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_transposed_digits.py::test_a_due_that_only_one_cell_could_be_swapped_to_close_gets_the_swap_as_its_likely_fix"
   ]
  }
 ]
