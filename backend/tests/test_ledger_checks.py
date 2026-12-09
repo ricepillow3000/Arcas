@@ -333,3 +333,37 @@ def test_in_a_balanced_homework_journal_two_other_number_columns_that_agree_in_a
     for k in range(6):
         rows[2 * k][5], rows[2 * k + 1][6] = 10 + k, 10 + k - (90 if k == 3 else 0)
     assert said(scan(HOMEWORK + ["Tax", "Fee"], rows), "off by") == {}
+
+
+def numbered(n=12, head="Sales Invoice No"):
+    day = datetime.date(2026, 3, 2)
+    return [head, "Customer", "Date", "Amount", "Balance"], [[88000 + 7 * k, "Acme", (day + datetime.timedelta(days=k)).isoformat(),
+                                                          100.0 + k, 1000.0 + k * k] for k in range(n)]
+
+
+def test_an_invoice_number_typed_as_a_plain_number_on_two_rows_of_a_short_ledger_names_the_first():
+    cols, rows = numbered()
+    rows[8][0], rows[8][2], rows[8][3] = rows[6][0], "2026-06-20", rows[6][3]
+    out = scan(cols, rows)
+    assert set(said(out, "is used twice")) == {8}
+    assert "Sales Invoice No 88042 is used twice: here and on row 8" in out[8]["reason"]
+    assert out[8]["severity"] in ("Medium", "High") and not out[8].get("likely")
+
+
+def test_a_repeated_number_in_a_column_whose_header_is_no_document_word_is_left_alone():
+    cols, rows = numbered(head="Order Qty")
+    rows[8][0], rows[8][3] = rows[6][0], rows[6][3]
+    assert said(scan(cols, rows), "is used ") == {}
+
+
+def test_a_number_ledger_of_seven_invoices_is_too_short_to_tell_and_eight_are_enough():
+    for n, hit in ((7, {}), (8, {6})):
+        cols, rows = numbered(n)
+        rows[6][0], rows[6][3] = rows[4][0], rows[4][3]
+        assert set(said(scan(cols, rows), "is used ")) == set(hit), n
+
+
+def test_an_invoice_that_comes_back_with_other_amounts_is_a_split_or_a_payment_and_not_a_double_entry():
+    cols, rows = numbered()
+    rows[8][0], rows[8][3] = rows[6][0], -50.0
+    assert said(scan(cols, rows), "is used ") == {}

@@ -138,6 +138,7 @@ def parameter_rows(df, column_types, grid, start_row):
     return params, out
 
 
+DOC_HEAD = re.compile(r"invoice|\binv\b|\bbill\b|receipt|voucher|\bdoc\b|document|\bref\b", re.I)
 DOC_OFF = 0.05  # a document number's repeats may be at most max(1, this share) of its rows: a slip, not how the column is
 SWAPPED = " (a gap that divides by 9 is often two digits swapped)"
 LEDGER_SIDES = (re.compile(r"(?i)(?<![a-z])(debits?|dr)(?![a-z])"), re.compile(r"(?i)(?<![a-z])(credits?|cr)(?![a-z])"))
@@ -172,19 +173,32 @@ def document_numbers(df, column_types, skip):
     """AH-287: a code column (90% of its values with a digit, 90% with no space: an Invoice No, a Check No, never a name or
     an address) used once on almost every row, MANY+ rows, with at most max(1, DOC_OFF) of them repeating: each repeat
     is a different row with the same number, a double payment to check. Never a repeat of a whole row (`duplicates`'s),
-    and a column used on purpose by many rows (a journal's Entry No) is far from unique."""
+    and a column used on purpose by many rows (a journal's Entry No) is far from unique. A whole-number column whose header
+    says Invoice, Inv, Bill, Receipt, Voucher, Doc or Ref (`DOC_HEAD`) counts too, from REUSED rows, when the later row
+    shares an amount with the first (one invoice split over lines, or its payment, differs in them)."""
     out = [[] for _ in range(len(df))]
-    for c in [c for c, t in column_types.items() if t in ("text", "id")][:64]:
-        v = df[c].astype(str).str.strip().where(~skip & ~_blank(df[c]))
+    money = [c for c, t in column_types.items() if t == "number"]
+    for c in [c for c, t in column_types.items() if t in ("text", "id") or t == "number" and DOC_HEAD.search(str(c))][:64]:
+        gone = skip | _blank(df[c])
+        if column_types[c] == "number":
+            n = pd.to_numeric(df[c], errors="coerce")
+            if not n[~gone].mod(1).eq(0).all():
+                continue
+            v = n.astype("Int64").astype(str).where(~gone & n.notna())
+        else:
+            v = df[c].astype(str).str.strip().where(~gone)
         v = v.where(~v.fillna("").str.fullmatch(NO_VALUE_WORD)).to_numpy(object)
         known = pd.Series(v).dropna()
         extra = len(known) - known.nunique()
-        if len(known) < MANY or not 0 < extra <= max(1, DOC_OFF * len(known)) \
+        short = column_types[c] == "number"
+        if len(known) < (REUSED if short else MANY) or not 0 < extra <= max(1, DOC_OFF * len(known)) \
                 or known.str.contains(r"\d").mean() < 0.9 or known.str.contains(r"\s").mean() > 0.1:
             continue
         first, uses = {}, known.value_counts()
         for i, x in enumerate(v):
             if isinstance(x, str) and first.setdefault(x, i) != i:
+                if short and not any(df[m].iat[i] == df[m].iat[first[x]] and pd.notna(df[m].iat[i]) for m in money if m != c):
+                    continue
                 said = f"is used twice: here and on row {first[x] + 2}" if uses[x] == 2 else f"is used {uses[x]} times, first on row {first[x] + 2}"
                 out[i].append(Why(f"{c} {_shown(df[c].iat[i])} {said}", c))
     return out
