@@ -1090,11 +1090,11 @@ if (mode === "tester") {
     const ledger = [["Date", "Account", "Description", "Debit", "Credit", "Balance"]];
     let balance = 5000;
     for (let i = 0; i < 30; i++) {
-      const debit = i === 13 ? 412 : 120 + ((i * 53) % 400), credit = i === 23 ? 283 : 80 + ((i * 29) % 300);
+      const debit = i === 13 ? 412.5 : 120 + ((i * 53) % 400), credit = i === 23 ? 283 : 80 + ((i * 29) % 300);
       balance += debit - credit;
       ledger.push([46028 + i, ["Rent", "Fuel", "Cafe", "Pay"][i % 4], ["Office rent", "Van fuel", "Team lunch", "Wages"][i % 4], debit, credit, balance]);
     }
-    ledger[14][3] = "412";
+    ledger[14][3] = "412.5";
     ledger[24][4] = "283-";
     await tx.evaluate((rows) => { __load("Ledger", rows, [0]); __format("Ledger", "D15", "@"); __format("Ledger", "E25", "@"); }, ledger);
     await snap("1-opened");
@@ -1106,7 +1106,7 @@ if (mode === "tester") {
     await tx.waitForFunction(() => !__state.working && document.getElementById("fix-title").textContent.startsWith("Row 15") && !document.getElementById("fix-view").hasAttribute("data-opening"));
     await snap("3-card");
     const card = await tx.evaluate(() => ({ accept: document.getElementById("fix-apply").checkVisibility(), said: document.getElementById("fix-explanation").textContent }));
-    ok(card.accept && card.said.includes("Accept types the number 412") && (await cell()).d15.v === "412",
+    ok(card.accept && card.said.includes("Accept types the number 412.5") && (await cell()).d15.v === "412.5",
       "AH-355: the ledger's amount typed as text gets an Accept card and nothing is written yet - " + JSON.stringify(card));
     await tx.click("#fix-apply");
     await tx.waitForFunction(() => !__state.working && document.getElementById("fix-undo").checkVisibility());
@@ -1114,13 +1114,13 @@ if (mode === "tester") {
     const after = await tx.evaluate(() => document.getElementById("fix-view").textContent);
     ok(!after.includes("still sees a problem"), "AH-355: the accepted fix leaves the row clean, so a tester is not told a problem is left - " + after.slice(0, 300));
     const applied = await cell();
-    ok(applied.d15.v === 412 && applied.d15.nf === "General" && applied.e25.v === "283-",
+    ok(applied.d15.v === 412.5 && applied.d15.nf === "General" && applied.e25.v === "283-",
       "AH-355: Accept wrote the number into that cell and no other - " + JSON.stringify(applied));
     await tx.click("#fix-undo");
     await tx.waitForFunction(() => !__state.working && document.getElementById("fix-apply").checkVisibility());
     await snap("5-undone");
     const undone = await cell();
-    ok(undone.d15.v === "412" && undone.d15.nf === "@", "AH-355: Undo put the original text back - " + JSON.stringify(undone));
+    ok(undone.d15.v === "412.5" && undone.d15.nf === "@", "AH-355: Undo put the original text back - " + JSON.stringify(undone));
     ok(slipped.length === 0, "AH-355: no script error - " + JSON.stringify(slipped));
     await tx.close();
 }

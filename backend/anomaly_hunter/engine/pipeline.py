@@ -1074,9 +1074,10 @@ def _unanswered(df, col, kind, pos, n, survey, notes):
 _ID_HEAD = re.compile(r"(?i)(?:^|[\s_])(?:id|key|respondent ?id|code|no\.?|number|#)$")
 
 
-def whole_numbers(df, column_types, skip):
+def whole_numbers(df, column_types, skip, held=None):
     """A lone decimal in a column of whole numbers: study day 7.3 typed for 73, between days 72 and 74 - no limit can
-    catch it (real clinical sheet, 2026-10-16). Worth a check (Low), no fix: the slip could be anywhere in the number."""
+    catch it (real clinical sheet, 2026-10-16). Worth a check (Low), no fix: the slip could be anywhere in the number.
+    AH-362: a cell a rule of its row's own arithmetic pins (`held`: a Debit 412.5 the running balance carries) is no slip."""
     out = [[] for _ in range(len(df))]
     for col, t in column_types.items():
         x = df[col][~skip].dropna() if t == "number" else ()
@@ -1099,6 +1100,8 @@ def whole_numbers(df, column_types, skip):
                 f"the other {col} values are whole or end in {ends}" if slip.sum() == 1 else \
                 f"only {int(slip.sum())} {col} values are neither whole nor end in {ends}"
             for i in x.index[slip]:
+                if any(m[i] for m, _ in (held or {}).get(col, ())):
+                    continue
                 out[i].append(Why(f"{col} {say(x[i])} is not a whole number: {rest}", col))
     return out
 
@@ -3417,7 +3420,7 @@ def posting_slips(df, column_types, skip, computed=()):
 RUN_COLS, RUN_HOLD, RESET = 12, 8, 0.2
 
 
-def running_drift(df, column_types):
+def running_drift(df, column_types, pins=None, computed=None):
     """AH-315: a balance that is the balance above plus one column minus another (or plus or minus one signed
     amount) on 8+ rows that move it, and breaks that on exactly one row (a student's Balance gained 100 from
     nowhere): Medium on that row, the balance and its parts named; which of them is wrong is unknown, so never a
@@ -3432,7 +3435,8 @@ def running_drift(df, column_types):
     else it forgot the balance above, which a monthly sheet cannot show). Equal means to 1e-12 of the balance, not
     of the amount: float noise on 12 million is 2e-9, a cent is 0.01, and a rate's 0.0011 is never 0.0038 plus
     0.0037. Totals and parameter rows come blanked (`score`), so no step reads them. The first 12 number columns, in
-    sheet order (a try is a column and an ordered pair)."""
+    sheet order (a try is a column and an ordered pair). AH-362: with `pins` (see confirm) the rows where it holds pin the
+    balance and its parts, none of which is a formula (`computed`, AH-224): the balance carries a Debit of 412.5."""
     out = [[] for _ in range(len(df))]
     cols = numbers(column_types)[:RUN_COLS]
     if len(df) < RUN_HOLD + 1:
@@ -3461,7 +3465,11 @@ def running_drift(df, column_types):
             held, broke = known & fit & (move != 0), np.flatnonzero(known & ~fit & ~restart)
             if len(broke) == 2 and broke[1] == broke[0] + 1 and abs(step[broke[0]] - move[broke[0]] + step[broke[1]] - move[broke[1]]) <= noise[broke[1]]:
                 broke = broke[:1]
-            if held.sum() < RUN_HOLD or len(broke) != 1 or any(c and not np.nan_to_num(v[c][1:][held]).any() for c in (plus, minus)):
+            if held.sum() < RUN_HOLD or any(c and not np.nan_to_num(v[c][1:][held]).any() for c in (plus, minus)):
+                continue
+            if pins is not None and not any(c in (computed or {}) for c in (b, plus, minus)):
+                confirm(pins, len(df), np.flatnonzero(held) + 1, f"{b} = {b} above + {plus} - {minus}", [b, *(c for c in (plus, minus) if c)])
+            if len(broke) != 1:
                 continue
             k = int(broke[0]) + 1
             gap = step[k - 1] - move[k - 1]
@@ -3686,6 +3694,7 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
     # the sum (Year x Expense) and the running balance; the depreciation check reads the whole schedule, so it speaks alone
     # about the cells it reads (a slip of its own in other columns of that row, a Cost not Units x Rate, is still said)
     dep = depreciation(df, column_types, skip)
+    drift = running_drift(df, column_types, held, computed)
     for i, said in enumerate(dep):
         cols = {c for r in said for c in r.cols}
         add[i], owed[i] = [r for r in add[i] if not cols & set(r.cols)], [r for r in owed[i] if not cols & set(r.cols)]
@@ -3710,13 +3719,13 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
            ("validation", outside_list(df, skip, errors_log, invalid)), ("group", wrong_group(df, column_types, skip)),
            ("series", jumps), ("type", text_numbers(df, column_types, skip)),
            ("ledger", accounts(df, column_types, skip)), ("total", sums_typed),
-           ("repeated_column", posting_slips(df, column_types, skip, computed)), ("balance", [[w for w in d if not any(w.cols[0] == k.cols[0] for k in said) and not {c for r in gone for c in r.cols} & set(w.cols)] for d, said, gone in zip(running_drift(df, column_types), carry, dep, strict=True)]),
+           ("repeated_column", posting_slips(df, column_types, skip, computed)), ("balance", [[w for w in d if not any(w.cols[0] == k.cols[0] for k in said) and not {c for r in gone for c in r.cols} & set(w.cols)] for d, said, gone in zip(drift, carry, dep, strict=True)]),
            ("depreciation", dep)] + (
               [("rule", ruled)] if ruled else [])
     # all "worth a check" (Low): a lone top value (AH-29), one its row's arithmetic confirms (AH-74), a placeholder code
     # (AH-45), many repeats (AH-48), a date column of many forms (AH-76), a column pasted twice (AH-182)
     notes = [("spelling", missed), ("shifted", shifted(df, column_types, skip)), ("fraction", fractions(df, column_types, skip)),
-             ("whole_number", whole_numbers(df, column_types, skip)), ("named_bound", named_bounds(df, column_types, skip)),
+             ("whole_number", whole_numbers(df, column_types, skip, held)), ("named_bound", named_bounds(df, column_types, skip)),
              ("blank", spread), ("limits", lim["top_reasons"]), ("limits", lim["held_reasons"]), ("placeholder", coded),
              ("type", typ_coded), ("duplicate", repeats), ("date_form", many_forms), ("code", coded_top),
              ("repeated_column", repeated_columns(df, column_types, skip, grid)), ("format", mixed_formats(df, column_types, shown)),
