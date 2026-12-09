@@ -2702,10 +2702,8 @@ def balances(df, column_types, skip, records, computed=None):
 
 
 CARRY = 8  # steps a row-to-row rule holds on before a step that breaks it is a slip (AH-292)
-CARRY_OFF = 2  # ...and the most that break: one slip, or the two steps either side of one wrong balance. The first row of
-# every account breaks it too, so a rule that many steps break is no rule
 CARRY_MOST = 4  # ...and it holds on this many steps for each that does not (a break, a restart, a new group's first row): a rule
-# that most steps leave aside held on 10 of 95 rows of a backlog by chance
+# that most steps leave aside held on 10 of 95 rows of a backlog by chance, and a column that follows it on 60% of rows is no rule
 CARRY_COLS = 12  # number columns tried as the rule's parts, in sheet order: a crafted wide sheet stays fast
 
 
@@ -2717,7 +2715,7 @@ def _moves(others):
 
 
 def carried(df, column_types, skip, computed):
-    """AH-292: a number column that starts each row where the row above left off, on all but CARRY_OFF of 8+ steps: an
+    """AH-292: a number column that starts each row where the row above left off, on 4 steps in 5 of 8+: an
     opening stock that is last month's closing (Opening 1400 under a Closing of 1420), or a running balance (On Hand = On
     Hand above + Received - Sold, -25 for 25). The step that breaks it is the slip. A running total that starts again from
     0 is a new total, not a break, and neither is the first row of a group (a new asset, a new account). Never a formula's column (its inputs are judged), and a column that does not change
@@ -2758,8 +2756,6 @@ def carried(df, column_types, skip, computed):
                     if c not in {t, src, *(m for m, _ in moves)} and (held & ch).sum() * 2 < (ok & ch).sum():  # never the rule's own columns
                         new |= ch
                 broke = ok & ~held & ~again & ~new
-                if broke.sum() > CARRY_OFF:
-                    continue
                 if not (step[held] != 0 if moves else x[t][1:][held] != x[t][:-1][held]).mean() >= 0.5:
                     continue
             said = "".join(f" {'+' if sign > 0 else '-'} {c}" for c, sign in moves)
@@ -2769,14 +2765,20 @@ def carried(df, column_types, skip, computed):
             if not moves:  # a figure of 3+ significant digits the other column holds a few rows away is that entry's other side (a ledger's debit and credit), AH-198
                 rows = [r for r in rows if len(say(abs(x[t][r])).replace(".", "").strip("0")) < 3
                         or not np.isclose(x[src][max(0, r - ENTRY_ROWS):r + ENTRY_ROWS + 1], x[t][r], rtol=1e-12, atol=0).any()]
-            if len(rows) == 2 and rows[1] == rows[0] + 1 and moves:
-                r = rows[0]
-                want = x[src][r - 1] + step[r - 1]
-                if r + 1 < n and abs(x[t][r + 1] - step[r] - want) <= tol[r] and not out[r]:
-                    out[r].append(Why(f"{t} {say(x[t][r])} does not follow the row above: {src} {say(x[src][r - 1])}{said} = {say(want)}, "
-                                      f"and the row below starts from {say(want)} too ({t} follows the row above on {held.sum()} of {ok.sum()} rows)", t))
-                    fix[r][t] = float(want)
-                rows = []
+            if moves:
+                singles = []
+                for _, run in itertools.groupby(enumerate(rows), lambda e: e[1] - e[0]):
+                    run = [r for _, r in run]
+                    if len(run) == 1:
+                        singles += run
+                    elif len(run) == 2:
+                        r = run[0]
+                        want = x[src][r - 1] + step[r - 1]
+                        if r + 1 < n and abs(x[t][r + 1] - step[r] - want) <= tol[r] and not out[r]:
+                            out[r].append(Why(f"{t} {say(x[t][r])} does not follow the row above: {src} {say(x[src][r - 1])}{said} = {say(want)}, "
+                                              f"and the row below starts from {say(want)} too ({t} follows the row above on {held.sum()} of {ok.sum()} rows)", t))
+                            fix[r][t] = float(want)
+                rows = singles
             for r in (r for r in rows if not out[r]):  # one problem, one flag: the row has said it already
                 above = f"{src} {say(x[src][r - 1])}{said}" if moves else f"the {src} of the row above"
                 out[r].append(Why(f"{t} {say(x[t][r])} does not follow the row above ({above}"
@@ -3419,15 +3421,15 @@ def posting_slips(df, column_types, skip, computed=()):
     return out
 
 
-RUN_COLS, RUN_HOLD, RESET = 12, 8, 0.2
+RUN_COLS, RUN_HOLD, RESET, RUN_MOST = 12, 8, 0.2, 4
 
 
 def running_drift(df, column_types, pins=None, computed=None):
     """AH-315: a balance that is the balance above plus one column minus another (or plus or minus one signed
-    amount) on 8+ rows that move it, and breaks that on exactly one row (a student's Balance gained 100 from
-    nowhere): Medium on that row, the balance and its parts named; which of them is wrong is unknown, so never a
-    fix. Two rows that break the run are two different columns, unless they cancel: one balance cell typed wrong
-    breaks its row and the next. A row where a group column changes (a new account or item code, filled and never 0
+    amount) on 8+ rows that move it, and breaks that on a few rows, 4 held for each (a student's Balance gained 100 from
+    nowhere): Medium on each, the balance and its parts named; which of them is wrong is unknown, so never a
+    fix. Two adjacent rows that break the run are no slip, unless they cancel: one balance cell typed wrong
+    breaks its row and the next (AH-364). A row where a group column changes (a new account or item code, filled and never 0
     if a number, on at most a fifth of rows) starts its own balance, and a row with a number that closes the gap, in
     a column blank or 0 on every row that adds up (a one-off Fee), is explained by it and is never one of its parts,
     whose sign those rows never showed; so is a balance that is its row's amount alone where a date starts a new
@@ -3465,22 +3467,25 @@ def running_drift(df, column_types, pins=None, computed=None):
             alone = np.abs(v[b][1:] - move) <= noise
             restart = alone & (period | laps & alone[laps].all())
             held, broke = known & fit & (move != 0), np.flatnonzero(known & ~fit & ~restart)
-            if len(broke) == 2 and broke[1] == broke[0] + 1 and abs(step[broke[0]] - move[broke[0]] + step[broke[1]] - move[broke[1]]) <= noise[broke[1]]:
-                broke = broke[:1]
+            runs = [r for r in np.split(broke, np.flatnonzero(np.diff(broke) != 1) + 1) if len(r)]
+            broke = [int(r[0]) for r in runs if len(r) == 1 or len(r) == 2 and abs(step[r[0]] - move[r[0]] + step[r[1]] - move[r[1]]) <= noise[r[1]]]
             if held.sum() < RUN_HOLD or any(c and not np.nan_to_num(v[c][1:][held]).any() for c in (plus, minus)):
                 continue
             if pins is not None and not any(c in (computed or {}) for c in (b, plus, minus)):
                 confirm(pins, len(df), np.flatnonzero(held) + 1, f"{b} = {b} above + {plus} - {minus}", [b, *(c for c in (plus, minus) if c)])
-            if len(broke) != 1:
+            if not broke or len(broke) < len(runs) or RUN_MOST * len(runs) > held.sum():
                 continue
-            k = int(broke[0]) + 1
-            gap = step[k - 1] - move[k - 1]
-            if any(not np.nan_to_num(v[c][1:][held]).any() and _closes(gap, v[c][k], _facing(((plus, 1), (minus, -1))) * _way(c), noise[k - 1]) for c in cols if c not in (b, plus, minus)):
-                continue
-            parts = [(sign, c) for sign, c in (("+", plus), ("-", minus)) if c and np.nan_to_num(v[c][k])]
-            terms = "".join(f" {sign} {c} {say(v[c][k])}" for sign, c in parts) + (f" = {say(v[b][k - 1] + move[k - 1])}" if parts else "")
-            out[k].append(Why(f"{b} {say(v[b][k])} is not {say(v[b][k - 1])}{terms}, though every other row's {b} adds up that way", b, *[c for _, c in parts]))
-            break
+            said = False
+            for k in (j + 1 for j in broke):
+                gap = step[k - 1] - move[k - 1]
+                if any(not np.nan_to_num(v[c][1:][held]).any() and _closes(gap, v[c][k], _facing(((plus, 1), (minus, -1))) * _way(c), noise[k - 1]) for c in cols if c not in (b, plus, minus)):
+                    continue
+                parts = [(sign, c) for sign, c in (("+", plus), ("-", minus)) if c and np.nan_to_num(v[c][k])]
+                terms = "".join(f" {sign} {c} {say(v[c][k])}" for sign, c in parts) + (f" = {say(v[b][k - 1] + move[k - 1])}" if parts else "")
+                out[k].append(Why(f"{b} {say(v[b][k])} is not {say(v[b][k - 1])}{terms}, though every other row's {b} adds up that way", b, *[c for _, c in parts]))
+                said = True
+            if said:
+                break
     return out
 
 

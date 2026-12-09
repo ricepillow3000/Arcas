@@ -332,10 +332,11 @@ def test_a_sold_amount_that_is_off_breaks_one_step_and_names_the_row_not_a_cell_
     assert out[2]["cells"] == ["Received", "Sold", "On Hand"]
 
 
-def test_two_steps_that_break_and_a_third_that_does_not_are_a_rule_and_three_are_not():
+def test_every_step_that_breaks_a_balance_most_steps_follow_is_flagged_and_a_balance_four_in_five_follow_is_no_rule():
     assert list(reasons(scan(*on_hand(sold_off=(2, 7)), fair=False)[1])) == [2, 7]
-    assert reasons(scan(*on_hand(n=28, sold_off=(2, 7, 11)), fair=False)[1]) == {}
-    assert list(reasons(scan(*on_hand(n=28, sold_off=(2, 7)), fair=False)[1])) == [2, 7]
+    assert list(reasons(scan(*on_hand(n=28, sold_off=(2, 7, 11)), fair=False)[1])) == [2, 7, 11]
+    assert list(reasons(scan(*on_hand(n=28, sold_off=(2, 5, 8, 11, 14)), fair=False)[1])) == [2, 5, 8, 11, 14]
+    assert reasons(scan(*on_hand(n=28, sold_off=(2, 5, 8, 11, 14, 17)), fair=False)[1]) == {}
 
 
 def test_eight_steps_that_hold_are_enough_to_read_a_balance_and_seven_are_not():
