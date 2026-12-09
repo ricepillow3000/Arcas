@@ -2634,7 +2634,7 @@ def by_scale(df, column_types, skip, k, computed=(), voted=()):
     votes only with a slip of zeros or the decimal point behind it (detectors.likely_value): a real critical potassium of 6.8 has none. Never a
     fix: a gram typed for a kilo looks like 100 or 1000 the same. Never a formula's cell, nor one the limits named.
     In sheet order: 16 label columns of the first 64, the first 50 number columns."""
-    from anomaly_hunter.engine.detectors import _crossed, _signed, column_stats, likely_value
+    from anomaly_hunter.engine.detectors import _crossed, _signed, _steady, column_stats, likely_value
     from anomaly_hunter.engine.limits import _limits  # limits imports this module: here, never at the top
 
     out, normal = [[] for _ in range(len(df))], set()
@@ -2643,7 +2643,7 @@ def by_scale(df, column_types, skip, k, computed=(), voted=()):
             v = x[idx].dropna()
             if len(v) < 20:
                 continue
-            b_lo, b_hi, w_lo, w_hi = _limits(v, k, _signed(c, df.columns))
+            b_lo, b_hi, w_lo, w_hi = _limits(v, k, _signed(c, df.columns), _steady(c, df.columns))
             st = column_stats(v.to_numpy(dtype=float))
             for i, y in v.items():
                 if (usual := _crossed(y, b_lo, b_hi)) is None:
@@ -3586,7 +3586,7 @@ def running_drift(df, column_types, pins=None, computed=None, fixes=None):
             broke = [int(r[0]) for r in runs if len(r) == 1 or len(r) == 2 and abs(step[r[0]] - move[r[0]] + step[r[1]] - move[r[1]]) <= noise[r[1]]]
             if held.sum() < RUN_HOLD or any(c and not np.nan_to_num(v[c][1:][held]).any() for c in (plus, minus)):
                 continue
-            if pins is not None and not any(c in (computed or {}) for c in (b, plus, minus)):
+            if pins is not None and 4 * len(np.unique(v[b][~np.isnan(v[b])])) > (~np.isnan(v[b])).sum() and not any(c in (computed or {}) for c in (b, plus, minus)):
                 confirm(pins, len(df), np.flatnonzero(held) + 1, f"{b} = {b} above + {plus} - {minus}", [b, *(c for c in (plus, minus) if c)])
             if not broke or len(broke) < len(runs) or RUN_MOST * len(runs) > held.sum():
                 continue
@@ -3752,6 +3752,8 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
     for g, run, a, b, _, ta, tb in _balanced(df, column_types, skip, records, computed):
         agree = (ta - tb).round(6).abs() < 0.005
         confirm(held, len(df), np.flatnonzero(np.isin(run, agree.index[agree])), f"{g}'s {a} and {b} agree", (a, b))
+    drift_fix = [{} for _ in range(len(df))]
+    drift = running_drift(df, column_types, held, computed, drift_fix)
     reads = _reads(grid, list(df.columns))
     in_step(df, column_types, skip, limits, reads, held)  # AH-208: a big row, not a slip
     # saved: the columns whose limits the user set - their limits win, so nothing is listed past the data's own band
@@ -3828,8 +3830,6 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
     # the sum (Year x Expense) and the running balance; the depreciation check reads the whole schedule, so it speaks alone
     # about the cells it reads (a slip of its own in other columns of that row, a Cost not Units x Rate, is still said)
     dep = depreciation(df, column_types, skip)
-    drift_fix = [{} for _ in range(n)]
-    drift = running_drift(df, column_types, held, computed, drift_fix)
     for i, said in enumerate(dep):
         cols = {c for r in said for c in r.cols}
         add[i], owed[i] = [r for r in add[i] if not cols & set(r.cols)], [r for r in owed[i] if not cols & set(r.cols)]
