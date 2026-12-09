@@ -18304,8 +18304,8 @@
   "id": "group-balance-card-loosen",
   "guard": "The pane writes a group's balance only where its own next row or its last row proves it (AH-375)",
   "file": "frontend/features/fix.js",
-  "old": " && (text.includes(\", and the row below it in the group starts from \") || text.includes(\", and it is the last row of the group\"))))",
-  "new": "))",
+  "old": " && (text.includes(\", and the row below it in the group starts from \") || text.includes(\", and it is the last row of the group\"))",
+  "new": "",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_group_balance.py::test_the_pane_writes_nothing_for_a_group_balance_where_the_group_does_not_prove_it"
