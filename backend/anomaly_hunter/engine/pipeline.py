@@ -2097,6 +2097,7 @@ def spellings(df, column_types, skip):
             continue
         keys = s.map(lambda v: " ".join(v.split()).casefold())
         capital = lambda v: v.strip()[:1].isupper()
+        shouted = lambda v: v.isupper()
         labels = list(s.drop_duplicates())
         up = sum(map(capital, labels))
         caps = up >= len(labels) / 2  # the column's style: most labels start with a capital
@@ -2130,6 +2131,8 @@ def spellings(df, column_types, skip):
                     continue
                 for i in s.index[s == raw]:
                     out[i].append(Why(f'{col} "{_short(raw)}" looks like "{_short(right)}" (same word, different capitals/spaces)', col))
+                    if shouted(right) and not shouted(raw):
+                        continue
                     fix[i][col] = right
                     if counts[right] >= 5 * c:  # auto-fix only when the right spelling is plainly the usual one
                         exact[i][col] = right
