@@ -15677,8 +15677,8 @@
   "id": "run-broke-loosen",
   "guard": "A balance that is the balance above plus one column minus another (or plus or minus one signed amount) on 8+ rows that move it, broken on exactly one row; a step where a group column (text, or a number filled and never 0; changing on at most a fifth of rows) changes is a reset, not a step; the first 12 number columns; one balance cell typed wrong (two breaks in a row that cancel) is one break; a row with a number in a column blank on every row that adds up is never a drift; equal to 1e-12 of the balance (AH-315); a balance equal to its row's amount alone (a year-to-date column back at January) is a restart; only where a date starts a new month or a label column that repeats one cycle all the way down comes round to its first (Jan, 1, Week 1 again) and the balance starts again at every such lap; a one-off number explains a break only when it closes the gap, and a column blank or 0 on every row that adds up is never a part; a part of 0 is not named.",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "or len(broke) != 1 or any(",
-  "new": "or len(broke) not in (1, 2) or any(",
+  "old": "if len(broke) != 1:",
+  "new": "if len(broke) not in (1, 2):",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_running_balance.py::test_two_rows_that_break_the_run_are_no_drift"
@@ -16795,6 +16795,39 @@
   "kind": "loosen",
   "tests": [
    "backend/tests/test_server.py::test_an_answer_cut_short_by_the_pane_is_closed_once"
+  ]
+ },
+ {
+  "id": "whole-number-held-loosen",
+  "guard": "A decimal a row's running balance carries is no whole-number slip (AH-362)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if any(m[i] for m, _ in (held or {}).get(col, ())):",
+  "new": "if False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_a_half_debit_the_running_balance_carries_is_not_called_not_a_whole_number"
+  ]
+ },
+ {
+  "id": "whole-number-held-tighten",
+  "guard": "A decimal no rule pins keeps its whole-number note (AH-362)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if any(m[i] for m, _ in (held or {}).get(col, ())):",
+  "new": "if True:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_a_lone_decimal_in_a_column_the_balance_does_not_read_keeps_its_whole_number_note"
+  ]
+ },
+ {
+  "id": "running-drift-formula-witness-loosen",
+  "guard": "A formula balance confirms nothing (AH-224, AH-362)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if pins is not None and not any(c in (computed or {}) for c in (b, plus, minus)):",
+  "new": "if pins is not None:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_a_half_debit_a_formula_balance_carries_is_still_called_not_a_whole_number_since_a_formula_is_no_witness"
   ]
  }
 ]

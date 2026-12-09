@@ -456,3 +456,38 @@ def test_a_cash_book_that_forgot_the_balance_above_on_one_monday_is_caught_thoug
         balance = receipts - payments if k == 10 else balance + receipts - payments
         rows.append(["Mon Tue Wed Thu Fri".split()[k % 5], receipts, payments, balance])
     assert list(drifts(scan(rows, ["Day", "Receipts", "Payments", "Cash"]))) == [10]
+
+
+def debit_and_credit_ledger(typed, carried, at=13, n=30):
+    rows, balance = [], 5000
+    for k in range(n):
+        debit, credit = (typed if k == at else 120 + (k * 53) % 400), 80 + (k * 29) % 300
+        balance += (carried if k == at else debit) - credit
+        rows.append([f"2026-09-{k + 1:02d}", "Cash", debit, credit, balance])
+    return rows
+
+
+def test_a_half_debit_the_running_balance_carries_is_not_called_not_a_whole_number():
+    out = scan(debit_and_credit_ledger(412.5, 412.5))
+    assert out[13]["severity"] in (None, "") and not out[13]["reason"]
+
+
+def test_a_lone_decimal_debit_the_running_balance_does_not_carry_is_still_flagged():
+    out = scan(debit_and_credit_ledger(7.3, 73))
+    assert out[13]["severity"] in ("Low", "Medium")
+    assert "Debit" in out[13]["cells"]
+
+
+def test_a_lone_decimal_in_a_column_the_balance_does_not_read_keeps_its_whole_number_note():
+    rows = [r + [10 + k % 7] for k, r in enumerate(debit_and_credit_ledger(200, 200))]
+    rows[13][5] = 7.3
+    out = scan(rows, [*NAMES, "Units"])
+    assert out[13]["severity"] == "Low" and "Units 7.3 is not a whole number" in out[13]["reason"]
+
+
+def test_a_half_debit_a_formula_balance_carries_is_still_called_not_a_whole_number_since_a_formula_is_no_witness():
+    rows = debit_and_credit_ledger(7.3, 7.3)
+    formulas = [[None] * 4 + ["=R[-1]C+RC[-2]-RC[-1]" if k else None] for k in range(30)]
+    r = APP.post("/scan", json={"columns": NAMES, "rows": rows, "strength": 5, "formulas": formulas})
+    assert r.status_code == 200, r.get_json()
+    assert "Debit 7.3 is not a whole number" in r.get_json()["rows"][13]["reason"]
