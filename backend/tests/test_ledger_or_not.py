@@ -192,3 +192,33 @@ def test_a_trial_balance_of_one_row_per_account_does_not_judge_one_account_by_th
 def test_the_same_amounts_dated_or_one_account_to_many_rows_are_still_judged_by_their_column():
     for kw in ({"date": True}, {"unique": False}, {"label": "Line"}):
         assert any("weird limit" in r["reason"] for r in scan(*trial(**kw))), kw
+
+
+def balances(month="2026-04-30", repeat=False, company=True, rate=False):
+    cols = ["Company", "Month", "G/L acct", "Amount"] + (["Rate"] if rate else [])
+    rows = []
+    for c in range(3):
+        for i in range(40):
+            amount = (-1) ** i * round(10 ** (2 + 5 * (((i * 7 + c * 13) % 40) / 39) ** 4), 3)
+            rows.append([f"Co {c}" if company else f"Co {c}-{i}", month if isinstance(month, str) else month[c], 100000 + (i % 5 if repeat else i), amount, *([5 + i % 7] if rate else [])])
+    rows[50][3] = 90000000
+    if rate:
+        rows[50][4] = 900
+    return cols, rows
+
+
+def weird(cols, rows, column="Amount"):
+    return any(f"{column} weird limit" in r["reason"] for r in scan(cols, rows))
+
+
+def test_a_list_of_balances_one_row_per_account_in_each_company_is_not_one_population_of_amounts():
+    assert not weird(*balances())
+
+
+def test_balances_of_other_months_accounts_on_many_rows_or_a_row_to_itself_are_still_judged():
+    for kw in ({"month": ["2026-04-30", "2026-05-31", "2026-06-30"]}, {"repeat": True}, {"company": False}):
+        assert weird(*balances(**kw)), kw
+
+
+def test_a_list_of_balances_still_judges_a_column_that_is_not_money():
+    assert weird(*balances(rate=True), "Rate")

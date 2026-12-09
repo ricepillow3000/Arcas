@@ -72,8 +72,21 @@ def account_amounts(df, column_types):
     labels = [c for c, t in column_types.items() if t == "text" and df[c].notna().all() and df[c].is_unique
               and any(WORDS[k].search(str(c).lower()) for k in ("account", "description"))]
     if "date" in column_types.values() or not labels:
-        return []
+        return listed_balances(df, column_types)
     return [c for c in numbers(column_types) if any(WORDS[k].search(str(c).lower()) for k in ("debit", "credit"))]
+
+
+def listed_balances(df, column_types):
+    """AH-381: the money columns of a list of balances, one row per account in each company or entity and one period (monthly
+    GL extracts: Amount 6,767,090 was "weird limit is 46000" beside a p90 of 433,000, 61 alarms): each account is its own size,
+    so the column is no one population of amounts, which dates that differ or an account on two rows of a company would make."""
+    if any(t == "date" and df[c].nunique() > 1 for c, t in column_types.items()):
+        return []
+    ids = [c for c, t in column_types.items() if t in ("text", "id") and WORDS["account"].search(str(c).lower())]
+    groups = [c for c, t in column_types.items() if t == "text" and df[c].nunique() < len(df)]
+    if not any(not df.duplicated([a, g]).any() for a in ids for g in groups if g != a):
+        return []
+    return [c for c in numbers(column_types) if any(WORDS[k].search(str(c).lower()) for k in MONEY)]
 
 
 def side(name):

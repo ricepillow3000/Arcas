@@ -18123,5 +18123,71 @@
   "tests": [
    "backend/tests/test_ledger_or_not.py::test_a_totals_row_an_excel_error_or_a_placeholder_is_no_heading_but_a_word_in_a_totals_row_is"
   ]
+ },
+ {
+  "id": "balances-date-loosen",
+  "guard": "A list of balances over different months is judged by its column's limits",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "t == \"date\" and df[c].nunique() > 1",
+  "new": "t == \"date\" and False",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_or_not.py::test_balances_of_other_months_accounts_on_many_rows_or_a_row_to_itself_are_still_judged"
+  ]
+ },
+ {
+  "id": "balances-date-tighten",
+  "guard": "A list of balances of one month is not judged as one population",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "t == \"date\" and df[c].nunique() > 1",
+  "new": "t == \"date\" and df[c].nunique() > 0",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_or_not.py::test_a_list_of_balances_one_row_per_account_in_each_company_is_not_one_population_of_amounts"
+  ]
+ },
+ {
+  "id": "balances-pairs-loosen",
+  "guard": "An account on many rows of a company is judged by its column's limits",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "not df.duplicated([a, g]).any() for a in ids",
+  "new": "True for a in ids",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_or_not.py::test_balances_of_other_months_accounts_on_many_rows_or_a_row_to_itself_are_still_judged"
+  ]
+ },
+ {
+  "id": "balances-group-loosen",
+  "guard": "A group that is different on every row proves no account is listed once per company",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "df[c].nunique() < len(df)]",
+  "new": "df[c].nunique() <= len(df)]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_or_not.py::test_balances_of_other_months_accounts_on_many_rows_or_a_row_to_itself_are_still_judged"
+  ]
+ },
+ {
+  "id": "balances-money-loosen",
+  "guard": "A list of balances still judges a column that is not money",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "for k in MONEY)]",
+  "new": "for k in MONEY) or True]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_or_not.py::test_a_list_of_balances_still_judges_a_column_that_is_not_money"
+  ]
+ },
+ {
+  "id": "balances-id-tighten",
+  "guard": "An account id of a list of balances is read as an account",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "t in (\"text\", \"id\") and WORDS[\"account\"]",
+  "new": "t == \"text\" and WORDS[\"account\"]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_or_not.py::test_a_list_of_balances_one_row_per_account_in_each_company_is_not_one_population_of_amounts"
+  ]
  }
 ]
