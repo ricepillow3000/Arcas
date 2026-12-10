@@ -15,7 +15,7 @@ from anomaly_hunter.engine import fairness
 from anomaly_hunter.engine.depreciation import check as depreciation
 from anomaly_hunter.engine.ledger import UNNAMED, account_amounts, accounts, broad, is_report, labels, layout_rows, lists_accounts, reads_as_ledger, trial_balance_amounts
 from anomaly_hunter.engine.detectors import SIBLINGS as ENTRY_ROWS, Why, _result, ecod_detector, far_off, limits_detector, opens_books, say, sequence_detector, unexplained
-from anomaly_hunter.engine.load import EXCEL_ERROR, NO_VALUE_WORD, PLACEHOLDER, _blank, _dates, _in_sequence, _orders, numbers
+from anomaly_hunter.engine.load import EXCEL_ERROR, NO_VALUE_WORD, PLACEHOLDER, TEXT_FEW, _blank, _dates, _in_sequence, _orders, numbers
 from anomaly_hunter.powerbi import FORMULA_START
 
 def _reads_as_sum(rows, cell):
@@ -556,12 +556,16 @@ def lookalikes(df, column_types, skip):
 def text_numbers(df, column_types, skip):
     """A number typed as text ("1234.50", "845.10 ", "$12.50") among cells the pane sent as numbers: Excel's SUM and
     AVERAGE skip it, the commonest "my total is too low" on the forums (AH-250). A column the pane sent as text all
-    through, and a file (every cell text), is how it is written: only a minority of text cells is a slip each. The cells
-    AH-210 already named for their space are left to it."""
+    through, and a file (every cell text), is how it is written: only a minority of text cells is a slip each, or, in a
+    sparse column, fewer than TEXT_FEW and no more than its real numbers (one "10000.00" beside one 167000, AH-401). A
+    text column's few were weighed by the loader (`load.sparse_texted`). The cells AH-210 already named for their space
+    are left to it."""
     out = [[] for _ in range(len(df))]
-    for col, cells in df.attrs.get("texted", {}).items():
+    sparse = df.attrs.get("sparse_texted", {})
+    for col, cells in [*df.attrs.get("texted", {}).items(), *sparse.items()]:
         mine = {i: raw for i, raw in cells.items() if not skip[i] and i not in df.attrs["as_text"].get(col, ())}
-        if mine and len(cells) < TEXT_SHARE * df[col].notna().sum():
+        n = df[col].notna().sum()
+        if mine and (col in sparse or len(cells) < TEXT_SHARE * n or len(cells) <= min(n - len(cells), TEXT_FEW - 1)):
             for i, raw in mine.items():
                 out[i].append(Why(f'{col} "{_short(raw)}" is typed as text, so Excel\'s SUM and AVERAGE skip it', col))
     return out
