@@ -10,7 +10,9 @@ equation is no witness (a "-" read as 0, a Treasury part left at 0, held any equ
 zero; a row that repeats the one above is a copy, not a step; a 2-cell equation (a steady Payment, a Beginning that is
 the last Ending) only pins its cells and never flags; an equation that holds only where another column is blank or zero
 and breaks where it is filled leaves that column out (a Treasury total read as two of its five parts), as does a gap
-that is exactly another cell of its row. An equation of one row's cells (Gross = Net
+that is exactly another cell of its row; a column that stays within an equation's rounding on every row it holds on
+is no term of it (a construction budget's % Complete, 0.28 beside whole dollars, made Variance = Budget - Actual a chain
+through the row above's). An equation of one row's cells (Gross = Net
 + VAT) is read only in a table that also holds a chain, an equation of 3+ cells that reads the row above: a plain table
 is the relation check's, with its 9-row floor. 8 number columns are read, in sheet order, on tables of up to 200 rows (a
 schedule is short; a longer table is a list the other checks read)."""
@@ -47,7 +49,9 @@ def _equations(cells):
     Interest + Principal less the row above's), which restate a steady sum and broke on an honest last payment. -> (eqs,
     coefficients, pairs): pairs[p, e] where 2-cell equation p is two of 4-cell e's cells, so a row p holds on witnesses
     nothing more for e (a journal's Credit + raw delta = 0 on every credit line made signed delta = raw delta look read
-    on the row above)."""
+    on the row above), or p is a column and its own row above in 3-cell e: a value that repeats the row above's beside a
+    0 is a copy, not a step (a cast list's Show Start, the same on every row of a show beside #Shows 0, read as Show
+    Start = the row above's + #Shows and called CSI's 2000 a slip for 2006)."""
     eqs = list(_signed(cells))
     coef = np.zeros((cells, len(eqs)))
     for e, (p, s) in enumerate(eqs):
@@ -56,7 +60,7 @@ def _equations(cells):
     pairs = np.zeros((len(eqs), len(eqs)), bool)
     for e, (p, s) in enumerate(eqs):
         for i, j in itertools.combinations(range(len(p)), 2):
-            if len(p) == 4 and (q := ((p[i], p[j]), (1, s[i] * s[j]))) in at:
+            if (len(p) == 4 or len(p) == 3 and p[j] == p[i] + 1 == p[i] // 2 * 2 + 1) and (q := ((p[i], p[j]), (1, s[i] * s[j]))) in at:
                 pairs[at[q], e] = True
     return eqs, coef, pairs
 
@@ -120,6 +124,9 @@ def check(df, column_types, skip):
     filled = (np.nan_to_num(v) != 0).astype(float)
     alone = (witness.T.astype(float) @ filled == 0) & (breaks.T.astype(float) @ filled > 0) & ~used[::2].T
     keep &= ~alone.any(axis=1)
+    for t in np.unique(tol):
+        at = tol == t
+        keep[at] &= ~((witness[:, at].T.astype(float) @ (np.abs(zero) > t) == 0) & used[:, at].T).any(axis=1)
     chained = used[1::2].any(axis=0) & (width >= 3)
     keep &= chained | (keep & chained).any()
     if not keep.any():

@@ -315,3 +315,37 @@ def test_an_honest_last_payment_is_no_slip_of_a_payment_read_on_the_row_above():
             [131947.0, 26161.0, 105786.0, 267949.0], [131947.0, 18756.0, 113191.0, 154758.0], [131947.0, 10833.0, 121114.0, 33644.0],
             [35999.0, 2355.0, 33644.0, 0.0]]
     assert said(["Payment", "Interest", "Principal", "Balance"], rows) == {}
+
+
+def test_a_year_that_repeats_down_a_cast_list_beside_a_zero_is_a_copy_not_a_step():
+    start = [2006.0] * 5 + [2008.0] * 4 + [2000.0] + [2006.0] * 2
+    shows = [0.0] * 5 + [2.0] + [0.0] * 3 + [1.0, 0.0, 0.0]
+    score = [2.5, 3.5, 2.0, 3.0, 1.0, 5.25, 2.75, 1.0, 4.5, 1.0, 3.25, 2.0]
+    assert said(["Show Start", "#Shows", "Score"], [list(r) for r in zip(start, shows, score)]) == {}
+
+
+def test_a_column_within_the_rounding_on_every_row_is_no_term_so_a_plain_budget_is_left_to_the_relation_check():
+    rows = [[50000.0 + 913 * k, 47000.0 + 977 * k, 0.0, round(0.11 + 0.07 * k, 2)] for k in range(12)]
+    for r in rows:
+        r[2] = r[0] - r[1]
+    rows[6][1] *= 10
+    assert said(["Budget", "Actual", "Variance", "% Complete"], rows) == {}
+
+
+def test_a_term_a_cent_past_the_rounding_is_read_and_proves_a_slip():
+    rows, bal = [], 0.0
+    for k in range(10):
+        bal = round(bal + 100.25 + 0.03, 2)
+        rows.append([100.25, 0.03, bal])
+    true = rows[5][2]
+    rows[5][2] = round(true + 5, 2)
+    got = said(["Deposit", "Interest", "Balance"], rows)
+    assert list(got) == [5] and got[5][1] == {"Balance": true}
+
+
+def test_rows_of_zeros_do_not_lift_three_honest_rows_to_an_equation():
+    rows = chain([[500.0 + 31 * k, 90.0 + 7 * k, 0.0, 0.0, 0.0] for k in range(10)])
+    for k in (1, 5, 8):
+        rows[k][2:5] = [30.0 + k, 20.0, 10.0 + k]
+    rows[3][2:5] = [55.0, 20.0, 10.0]
+    assert said(["a", "b", "c", "d", "e", "t"], rows) == {}
