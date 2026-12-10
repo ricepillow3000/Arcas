@@ -4,13 +4,15 @@ from the numbers, never the headers: an equation of 2-4 cells of a row and the r
 the table's rows and on 80%+ of the rows it can be read on (a slip in a chain breaks the row below too: two broken rows
 in a row count once), within the rounding of the cells it adds. A row where one breaks in one place only is flagged
 (one that breaks in two places is a pattern of the table, not a slip: a Treasury statement's lines), unless a cell of
-the row above could close it (that row's slip, which another check names); a value is offered only where exactly one cell, changed to one value, closes every broken equation near it. A row with two zeros in an
+the row above could close it (that row's slip, which another check names) or each of its own
+row's cells is held by another equation (a seam: the first year of the next asset); a value is offered only where exactly one cell, changed to one value, closes every broken equation near it. A row with two zeros in an
 equation is no witness (a "-" read as 0, a Treasury part left at 0, held any equation), and no equation breaks on a
 zero; a row that repeats the one above is a copy, not a step; a 2-cell equation (a steady Payment, a Beginning that is
 the last Ending) only pins its cells and never flags; an equation that holds only where another column is blank or zero
 and breaks where it is filled leaves that column out (a Treasury total read as two of its five parts), as does a gap
-that is exactly another cell of its row. A steady column (a Payment, half of whose cells are its first) is read on the
-row above only to say it is steady: the row above's Payment restates this one. 8 number columns are read, in sheet order, on tables of up to 200 rows (a
+that is exactly another cell of its row. An equation of one row's cells (Gross = Net
++ VAT) is read only in a table that also holds a chain, an equation of 3+ cells that reads the row above: a plain table
+is the relation check's, with its 9-row floor. 8 number columns are read, in sheet order, on tables of up to 200 rows (a
 schedule is short; a longer table is a list the other checks read)."""
 import functools
 import itertools
@@ -118,8 +120,8 @@ def check(df, column_types, skip):
     filled = (np.nan_to_num(v) != 0).astype(float)
     alone = (witness.T.astype(float) @ filled == 0) & (breaks.T.astype(float) @ filled > 0) & ~used[::2].T
     keep &= ~alone.any(axis=1)
-    steady = np.array([np.sum(x == x[0]) * 2 > len(x) if len(x := c[~np.isnan(c)]) else False for c in v.T])
-    keep &= ~used[1::2][steady].any(axis=0) | (width == 2)
+    chained = used[1::2].any(axis=0) & (width >= 3)
+    keep &= chained | (keep & chained).any()
     if not keep.any():
         return out, fixes
     idx = np.flatnonzero(keep)
@@ -177,7 +179,8 @@ def check(df, column_types, skip):
         for i, e in sorted(cluster):
             t = terms(i, e)
             c = max((cc for cc in t if cc[1] == i), key=lambda cc: cols.index(cc[0]))
-            if len(t) < 3 or not once[e] or any(c[0] in r.cols for r in out[i]) or any(r != i for _, r in sure):
+            if (len(t) < 3 or not once[e] or any(c[0] in r.cols for r in out[i]) or any(r != i for _, r in sure)
+                    or all(any(holds[j, f] for j, f in where[cc]) for cc in t if cc[1] == i)):
                 continue
             out[i].append(Why(f"{c[0]} {say(value(*c))} does not match {_phrase(t, c, value, names)}, which is {say(fix(c, i, e))}",
                               *[cc[0] for cc in t if cc[1] == i]))

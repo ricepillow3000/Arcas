@@ -119,8 +119,8 @@ def test_a_roll_forward_ending_that_the_next_beginning_does_not_carry_is_written
 
 
 def test_where_two_cells_could_each_close_the_gap_the_row_is_flagged_and_nothing_is_written():
-    grid = [["Payment", "Interest", "Principal"]] + [[300 + 7 * k, 40 + 3 * k, 260 + 4 * k] for k in range(8)]
-    grid[4][2] = 999
+    grid = [["Payment", "Interest", "Principal", "Balance"]] + [[300 + 7 * k, 40 + 3 * k, 260 + 4 * k, 9000 - sum(260 + 4 * j for j in range(k + 1))] for k in range(8)]
+    grid[4][0] = 999
     t, rows = scanned(grid)
     assert 3 in flagged(rows)
     assert card(t, rows, 3)["changes"] == []
@@ -150,9 +150,18 @@ def said(columns, rows):
     return {i: (o, fixes[i]) for i, o in enumerate(out) if o}
 
 
+def chain(rows):
+    """The rows with a running total of their first column after them: a chain, so the table is read as a schedule."""
+    total = 0.0
+    for r in rows:
+        total += r[0]
+        r.insert(len(r), total)
+    return rows
+
+
 def parts(n, gaps=(), off=7.0):
-    """Rows of a, b, c with c = a - b, off by `off` on the rows in gaps."""
-    return [[1000.0 + 37 * k, 100.0 + 11 * k, 900.0 + 26 * k + (off if k in gaps else 0)] for k in range(n)]
+    """Rows of a, b, c, t with c = a - b, off by `off` on the rows in gaps, and t the running total of a."""
+    return chain([[1000.0 + 37 * k, 100.0 + 11 * k, 900.0 + 26 * k + (off if k in gaps else 0)] for k in range(n)])
 
 
 def test_an_equation_that_holds_on_four_in_five_of_its_rows_proves_two_slips_and_on_two_in_three_says_nothing():
@@ -167,17 +176,17 @@ def test_an_equation_that_holds_on_four_in_five_of_its_rows_proves_two_slips_and
 
 
 def test_an_equation_broken_in_two_places_flags_neither_row_where_it_proves_no_cell():
-    assert said(["a", "b", "c"], parts(12, gaps=(5,)))
-    assert said(["a", "b", "c"], parts(12, gaps=(2, 8))) == {}
+    assert said(["a", "b", "c", "t"], parts(12, gaps=(5,)))
+    assert said(["a", "b", "c", "t"], parts(12, gaps=(2, 8))) == {}
 
 
 def test_four_rows_that_hold_are_enough_to_read_an_equation():
-    assert list(said(["a", "b", "c"], parts(5, gaps=(2,)))) == [2]
+    assert list(said(["a", "b", "c", "t"], parts(5, gaps=(2,)))) == [2]
 
 
 def test_an_equation_read_on_fewer_than_half_the_rows_says_nothing():
-    rows = parts(5, gaps=(2,)) + [[2000.0 + k, 300.0 + 7 * k, np.nan] for k in range(7)]
-    assert said(["a", "b", "c"], rows) == {}
+    rows = parts(5, gaps=(2,)) + [[2000.0 + k, 300.0 + 7 * k, np.nan, np.nan] for k in range(7)]
+    assert said(["a", "b", "c", "t"], rows) == {}
 
 
 def test_a_slip_of_five_cents_is_a_slip():
@@ -189,21 +198,21 @@ def test_a_slip_of_five_cents_is_a_slip():
 
 def test_a_gap_that_is_exactly_another_cell_of_its_row_is_a_part_the_row_adds_not_a_slip():
     rows = [r + [50.0 + 13 * k] for k, r in enumerate(parts(10))]
-    rows[4][2] -= rows[4][3]
-    assert said(["a", "b", "c", "d"], rows) == {}
+    rows[4][2] -= rows[4][4]
+    assert said(["a", "b", "c", "t", "d"], rows) == {}
 
 
 def test_an_equation_that_holds_only_where_two_other_columns_are_zero_leaves_them_out():
     rows = [r + [0.0, 0.0] for r in parts(10)]
-    rows[3][3], rows[3][4] = 44.0, 69.0
+    rows[3][4], rows[3][5] = 44.0, 69.0
     rows[3][2] -= 113.0
-    assert said(["a", "b", "c", "d", "e"], rows) == {}
+    assert said(["a", "b", "c", "t", "d", "e"], rows) == {}
 
 
 def test_an_equation_that_holds_only_on_rows_where_two_of_its_cells_are_zero_proves_nothing():
-    rows = [[500.0 + 31 * k, 500.0 + 31 * k, 0.0, 0.0] for k in range(10)]
+    rows = chain([[500.0 + 31 * k, 500.0 + 31 * k, 0.0, 0.0] for k in range(10)])
     rows[3][2], rows[3][3] = 43.0, 63.0
-    assert said(["a", "b", "c", "d"], rows) == {}
+    assert said(["a", "b", "c", "d", "t"], rows) == {}
 
 
 def test_a_last_balance_of_zero_still_witnesses_the_chain_of_a_short_loan():
@@ -223,9 +232,9 @@ def test_a_sinking_fund_balance_slip_is_written_back_not_the_interest_beside_it(
 
 
 def test_a_steady_column_with_one_other_value_gets_no_value_from_the_schedule():
-    rows = [[500.0, 120.0 + 17 * k, 3000.0 - 41 * k] for k in range(10)]
-    rows[4][0] = 550.0
-    assert said(["a", "b", "c"], rows) == {}
+    rows = chain([[120.0 + 17 * k, 500.0, 3000.0 - 41 * k] for k in range(10)])
+    rows[4][1] = 550.0
+    assert said(["a", "b", "c", "t"], rows) == {}
 
 
 def test_a_row_copied_twice_is_a_copy_not_a_step():
@@ -285,6 +294,24 @@ def test_two_cells_that_cancel_on_a_line_witness_nothing_for_an_equation_read_ac
 
 
 def test_rows_where_every_cell_of_an_equation_is_zero_witness_nothing():
-    rows = [[500.0 + 31 * k, 90.0 + 7 * k, 0.0, 0.0, 0.0] for k in range(10)]
-    rows[3][2:] = [50.0, 20.0, 10.0]
-    assert said(["a", "b", "c", "d", "e"], rows) == {}
+    rows = chain([[500.0 + 31 * k, 90.0 + 7 * k, 0.0, 0.0, 0.0] for k in range(10)])
+    rows[3][2:5] = [50.0, 20.0, 10.0]
+    assert said(["a", "b", "c", "d", "e", "t"], rows) == {}
+
+
+def test_a_plain_table_of_one_row_sums_is_left_to_the_relation_check_and_a_short_loan_with_a_chain_is_read():
+    rows = [[1000.0 + 37 * k, 100.0 + 11 * k, 1100.0 + 48 * k] for k in range(8)]
+    rows[3][2] += 7
+    assert said(["Net", "VAT", "Gross"], rows) == {}
+    grid = loan(n=5)
+    true = grid[4][2]
+    grid[4][2] = round(true + 9, 2)
+    assert checked(grid)[3][1] == {"Interest": true}
+
+
+def test_an_honest_last_payment_is_no_slip_of_a_payment_read_on_the_row_above():
+    rows = [[np.nan, np.nan, np.nan, 864000.0], [131947.0, np.nan, np.nan, 732053.0], [131947.0, 51244.0, 80703.0, 651350.0],
+            [131947.0, 45594.0, 86353.0, 564997.0], [131947.0, 39550.0, 92397.0, 472600.0], [131947.0, 33082.0, 98865.0, 373735.0],
+            [131947.0, 26161.0, 105786.0, 267949.0], [131947.0, 18756.0, 113191.0, 154758.0], [131947.0, 10833.0, 121114.0, 33644.0],
+            [35999.0, 2355.0, 33644.0, 0.0]]
+    assert said(["Payment", "Interest", "Principal", "Balance"], rows) == {}
