@@ -61,6 +61,24 @@ def test_a_slip_outside_the_table_arcas_read_counts_as_missed():
     assert out["found"][2] is False and out["fixed"][2] is False
 
 
+def test_the_right_value_in_the_planted_cell_is_a_fix_whatever_arcas_names_its_column():
+    from test_ledger_scorecard import grade
+    d = {"planted": [dict(plant(4, "Units", true=1800), ci=1)], "totals": [], "dup_sources": []}
+    t = {"startRow": 1, "startCol": 0, "rows": [{}] * 4, "columns": ["Column A", "Column B", "Column C"]}
+    res = {"rows": [{"severity": "Low", "reason": ""}] * 3 + [{"severity": "Medium", "reason": "x"}]}
+    out = grade(d, t, res, {"rows": [4], "recs": [{"changes": [{"cell": "B5", "new": "1800"}]}]})
+    assert out["fixed"][4] is True and out["wrong"] == []
+
+
+def test_the_right_value_in_the_wrong_column_is_still_wrong():
+    from test_ledger_scorecard import grade
+    d = {"planted": [dict(plant(4, "Units", true=1800), ci=1)], "totals": [], "dup_sources": []}
+    t = {"startRow": 1, "startCol": 0, "rows": [{}] * 4, "columns": ["Column A", "Units", "Cost"]}
+    res = {"rows": [{"severity": "Low", "reason": ""}] * 3 + [{"severity": "Medium", "reason": "x"}]}
+    out = grade(d, t, res, {"rows": [4], "recs": [{"changes": [{"cell": "C5", "new": "1800"}]}]})
+    assert out["fixed"][4] is False and len(out["wrong"]) == 1
+
+
 def test_a_key_that_says_provable_is_kept():
     assert not provable.mark(BAL, [dict(plant(3, "Balance", true=300), provable=False)])[0]["provable"]
 

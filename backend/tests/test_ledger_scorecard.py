@@ -63,6 +63,14 @@ def cell_at(t, cell):
     return int(number) - 1, str(t["columns"][k]) if 0 <= k < len(t["columns"]) else None
 
 
+def index(cell):
+    """The sheet column a cell address names, counted from 0 (A is 0)."""
+    n = 0
+    for ch in re.match(r"[A-Z]+", cell).group():
+        n = n * 26 + ord(ch) - 64
+    return n - 1
+
+
 def grade(d, t, res, recs):
     planted = {p["row"]: p for p in d["planted"]}
     rows = res["rows"]
@@ -71,28 +79,29 @@ def grade(d, t, res, recs):
     for g, rec in zip(recs["rows"], recs["recs"]):
         for ch in rec["changes"]:
             r, col = cell_at(t, ch["cell"])
-            changes[r].append((col, ch["new"]))
+            changes[r].append((col, ch["new"], index(ch["cell"])))
     out = {"found": {}, "fixed": {}, "wrong": [], "fa": [], "fa_unplanted": [], "wrote": {}}
     for g, p in planted.items():
         seen = g in grid_rows and flag(rows[grid_rows.index(g)])
         out["found"][g] = seen
         mine = changes.get(g, []) if seen else []
+        at = lambda c, i: i == p["ci"] if p.get("ci") is not None else c == p["col"]
         if p["true"] is not None:
-            out["fixed"][g] = any(c == p["col"] and close(n, p["true"]) for c, n in mine)
+            out["fixed"][g] = any(at(c, i) and close(n, p["true"]) for c, n, i in mine)
         elif p["kind"] not in NO_VALUE and p["kind"] != "total_misses_rows":
-            out["fixed"][g] = any(c == p["col"] and blank(n) for c, n in mine)
+            out["fixed"][g] = any(at(c, i) and blank(n) for c, n, i in mine)
         also = p.get("also", {})
-        for c, n in mine:
-            right = (p["true"] is not None and c == p["col"] and close(n, p["true"])) or (c in also and blank(n) and blank(also[c])) or (c in also and not blank(also[c]) and close(n, also[c]))
+        for c, n, i in mine:
+            right = (p["true"] is not None and at(c, i) and close(n, p["true"])) or (c in also and blank(n) and blank(also[c])) or (c in also and not blank(also[c]) and close(n, also[c]))
             if not right:
                 out["wrong"].append((g, p["kind"], c, n))
-        out["wrote"][g] = mine
+        out["wrote"][g] = [(c, n) for c, n, i in mine]
     clean = not d["planted"]
     for k, g in enumerate(grid_rows):
         if g in planted:
             continue
         if flag(rows[k]):
-            for c, n in changes.get(g, []):
+            for c, n, i in changes.get(g, []):
                 out["wrong"].append((g, "clean row", c, n))
         if rows[k]["severity"] in ("Medium", "High"):
             if clean:
