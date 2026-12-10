@@ -136,7 +136,7 @@
     const settle = () => { clearTimeout(timer); for (const [el] of batch) { landing.delete(el); el.setAttribute("data-settled", ""); } };
     for (const [el, delay] of batch) {
       for (const o of [io, tail]) if (o) o.unobserve(el); // once: scrolling away and back never hides it again
-      el.style.setProperty("--d", delay + "ms");
+      el.style.transitionDelay = delay + "ms";
       if (now) el.style.transition = "none"; // before the attribute, so no transition ever starts
       el.setAttribute("data-revealed", "");
       landing.set(el, () => { if (--left === 0) settle(); });

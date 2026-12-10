@@ -120,10 +120,11 @@ terms.html the contents lists.
     transform: translate3d(0, var(--reveal-rise), 0);
     will-change: transform, opacity;
   }
-  /* seen: rise into place after the item's own delay --d, set by the script */
+  /* seen: rise into place after the item's own delay, set by the script as transition-delay (never a custom
+     property: a --d set on a checks-table row restyled its text and laid the page out once mid-reveal, AH-399) */
   html[data-js] .reveal-item[data-revealed] {
-    transition: opacity var(--reveal-dur) var(--ease-out) var(--d, 0ms),
-                transform var(--reveal-dur) var(--ease-out) var(--d, 0ms);
+    transition: opacity var(--reveal-dur) var(--ease-out),
+                transform var(--reveal-dur) var(--ease-out);
   }
   /* landed: let the layer go */
   html[data-js] .reveal-item[data-revealed]:not([data-settled]) { will-change: transform, opacity; }
@@ -157,7 +158,7 @@ scroll fallback).
     const settle = () => batch.forEach(([el]) => el.setAttribute("data-settled", ""));
     for (const [el, delay] of batch) {
       for (const o of [io, tail]) if (o) o.unobserve(el); // once: scrolling away and back never hides it again
-      el.style.setProperty("--d", delay + "ms");    // the cascade: 0, 90, 180 ... ms
+      el.style.transitionDelay = delay + "ms";            // the cascade: 0, 90, 180 ... ms
       el.setAttribute("data-revealed", "");
       el.addEventListener("transitionend", function landed(e) {
         if (e.propertyName !== "opacity") return;
