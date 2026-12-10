@@ -3,6 +3,7 @@
 import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import fs from "node:fs";
+import { execFileSync } from "node:child_process";
 import { trustArgs } from "./trust.mjs";
 import { contrastProblems } from "./contrast.mjs";
 import path from "node:path";
@@ -10,6 +11,10 @@ const pw = await import(process.env.PLAYWRIGHT || "playwright") // local install
   .catch(() => import(pathToFileURL(createRequire(import.meta.url).resolve("playwright", { paths: [process.env.NODE_PATH || ""] })).href));
 const { chromium } = pw.chromium ? pw : pw.default;
 const DIR = fileURLToPath(new URL(".", import.meta.url));
+const keptCode = () => {
+  const PY = process.env.PY || DIR + (fs.existsSync(DIR + "../.venv/Scripts/python.exe") ? "../.venv/Scripts/python.exe" : "../.venv/bin/python");
+  return execFileSync(PY, ["-c", "import sys, pathlib; from anomaly_hunter import sealed; print(sealed.read(pathlib.Path(sys.argv[1])), end='')", DIR + "cert/invite-code.txt"], { encoding: "utf8" });
+};
 const mode = process.argv[2] || "flow";
 const ok = (c, m) => { if (!c) { console.error("FAIL:", m); process.exitCode = 1; } else console.log("ok -", m); };
 
@@ -1895,7 +1900,9 @@ if (mode === "nokey") { // engine started with no key: John's free AI through th
   ok((await page.isVisible("#ai-fold")) && !(await page.isVisible("#ai-off")) && JSON.parse(health).ai_provider === "relay",
     "invite code saved: AI help is on, through the relay - " + (await text("#ai-state")));
   ok((await page.inputValue("#ai-key")) === "" && !(await page.content()).includes(code) && !health.includes(code)
-    && fs.readFileSync(DIR + "cert/invite-code.txt", "utf8") === code, "the code is kept on this PC only: never on screen, never in an answer");
+    && keptCode() === code, "the code is kept on this PC only: never on screen, never in an answer");
+  const keptRaw = fs.readFileSync(DIR + "cert/invite-code.txt", "utf8");
+  ok(!keptRaw.startsWith("DPAPI1:") || !keptRaw.includes(code), "a sealed invite code is never in the file as plain text");
   const c5 = calls.length;
   await page.dblclick("#remove-key");
   await page.waitForFunction(() => document.getElementById("ai-state").textContent === "Key removed. AI help uses the free shared AI again.");

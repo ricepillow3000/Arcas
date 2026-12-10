@@ -19876,5 +19876,27 @@
   "tests": [
    "backend/tests/test_wrong_fixes_on_real_ledgers.py::test_a_second_header_line_over_two_rows_of_numbers_is_read_and_over_one_is_not"
   ]
+ },
+ {
+  "id": "report-lettered-tighten",
+  "guard": "A sheet the pane lettered column by column has no header row, not blank headers (AH-395)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "unnamed = 0 if all(LETTERED.fullmatch(h) for h in heads) else sum(",
+  "new": "unnamed = 0 if not all(LETTERED.fullmatch(h) for h in heads) else sum(",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_or_not.py::test_a_table_with_no_header_row_is_not_a_form_because_the_pane_named_every_column_by_its_letter"
+  ]
+ },
+ {
+  "id": "report-lettered-loosen",
+  "guard": "Letters for only some of the columns are still blank headers of a form (AH-395)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "unnamed = 0 if all(LETTERED.fullmatch(h) for h in heads) else sum(",
+  "new": "unnamed = 0 if any(LETTERED.fullmatch(h) for h in heads) else sum(",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_or_not.py::test_letters_for_only_some_of_the_columns_are_still_blank_headers_of_a_form"
+  ]
  }
 ]

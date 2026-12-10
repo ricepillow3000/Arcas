@@ -132,6 +132,28 @@ def test_two_blank_headers_in_eight_are_a_form_and_in_ten_are_not_and_one_alone_
     assert not report(named[:3] + [""], rows(4))
 
 
+def test_a_table_with_no_header_row_is_not_a_form_because_the_pane_named_every_column_by_its_letter():
+    """AH-395: the pane sends Column A, Column B... for a sheet with no header row (AH-298); a quarter of those names
+    counted as blank headers, so a filled sales table was a form and its x100 Units and its copied row were not flagged."""
+    letters = [f"Column {c}" for c in "ABCDE"]
+    rows = [[f"2026-01-{1 + i:02d}", ["East", "West"][i % 2], 20 + i % 7, 2.5 + i % 4, 0] for i in range(30)]
+    for r in rows:
+        r[4] = round(r[2] * r[3], 2)
+    assert not report(letters, rows)
+    rows[7][2] *= 100
+    rows[24] = list(rows[19])
+    out = scan(letters, rows)
+    assert 7 in {i for i, r in enumerate(out) if r.get("severity") in ("High", "Medium")}
+    assert "Duplicate of row 20" in out[24]["reason"] or "Duplicate of row 21" in out[24]["reason"]
+
+
+def test_letters_for_only_some_of_the_columns_are_still_blank_headers_of_a_form():
+    rows = lambda n: [[f"Row {i}"] + [i] * (n - 1) for i in range(10)]
+    assert report(["Name", "A", "B", "C", "D", "E", "Column G", "Column H"], rows(8))
+    assert not report(["Name", "A", "B", "C", "D", "E", "F", "G", "Column I", "Column J"], rows(10))
+    assert not report(["Column A", "Column B", "Column C", "Column D"], rows(4))
+
+
 def test_a_contents_page_is_a_report_and_a_list_of_sheets_alone_is_not():
     rows = [[str(i), f"Note {i}", f"Notes {i}"] for i in range(9)]
     assert report(["Ref", "Contents", "Sheet"], rows)

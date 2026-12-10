@@ -38,6 +38,7 @@ FORM_UNNAMED = 0.25
 REPEATS = 3
 LABELLED = 0.8
 UNNAMED = re.compile(r"(\.\d+|column [a-z]+)?")
+LETTERED = re.compile(r"column [a-z]+")
 
 
 def is_ledger(df, column_types):
@@ -98,14 +99,14 @@ def layout_rows(df, column_types, errors_log):
 def is_report(df, column_types, skip=None, errors=()):
     """A statement, schedule, form or contents page laid out on a sheet, not a table of records (AH-380): not a ledger,
     and it has rows that are headings with no number (2 or more, 5%: not a totals row, an Excel error or a placeholder the column repeats 3 times; a word typed in a number column is a heading even in a totals row), most of its cells empty,
-    a quarter of its headers (and two) blank, or the headers Sheet and Contents. Data tables are filled to the edge: no bench or census table has any of them."""
+    a quarter of its headers (and two) blank (not the pane's Column A, B... for every column of a sheet with no header row, AH-395), or the headers Sheet and Contents. Data tables are filled to the edge: no bench or census table has any of them."""
     cols = [c for c in df.columns if c != "source_file"]
     if not len(df) or is_ledger(df, column_types):
         return False
     nums = [c for c, t in column_types.items() if t in ("number", "id") and c in cols]
     filled = ~df[cols].apply(_blank)
     heads = [str(c).strip().lower() for c in cols]
-    unnamed = sum(bool(UNNAMED.fullmatch(h)) for h in heads)
+    unnamed = 0 if all(LETTERED.fullmatch(h) for h in heads) else sum(bool(UNNAMED.fullmatch(h)) for h in heads)
     skip = np.zeros(len(df), bool) if skip is None else np.asarray(skip)
     seen = collections.Counter((c, str(t)) for _, c, t in errors)
     words = [i for i, c, t in errors if not EXCEL_ERROR.match(str(t).strip()) and seen[(c, str(t))] < REPEATS]
