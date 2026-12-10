@@ -20329,5 +20329,71 @@
   "tests": [
    "backend/tests/test_journal_entries.py::test_a_journals_repeated_label_column_keeps_its_capitals_card"
   ]
+ },
+ {
+  "id": "ah407-points-loosen",
+  "guard": "A percent typed as text is written in the scale its column writes: percent points (24.49) where most of its other numbers are over 1 and up to 100, a fraction (0.2449) where none are or most are 1 or less, and no card where neither holds (AH-407)",
+  "file": "frontend/features/fix.js",
+  "old": "if (2 * points > n.length) return \"points\";",
+  "new": "if (2 * points >= 0) return \"points\";",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_schedule_percents_and_month_headers.py::test_a_percent_typed_as_text_among_fractions_is_written_as_a_fraction"
+  ]
+ },
+ {
+  "id": "ah407-points-tighten",
+  "guard": "A percent typed as text is written in the scale its column writes: percent points (24.49) where most of its other numbers are over 1 and up to 100, a fraction (0.2449) where none are or most are 1 or less, and no card where neither holds (AH-407)",
+  "file": "frontend/features/fix.js",
+  "old": "if (2 * points > n.length) return \"points\";",
+  "new": "if (2 * points > 2 * n.length) return \"points\";",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_schedule_percents_and_month_headers.py::test_a_percent_typed_as_text_among_percent_points_is_written_as_points"
+  ]
+ },
+ {
+  "id": "ah407-unclear-loosen",
+  "guard": "A percent typed as text is written in the scale its column writes: percent points (24.49) where most of its other numbers are over 1 and up to 100, a fraction (0.2449) where none are or most are 1 or less, and no card where neither holds (AH-407)",
+  "file": "frontend/features/fix.js",
+  "old": "return points === 0 || 2 *",
+  "new": "return true || 2 *",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_schedule_percents_and_month_headers.py::test_a_percent_typed_as_text_in_a_column_of_points_and_fractions_alike_gets_no_card"
+  ]
+ },
+ {
+  "id": "ah407-unclear-tighten",
+  "guard": "A percent typed as text is written in the scale its column writes: percent points (24.49) where most of its other numbers are over 1 and up to 100, a fraction (0.2449) where none are or most are 1 or less, and no card where neither holds (AH-407)",
+  "file": "frontend/features/fix.js",
+  "old": "return points === 0 || 2 *",
+  "new": "return points < 0 || 2 *",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_wrong_fixes_on_real_ledgers.py::test_one_word_over_a_column_of_numbers_is_not_yet_a_second_header_line"
+  ]
+ },
+ {
+  "id": "ah407-amount-header-loosen",
+  "guard": "No total, swap or likely card writes into a column whose header is itself an amount (10200), not a year: the table's top was misread (AH-407)",
+  "file": "frontend/features/fix.js",
+  "old": "export const amountHeader = (c) => ",
+  "new": "export const amountHeader = (c) => false && ",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_schedule_percents_and_month_headers.py::test_no_card_writes_into_a_column_whose_header_is_itself_an_amount"
+  ]
+ },
+ {
+  "id": "ah407-amount-header-tighten",
+  "guard": "No total, swap or likely card writes into a column whose header is itself an amount (10200), not a year: the table's top was misread (AH-407)",
+  "file": "frontend/features/fix.js",
+  "old": " && !/^(?:19|20)\\d\\d$/.test(String(c).trim());",
+  "new": ";",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_schedule_percents_and_month_headers.py::test_a_column_headed_by_a_word_or_a_year_keeps_its_card"
+  ]
  }
 ]
