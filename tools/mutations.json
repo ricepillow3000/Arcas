@@ -19999,5 +19999,104 @@
   "tests": [
    "backend/tests/test_double_entry.py::test_a_minus_sign_in_a_credit_column_that_writes_every_other_amount_positive_is_flagged_with_its_card"
   ]
+ },
+ {
+  "id": "ah401-few-loosen",
+  "guard": "A sparse column's plain numbers typed as text are each a slip while fewer than TEXT_FEW and no more than its real numbers (AH-401)",
+  "file": "backend/anomaly_hunter/engine/load.py",
+  "old": "TEXT_FEW = 5\n",
+  "new": "TEXT_FEW = 6\n",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_sparse_text_numbers.py::test_five_text_numbers_with_few_real_ones_are_the_columns_way_of_writing"
+  ]
+ },
+ {
+  "id": "ah401-few-tighten",
+  "guard": "A sparse column's plain numbers typed as text are each a slip while fewer than TEXT_FEW and no more than its real numbers (AH-401)",
+  "file": "backend/anomaly_hunter/engine/load.py",
+  "old": "TEXT_FEW = 5\n",
+  "new": "TEXT_FEW = 4\n",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_sparse_text_numbers.py::test_four_text_numbers_beside_as_many_real_ones_are_each_a_slip"
+  ]
+ },
+ {
+  "id": "ah401-real-loosen",
+  "guard": "A sparse column's plain numbers typed as text are each a slip while fewer than TEXT_FEW and no more than its real numbers (AH-401)",
+  "file": "backend/anomaly_hunter/engine/load.py",
+  "old": "len(plain) <= real and",
+  "new": "len(plain) <= real + 1 and",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_sparse_text_numbers.py::test_more_text_numbers_than_real_ones_in_a_text_column_are_left_alone"
+  ]
+ },
+ {
+  "id": "ah401-real-tighten",
+  "guard": "A sparse column's plain numbers typed as text are each a slip while fewer than TEXT_FEW and no more than its real numbers (AH-401)",
+  "file": "backend/anomaly_hunter/engine/load.py",
+  "old": "len(plain) <= real and",
+  "new": "len(plain) < real and",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_sparse_text_numbers.py::test_four_text_numbers_beside_as_many_real_ones_are_each_a_slip"
+  ]
+ },
+ {
+  "id": "ah401-number-tie-loosen",
+  "guard": "A sparse column's plain numbers typed as text are each a slip while fewer than TEXT_FEW and no more than its real numbers (AH-401)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "len(cells) <= min(n - len(cells), TEXT_FEW - 1)",
+  "new": "len(cells) <= min(n - len(cells) + 1, TEXT_FEW - 1)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_sparse_text_numbers.py::test_two_text_numbers_beside_one_real_number_are_the_columns_way_of_writing"
+  ]
+ },
+ {
+  "id": "ah401-number-tie-tighten",
+  "guard": "A sparse column's plain numbers typed as text are each a slip while fewer than TEXT_FEW and no more than its real numbers (AH-401)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "len(cells) <= min(n - len(cells), TEXT_FEW - 1)",
+  "new": "len(cells) < min(n - len(cells), TEXT_FEW - 1)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_sparse_text_numbers.py::test_one_text_number_beside_one_real_number_in_a_credit_column_is_flagged"
+  ]
+ },
+ {
+  "id": "ah401-labels-loosen",
+  "guard": "A text column's plain numbers typed as text are flagged only where its real numbers outnumber its labels or its header names money (AH-401)",
+  "file": "backend/anomaly_hunter/engine/load.py",
+  "old": "(real > other or MONEY_HEADER.search(name))",
+  "new": "(real >= other or MONEY_HEADER.search(name))",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_sparse_text_numbers.py::test_a_column_with_as_many_labels_as_numbers_and_no_money_header_is_left_alone"
+  ]
+ },
+ {
+  "id": "ah401-labels-tighten",
+  "guard": "A text column's plain numbers typed as text are flagged only where its real numbers outnumber its labels or its header names money (AH-401)",
+  "file": "backend/anomaly_hunter/engine/load.py",
+  "old": "(real > other or MONEY_HEADER.search(name))",
+  "new": "(real > other + 1 or MONEY_HEADER.search(name))",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_sparse_text_numbers.py::test_an_unnamed_column_mostly_numbers_is_flagged_but_its_labels_are_not"
+  ]
+ },
+ {
+  "id": "ah401-header-tighten",
+  "guard": "A text column's plain numbers typed as text are flagged only where its real numbers outnumber its labels or its header names money (AH-401)",
+  "file": "backend/anomaly_hunter/engine/load.py",
+  "old": "amount|debit|credit|cost",
+  "new": "amount|credit|cost",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_sparse_text_numbers.py::test_a_money_header_carries_a_column_whose_labels_outnumber_its_numbers"
+  ]
  }
 ]

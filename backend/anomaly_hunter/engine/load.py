@@ -389,15 +389,34 @@ def heading_lines(rows):
     return out
 
 
+TEXT_FEW = 5
+PLAIN_NUMBER = re.compile(r"-?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?")
+MONEY_HEADER = re.compile(r"(?i)amount|debit|credit|cost|unit|total|balance|money")
+
+
+def sparse_texted(name, cells):
+    """AH-401: plain numbers typed as text ("24.00", "10,000") in a column read as text because its labels outnumber its
+    few numbers (a trial balance's Credit with "S40" in it, an inventory card's Cost under a repeated heading). A slip
+    each while they are fewer than TEXT_FEW, no more than the column's real numbers, and the column is mostly numbers or
+    its header names money; codes typed as text all through ("101", "00123") are how it is written. cells: [(row, value
+    as sent)] -> {row: the cell as typed}."""
+    plain = {i: v for i, v in cells if isinstance(v, str) and PLAIN_NUMBER.fullmatch(v.strip())}
+    real = sum(isinstance(v, (int, float)) and not isinstance(v, bool) for _, v in cells)
+    other = sum(isinstance(v, str) and v.strip() not in ("", "-") for _, v in cells) - len(plain)
+    return plain if len(plain) < TEXT_FEW and len(plain) <= real and (real > other or MONEY_HEADER.search(name)) else {}
+
+
 def load_from_records(columns, rows):
     """Panel rows -> (df, types, errors_log). Stringify first so it matches the file path."""
     # dedupe headers pandas-style (Name, Name.1), skipping names already taken: dup label breaks df[c]
     cols = unique(map(str, columns), lambda c, k: f"{c}.{k}", 1)
     df = pd.DataFrame([["" if v is None else str(v) for v in r] for r in rows], columns=cols)
     types, errors = _coerce(df, cols)
-    texted, heading = {}, heading_lines(rows)
+    texted, sparse, heading = {}, {}, heading_lines(rows)
     for j, c in enumerate(cols):
         if types[c] == "number":
             texted[c] = {i: r[j] for i, r in enumerate(rows) if isinstance(r[j], str) and df[c].iat[i] == df[c].iat[i] and r[j].strip() != "-" and i not in heading}
-    df.attrs["texted"] = _Shared(texted)
+        elif types[c] == "text" and c not in df.attrs["padded"] and (few := sparse_texted(c, [(i, r[j]) for i, r in enumerate(rows) if i not in heading])):
+            sparse[c] = few
+    df.attrs["texted"], df.attrs["sparse_texted"] = _Shared(texted), _Shared(sparse)
     return df, types, errors
