@@ -1,0 +1,205 @@
+"""AH-387: a fix is written only where the sheet's own arithmetic proves it; everything else is a question. On 40 real
+GitHub and Treasury ledgers a limit built from other rows' amounts called an honest 266,129.69 "weird (limit 8000)" Medium,
+a line number added to a quarter was a "running balance", a year had a "sign slip", a vendor in capitals was rewritten, and a
+QuickBooks export's account headings and "Beginning Balance" rows were blanks and bad dates. Synthetic sheets only."""
+import os
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "bench"))
+import blind_ledgers
+
+SURE = ("High", "Medium")
+AMOUNTS = [15, 120, 340.5, 560, 780.25, 910, 1500, 2200, 3100, 450, 230, 640, 275, 380, 60, 25, 190, 85, 70, 800]
+
+
+def pane(columns, rows):
+    return blind_ledgers.scan([{"name": "x", "grid": [columns] + [["" if v is None else v for v in r] for r in rows]}])[0]
+
+
+def scan(columns, rows):
+    return pane(columns, rows)["res"]["rows"]
+
+
+def ledger(amount_at=None, rows=40):
+    out = [[f"2026-03-{k % 28 + 1:02d}", f"Account {k % 6}", f"Memo {k}", AMOUNTS[k % 20]] for k in range(rows)]
+    for i, v in (amount_at or {}).items():
+        out[i][3] = v
+    return ["Date", "Account", "Memo", "Amount"], out
+
+
+def guessed(row):
+    return bool(row.get("likely") or row.get("maybe")) or "(maybe" in row["reason"] or "(likely" in row["reason"]
+
+
+def test_a_ledger_value_unusual_only_in_size_is_a_low_question_with_no_guess():
+    for v in (36500, 410000, 31000):
+        out = scan(*ledger({20: v}))
+        assert out[20]["severity"] == "Low" and "weird limit" in out[20]["reason"] and not guessed(out[20]), (v, out[20])
+
+
+def test_the_same_slip_in_a_table_that_is_no_ledger_is_still_a_sure_flag_with_its_guess():
+    rows = [[f"S{k}", AMOUNTS[k % 20], AMOUNTS[(k + 7) % 20]] for k in range(40)]
+    rows[20][1] = 36500
+    out = scan(["Sample", "Weight", "Height"], rows)
+    assert out[20]["severity"] in SURE and guessed(out[20]), out[20]
+
+
+def test_a_ledger_amount_the_rows_own_balance_proves_still_gets_its_card():
+    rows = [[f"2026-03-{k + 1:02d}", f"Entry {k}", 100.0 * (k % 5 + 1), 0.0] for k in range(30)]
+    total = 0.0
+    for r in rows:
+        total += r[2]
+        r[3] = total
+    rows[12][3] = rows[12][3] * 10
+    out = scan(["Date", "Description", "Amount", "Balance"], rows)
+    assert out[12]["severity"] in SURE and out[12].get("likely"), out[12]
+
+
+def test_line_numbers_quarters_and_years_on_a_ledger_are_no_money():
+    rows = [[f"2026-0{k % 9 + 1}-15", 2026, 1, k % 40 + 1 + (k % 40 >= 30), AMOUNTS[k % 20]] for k in range(120)]
+    rows[40][1], rows[40][2] = 1, 2026
+    out = scan(["record_date", "record_fiscal_year", "record_fiscal_quarter", "src_line_nbr", "transaction_today_amt"], rows)
+    said = " ".join(r["reason"] for r in out)
+    assert "does not follow the row above" not in said and "each other's column" not in said, said
+    assert not [r for r in out if set((r.get("likely") or {}) | (r.get("maybe") or {})) & {"record_fiscal_year", "record_fiscal_quarter", "src_line_nbr"}]
+
+
+def test_a_column_named_for_money_is_never_read_as_a_label():
+    rows = [[f"2026-03-{k % 28 + 1:02d}", k + 1, 100.0 + 10 * k, 5 * (k % 7)] for k in range(40)]
+    rows[20][2] = 5000.0
+    out = scan(["Date", "Line No", "Total", "Fee"], rows)
+    assert out[20]["severity"] in ("Low", "Medium", "High") and "Total" in out[20]["reason"]
+
+
+def test_a_variant_of_a_vendor_in_capitals_or_spaces_on_a_ledger_is_a_low_note_with_no_card():
+    rows = [[f"2026-03-{k % 28 + 1:02d}", ["Transport Charbonneau", "Acme Corp", "Widget Co", "Bank card"][k % 4], AMOUNTS[k % 20]] for k in range(40)]
+    rows[7][1], rows[10][1] = "TRANSPORT CHARBONNEAU", "bank card"
+    out = scan(["Date", "Vendor", "Amount"], rows)
+    for i in (7, 10):
+        assert out[i]["severity"] == "Low" and not out[i].get("likely") and not out[i].get("exact") and not out[i].get("maybe"), out[i]
+
+
+def test_the_same_variant_in_a_list_that_is_no_ledger_is_still_rewritten():
+    rows = [[["Red", "Green", "Blue", "Amber"][k % 4], k % 9] for k in range(40)]
+    rows[7][0] = "red "
+    out = scan(["Colour", "Level"], rows)
+    assert out[7]["severity"] in SURE and out[7].get("likely") == {"Colour": "Red"}, out[7]
+
+
+def quickbooks(blank_memo_at=()):
+    rows, balance = [], 1000.0
+    for acct in ("Cash in Bank", "Petty Cash"):
+        rows += [[acct, None, None, None, None], [None, "Beginning Balance", None, None, balance]]
+        for k in range(14):
+            balance = round(balance - AMOUNTS[k], 2)
+            rows.append([None, f"10/{k + 1:02d}/2018", "Check", -AMOUNTS[k], balance])
+        rows.append([f"Total for {acct}", None, None, None, balance])
+    for i in blank_memo_at:
+        rows[i][2] = None
+    return ["Account", "Date", "Type", "Amount", "Balance"], rows
+
+
+def test_a_quickbooks_headings_and_beginning_balances_are_layout_not_blanks_or_bad_dates():
+    out = scan(*quickbooks())
+    layout = [0, 1, 17, 18]
+    assert not [(i, out[i]["reason"]) for i in layout if out[i]["severity"] in ("Low", "Medium", "High")], [out[i] for i in layout]
+
+
+def test_a_blank_in_an_optional_text_column_of_a_ledger_is_low_and_a_blank_amount_is_still_sure():
+    cols, rows = ["Date", "Account", "Reference", "Amount"], [[f"2026-03-{k % 28 + 1:02d}", f"Account {k % 6}", f"REF-{k}", AMOUNTS[k % 20]] for k in range(40)]
+    rows[9][2], rows[21][3] = None, None
+    rows[30] = [None, None, None, 500.0]
+    out = scan(cols, rows)
+    assert out[9]["severity"] == "Low" and out[21]["severity"] in SURE and out[30]["severity"], (out[9], out[21], out[30])
+
+
+def test_a_money_column_whose_header_has_a_year_in_it_keeps_its_running_balance():
+    rows, total = [], 5000
+    for k in range(40):
+        total += 100 * (k % 5 + 1)
+        rows.append([f"2026-03-{k % 28 + 1:02d}", f"Entry {k}", 100 * (k % 5 + 1), total])
+    rows[20][3] += 70
+    out = scan(["Date", "Memo", "Amount", "Balance FY"], rows)
+    assert out[20]["severity"] in SURE and "Balance FY" in out[20]["reason"], out[20]
+
+
+def test_a_column_of_decimals_named_for_a_month_is_money_not_a_label():
+    rows, stock = [], 100.5
+    for k in range(40):
+        got, sold = round(10.5 + 2.25 * (k % 5), 2), round(8.25 + 1.5 * (k % 4), 2)
+        stock = round(stock + got - sold, 2)
+        rows.append([f"2026-03-{k % 28 + 1:02d}", f"Entry {k}", round(got - sold, 2), got, sold, stock])
+    rows[20][5] = round(rows[20][5] + 11.5, 2)
+    out = scan(["Date", "Memo", "Amount", "In Month", "Out Month", "Stock Month"], rows)
+    assert out[20]["severity"] in SURE and "does not follow the row above" in out[20]["reason"], out[20]
+
+
+def test_a_ledger_quantity_slip_the_rows_own_arithmetic_solves_is_still_a_sure_flag_with_its_card():
+    rows = [[f"2026-03-{k % 28 + 1:02d}", f"Item {k}", k % 7 + 2, 12.5 + k % 6, round((k % 7 + 2) * (12.5 + k % 6), 2)] for k in range(40)]
+    rows[20][2] = 90
+    out = scan(["Date", "Description", "Quantity", "Price", "Amount"], rows)
+    assert out[20]["severity"] in SURE and (out[20].get("likely") or out[20].get("choices")), out[20]
+
+
+def test_a_plain_table_keeps_its_running_count_and_its_year_column_judged():
+    rows = [[f"S{k}", 2026, 1, k % 30 + 1 + (k % 30 >= 20), 100 + k % 9] for k in range(60)]
+    out = scan(["sample", "fiscal_year", "fiscal_quarter", "line_nbr", "reading"], rows)
+    assert "does not follow the row above" in " ".join(r["reason"] for r in out)
+
+
+def test_a_plain_tables_one_cell_row_and_blank_text_cell_are_still_flagged():
+    rows = [[["Red", "Green", "Blue", "Amber"][k % 4], k % 9, f"note {k}"] for k in range(40)]
+    rows[12] = ["Red", None, None]
+    rows[25][2] = None
+    out = scan(["Colour", "Level", "Notes"], rows)
+    assert out[12]["severity"] and out[25]["severity"] in SURE, (out[12], out[25])
+
+
+def test_a_ledger_whose_amounts_are_all_alike_still_calls_a_tenfold_one_a_sure_slip_with_its_card():
+    rows = [[f"2026-03-{k % 28 + 1:02d}", f"Account {k % 6}", f"Memo {k}", 100 + 3 * (k % 10)] for k in range(40)]
+    rows[20][3] = 1300
+    out = scan(["Date", "Account", "Memo", "Amount"], rows)
+    assert out[20]["severity"] in SURE and guessed(out[20]), out[20]
+
+
+def test_a_year_and_a_balance_make_an_amortization_schedule_a_ledger_whose_odd_balance_is_a_question():
+    balance, rows = 864000, []
+    for k in range(14):
+        rows.append([2021 + k, 133404, round(balance * 0.07), balance])
+        balance = max(balance - 120000 + 9000 * k, 2000 - k)
+    rows[8][3] = 20290
+    out = scan(["Year", "Payment", "Interest", "Balance"], rows)
+    assert not guessed(out[8]) and out[8]["severity"] != "Medium", out[8]
+
+
+def test_a_ledger_with_few_rows_is_never_given_a_maybe_for_an_odd_price():
+    rows = [["May 1", "Beginning Inventory", 150, 300, 45000], ["May 6", "Purchase", 350, 350, 122500], ["May 17", "Purchase", 80, 450, 36000],
+            ["May 25", "Purchase", 100, 458, 45800], ["May 30", "Sold", 300, 4100, 420000]]
+    out = scan(["Date", "Description", "Qty", "Price per Unit", "Total Amount"], rows)
+    assert out[4]["severity"] and not guessed(out[4]), out[4]
+
+
+def test_a_wide_ledger_price_the_rows_arithmetic_solves_is_still_a_sure_flag_with_its_card():
+    prices = [0.05, 0.8, 2.5, 12, 45, 90, 200, 7.5]
+    rows = [[f"2026-03-{k % 28 + 1:02d}", f"Item {k}", k % 9 + 1, prices[k % 8], round((k % 9 + 1) * prices[k % 8], 2)] for k in range(40)]
+    rows[20][3] = rows[20][3] * 10
+    out = scan(["Date", "Description", "Quantity", "Price", "Amount"], rows)
+    assert out[20]["severity"] in SURE and (out[20].get("likely") or out[20].get("choices")), out[20]
+
+
+def test_a_wide_debit_column_still_calls_a_big_amount_a_sure_flag_with_no_guess():
+    debits = [5, 8, 12, 15, 18, 22, 25, 30, 34, 40, 48, 60, 75, 90, 3000]
+    rows = [[f"2026-03-{k + 1:02d}", f"Payee {k}", d, None] for k, d in enumerate(debits)] + [["2026-03-20", "Payee 15", None, 1700]]
+    out = scan(["Date", "Payee", "Debit", "Credit"], rows)
+    assert out[14]["severity"] in SURE and not guessed(out[14]), out[14]
+
+
+def test_a_lone_minus_the_balance_proves_in_a_wide_ledger_still_gets_its_card():
+    rows, total = [], 5000.0
+    for k in range(40):
+        amount = [15, 120, 340.5, 560, 3100, 25, 60, 780.25][k % 8]
+        total = round(total + amount, 2)
+        rows.append([f"2026-03-{k % 28 + 1:02d}", f"Entry {k}", amount, total])
+    rows[20][2] = -rows[20][2]
+    out = scan(["Date", "Memo", "Amount", "Balance"], rows)
+    assert out[20]["severity"] in SURE and out[20].get("likely") == {"Amount": -rows[20][2]}, out[20]
