@@ -70,3 +70,46 @@ def test_fixed_counts_only_provable_plants_and_fixed_of_all_stays_shown():
     graded = [{"found": {1: True, 2: True}, "fixed": {1: True, 2: False}, "wrong": [], "fa": [], "fa_unplanted": []}]
     r = tally(books, graded)
     assert (r["fixed"], r["fixed_all"]) == (100, 50)
+
+
+JOURNAL = [["Date", "Account", "Debit", "Credit"], ["Mar 1", "Cash", 4100, None], [None, "Rent", 900, None], [None, "Revenue", None, 5000],
+           ["Mar 2", "Supplies", 340, None], [None, "Payable", None, 340], ["Mar 3", "Cash", 700, None], [None, "Fees", None, 700]]
+
+
+def planted_journal(row, col, value):
+    g = [list(r) for r in JOURNAL]
+    g[row][col] = value
+    return g
+
+
+def test_two_digits_swapped_in_the_one_cell_that_mends_its_entry_are_provable():
+    assert provable.mark(planted_journal(1, 2, 1400), [plant(1, "Debit", "transposed_digits", 4100)])[0]["provable"]
+
+
+def test_a_minus_sign_in_the_one_cell_that_mends_its_entry_is_provable():
+    assert provable.mark(planted_journal(3, 3, -5000), [plant(3, "Credit", "wrong_sign", 5000)])[0]["provable"]
+
+
+def test_a_zero_too_many_in_the_one_cell_that_mends_its_entry_is_provable():
+    assert provable.mark(planted_journal(3, 3, 50000), [plant(3, "Credit", "wrong_sign", 5000)])[0]["provable"]
+
+
+def test_a_slip_whose_value_is_not_the_one_that_mends_the_entry_is_not_provable():
+    assert not provable.mark(planted_journal(1, 2, 1400), [plant(1, "Debit", "transposed_digits", 4000)])[0]["provable"]
+
+
+def test_a_slip_in_an_entry_that_never_balanced_is_not_provable():
+    g = planted_journal(1, 2, 1400)
+    g[1][2], g[2][2] = 1400, 800
+    assert not provable.mark(g, [plant(1, "Debit", "transposed_digits", 4100)])[0]["provable"]
+
+
+def test_two_cells_that_could_each_mend_the_entry_leave_the_slip_unprovable():
+    g = [["Date", "Account", "Debit", "Credit"], ["Mar 1", "Cash", 4010, None], [None, "Revenue", None, 4100],
+         ["Mar 2", "Cash", 100, None], [None, "Fees", None, 100], ["Mar 3", "Cash", 200, None], [None, "Fees", None, 200]]
+    assert not provable.mark(g, [plant(1, "Debit", "transposed_digits", 4100)])[0]["provable"]
+
+
+def test_a_trial_balance_whose_columns_were_equal_proves_the_one_cell_that_breaks_them():
+    g = [["Account", "Debit", "Credit"], ["Cash", 5010, None], ["Rent", 1400, None], ["Revenue", None, 6500], ["Fees", None, 0]]
+    assert provable.mark(g, [plant(1, "Debit", "transposed_digits", 5100)])[0]["provable"]

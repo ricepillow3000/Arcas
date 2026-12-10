@@ -350,7 +350,7 @@ def _opening(df, column_types, cols):
     return opens
 
 
-def limits_detector(df, column_types, limits, typos_only=False, listing=False, quiet=(), *, held, computed):
+def limits_detector(df, column_types, limits, typos_only=False, listing=False, quiet=(), *, held, computed, amounts=()):
     """Weird-limit breach = vote. Baseline-only breach = noted, no vote. likely[i] = {col: probable typo fix}.
     typos_only (strength 0): only breaches with an obvious typo behind them, or negatives in a column that never goes
     below 0, vote. listing (strength 7+): alone_reasons[i] = breaches only noted that few other values share (FEW), said
@@ -359,7 +359,9 @@ def limits_detector(df, column_types, limits, typos_only=False, listing=False, q
     a breach is confirmed by the row, held_reasons[i] (worth a check), never a vote or a fix.
     computed = {col: rows whose cell holds a formula}: its value is its inputs', so it is never judged here (AH-198).
     A value the same number in another column of a sibling row (SIBLINGS) is a counter-entry, and one with 2+ others
-    within NEAR of it and no typo behind it a recurring amount: either is noted, never a vote or a fix (AH-198)."""
+    within NEAR of it and no typo behind it a recurring amount: either is noted, never a vote or a fix (AH-198).
+    amounts (AH-386): columns of a trial balance's or ledger's account amounts, each the size of its own account: only a
+    minus sign in them is judged, never how big a positive amount is."""
     n = len(df)
     cols = numbers(column_types)
     # the typed numbers of every number column: a formula's value repeats its inputs, so it corroborates nothing
@@ -459,7 +461,7 @@ def limits_detector(df, column_types, limits, typos_only=False, listing=False, q
             return len(np.unique(sv[lo:hi])) - 1
 
         for i, v in enumerate(x):
-            if np.isnan(v) or meant[i] or opens[i] or _crossed(v, b_lo, b_hi) is not None and lookup(x, v):
+            if np.isnan(v) or meant[i] or opens[i] or col in amounts and v >= 0 or _crossed(v, b_lo, b_hi) is not None and lookup(x, v):
                 continue
             weird, fix = _crossed(v, w_lo, w_hi), None
             if weird is not None and mirrored(i, j, v):  # a counter-entry: past its limit, but no slip

@@ -10920,8 +10920,8 @@
   "id": "either-layout-count-tighten",
   "guard": "A bank register's Payment and Deposit leave each other's blanks to the layout, but those blanks still count when a column is judged mostly filled: Deposit stays sparse, so an opening row blank in both gets no new flag on it (AH-292)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "1 - (b | layout[:, j]).sum() / n >= threshold",
-  "new": "1 - b.sum() / n >= threshold",
+  "old": "1 - bare[:, j].sum() / n >= threshold",
+  "new": "1 - (bare[:, j] & ~layout[:, j]).sum() / n >= threshold",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_small_student_sheets.py::test_a_small_register_with_an_opening_row_gets_no_new_blank_flag_on_its_sparse_column"
@@ -16846,8 +16846,8 @@
   "id": "carried-card-offered-tighten",
   "guard": "The pane offers the change for a carried balance (AH-363)",
   "file": "frontend/features/fix.js",
-  "old": "|| text || carried || swapped)) return;",
-  "new": "|| text || swapped)) return;",
+  "old": "|| text || carried || swapped || entry)) return;",
+  "new": "|| text || swapped || entry)) return;",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_balance_fix_card.py::test_the_pane_offers_the_change_on_that_balance_cell"
@@ -17298,8 +17298,8 @@
   "id": "swap-card-offered-tighten",
   "guard": "The pane writes a likely value as a swap only where the engine says so in the row's own sentence, and offers it (AH-365)",
   "file": "frontend/features/fix.js",
-  "old": "|| text || carried || swapped)) return;",
-  "new": "|| text || carried)) return;",
+  "old": "|| text || carried || swapped || entry)) return;",
+  "new": "|| text || carried || entry)) return;",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_transposed_digits.py::test_a_debit_with_two_digits_swapped_in_a_running_balance_ledger_gets_the_swap_as_its_likely_fix"
@@ -18018,8 +18018,8 @@
   "id": "accounts-unique-loosen",
   "guard": "An account named on many rows is judged by its column's limits",
   "file": "backend/anomaly_hunter/engine/ledger.py",
-  "old": "df[c].notna().all() and df[c].is_unique\n",
-  "new": "df[c].notna().all()\n",
+  "old": " and df[c][~_blank(df[c])].nunique() >= LABELLED * (~_blank(df[c])).sum()\n",
+  "new": "\n",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_ledger_or_not.py::test_the_same_amounts_dated_or_one_account_to_many_rows_are_still_judged_by_their_column"
@@ -18062,7 +18062,7 @@
   "id": "accounts-label-loosen",
   "guard": "A line id is no account name",
   "file": "backend/anomaly_hunter/engine/ledger.py",
-  "old": "\n              and any(WORDS[k].search(str(c).lower()) for k in (\"account\", \"description\"))]",
+  "old": "\n              and (UNNAMED.fullmatch(str(c).strip().lower()) or any(WORDS[k].search(str(c).lower()) for k in (\"account\", \"description\")))]",
   "new": "]",
   "kind": "loosen",
   "tests": [
@@ -18585,6 +18585,369 @@
   "kind": "loosen",
   "tests": [
    "backend/tests/test_reversals.py::test_a_column_with_no_minus_signs_of_its_own_has_no_voids"
+  ]
+ },
+ {
+  "id": "ah386-no-guess-loosen",
+  "guard": "A Debit or Credit amount of a ledger, journal or trial balance names no guess (no \"maybe\", no \"likely\"): a limit built from other accounts' sizes is no proof of the value it was meant to have (AH-386)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if (fix := said.pop(col, None)) is not None:",
+  "new": "if (fix := said.pop(col, None)) is not None and False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_a_big_amount_in_an_entry_that_does_not_balance_is_flagged_but_never_guessed"
+  ]
+ },
+ {
+  "id": "ah386-no-guess-tighten",
+  "guard": "A Debit or Credit amount of a ledger, journal or trial balance names no guess (no \"maybe\", no \"likely\"): a limit built from other accounts' sizes is no proof of the value it was meant to have (AH-386)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "_no_guess(lim, {*pair, *amounts, *named})",
+  "new": "_no_guess(lim, {*pair, *amounts, *named, *column_types})",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_likely_guesses.py::test_a_value_too_small_is_offered_as_a_guess_never_as_likely"
+  ]
+ },
+ {
+  "id": "ah386-no-guess-named-loosen",
+  "guard": "A Debit or Credit amount of a ledger, journal or trial balance names no guess (no \"maybe\", no \"likely\"): a limit built from other accounts' sizes is no proof of the value it was meant to have (AH-386)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "_no_guess(lim, {*pair, *amounts, *named})",
+  "new": "_no_guess(lim, {*pair, *amounts})",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_a_ledger_whose_debit_column_holds_a_stray_word_still_offers_no_guess_for_an_honest_credit"
+  ]
+ },
+ {
+  "id": "ah386-entry-min-loosen",
+  "guard": "A journal's entries (a Date filled on the first line only) are read from ENTRY_MIN of them, and may be off in ENTRY_OFF of them: each entry must balance, whatever the others do (AH-386)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "ENTRY_MIN = 3",
+  "new": "ENTRY_MIN = 2",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_three_entries_are_enough_to_read_a_journal_and_two_are_not"
+  ]
+ },
+ {
+  "id": "ah386-entry-min-tighten",
+  "guard": "A journal's entries (a Date filled on the first line only) are read from ENTRY_MIN of them, and may be off in ENTRY_OFF of them: each entry must balance, whatever the others do (AH-386)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "ENTRY_MIN = 3",
+  "new": "ENTRY_MIN = 4",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_three_entries_are_enough_to_read_a_journal_and_two_are_not"
+  ]
+ },
+ {
+  "id": "ah386-entry-off-loosen",
+  "guard": "A journal's entries (a Date filled on the first line only) are read from ENTRY_MIN of them, and may be off in ENTRY_OFF of them: each entry must balance, whatever the others do (AH-386)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "ENTRY_OFF = 0.5",
+  "new": "ENTRY_OFF = 1.0",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_a_journal_whose_entries_mostly_do_not_balance_is_no_journal_to_read"
+  ]
+ },
+ {
+  "id": "ah386-entry-off-tighten",
+  "guard": "A journal's entries (a Date filled on the first line only) are read from ENTRY_MIN of them, and may be off in ENTRY_OFF of them: each entry must balance, whatever the others do (AH-386)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "ENTRY_OFF = 0.5",
+  "new": "ENTRY_OFF = 0.02",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_an_entry_that_does_not_balance_is_still_read_when_one_other_of_four_is_off_too"
+  ]
+ },
+ {
+  "id": "ah386-slip-sign-loosen",
+  "guard": "An entry's slip is named only where exactly one cell, changed by one slip (two digits swapped, a minus sign typed on a negative cell, a zero too many on a whole number ending in 0), makes its debits equal its credits (AH-386)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "([(-v, \"a minus sign typed\")] if v < 0 else [])",
+  "new": "([(-v, \"a minus sign typed\")] if v else [])",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_a_minus_sign_is_the_slip_of_the_negative_cell_not_of_the_positive_one_beside_it"
+  ]
+ },
+ {
+  "id": "ah386-slip-sign-tighten",
+  "guard": "An entry's slip is named only where exactly one cell, changed by one slip (two digits swapped, a minus sign typed on a negative cell, a zero too many on a whole number ending in 0), makes its debits equal its credits (AH-386)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "([(-v, \"a minus sign typed\")] if v < 0 else [])",
+  "new": "([(-v, \"a minus sign typed\")] if v < -1e300 else [])",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_a_minus_sign_typed_where_one_cell_balances_the_entry_gets_a_card_for_that_cell"
+  ]
+ },
+ {
+  "id": "ah386-slip-zero-loosen",
+  "guard": "An entry's slip is named only where exactly one cell, changed by one slip (two digits swapped, a minus sign typed on a negative cell, a zero too many on a whole number ending in 0), makes its debits equal its credits (AH-386)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "[(v / 10, \"a zero too many\")] if v == round(v) and v % 10 == 0 and v else []",
+  "new": "[(v / 10, \"a zero too many\")] if v else []",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_a_decimal_point_slip_is_no_zero_too_many_and_gets_no_card"
+  ]
+ },
+ {
+  "id": "ah386-slip-zero-tighten",
+  "guard": "An entry's slip is named only where exactly one cell, changed by one slip (two digits swapped, a minus sign typed on a negative cell, a zero too many on a whole number ending in 0), makes its debits equal its credits (AH-386)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "[(v / 10, \"a zero too many\")] if v == round(v) and v % 10 == 0 and v else []",
+  "new": "[(v / 10, \"a zero too many\")] if v == round(v) and v % 100 == 0 and v else []",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_a_zero_too_many_is_read_on_any_amount_ending_in_zero"
+  ]
+ },
+ {
+  "id": "ah386-one-unit-loosen",
+  "guard": "A balance one unit of its last digit off its row's arithmetic is rounding, no slip: an amortization schedule rounds each interest to the unit (AH-386)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "ONE_UNIT = 1.0001",
+  "new": "ONE_UNIT = 11",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_a_balance_ten_units_off_in_the_same_schedule_is_still_flagged"
+  ]
+ },
+ {
+  "id": "ah386-one-unit-tighten",
+  "guard": "A balance one unit of its last digit off its row's arithmetic is rounding, no slip: an amortization schedule rounds each interest to the unit (AH-386)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "ONE_UNIT = 1.0001",
+  "new": "ONE_UNIT = 0.0001",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_a_balance_one_unit_off_in_a_schedule_of_rounded_values_is_rounding_and_no_flag"
+  ]
+ },
+ {
+  "id": "ah386-dup-balanced-loosen",
+  "guard": "A repeat of an earlier line is no duplicate where both lines sit in an entry (or a whole Debit/Credit sheet) whose debits equal its credits: a doubled line breaks the balance, an honest repeat does not (AH-386)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "not (agreeing[i] and agreeing[int(re.match(r'Duplicate of row (\\d+)', r)[1]) - 2])",
+  "new": "not (agreeing[i] or agreeing[int(re.match(r'Duplicate of row (\\d+)', r)[1]) - 2])",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_a_doubled_first_line_of_an_entry_is_still_a_duplicate_because_its_source_entry_lost_its_credit"
+  ]
+ },
+ {
+  "id": "ah386-dup-balanced-tighten",
+  "guard": "A repeat of an earlier line is no duplicate where both lines sit in an entry (or a whole Debit/Credit sheet) whose debits equal its credits: a doubled line breaks the balance, an honest repeat does not (AH-386)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "not (agreeing[i] and agreeing[int(re.match(r'Duplicate of row (\\d+)', r)[1]) - 2])",
+  "new": "not (False and agreeing[int(re.match(r'Duplicate of row (\\d+)', r)[1]) - 2])",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_an_account_and_amount_that_repeat_in_two_balanced_entries_are_no_duplicate"
+  ]
+ },
+ {
+  "id": "ah386-agree-sheet-loosen",
+  "guard": "A trial balance's whole Debit and Credit are equal to the half cent before every row of it is read as balanced (AH-386)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "abs(x[pair[0]].sum() - x[pair[1]].sum()) < 0.005:",
+  "new": "abs(x[pair[0]].sum() - x[pair[1]].sum()) < 0.5:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_a_trial_balance_half_a_cent_off_cannot_prove_a_repeat_honest"
+  ]
+ },
+ {
+  "id": "ah386-agree-sheet-tighten",
+  "guard": "A trial balance's whole Debit and Credit are equal to the half cent before every row of it is read as balanced (AH-386)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "abs(x[pair[0]].sum() - x[pair[1]].sum()) < 0.005:",
+  "new": "abs(x[pair[0]].sum() - x[pair[1]].sum()) < 0.0:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_an_honest_repeat_in_a_trial_balance_that_balances_is_no_duplicate"
+  ]
+ },
+ {
+  "id": "ah386-blank-layout-loosen",
+  "guard": "A Debit or Credit column's empty cell is the layout where the row's entry (or the whole sheet) balances; a column with no header is the table's layout; how full a column is counts its blanks before first rows are set aside (AH-386)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "blank[agreeing, cols.index(c)] = False",
+  "new": "blank[agreeing & False, cols.index(c)] = False",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_a_one_sided_layout_balanced_overall_leaves_no_blank_cell_flag"
+  ]
+ },
+ {
+  "id": "ah386-blank-layout-tighten",
+  "guard": "A Debit or Credit column's empty cell is the layout where the row's entry (or the whole sheet) balances; a column with no header is the table's layout; how full a column is counts its blanks before first rows are set aside (AH-386)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "blank[agreeing, cols.index(c)] = False",
+  "new": "blank[:, cols.index(c)] = False",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_a_blank_in_a_column_both_sides_fill_is_still_flagged_when_the_sheet_does_not_balance"
+  ]
+ },
+ {
+  "id": "ah386-blank-unnamed-loosen",
+  "guard": "A Debit or Credit column's empty cell is the layout where the row's entry (or the whole sheet) balances; a column with no header is the table's layout; how full a column is counts its blanks before first rows are set aside (AH-386)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if col in roots or UNNAMED.fullmatch(str(col).strip().lower()):",
+  "new": "if col in roots:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_a_blank_under_a_column_with_no_header_is_the_layout_and_no_slip"
+  ]
+ },
+ {
+  "id": "ah386-blank-unnamed-tighten",
+  "guard": "A Debit or Credit column's empty cell is the layout where the row's entry (or the whole sheet) balances; a column with no header is the table's layout; how full a column is counts its blanks before first rows are set aside (AH-386)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if col in roots or UNNAMED.fullmatch(str(col).strip().lower()):",
+  "new": "if col in roots or True:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_a_blank_in_a_column_both_sides_fill_is_still_flagged_when_the_sheet_does_not_balance"
+  ]
+ },
+ {
+  "id": "ah386-blank-fill-loosen",
+  "guard": "A Debit or Credit column's empty cell is the layout where the row's entry (or the whole sheet) balances; a column with no header is the table's layout; how full a column is counts its blanks before first rows are set aside (AH-386)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if b.any() and 1 - bare[:, j].sum() / n >= threshold:",
+  "new": "if b.any() and 1 - (b | layout[:, j]).sum() / n >= threshold:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_a_column_that_is_blank_on_every_row_is_not_called_otherwise_filled_where_an_account_repeats"
+  ]
+ },
+ {
+  "id": "ah386-blank-fill-tighten",
+  "guard": "A Debit or Credit column's empty cell is the layout where the row's entry (or the whole sheet) balances; a column with no header is the table's layout; how full a column is counts its blanks before first rows are set aside (AH-386)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if b.any() and 1 - bare[:, j].sum() / n >= threshold:",
+  "new": "if b.any() and 1 - bare[:, j].sum() / n >= 1.0:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_a_blank_in_a_column_both_sides_fill_is_still_flagged_when_the_sheet_does_not_balance"
+  ]
+ },
+ {
+  "id": "ah386-labelled-loosen",
+  "guard": "A trial balance's account amounts, in a column of 8 in 10 different labels filled (a header with no name counts), are each the size of their own account: a positive amount is never judged against the others, a minus sign still is (AH-386)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "LABELLED = 0.8",
+  "new": "LABELLED = 0.0",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_the_same_label_on_every_row_is_no_row_for_each_account_and_the_big_amount_is_still_judged"
+  ]
+ },
+ {
+  "id": "ah386-labelled-tighten",
+  "guard": "A trial balance's account amounts, in a column of 8 in 10 different labels filled (a header with no name counts), are each the size of their own account: a positive amount is never judged against the others, a minus sign still is (AH-386)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "LABELLED = 0.8",
+  "new": "LABELLED = 1.0",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_a_trial_balance_fragment_with_one_repeated_account_still_judges_no_amount_by_its_neighbours"
+  ]
+ },
+ {
+  "id": "ah386-unnamed-account-loosen",
+  "guard": "A trial balance's account amounts, in a column of 8 in 10 different labels filled (a header with no name counts), are each the size of their own account: a positive amount is never judged against the others, a minus sign still is (AH-386)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "(UNNAMED.fullmatch(str(c).strip().lower()) or any(WORDS[k].search(str(c).lower()) for k in (\"account\", \"description\")))",
+  "new": "(True or any(WORDS[k].search(str(c).lower()) for k in (\"account\", \"description\")))",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_a_list_of_payees_with_a_debit_and_a_credit_still_judges_how_big_an_amount_is"
+  ]
+ },
+ {
+  "id": "ah386-unnamed-account-tighten",
+  "guard": "A trial balance's account amounts, in a column of 8 in 10 different labels filled (a header with no name counts), are each the size of their own account: a positive amount is never judged against the others, a minus sign still is (AH-386)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "(UNNAMED.fullmatch(str(c).strip().lower()) or any(WORDS[k].search(str(c).lower()) for k in (\"account\", \"description\")))",
+  "new": "(any(WORDS[k].search(str(c).lower()) for k in (\"account\", \"description\")))",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_a_trial_balance_fragment_under_an_unnamed_account_column_judges_no_amount_by_its_neighbours"
+  ]
+ },
+ {
+  "id": "ah386-positive-amount-loosen",
+  "guard": "A trial balance's account amounts, in a column of 8 in 10 different labels filled (a header with no name counts), are each the size of their own account: a positive amount is never judged against the others, a minus sign still is (AH-386)",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "col in amounts and v >= 0 or",
+  "new": "col in amounts and v >= 1e300 or",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_a_trial_balance_fragment_under_an_unnamed_account_column_judges_no_amount_by_its_neighbours"
+  ]
+ },
+ {
+  "id": "ah386-positive-amount-tighten",
+  "guard": "A trial balance's account amounts, in a column of 8 in 10 different labels filled (a header with no name counts), are each the size of their own account: a positive amount is never judged against the others, a minus sign still is (AH-386)",
+  "file": "backend/anomaly_hunter/engine/detectors.py",
+  "old": "col in amounts and v >= 0 or",
+  "new": "col in amounts and v >= -1e300 or",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_a_minus_sign_in_a_trial_balance_with_no_account_header_is_still_flagged"
+  ]
+ },
+ {
+  "id": "ah386-pair-carry-loosen",
+  "guard": "A Debit and a Credit amount that merely follow each other down a journal (a Credit equal to the Debit above) are no running balance: the carry check says nothing about the pair itself (AH-386)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "carry = [[r for r in c if not set(r.cols) <= set(ledger_pair(column_types) or ())] for c in carry]",
+  "new": "carry = [[r for r in c if True] for c in carry]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_a_balanced_journal_with_one_entry_a_hundred_times_the_rest_has_no_sure_flag_and_no_guess"
+  ]
+ },
+ {
+  "id": "ah386-pair-carry-tighten",
+  "guard": "A Debit and a Credit amount that merely follow each other down a journal (a Credit equal to the Debit above) are no running balance: the carry check says nothing about the pair itself (AH-386)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "carry = [[r for r in c if not set(r.cols) <= set(ledger_pair(column_types) or ())] for c in carry]",
+  "new": "carry = [[r for r in c if False] for c in carry]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_forum_round_two.py::test_eight_steps_that_hold_are_enough_to_read_a_balance_and_seven_are_not"
+  ]
+ },
+ {
+  "id": "ah386-card-text-loosen",
+  "guard": "The pane writes the value an entry's balance proves into the cell the engine names, only where the sentence says so (AH-386)",
+  "file": "frontend/features/fix.js",
+  "old": " && issuesOf(reason).some(({ text }) => text.startsWith(`${c} ${v} leaves `) && text.endsWith(` (likely ${likely[c]})`));",
+  "new": ";",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_transposed_digits.py::test_the_pane_writes_nothing_for_a_likely_value_the_engine_does_not_say_is_two_digits_swapped"
+  ]
+ },
+ {
+  "id": "ah386-card-offered-tighten",
+  "guard": "The pane writes the value an entry's balance proves into the cell the engine names, only where the sentence says so (AH-386)",
+  "file": "frontend/features/fix.js",
+  "old": "|| text || carried || swapped || entry)) return;",
+  "new": "|| text || carried || swapped)) return;",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_the_pane_writes_the_value_the_entrys_balance_proves_into_the_cell_it_names"
   ]
  }
 ]

@@ -33,6 +33,7 @@ FORM_HEADINGS = 0.05
 FORM_FILL = 0.5
 FORM_UNNAMED = 0.25
 REPEATS = 3
+LABELLED = 0.8
 UNNAMED = re.compile(r"(\.\d+|column [a-z]+)?")
 
 
@@ -68,9 +69,10 @@ def is_report(df, column_types, skip=None, errors=()):
 def account_amounts(df, column_types):
     """AH-380: the debit and credit columns of a sheet with a row for each account (no date, every account or description once), the opening,
     movement and closing pairs of a trial balance: accounts differ by orders of magnitude, so one account's size is no limit
-    for another's (Sales 62,376,000 beside Other income 180,000 was "maybe 62376")."""
-    labels = [c for c, t in column_types.items() if t == "text" and df[c].notna().all() and df[c].is_unique
-              and any(WORDS[k].search(str(c).lower()) for k in ("account", "description"))]
+    for another's (Sales 62,376,000 beside Other income 180,000 was "maybe 62376"). AH-386: the account column may have no header (a
+    textbook's trial balance) and may repeat a name or hold a note line: 8 in 10 of its labels filled and different."""
+    labels = [c for c, t in column_types.items() if t == "text" and (~_blank(df[c])).mean() >= LABELLED and df[c][~_blank(df[c])].nunique() >= LABELLED * (~_blank(df[c])).sum()
+              and (UNNAMED.fullmatch(str(c).strip().lower()) or any(WORDS[k].search(str(c).lower()) for k in ("account", "description")))]
     if "date" in column_types.values() or not labels:
         return listed_balances(df, column_types)
     return [c for c in numbers(column_types) if any(WORDS[k].search(str(c).lower()) for k in ("debit", "credit"))]
