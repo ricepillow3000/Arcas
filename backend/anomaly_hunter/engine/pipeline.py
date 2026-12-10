@@ -60,6 +60,19 @@ def summary_rows(df):
     return mask
 
 
+TAIL_ROWS = 2  # trailing rows a typed total may stop short of before the sum is its proof: 2 rows that add to the gap exactly
+
+
+def _stops_short(col, rows, gap, grid, j):
+    """A typed total that is `gap` under (or over, a negative gap) the sum of the rows above, where the last TAIL_ROWS+ typed rows of the column
+    alone add up to the gap to the last digit (a total never stretched over the rows added under it, 3 of them): how many
+    rows, or 0 where none or two counts do."""
+    typed = [col[r] for r in np.flatnonzero(rows) if np.isfinite(col[r]) and not (grid and grid[r][j] is not None)]
+    tail = np.cumsum(typed[::-1])
+    hits = [k + 1 for k in range(TAIL_ROWS - 1, len(typed) - 1) if abs(tail[k] + gap) <= 1e-9 * (1 + abs(gap)) and typed[-k - 1:][0] != 0]
+    return hits[0] if len(hits) == 1 else 0
+
+
 def typed_totals(df, column_types, skip, grid=None, swaps=None):
     """A Totals row's typed number that is not what the rows above it add up to (AH-292: a journal's 6680 over rows adding
     to 8680, a bank rec's 138 over -162, a "Total" with no date, which was skipped unread). Only the first labelled one
@@ -96,6 +109,10 @@ def typed_totals(df, column_types, skip, grid=None, swaps=None):
                     c, j, v, w = found[0]
                     swaps[0][j].append(_swap_said(c, v, w, f"{say(w)} makes the rows add up to the total {say(t)} on the totals row"))
                     swaps[1][j][c] = float(w)
+                elif (left := _stops_short(a[:i, k], rows, t - above, grid, list(df.columns).index(cols[k]))) and not swaps[1][i]:
+                    swaps[0][i].append(Why(f"{cols[k]} {say(t)} on the totals row leaves out the last {left} rows above it: the first rows alone add up to "
+                                           f"{say(t)} and all of them to {say(above)} (likely {say(above)})", cols[k]))
+                    swaps[1][i][cols[k]] = float(say(above).replace(",", ""))
             out[i].append(Why(f"{cols[k]} {say(t)} on the totals row, but the rows above add up to {say(above)} "
                               f"(a difference of {say(round(abs(t - above), 9))}): the total or one of those rows may be the slip", cols[k]))
     return out
@@ -2773,7 +2790,8 @@ def swapped_sums(df, column_types, skip, computed):
                 elif len(minus := [j for j in combo if np.isfinite(x[i, j]) and y[i, j] < 0 and (y[good, j] >= 0).all()
                                    and abs(gap[i] - 2 * (-1 if j == s else 1) * y[i, j]) <= tol]) == 1:
                     out[i].append(Why(f"{cols[minus[0]]} {say(y[i, minus[0]])} has a minus sign: {rule} on {good.sum()} of {live.sum()} rows, "
-                                      "and it holds here without the minus sign (which cell it is is no guess: no card)", cols[minus[0]]))
+                                      f"and it holds here as {say(-y[i, minus[0]])}", cols[minus[0]]))
+                    fix[i][cols[minus[0]]] = float(-y[i, minus[0]])
                 elif len(pairs := [(p, q) for p, q in itertools.combinations(combo, 2) if _closes_exchanged(gap[i], y[i], combo, s, p, q, tol, x[i])]) == 1:
                     p, q = pairs[0]
                     out[i].append(Why(f"{cols[p]} {say(y[i, p])} and {cols[q]} {say(y[i, q])} are in each other's column: {rule} on {good.sum()} "
@@ -2814,11 +2832,21 @@ def _swap_closes(gap, cells):
             if len(say(w)) == len(say(v)) and abs(v - sign * gap - w) <= min(0.005, 1e-9 * max(abs(v), abs(w)))]
 
 
+def _minus_closes(gap, cells):
+    """A typed negative cell (column, row, value, 1 or -1: how the gap moves with it) whose minus sign dropped changes the
+    gap by exactly -gap -> every such (column, row, value, value without the sign)."""
+    return [(c, r, v, -v) for c, r, v, sign in cells if np.isfinite(v) and v < 0 and abs(v - sign * gap + v) <= min(0.005, 1e-9 * abs(v))]
+
+
+def _minus_said(c, v, why):
+    return Why(f"{c} {say(v)} has a minus sign: {why}", c)
+
+
 def _swap_said(c, v, w, why):
     return Why(f"{c} {say(v)} looks like {say(w)} with two digits swapped: {why}", c)
 
 
-def _swapped_balance(gap, t, r, parts, bal, prev, below, above):
+def _swapped_balance(gap, t, r, parts, bal, prev, below, above, plain=()):
     """AH-365: balance column t breaks at row r alone by gap (bal there, prev above), its parts [(column, value, the sign it
     moves t with)]: the one part, or t itself, that one swap puts right, so that t carries on from the row above. t itself
     only where no row below carries on from it (below: False), and the balance above only where nothing above does
@@ -2829,8 +2857,12 @@ def _swapped_balance(gap, t, r, parts, bal, prev, below, above):
     if not above:
         cells.append((t, r - 1, prev, -1))
     found = _swap_closes(gap, cells)
-    if len(found) != 1:
+    signed = _minus_closes(gap, [cell for cell in cells[:len(parts)] if cell[0] in plain])
+    if len(found) + len(signed) != 1:
         return None
+    if signed:
+        c, row, v, w = signed[0]
+        return row, c, w, _minus_said(c, v, f"the {t} carries on from the row above with {say(w)}")
     c, row, v, w = found[0]
     why = f"the {t} carries on from the row above with {say(w)}" if c != t else         f"the row below carries on from {say(w)}" if row == r - 1 else f"the row above carries on to {say(w)}"
     return row, c, w, _swap_said(c, v, w, why)
@@ -2903,6 +2935,11 @@ CARRY_MOST = 4  # ...and it holds on this many steps for each that does not (a b
 CARRY_COLS = 12  # number columns tried as the rule's parts, in sheet order: a crafted wide sheet stays fast
 
 
+def _whole(columns):
+    """AH-386: every number of these columns is a whole number (no cents typed), so a break of one unit is rounding."""
+    return all((np.abs(c[np.isfinite(c)] % 1) < 1e-9).all() for c in columns)
+
+
 def _from_below(df, skip, computed):
     """AH-374: the sheet upside down (a bank export lists the newest row first, so a balance is the balance of the row below
     plus this row's amounts): df, skip and the formula marks, last row first."""
@@ -2960,6 +2997,23 @@ def _moves(others):
         yield from (((c, 1), (e, -1)), ((c, -1), (e, 1)), ((c, 1), (e, 1)))
 
 
+def _move(x, moves, n):
+    """What a row moves the balance by, per step: the signed sum of its `moves` columns, a blank counting as 0 where one of
+    two or more is filled (a Debit blank on a Credit row), and no step where none is."""
+    parts = np.array([sign * x[c][1:] for c, sign in moves]) if moves else np.zeros((1, n - 1))
+    return parts.sum(axis=0) if len(moves) < 2 else np.where(np.isnan(parts).all(axis=0), np.nan, np.nansum(parts, axis=0))
+
+
+def _by_held(x, t, rules, tol, n):
+    """The rules (source column, moves) of column t, the one that carries t on from the row above on most steps first: a
+    Receipts-only rule that holds on the receipts rows is not the rule the payments rows follow too."""
+    def held(rule):
+        src, moves = rule
+        with np.errstate(invalid="ignore"):
+            return int((np.abs(x[t][1:] - (x[src][:-1] + _move(x, moves, n))) <= tol).sum())
+    return sorted(rules, key=lambda rule: -held(rule))
+
+
 @_both_ways
 def carried(df, column_types, skip, computed):
     """AH-292: a number column that starts each row where the row above left off, on 4 steps in 5 of 8+: an
@@ -2989,9 +3043,9 @@ def carried(df, column_types, skip, computed):
             continue
         tol = np.maximum(_cent(x[t]), 1e-6 * np.abs(x[t][1:]))
         others = [c for c in cols if c != t]
-        for src, moves in itertools.chain(((c, ()) for c in others), ((t, m) for m in _moves(others))):
+        for src, moves in _by_held(x, t, itertools.chain(((c, ()) for c in others), ((t, m) for m in _moves(others))), tol, n):
             with np.errstate(invalid="ignore"):
-                step = sum((sign * x[c][1:] for c, sign in moves), np.zeros(n - 1))
+                step = _move(x, moves, n)
                 gap = x[t][1:] - (x[src][:-1] + step)
                 ok = np.isfinite(gap)
                 held = ok & (np.abs(gap) <= tol)
@@ -3012,6 +3066,7 @@ def carried(df, column_types, skip, computed):
             if not moves:  # a figure of 3+ significant digits the other column holds a few rows away is that entry's other side (a ledger's debit and credit), AH-198
                 rows = [r for r in rows if len(say(abs(x[t][r])).replace(".", "").strip("0")) < 3
                         or not np.isclose(x[src][max(0, r - ENTRY_ROWS):r + ENTRY_ROWS + 1], x[t][r], rtol=1e-12, atol=0).any()]
+            blank_zero = len(moves) > 1 and any(np.isnan(x[c][1:]).any() for c, _ in moves)
             if moves:
                 singles = []
                 for _, run in itertools.groupby(enumerate(rows), lambda e: e[1] - e[0]):
@@ -3025,10 +3080,11 @@ def carried(df, column_types, skip, computed):
                             out[r].append(Why(f"{t} {say(x[t][r])} does not follow the row above: {src} {say(x[src][r - 1])}{said} = {say(want)}, "
                                               f"and the row below starts from {say(want)} too ({t} follows the row above on {held.sum()} of {ok.sum()} rows)", t))
                             fix[r][t] = float(want)
-                rows = singles
+                rows = [] if blank_zero else singles
             for r in (r for r in rows if not out[r]):  # one problem, one flag: the row has said it already
                 if moves and (swap := _swapped_balance(gap[r - 1], t, r, [(c, x[c][r], sign) for c, sign in moves], x[t][r], x[t][r - 1],
-                                                       r + 1 < n and held[r], r >= 2 and held[r - 2])) and not out[swap[0]]:
+                                                       r + 1 < n and held[r], r >= 2 and held[r - 2],
+                                                       {c for c, _ in moves if not (x[c][1:][held] < 0).any()})) and not out[swap[0]]:
                     out[swap[0]].append(swap[3])
                     fix[swap[0]][swap[1]] = float(swap[2])
                     continue
@@ -3860,13 +3916,14 @@ def _running_drift(df, column_types, pins=None, computed=None, fixes=None):
             said = False
             for k in (j + 1 for j in broke):
                 gap = step[k - 1] - move[k - 1]
-                if abs(gap) <= ONE_UNIT and all((np.abs(v[c][np.isfinite(v[c])] % 1) < 1e-9).all() for c in (b, plus, minus) if c):
+                if abs(gap) <= ONE_UNIT and _whole([v[c] for c in (b, plus, minus) if c]):
                     continue
                 if any(not np.nan_to_num(v[c][1:][held]).any() and _closes(gap, v[c][k], _facing(((plus, 1), (minus, -1))) * _way(c), noise[k - 1]) for c in cols if c not in (b, plus, minus)):
                     continue
                 typed = [(c, v[c][k], sign) for c, sign in ((plus, 1), (minus, -1)) if c and not (computed or {}).get(c, np.zeros(len(df), bool))[k]]
                 if fixes is not None and k in alone_runs and (swap := _swapped_balance(gap, b, k, typed, v[b][k], v[b][k - 1], bool(known[k] and fit[k]) if k < len(df) - 1 else False,
-                                                                                    bool(k >= 2 and known[k - 2] and fit[k - 2]))) and not out[swap[0]]:
+                                                                                    bool(k >= 2 and known[k - 2] and fit[k - 2]),
+                                                                                    {c for c, *_ in typed if not (np.nan_to_num(v[c][1:][held]) < 0).any()})) and not out[swap[0]]:
                     out[swap[0]].append(swap[3])
                     fixes[swap[0]][swap[1]] = float(swap[2])
                     said = True

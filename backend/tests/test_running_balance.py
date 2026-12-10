@@ -215,7 +215,8 @@ def test_one_balance_cell_typed_wrong_is_flagged_on_its_row_and_the_next_row_is_
     rows[7][4] += 100
     found = drifts(scan(rows))
     assert list(found) == [7]
-    assert "Balance 2440 is not 1900 + Debit 440 = 2340" in found[7]["reason"]
+    assert "Balance 2440 does not follow the row above: Balance 1900 + Debit - Credit = 2340, and the row below starts from 2340 too" in found[7]["reason"]
+    assert found[7]["likely"] == {"Balance": 2340}
 
 
 def test_two_breaks_in_a_row_that_do_not_cancel_are_no_drift():
@@ -510,14 +511,16 @@ def long_ledger(n=30, sign_flip=(), balance_typo=(), text_debit=()):
 
 
 def test_three_separate_slips_in_one_ledger_are_each_flagged_on_their_own_row():
-    found = drifts(scan(long_ledger(sign_flip=(21,), balance_typo=(13,), text_debit=(5,))))
-    assert sorted(found) == [5, 13, 21]
+    out = scan(long_ledger(sign_flip=(21,), balance_typo=(13,), text_debit=(5,)))
+    found = drifts(out)
+    assert sorted(found) == [5, 13]
     assert all(r["severity"] == "Medium" and "Balance" in r["cells"] for r in found.values())
+    assert out[21]["severity"] == "Medium" and "Credit -360 has a minus sign" in out[21]["reason"]
 
 
-def test_a_credit_with_the_wrong_sign_is_named_with_its_own_gap_while_the_balance_has_other_slips():
-    found = drifts(scan(long_ledger(sign_flip=(21,), balance_typo=(13,), text_debit=(5,))))
-    assert set(found[21]["cells"]) == {"Balance", "Credit"}
+def test_a_credit_with_the_wrong_sign_is_named_with_its_own_cell_and_its_sign_back_while_the_balance_has_other_slips():
+    out = scan(long_ledger(sign_flip=(21,), balance_typo=(13,), text_debit=(5,)))
+    assert set(out[21]["cells"]) == {"Credit"} and out[21]["likely"] == {"Credit": 360}
 
 
 def test_one_balance_typo_among_other_slips_is_one_flag_not_two():

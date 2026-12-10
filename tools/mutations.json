@@ -16846,8 +16846,8 @@
   "id": "carried-card-offered-tighten",
   "guard": "The pane offers the change for a carried balance (AH-363)",
   "file": "frontend/features/fix.js",
-  "old": "|| text || carried || swapped || exchanged || owned || dated || entry)) return;",
-  "new": "|| text || swapped || exchanged || owned || dated || entry)) return;",
+  "old": "|| text || carried || swapped || signed || stretched || exchanged || owned || dated || entry)) return;",
+  "new": "|| text || swapped || signed || stretched || exchanged || owned || dated || entry)) return;",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_balance_fix_card.py::test_the_pane_offers_the_change_on_that_balance_cell"
@@ -16935,8 +16935,8 @@
   "id": "swap-balance-one-loosen",
   "guard": "A running balance that breaks on one row alone, with exactly one cell whose swap puts it right (the Debit or Credit of the row, the balance itself only where no row carries on from it, the balance above only where nothing above does), names that cell (AH-365)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "    if len(found) != 1:\n        return None\n    c, row, v, w = found[0]",
-  "new": "    if len(found) < 1:\n        return None\n    c, row, v, w = found[0]",
+  "old": "    if len(found) + len(signed) != 1:\n        return None",
+  "new": "    if len(found) + len(signed) < 1:\n        return None",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_transposed_digits.py::test_a_break_that_a_debit_and_the_last_balance_could_each_be_swapped_to_close_gets_no_fix"
@@ -16946,8 +16946,8 @@
   "id": "swap-balance-one-tighten",
   "guard": "A running balance that breaks on one row alone, with exactly one cell whose swap puts it right (the Debit or Credit of the row, the balance itself only where no row carries on from it, the balance above only where nothing above does), names that cell (AH-365)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "    if len(found) != 1:\n        return None\n    c, row, v, w = found[0]",
-  "new": "    if True:\n        return None\n    c, row, v, w = found[0]",
+  "old": "    if len(found) + len(signed) != 1:\n        return None",
+  "new": "    if True:\n        return None",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_transposed_digits.py::test_a_debit_with_two_digits_swapped_in_a_running_balance_ledger_gets_the_swap_as_its_likely_fix"
@@ -17001,8 +17001,8 @@
   "id": "swap-carried-below-loosen",
   "guard": "A running balance that breaks on one row alone, with exactly one cell whose swap puts it right (the Debit or Credit of the row, the balance itself only where no row carries on from it, the balance above only where nothing above does), names that cell (AH-365)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "r + 1 < n and held[r], r >= 2 and held[r - 2])",
-  "new": "False, r >= 2 and held[r - 2])",
+  "old": "r + 1 < n and held[r], r >= 2 and held[r - 2],",
+  "new": "False, r >= 2 and held[r - 2],",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_transposed_digits.py::test_the_carry_check_alone_names_the_one_cell_a_swap_puts_right"
@@ -17012,8 +17012,8 @@
   "id": "swap-carried-below-tighten",
   "guard": "A running balance that breaks on one row alone, with exactly one cell whose swap puts it right (the Debit or Credit of the row, the balance itself only where no row carries on from it, the balance above only where nothing above does), names that cell (AH-365)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "r + 1 < n and held[r], r >= 2 and held[r - 2])",
-  "new": "True, r >= 2 and held[r - 2])",
+  "old": "r + 1 < n and held[r], r >= 2 and held[r - 2],",
+  "new": "True, r >= 2 and held[r - 2],",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_transposed_digits.py::test_the_carry_check_alone_names_the_one_cell_a_swap_puts_right"
@@ -17023,8 +17023,8 @@
   "id": "swap-carried-above-loosen",
   "guard": "A running balance that breaks on one row alone, with exactly one cell whose swap puts it right (the Debit or Credit of the row, the balance itself only where no row carries on from it, the balance above only where nothing above does), names that cell (AH-365)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "r + 1 < n and held[r], r >= 2 and held[r - 2])",
-  "new": "r + 1 < n and held[r], False)",
+  "old": "r + 1 < n and held[r], r >= 2 and held[r - 2],",
+  "new": "r + 1 < n and held[r], False,",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_transposed_digits.py::test_the_carry_check_alone_names_the_one_cell_a_swap_puts_right"
@@ -17034,8 +17034,8 @@
   "id": "swap-carried-above-tighten",
   "guard": "A running balance that breaks on one row alone, with exactly one cell whose swap puts it right (the Debit or Credit of the row, the balance itself only where no row carries on from it, the balance above only where nothing above does), names that cell (AH-365)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "r + 1 < n and held[r], r >= 2 and held[r - 2])",
-  "new": "r + 1 < n and held[r], True)",
+  "old": "r + 1 < n and held[r], r >= 2 and held[r - 2],",
+  "new": "r + 1 < n and held[r], True,",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_transposed_digits.py::test_the_carry_check_alone_names_the_one_cell_a_swap_puts_right"
@@ -17298,7 +17298,7 @@
   "id": "swap-card-offered-tighten",
   "guard": "The pane writes a likely value as a swap only where the engine says so in the row's own sentence, and offers it (AH-365)",
   "file": "frontend/features/fix.js",
-  "old": "|| text || carried || swapped || exchanged || owned || dated || entry)) return;",
+  "old": "|| text || carried || swapped || signed || stretched || exchanged || owned || dated || entry)) return;",
   "new": "|| text || carried || exchanged || owned || dated || entry)) return;",
   "kind": "tighten",
   "tests": [
@@ -19119,8 +19119,8 @@
   "id": "ah386-card-offered-tighten",
   "guard": "The pane writes the value an entry's balance proves into the cell the engine names, only where the sentence says so (AH-386)",
   "file": "frontend/features/fix.js",
-  "old": "|| text || carried || swapped || exchanged || owned || dated || entry)) return;",
-  "new": "|| text || carried || swapped || exchanged || owned || dated)) return;",
+  "old": "|| text || carried || swapped || signed || stretched || exchanged || owned || dated || entry)) return;",
+  "new": "|| text || carried || swapped || signed || stretched || exchanged || owned || dated)) return;",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_double_entry.py::test_the_pane_writes_the_value_the_entrys_balance_proves_into_the_cell_it_names"
@@ -19178,7 +19178,7 @@
   "new": "elif len(minus := [j for j in combo if np.isfinite(x[i, j]) and y[i, j] < -1e300",
   "kind": "tighten",
   "tests": [
-   "backend/tests/test_transposed_digits.py::test_a_paid_with_a_minus_sign_that_the_amount_rule_holds_without_is_flagged_for_that_cell_and_is_never_swapped_with_another_column"
+   "backend/tests/test_transposed_digits.py::test_a_paid_with_a_minus_sign_that_the_amount_rule_holds_without_gets_its_own_sign_back_and_is_never_swapped_with_another_column"
   ]
  },
  {
@@ -19229,7 +19229,7 @@
   "id": "ah389-whole-units-loosen",
   "guard": "A one-unit break is rounding only in a ledger whose balance and parts are all whole numbers: a cent of drift or a five-cent fee in a ledger kept in cents is still flagged (AH-389, regression of AH-386)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": " and all((np.abs(v[c][np.isfinite(v[c])] % 1) < 1e-9).all() for c in (b, plus, minus) if c)",
+  "old": " and _whole([v[c] for c in (b, plus, minus) if c])",
   "new": "",
   "kind": "loosen",
   "tests": [
@@ -19241,7 +19241,7 @@
   "id": "ah389-whole-units-tighten",
   "guard": "A one-unit break is rounding only in a ledger whose balance and parts are all whole numbers: a cent of drift or a five-cent fee in a ledger kept in cents is still flagged (AH-389, regression of AH-386)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": " and all((np.abs(v[c][np.isfinite(v[c])] % 1) < 1e-9).all() for c in (b, plus, minus) if c)",
+  "old": " and _whole([v[c] for c in (b, plus, minus) if c])",
   "new": " and False",
   "kind": "tighten",
   "tests": [
@@ -19565,6 +19565,116 @@
   "kind": "tighten",
   "tests": [
    "backend/tests/test_questions_not_guesses.py::test_the_same_variant_in_a_list_that_is_no_ledger_is_still_rewritten"
+  ]
+ },
+ {
+  "id": "ah390-minus-plain-loosen",
+  "guard": "A typed negative part is the slip only in a column with no other negative on the rows that hold the rule (AH-390)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if cell[0] in plain]",
+  "new": "if True]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_transposed_digits.py::test_a_credit_column_that_has_other_negative_amounts_gets_no_minus_sign_fix"
+  ]
+ },
+ {
+  "id": "ah390-minus-balance-tighten",
+  "guard": "A running balance that carries on from the row above with a part's minus sign dropped names that part and writes its value (AH-390)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if len(found) + len(signed) != 1:",
+  "new": "if len(found) + len(signed) != 1 or signed:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_transposed_digits.py::test_a_credit_typed_with_a_minus_sign_that_its_balance_carries_on_without_gets_the_amount_without_the_sign_as_its_likely_fix"
+  ]
+ },
+ {
+  "id": "ah390-minus-sums-tighten",
+  "guard": "A negative cell whose minus sign alone closes a three-column rule is written without it (AH-390)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "fix[i][cols[minus[0]]] = float(-y[i, minus[0]])",
+  "new": "pass",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_transposed_digits.py::test_a_paid_with_a_minus_sign_that_the_amount_rule_holds_without_gets_its_own_sign_back_and_is_never_swapped_with_another_column"
+  ]
+ },
+ {
+  "id": "ah390-total-stops-short-tighten",
+  "guard": "A typed total equal to the sum of all but its last rows gets the sum of all as its fix (AH-390)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "return hits[0] if len(hits) == 1 else 0",
+  "new": "return 0",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_transposed_digits.py::test_a_typed_total_that_is_the_sum_of_all_but_the_last_rows_gets_the_full_sum_as_its_likely_fix"
+  ]
+ },
+ {
+  "id": "ah390-total-stops-short-loosen",
+  "guard": "A typed total stopping short of one row only gets no fix (AH-390)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "TAIL_ROWS = 2 ",
+  "new": "TAIL_ROWS = 1 ",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_transposed_digits.py::test_a_typed_total_that_stops_short_of_one_row_only_gets_no_fix"
+  ]
+ },
+ {
+  "id": "ah390-total-stops-short-gap-loosen",
+  "guard": "A typed total off by an amount no trailing rows add up to gets no fix (AH-390)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "abs(tail[k] + gap) <= 1e-9 * (1 + abs(gap))",
+  "new": "abs(tail[k] + gap) <= 0.01 * (1 + abs(gap))",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_transposed_digits.py::test_a_typed_total_a_nickel_off_the_sum_of_all_but_the_last_rows_gets_no_fix"
+  ]
+ },
+ {
+  "id": "ah390-carry-coverage-tighten",
+  "guard": "carried adopts the rule that carries the balance on most steps, a blank part counting 0 (AH-390)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "key=lambda rule: -held(rule)",
+  "new": "key=lambda rule: 0",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_transposed_digits.py::test_a_balance_typed_20_too_high_among_blank_sided_lines_is_the_slip_when_the_row_below_carries_on_from_the_right_value"
+  ]
+ },
+ {
+  "id": "ah390-carry-blank-tighten",
+  "guard": "A blank part of a two-column move counts 0 where the other is filled (AH-390)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if len(moves) < 2 else np.where(",
+  "new": "if True else np.where(",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_transposed_digits.py::test_a_balance_typed_20_too_high_among_blank_sided_lines_is_the_slip_when_the_row_below_carries_on_from_the_right_value"
+  ]
+ },
+ {
+  "id": "ah390-minus-balance-loosen",
+  "guard": "Where a swap and a minus sign could each close a balance break nothing is written (AH-390)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if len(found) + len(signed) != 1:",
+  "new": "if len(found) + len(signed) < 1:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_transposed_digits.py::test_a_balance_break_that_un_signing_a_credit_and_swapping_the_digits_of_a_debit_both_close_gets_no_fix"
+  ]
+ },
+ {
+  "id": "ah390-carry-singles-loosen",
+  "guard": "A lone break among blank-sided lines is the running-balance check's to say, not the carry check's (AH-390)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "rows = [] if blank_zero else singles",
+  "new": "rows = singles",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_a_balance_that_gains_100_from_nowhere_on_one_row_is_flagged_there_naming_its_parts"
   ]
  }
 ]
