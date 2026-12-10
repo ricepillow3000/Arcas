@@ -19531,7 +19531,8 @@
   "new": "True and column_types.get(_about(r)) in (\"text\", \"id\")",
   "kind": "tighten",
   "tests": [
-   "backend/tests/test_questions_not_guesses.py::test_a_plain_tables_one_cell_row_and_blank_text_cell_are_still_flagged"
+   "backend/tests/test_questions_not_guesses.py::test_a_plain_tables_one_cell_row_and_blank_text_cell_are_still_flagged",
+   "backend/tests/test_questions_not_guesses.py::test_two_blank_text_cells_in_a_plain_table_and_two_blank_amounts_in_a_ledger_are_each_still_flagged"
   ]
  },
  {
@@ -19542,7 +19543,8 @@
   "new": "ledger_sheet and column_types.get(_about(r)) in (\"text\", \"id\", \"number\")",
   "kind": "tighten",
   "tests": [
-   "backend/tests/test_questions_not_guesses.py::test_a_blank_in_an_optional_text_column_of_a_ledger_is_low_and_a_blank_amount_is_still_sure"
+   "backend/tests/test_questions_not_guesses.py::test_a_blank_in_an_optional_text_column_of_a_ledger_is_low_and_a_blank_amount_is_still_sure",
+   "backend/tests/test_questions_not_guesses.py::test_two_blank_text_cells_in_a_plain_table_and_two_blank_amounts_in_a_ledger_are_each_still_flagged"
   ]
  },
  {
@@ -19587,6 +19589,61 @@
   "kind": "tighten",
   "tests": [
    "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ah393-optional-loosen",
+  "guard": "A blank in a ledger's text column is a slip unless the column is blank on 2 or more rows or is free text (half its filled cells distinct): a lone blank in a repeated category is a value left out (AH-393)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "OPTIONAL = 2\n",
+  "new": "OPTIONAL = 1\n",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_an_opening_balance_row_is_excused_only_its_date_and_a_blank_in_another_column_is_still_flagged"
+  ]
+ },
+ {
+  "id": "ah393-optional-tighten",
+  "guard": "A blank in a ledger's text column is a slip unless the column is blank on 2 or more rows or is free text (half its filled cells distinct): a lone blank in a repeated category is a value left out (AH-393)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "OPTIONAL = 2\n",
+  "new": "OPTIONAL = 3\n",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_questions_not_guesses.py::test_a_lone_blank_in_a_free_text_column_and_two_in_a_repeated_category_of_a_ledger_are_low_but_a_lone_category_blank_is_sure"
+  ]
+ },
+ {
+  "id": "ah393-free-loosen",
+  "guard": "A blank in a ledger's text column is a slip unless the column is blank on 2 or more rows or is free text (half its filled cells distinct): a lone blank in a repeated category is a value left out (AH-393)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "FREE = 0.5\n",
+  "new": "FREE = 0.0\n",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_an_opening_balance_row_is_excused_only_its_date_and_a_blank_in_another_column_is_still_flagged"
+  ]
+ },
+ {
+  "id": "ah393-free-tighten",
+  "guard": "A blank in a ledger's text column is a slip unless the column is blank on 2 or more rows or is free text (half its filled cells distinct): a lone blank in a repeated category is a value left out (AH-393)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "FREE = 0.5\n",
+  "new": "FREE = 1.01\n",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_questions_not_guesses.py::test_a_lone_blank_in_a_free_text_column_and_two_in_a_repeated_category_of_a_ledger_are_low_but_a_lone_category_blank_is_sure"
+  ]
+ },
+ {
+  "id": "ah393-grid-bare-loosen",
+  "guard": "A grid's blanks no longer slips leave how full a column is counted (AH-393)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "        bare[np.ix_(rows, run)] &= layout[np.ix_(rows, run)]\n",
+  "new": "        pass\n",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_blank_grids.py::test_a_row_blank_across_four_fifths_of_the_grid_is_a_record_left_unfinished_never_the_grids"
   ]
  }
 ]
