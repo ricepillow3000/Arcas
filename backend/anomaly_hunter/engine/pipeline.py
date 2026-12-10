@@ -261,6 +261,30 @@ def ledger_pair(column_types):
     return (sides[0][0], sides[1][0]) if all(len(s) == 1 for s in sides) else None
 
 
+SIDE_OTHERS = 2
+
+
+def side_minus(df, column_types, skip):
+    """AH-400: in a sheet with a Debit and a Credit column the column says the side, so its amounts are written positive
+    (70 real as-posted Debit/Credit sheets: 1,255 nonzero amounts, 0 negatives). The one negative amount of such a column
+    whose other SIDE_OTHERS+ nonzero amounts are all positive is a minus sign typed: said, with the amount without it. A
+    column of a few amounts was read as signed by that very minus (s04's Credit -6100, 36500, 600: limits down to -60000),
+    so the limits never saw it. A column of 2+ negatives writes contra amounts that way, and is left alone.
+    -> (reasons per row, {column: value} per row)."""
+    out, fix = [[] for _ in range(len(df))], [{} for _ in range(len(df))]
+    if not (pair := ledger_pair(column_types)):
+        return out, fix
+    lines = ~skip & ~df.index.isin(df.attrs.get("total_rows", ()))
+    for c in pair:
+        x = pd.to_numeric(df[c], errors="coerce").where(lines).to_numpy(dtype=float)
+        neg = np.flatnonzero(x < 0)
+        if len(neg) == 1 and (x > 0).sum() >= SIDE_OTHERS:
+            i, v = neg[0], x[neg[0]]
+            out[i].append(Why(f"{c} {say(v)} has a minus sign, but this {c} column writes every other amount as a positive number", c))
+            fix[i][c] = -v
+    return out, fix
+
+
 def trial_balance(df, column_types, skip):
     """AH-287: a sheet with one Debit and one Credit number column (a header word, the first check to read one: Dr, Debits),
     no date column (a dated ledger or a bank statement never balances), amounts on both sides (a vendor list's Total Wine is
@@ -4262,6 +4286,7 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
     # ...and a blank its label's slip explains is that slip, never a cell left out too (AH-211)
     blank = [[r for r in said if _about(r) not in explained[i]] for i, said in enumerate(blank)]
     own = own_scale(df, column_types, skip, records, computed)  # ...a x10 in one entity
+    sided, sided_fix = side_minus(df, column_types, skip)
     # each list of reasons with its kind (AH-205), in the order the row's sentence says them
     hyg = [("duplicate", dup), ("type", typ), ("blank", blank), ("placeholder", hole), ("code", code), ("far_date", far),
            ("sum", add), ("spelling", spell), ("lost_zero", zeros), ("date_form", forms), ("formula", calc), ("order", above),
@@ -4269,7 +4294,7 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
            ("spelling", proven), ("spelling", look), ("key", keyed), ("own_scale", own), ("blank", gaps), ("subtotal", tot),
            ("validation", outside_list(df, skip, errors_log, invalid)), ("group", wrong_group(df, column_types, skip)),
            ("series", jumps), ("type", text_numbers(df, column_types, skip)),
-           ("ledger", accounts(df, column_types, skip)), ("total", sums_typed),
+           ("ledger", accounts(df, column_types, skip)), ("ledger", sided), ("total", sums_typed),
            ("repeated_column", posting_slips(df, column_types, skip, computed)), ("balance", [[w for w in d if not any(w.cols[0] == k.cols[0] for k in said) and not {c for r in gone for c in r.cols} & set(w.cols)] for d, said, gone in zip(drift, carry, dep, strict=True)]),
            ("depreciation", dep)] + (
               [("rule", ruled)] if ruled else [])
@@ -4381,7 +4406,7 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
             "reason": (f"Flagged by {v} of {len(ran)}: " if v else "") + "; ".join(said),
             "cells": cells(said),
             "magnitude": float(max((d["magnitude"][i] for d in voted), default=0.0)),
-            "likely": only({**lim["likely"][i], **solved[i], **spell_fix[i], **owed_fix[i], **carry_fix[i], **drift_fix[i], **swap_fix[i]}),  # the row's own arithmetic beats a typo pattern
+            "likely": only({**lim["likely"][i], **sided_fix[i], **solved[i], **spell_fix[i], **owed_fix[i], **carry_fix[i], **drift_fix[i], **swap_fix[i]}),  # the row's own arithmetic beats a typo pattern
             "maybe": only({**lim["maybe"][i], **spell_maybe[i], **before_maybe[i], **slipped_maybe[i]}),  # misspelling, or a typo the numbers cannot prove: a guess the user confirms
             "choices": only(picked[i]),  # AH-238: two or three cells that could each be the slip, every answer for the user to pick from
             "exact": only(spell_exact[i]),  # capitals/spaces where the usual spelling is 5x as common: safe to auto-fix

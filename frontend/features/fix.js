@@ -101,6 +101,8 @@ export function recommendFix(columns, rows, i, limits, reason, startRow, startCo
       && issuesOf(reason).some(({ text }) => text.startsWith(`${c} ${v} looks like ${likely[c]} with two digits swapped: `));
     const signed = typeof v === "number" && likely && likely[c] === -v
       && issuesOf(reason).some(({ text }) => text.startsWith(`${c} ${v} has a minus sign: `));
+    const sided = typeof v === "number" && likely && likely[c] === -v
+      && issuesOf(reason).some(({ text }) => text === `${c} ${v} has a minus sign, but this ${c} column writes every other amount as a positive number`);
     const stretched = typeof v === "number" && likely && typeof likely[c] === "number"
       && issuesOf(reason).some(({ text }) => text.startsWith(`${c} ${v} on the totals row leaves out the last `));
     const exchanged = typeof v === "number" && likely && typeof likely[c] === "number"
@@ -118,7 +120,7 @@ export function recommendFix(columns, rows, i, limits, reason, startRow, startCo
     // is the engine's typo, kept over the arithmetic where the rule holds with it within its rounding: "the row's own
     // numbers say 3314.28" was untrue beside Clicks × CPC = 3314.7 (AH-128)
     const sum = typeof v === "number" && likely && likely[c] != null && likely[c] !== -v ? sums.find((s) => s.cols.includes(c)) : null;
-    if (!(variant || miss || weak || blank || outside || sum || text || carried || swapped || signed || stretched || exchanged || owned || dated || entry)) return;
+    if (!(variant || miss || weak || blank || outside || sum || text || carried || swapped || signed || sided || stretched || exchanged || owned || dated || entry)) return;
     seen.add(c);
     if (calc && String(calc[j]).startsWith("=")) return void calcCells.push(cell); // never type over a formula
     if (text) {
@@ -165,6 +167,10 @@ export function recommendFix(columns, rows, i, limits, reason, startRow, startCo
     if (signed) {
       changes.push({ cell, new: String(typo) });
       return void typos.push(`${c} is ${v}, but with the minus sign dropped (${typo}) the row's own numbers hold`);
+    }
+    if (sided) {
+      changes.push({ cell, new: String(typo) });
+      return void typos.push(`${c} is ${v}, but every other amount in this ${c} column is written as a positive number, the column saying the side: ${typo} without the minus sign`);
     }
     if (exchanged) {
       changes.push({ cell, new: String(typo) });

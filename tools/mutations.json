@@ -19944,5 +19944,60 @@
   "tests": [
    "backend/tests/test_questions_not_guesses.py::test_a_customer_list_whose_account_column_repeats_a_few_types_is_no_trial_balance_and_stays_a_sure_flag"
   ]
+ },
+ {
+  "id": "ah400-side-others-loosen",
+  "guard": "A minus sign in a Debit or Credit column is a slip only where the sheet has both sides and the column's other 2+ (SIDE_OTHERS) nonzero amounts are all positive (AH-400)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "SIDE_OTHERS = 2\n",
+  "new": "SIDE_OTHERS = 1\n",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_two_other_credits_are_enough_to_say_how_the_column_writes_its_amounts_and_one_is_not"
+  ]
+ },
+ {
+  "id": "ah400-side-others-tighten",
+  "guard": "A minus sign in a Debit or Credit column is a slip only where the sheet has both sides and the column's other 2+ (SIDE_OTHERS) nonzero amounts are all positive (AH-400)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "SIDE_OTHERS = 2\n",
+  "new": "SIDE_OTHERS = 3\n",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_two_other_credits_are_enough_to_say_how_the_column_writes_its_amounts_and_one_is_not"
+  ]
+ },
+ {
+  "id": "ah400-side-pair-loosen",
+  "guard": "A minus sign in a Debit or Credit column is a slip only where the sheet has both sides and the column's other 2+ (SIDE_OTHERS) nonzero amounts are all positive (AH-400)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "    if not (pair := ledger_pair(column_types)):\n        return out, fix\n    lines = ",
+  "new": "    pair = numbers(column_types)\n    lines = ",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_a_minus_sign_in_a_sheet_without_both_sides_is_not_read_as_a_side_slip"
+  ]
+ },
+ {
+  "id": "ah400-side-many-loosen",
+  "guard": "A Debit or Credit column with 2+ negative amounts writes contra amounts that way: no slip (AH-400)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if len(neg) == 1 and (x > 0).sum() >= SIDE_OTHERS:",
+  "new": "if len(neg) >= 1 and (x > 0).sum() >= SIDE_OTHERS:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_a_credit_column_that_writes_two_amounts_negative_is_its_own_way_and_no_slip"
+  ]
+ },
+ {
+  "id": "ah400-side-card-tighten",
+  "guard": "The pane writes a side column's lone minus sign's amount without it (AH-400)",
+  "file": "frontend/features/fix.js",
+  "old": "|| signed || sided || stretched ||",
+  "new": "|| signed || stretched ||",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_a_minus_sign_in_a_credit_column_that_writes_every_other_amount_positive_is_flagged_with_its_card"
+  ]
  }
 ]

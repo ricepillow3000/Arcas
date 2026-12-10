@@ -279,3 +279,39 @@ def test_a_tenfold_credit_beside_a_debit_column_holding_a_stray_word_is_a_low_qu
     rows[5][2], rows[12][3] = "Automobile", 1300
     out = pane(["Date", "Memo", "Debit", "Credit"], rows)["res"]["rows"]
     assert out[12]["severity"] == "Low" and not out[12].get("likely") and "(likely" not in out[12]["reason"], out[12]
+
+
+SIDED = [["Retained earnings", None, -6100], ["Service revenue", None, 36500], ["Interest revenue", None, 600],
+         ["Salaries expense", 81360, None], ["Rent expense", 1200, None], ["Utilities expense", 500, None],
+         ["Insurance expense", 200, None], ["Supplies expense", 7000, None], ["Depreciation expense", 750, None]]
+SIDE_SAYS = "Credit -6100 has a minus sign, but this Credit column writes every other amount as a positive number"
+
+
+def sided_card(rows, columns=("", "Debit", "Credit")):
+    out = pane(list(columns), rows)
+    rec = dict(zip(out["recs"]["rows"], out["recs"]["recs"])).get(out["table"]["startRow"] + 1)
+    return out["res"]["rows"][0], [c["new"] for c in rec["changes"]] if rec else None
+
+
+def test_a_minus_sign_in_a_credit_column_that_writes_every_other_amount_positive_is_flagged_with_its_card():
+    row, card = sided_card(SIDED)
+    assert row["severity"] == "Medium" and SIDE_SAYS in row["reason"] and card == ["6100"]
+
+
+def test_two_other_credits_are_enough_to_say_how_the_column_writes_its_amounts_and_one_is_not():
+    assert SIDE_SAYS in sided_card(SIDED)[0]["reason"]
+    row, card = sided_card(SIDED[:2] + SIDED[3:])
+    assert SIDE_SAYS not in row["reason"] and card != ["6100"]
+
+
+def test_a_credit_column_that_writes_two_amounts_negative_is_its_own_way_and_no_slip():
+    rows = [r[:] for r in SIDED] + [["Unearned revenue", None, 900]]
+    rows[2][2] = -600
+    row, _ = sided_card(rows)
+    assert "has a minus sign, but this Credit column" not in row["reason"]
+
+
+def test_a_minus_sign_in_a_sheet_without_both_sides_is_not_read_as_a_side_slip():
+    rows = [[a, d if d is not None else c] for a, d, c in SIDED]
+    out = scan(["Account", "Amount"], rows)
+    assert not any("writes every other amount as a positive number" in r["reason"] for r in out)
