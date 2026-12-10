@@ -100,12 +100,23 @@ def labels(df, column_types):
 def layout_rows(df, column_types, errors_log):
     """AH-387: the rows a QuickBooks-style export lays out itself, on a ledger: an account's heading (one text cell, the
     others blank) and a "Beginning Balance" written where a date goes. Their blanks and that text are the layout, never a
-    value left out or a date mistyped. -> bool per row."""
+    value left out or a date mistyped. AH-397: so is a section heading of a Treasury cash book (FY 2026, its own id, every
+    amount blank, a number named for a code like its sequence_number_cd 1.1 may be filled): its parent id is blank and
+    other rows name its id as theirs. -> bool per row."""
     cols = [c for c in df.columns if c != "source_file"]
     filled = ~df[cols].apply(_blank)
     heading = (filled.sum(axis=1) == 1).to_numpy() & ~filled[[c for c in cols if column_types.get(c) in ("number", "id")]].any(axis=1).to_numpy()
+    ids = [c for c in cols if column_types.get(c) == "id"]
+    parent = np.zeros(len(df), bool)
+    for p in ids:
+        named = pd.to_numeric(df[p], errors="coerce").dropna()
+        for c in ids:
+            if c != p:
+                parent |= _blank(df[p]).to_numpy() & pd.to_numeric(df[c], errors="coerce").isin(named).to_numpy()
+    money = [c for c in numbers(column_types) if c in cols and (MONEY_WORD.search(str(c)) or not NOT_MONEY.search(str(c)))]
+    section = parent & bool(money) & ~filled[money].any(axis=1).to_numpy()
     opening = [i for i, _, t in errors_log if OPENING.match(str(t))]
-    return heading | np.isin(np.arange(len(df)), opening)
+    return heading | section | np.isin(np.arange(len(df)), opening)
 
 
 def is_report(df, column_types, skip=None, errors=()):

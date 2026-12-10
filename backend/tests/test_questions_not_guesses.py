@@ -105,6 +105,34 @@ def test_a_quickbooks_headings_and_beginning_balances_are_layout_not_blanks_or_b
     assert not [(i, out[i]["reason"]) for i in layout if out[i]["severity"] in ("Low", "Medium", "High")], [out[i] for i in layout]
 
 
+def cash_book():
+    cols = ["record_date", "parent_id", "classification_id", "classification_desc", "gross_rcpt_amt", "gross_outly_amt", "dfct_sur_amt", "src_line_nbr", "data_type_cd", "sequence_number_cd"]
+    rows, line = [], 0
+    for s, (head, year) in enumerate(((100, "FY 2025"), (200, "FY 2026")), 1):
+        line += 1
+        rows.append(["2026-10-31", None, head, year, None, None, None, line, "S", s])
+        for k in range(12):
+            line += 1
+            got, paid = 1000.0 + 37 * k, 1500.0 + 23 * k
+            rows.append(["2026-10-31", head, head + k + 1, f"Month {k + 1}", got, paid, paid - got, line, "D", s + (k + 1) / 100])
+    return cols, rows
+
+
+def test_a_cash_books_section_headings_that_its_rows_name_as_parent_are_layout_not_blanks():
+    out = scan(*cash_book())
+    assert not [(i, out[i]["reason"]) for i in (0, 13) if out[i]["severity"] in SURE], [out[0], out[13]]
+
+
+def test_a_cash_book_row_with_its_amounts_wiped_or_one_left_out_is_still_flagged():
+    cols, rows = cash_book()
+    rows[5][4:7] = [None, None, None]
+    rows[8][1], rows[8][4:7] = None, [None, None, None]
+    rows[13][5] = 1234.0
+    rows[20][4] = None
+    out = scan(cols, rows)
+    assert all(out[i]["severity"] in SURE for i in (5, 8, 13, 20)), [out[i] for i in (5, 8, 13, 20)]
+
+
 def test_a_blank_in_an_optional_text_column_of_a_ledger_is_low_and_a_blank_amount_is_still_sure():
     cols, rows = ["Date", "Account", "Reference", "Amount"], [[f"2026-03-{k % 28 + 1:02d}", f"Account {k % 6}", f"REF-{k}", AMOUNTS[k % 20]] for k in range(40)]
     rows[9][2], rows[21][3] = None, None
