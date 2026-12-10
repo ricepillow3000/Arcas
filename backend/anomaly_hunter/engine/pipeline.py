@@ -14,7 +14,7 @@ import pandas as pd
 from anomaly_hunter.engine import fairness
 from anomaly_hunter.engine.depreciation import check as depreciation
 from anomaly_hunter.engine.ledger import UNNAMED, WORDS, account_amounts, accounts, broad, is_report, labels, layout_rows, lists_accounts, reads_as_ledger, trial_balance_amounts
-from anomaly_hunter.engine.detectors import SIBLINGS as ENTRY_ROWS, Why, _result, ecod_detector, far_off, limits_detector, opens_books, say, sequence_detector, unexplained
+from anomaly_hunter.engine.detectors import SIBLINGS as ENTRY_ROWS, Why, _result, ecod_detector, far_off, limits_detector, OPENING_ROWS, opens_books, say, sequence_detector, unexplained
 from anomaly_hunter.engine.load import EXCEL_ERROR, NO_VALUE_WORD, PLACEHOLDER, TEXT_FEW, _blank, _dates, _in_sequence, _orders, numbers
 from anomaly_hunter.powerbi import FORMULA_START
 
@@ -278,7 +278,8 @@ def side_minus(df, column_types, skip):
     for c in pair:
         x = pd.to_numeric(df[c], errors="coerce").where(lines).to_numpy(dtype=float)
         neg = np.flatnonzero(x < 0)
-        if len(neg) == 1 and (x > 0).sum() >= SIDE_OTHERS:
+        twin = pd.to_numeric(df[pair[c == pair[0]]], errors="coerce").to_numpy(dtype=float)
+        if len(neg) == 1 and (x > 0).sum() >= SIDE_OTHERS and not np.isin(x[neg[0]], twin[max(0, neg[0] - ENTRY_ROWS):neg[0] + ENTRY_ROWS + 1]):
             i, v = neg[0], x[neg[0]]
             out[i].append(Why(f"{c} {say(v)} has a minus sign, but this {c} column writes every other amount as a positive number", c))
             fix[i][c] = -v
@@ -304,6 +305,38 @@ def both_sides(df, column_types, skip):
         out[i].append(Why(f"{a} {say(x[a][i])} and {b} {say(x[b][i])} are both on this line, where every other line writes "
                           f"one side only: which side is right?", a, b))
     return out
+
+
+SAME_LABEL = 1.5
+LATE_OPENING = re.compile(r"\s*(?:opening|beginning|initial|(?:owner'?s?\s+)?capital|brought forward|b/f)\b", re.I)
+
+
+def slip_evidence(df, column_types, i, c):
+    """AH-405: an accounting sheet's own proof that row i's lone breach in column c is a slip, not an account's own size
+    (AH-396 asks about the size alone): its label's 2+ other rows hold one steady amount, the largest at most SAME_LABEL
+    times the smallest, and this one is that far outside them (Office rent 12000 beside 1200 twice); the other line of its
+    entry, beside it on the same date with the other side only, is this amount over 10, 100 or 1000 (Rent expense 90000,
+    Cash 900); or its words open the books after the first OPENING_ROWS rows, where no opening entry sits (a 5000 Opening
+    deposit on row 5)."""
+    x = pd.to_numeric(df[c], errors="coerce").to_numpy(dtype=float)
+    v, others = x[i], np.arange(len(df)) != i
+    texts = [t for t, k in column_types.items() if k == "text"]
+    for t in texts:
+        label = df[t].iat[i]
+        if _blank(pd.Series([label])).iat[0]:
+            continue
+        same = x[others & (df[t] == label).to_numpy() & np.isfinite(x) & (x != 0)]
+        lo, hi = (np.abs(same).min(), np.abs(same).max()) if len(same) >= 2 else (0, np.inf)
+        if hi <= SAME_LABEL * lo and not lo / SAME_LABEL <= abs(v) <= hi * SAME_LABEL:
+            return True
+    pair, dates = ledger_pair(column_types) or (), [d for d, k in column_types.items() if k == "date"]
+    if c in pair and dates:
+        side = pd.to_numeric(df[pair[c == pair[0]]], errors="coerce").to_numpy(dtype=float)
+        for j in (i - 1, i + 1):
+            if 0 <= j < len(df) and all(df[d].iat[j] == df[d].iat[i] for d in dates) and not (np.isfinite(x[j]) and x[j]) \
+                    and np.isfinite(side[j]) and side[j] and any(abs(v / k - side[j]) <= 0.005 for k in SLIP_SCALES):
+                return True
+    return i >= OPENING_ROWS and any(LATE_OPENING.match(str(df[t].iat[i])) for t in texts)
 
 
 def trial_balance(df, column_types, skip):
@@ -4348,6 +4381,7 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
     blank = [[r for r in said if _about(r) not in explained[i]] for i, said in enumerate(blank)]
     own = own_scale(df, column_types, skip, records, computed)  # ...a x10 in one entity
     sided, sided_fix = side_minus(df, column_types, skip)
+    sided_fix = [{c: w for c, w in f.items() if not any(c in r.cols for r in d)} for f, d in zip(sided_fix, drift, strict=True)]
     # each list of reasons with its kind (AH-205), in the order the row's sentence says them
     hyg = [("duplicate", dup), ("type", typ), ("blank", blank), ("placeholder", hole), ("code", code), ("far_date", far),
            ("sum", add), ("spelling", spell), ("lost_zero", zeros), ("date_form", forms), ("formula", calc), ("order", above),
@@ -4427,7 +4461,8 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
         if v != 1 or lim["likely"][i] or lim["maybe"][i] or solved[i]:
             return False
         if accounting:
-            return True
+            return not any(float(df[c].iat[i]) < 0 and c not in wide and limits.get(c) and limits[c][0] is not None and limits[c][0] >= 0
+                           and (df[c] == df[c].iat[i]).sum() < 2 or slip_evidence(df, column_types, i, c) for r in lim["reasons"][i] for c in r.cols)
         if len(lim["reasons"][i]) != 1 or missed[i]:
             return False
         col = lim["reasons"][i][0].cols[0]

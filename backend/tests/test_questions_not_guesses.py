@@ -298,3 +298,76 @@ def test_a_customer_list_whose_account_column_repeats_a_few_types_is_no_trial_ba
     rows[20][3] = 98765.43
     out = scan(["Customer", "Account Type", "Age", "Balance"], rows)
     assert out[20]["severity"] in SURE and "Balance weird limit" in out[20]["reason"], out[20]
+
+
+def test_a_minus_sign_under_a_ledger_columns_floor_of_zero_is_still_a_sure_flag_not_a_question_of_size():
+    rows = [[f"2026-03-{k % 28 + 1:02d}", f"Memo {k}", NARROW[k % 15], None] if k % 2 else [f"2026-03-{k % 28 + 1:02d}", f"Memo {k}", None, NARROW[k % 15]]
+            for k in range(40)]
+    rows[5][2], rows[25][2] = -rows[5][2], -rows[25][2]
+    out = scan(["Date", "Memo", "Debit", "Credit"], rows)
+    assert out[5]["severity"] in SURE and "Debit weird limit" in out[5]["reason"], out[5]
+
+
+def test_a_big_minus_in_a_ledger_column_that_writes_its_own_minus_signs_is_still_a_low_question():
+    cols, rows = narrow_ledger(-2352.65)
+    for k in (3, 9, 15, 27, 33, 39):
+        rows[k][3] = -rows[k][3]
+    out = scan(cols, rows)
+    assert out[20]["severity"] == "Low" and "Amount weird limit" in out[20]["reason"] and not guessed(out[20]), out[20]
+
+
+def test_a_minus_sign_in_a_ledger_column_whose_amounts_span_a_hundredfold_is_still_a_low_question():
+    out = scan(*ledger({5: -2200, 25: -3100}))
+    assert all(out[k]["severity"] == "Low" and "Amount weird limit is 0" in out[k]["reason"] and not guessed(out[k]) for k in (5, 25)), [out[5], out[25]]
+
+
+def two_sided(debits):
+    rows = [[f"2026-03-{k % 28 + 1:02d}", f"Memo {k}", NARROW[k % 15], None] if k % 2 else [f"2026-03-{k % 28 + 1:02d}", f"Memo {k}", None, NARROW[k % 15]]
+            for k in range(40)]
+    for k, v in debits.items():
+        rows[k][2] = v
+    return ["Date", "Memo", "Debit", "Credit"], rows
+
+
+def test_the_same_minus_written_twice_in_a_ledger_column_is_no_lone_sign_slip():
+    out = scan(*two_sided({5: -310, 25: -310}))
+    assert all(out[k]["severity"] not in SURE for k in (5, 25)), [out[5], out[25]]
+
+
+def test_a_big_debit_under_a_label_whose_two_other_rows_hold_one_steady_amount_is_a_sure_flag():
+    cols, rows = two_sided({5: 3100})
+    for k in (5, 17, 29):
+        rows[k][1] = "Office rent"
+    rows[17][2] = rows[29][2] = 310
+    assert scan(cols, rows)[5]["severity"] in SURE
+
+
+def test_a_big_debit_under_a_label_with_one_other_row_or_two_far_apart_is_still_a_low_question():
+    for others in ((310,), (215.5, 335.75)):
+        cols, rows = two_sided({5: 3100})
+        rows[5][1] = "Office rent"
+        for k, v in zip((17, 29), others):
+            rows[k][1], rows[k][2] = "Office rent", v
+        out = scan(cols, rows)
+        assert out[5]["severity"] == "Low" and not guessed(out[5]), (others, out[5])
+
+
+def test_a_big_debit_whose_credit_line_beside_it_on_the_same_date_is_a_hundredth_of_it_is_a_sure_flag():
+    cols, rows = two_sided({5: 31000})
+    rows[6][0], rows[6][2], rows[6][3] = rows[5][0], None, 310
+    assert scan(cols, rows)[5]["severity"] in SURE
+
+
+def test_the_same_credit_line_on_another_date_proves_nothing_and_the_debit_is_a_low_question():
+    cols, rows = two_sided({5: 31000})
+    rows[6][0], rows[6][2], rows[6][3] = "2026-03-27", None, 310
+    out = scan(cols, rows)
+    assert out[5]["severity"] == "Low" and not guessed(out[5]), out[5]
+
+
+def test_an_opening_label_late_in_the_sheet_makes_a_big_debit_a_sure_flag_but_a_label_that_only_names_capital_does_not():
+    for memo, sure_flag in (("Opening deposit", True), ("Interest on capital", False)):
+        cols, rows = two_sided({5: 3100})
+        rows[5][1] = memo
+        out = scan(cols, rows)
+        assert (out[5]["severity"] in SURE) is sure_flag and out[5]["severity"] in SURE + ("Low",), (memo, out[5])
