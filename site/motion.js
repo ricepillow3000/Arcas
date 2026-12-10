@@ -109,6 +109,9 @@
       hero = lead + LEAD;
     }
     [...root.querySelectorAll("[data-enter]")].forEach((el, n) => {
+      // AH-406: on the first load the headline stays where the first paint put it (the main text never waits on this
+      // script, nor sits off its place); the blocks after it keep their steps. A page a transition brings in flies it
+      if (root === document && el.matches("h1")) return;
       const a = fly(el, el.dataset.enter === "left" ? `translate3d(${-SHIFT}px, 0, 0)` : `translate3d(0, ${SHIFT}px, 0)`, hero + Math.min(n * STEP, LAST));
       anims.push(a);
       entering.set(el, a);
