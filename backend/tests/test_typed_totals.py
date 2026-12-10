@@ -152,3 +152,36 @@ def test_five_hundred_one_decimal_rows_summing_to_5020_6_under_a_total_of_5041_a
     out = last_of(["Item", "Kg"], rows + [["Total", 5041]])
     assert said(out["reason"]) and out["severity"] in SURE
     assert "rows above add up to 5020.6" in plain(out["reason"])
+
+
+def scan_all(rows):
+    r = APP.post("/scan", json={"columns": COLS, "rows": rows, "strength": 5})
+    assert r.status_code == 200, r.get_json()
+    return r.get_json()["rows"]
+
+
+def with_text_number(total):
+    """Region 3's Q1 typed as text; the Total row's Q1 is `total(sum of every Q1, that cell's number)`."""
+    rows, sums = sheet(0)
+    value = rows[3][1]
+    rows[3][1] = str(value)
+    rows[-1][1] = total(sums[0], value, rows)
+    return rows
+
+
+def test_a_total_that_misses_three_rows_is_still_flagged_where_a_number_typed_as_text_sits_above_it():
+    # AH-389: the flagged text row silenced every total below it in the column, so a total short by 3 rows was never said
+    rows = with_text_number(lambda s, v, r: s - sum(x[1] for x in r[-4:-1]))
+    out = scan_all(rows)
+    assert 'typed as text' in out[3]["reason"]
+    assert out[-1]["severity"] in SURE and "on the totals row, but the rows above add up to" in plain(out[-1]["reason"])
+
+
+def test_a_total_that_is_the_sum_without_the_number_typed_as_text_is_left_to_the_text_row():
+    out = scan_all(with_text_number(lambda s, v, r: s - v))
+    assert out[3]["severity"] in SURE and out[-1]["severity"] in (None, "Noted")
+
+
+def test_a_total_that_is_the_sum_with_the_number_typed_as_text_stays_a_summary_row():
+    out = scan_all(with_text_number(lambda s, v, r: s))
+    assert out[-1]["severity"] in (None, "Noted")

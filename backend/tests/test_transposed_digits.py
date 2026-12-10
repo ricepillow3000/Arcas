@@ -426,3 +426,24 @@ def test_a_total_typed_over_a_sum_is_not_a_swapped_salary_where_the_sum_check_al
     _, rows = scanned(grid)
     assert "does not add up" in rows[40]["reason"]
     assert "Salary" not in (rows[40].get("likely") or {})
+
+
+def test_a_paid_with_a_minus_sign_that_the_amount_rule_holds_without_is_flagged_for_that_cell_and_is_never_swapped_with_another_column():
+    # AH-389: Amount = Paid + Balance Due also holds with Amount and Balance Due in each other's column, and that card
+    # wrote 448.5 over the Amount of a 897 invoice: the one-cell slip (a minus sign) is what the row says
+    grid = invoices({})
+    paid = grid[3][2]
+    assert paid == 637.43 and grid[3][3] == 637.43
+    grid[3][2] = -paid
+    t, rows = scanned(grid)
+    row = rows[2]
+    assert row["severity"] == "Medium" and row["cells"] == ["Paid"]
+    assert "Paid -637.43 has a minus sign: Amount = Paid + Balance Due on" in row["reason"]
+    assert not row.get("likely") and card(t, rows, 2)["changes"] == []
+
+
+def test_a_negative_paid_that_the_rule_does_not_hold_without_gets_no_minus_sign_reason():
+    grid = invoices({})
+    grid[3][2] = -100.0
+    _, rows = scanned(grid)
+    assert "has a minus sign" not in rows[2]["reason"]

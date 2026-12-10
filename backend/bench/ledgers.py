@@ -10,6 +10,8 @@ or a formula balance only moves that formula with it, so none is planted there (
 import datetime as dt
 import random
 
+import provable
+
 VENDORS = ["Northwind Supply", "Bluefin Freight", "Quarry Lane Office", "Harbor Print Co", "Cedar Utility",
            "Pinecrest Cleaning", "Redwood Tools", "Summit Telecom", "Lakeside Insurance", "Orchard Courier"]
 CUSTOMERS = ["Alder Retail", "Birch Foods", "Cobalt Marine", "Dune Outfitters", "Elm Street Grocers", "Fjord Textiles",
@@ -268,9 +270,9 @@ def make(seed=360):
     ch = ["Date", "Voucher", "Details", "Receipts", "Payments", "Balance"]
     ih = ["Invoice No", "Vendor", "Invoice Date", "Due Date", "Amount", "Paid", "Balance Due"]
     rh = ["Invoice No", "Customer", "Invoice Date", "Due Date", "Amount", "Received", "Outstanding"]
-    return [
+    books = [
         gl(R, "gl_cash_running", gh, GL_DESC, 28, 6000.0, [("wrong_running_balance", 13, "Balance"), ("number_as_text", 5, "Debit"),
-                                                           ("wrong_sign", 21, "Credit")]),
+                                                           ("wrong_sign", 21, "Credit"), ("transposed_digits", 24, "Debit")]),
         gl(R, "gl_supplies_dup", gh, GL_DESC, 26, 5200.0, [("wrong_running_balance", 20, "Balance"), ("transposed_digits", 7, "Credit")],
            dup=10),
         invoices(R, "ap_open_invoices", ih, VENDORS, 24, [("transposed_digits", 6, "Amount")], dup=14, short=True,
@@ -292,3 +294,6 @@ def make(seed=360):
         gl(R, "cash_book_clean", ch, CASH_DESC, 28, 900.0, [], tag="CB"),
         expense(R, "expense_clean", 18, []),
     ]
+    for d in books:
+        provable.mark(d["grid"], d["planted"])
+    return books

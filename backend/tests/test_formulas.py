@@ -112,3 +112,41 @@ def test_formulas_are_checked_before_the_scan(bad):
         bad = bad + formulas[1:]
     r = APP.post("/scan", json={"columns": COLS, "rows": rows, "formulas": bad})
     assert r.status_code == 400 and "formulas" in r.get_json()["error"], r.get_json()
+
+
+CARRY = "=R[-1]C+RC[-2]-RC[-1]"  # a running Balance in R1C1: the row above, plus Debit, minus Credit
+
+
+def ledger(n=30):
+    rows, balance = [], 7000.0
+    for k in range(n):
+        debit, credit = (150 + 10 * k, "") if k % 3 else ("", 90 + 5 * k)
+        balance = round(balance + (debit or 0) - (credit or 0), 2) if k else 7000.0
+        rows.append([f"2026-03-{k + 1:02d}", debit, credit, balance])
+    return rows, [[None, None, None, CARRY if k else None] for k in range(n)]
+
+
+def scan_ledger(rows, formulas):
+    r = APP.post("/scan", json={"columns": ["Date", "Debit", "Credit", "Balance"], "rows": rows, "strength": 5, "formulas": formulas})
+    assert r.status_code == 200, r.get_json()
+    return r.get_json()["rows"]
+
+
+def test_the_typed_opening_balance_of_a_running_balance_of_formulas_is_the_layout_and_gets_no_card():
+    rows, formulas = ledger()
+    out = scan_ledger(rows, formulas)
+    assert not any(r["severity"] for r in out), flagged(out)
+    assert not any(r.get("formula") for r in out)
+
+
+def test_a_typed_balance_below_the_opening_one_in_a_running_balance_of_formulas_is_still_flagged():
+    rows, formulas = ledger()
+    formulas[14][3] = None
+    out = scan_ledger(rows, formulas)
+    assert 14 in flagged(out) and out[14]["formula"] == {"Balance": CARRY}
+
+
+def test_a_typed_first_row_where_the_column_does_not_read_the_row_above_is_still_flagged():
+    rows, formulas = sheet()
+    formulas[0][3] = None
+    assert 0 in flagged(scan(rows, formulas))

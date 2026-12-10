@@ -177,8 +177,16 @@ def fake_pc(tmp_path, monkeypatch):
     return home, stopped
 
 
+def no_admin_share(tmp_path, monkeypatch):
+    """A PC whose C$ admin share is closed to this account, on any PC: an administrator's own PC opens it, and the
+    install then goes on to start the copied file and write the registry."""
+    real = app.Path
+    monkeypatch.setattr(app, "Path", lambda *a: real(tmp_path / "no-share") if str(a[0]).startswith("\\\\localhost") else real(*a))
+
+
 def test_an_update_over_the_old_name_removes_the_old_exe(tmp_path, monkeypatch):
     home, stopped = fake_pc(tmp_path, monkeypatch)
+    no_admin_share(tmp_path, monkeypatch)
     monkeypatch.setattr(app.server, "make_cert", lambda home: False)
     panel = tmp_path / "frontend"
     panel.mkdir()
@@ -195,6 +203,7 @@ def test_an_install_that_cannot_reach_the_admin_share_says_in_plain_words_the_ac
     # AH-135: "Can't reach \\localhost\C$..." meant nothing to a person with few computer skills: the message says what
     # happened and who can help, in the support page's words, and the share's path goes to the log for whoever helps
     home, _ = fake_pc(tmp_path, monkeypatch)
+    no_admin_share(tmp_path, monkeypatch)
     monkeypatch.setattr(app.server, "make_cert", lambda home: False)
     panel = tmp_path / "frontend"
     panel.mkdir()

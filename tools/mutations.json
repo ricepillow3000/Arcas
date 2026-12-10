@@ -10964,7 +10964,7 @@
   "id": "total-flagged-above-blank-loosen",
   "guard": "A typed Totals cell is still said off when the flagged row above it in the same column is a blank cell: a blank adds nothing, so it does not explain the total (AH-292)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": " and (pd.notna(df[r.cols[0]].iat[j]) or (df.index[j], r.cols[0]) in typed_text) for j in range(i))]",
+  "old": " and (pd.notna(df[r.cols[0]].iat[j]) and j not in df.attrs.get(\"texted\", {}).get(r.cols[0], ()) or (df.index[j], r.cols[0]) in typed_text) for j in range(i))]",
   "new": " for j in range(i))]",
   "kind": "loosen",
   "tests": [
@@ -19124,6 +19124,128 @@
   "kind": "tighten",
   "tests": [
    "backend/tests/test_double_entry.py::test_the_pane_writes_the_value_the_entrys_balance_proves_into_the_cell_it_names"
+  ]
+ },
+ {
+  "id": "ah389-opening-row-loosen",
+  "guard": "A typed first row of a column whose formula reads the row above is the opening balance, no typed-over cell and no card (AH-389)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if i in variant - own or i == opening and f[i] is None:",
+  "new": "if i in variant - own:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_formulas.py::test_the_typed_opening_balance_of_a_running_balance_of_formulas_is_the_layout_and_gets_no_card"
+  ]
+ },
+ {
+  "id": "ah389-opening-row-tighten",
+  "guard": "A typed first row of a column whose formula reads the row above is the opening balance, no typed-over cell and no card (AH-389)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "opening = filled[0] if CHAIN[\"col\"].search(top[0][0]) else None",
+  "new": "opening = filled[0]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_formulas.py::test_a_typed_first_row_where_the_column_does_not_read_the_row_above_is_still_flagged"
+  ]
+ },
+ {
+  "id": "ah389-opening-row-only-tighten",
+  "guard": "A typed first row of a column whose formula reads the row above is the opening balance, no typed-over cell and no card (AH-389)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if i in variant - own or i == opening and f[i] is None:",
+  "new": "if i in variant - own or f[i] is None:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_formulas.py::test_a_typed_balance_below_the_opening_one_in_a_running_balance_of_formulas_is_still_flagged"
+  ]
+ },
+ {
+  "id": "ah389-minus-sign-loosen",
+  "guard": "A row that breaks a three-column sum rule by exactly twice one negative cell is that cell's minus sign: flagged for it, never a card, never the exchange of two columns (AH-389)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "and abs(gap[i] - 2 * (-1 if j == s else 1) * y[i, j]) <= tol]) == 1:",
+  "new": "and abs(gap[i] - 2 * (-1 if j == s else 1) * y[i, j]) <= abs(gap[i])]) == 1:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_transposed_digits.py::test_a_negative_paid_that_the_rule_does_not_hold_without_gets_no_minus_sign_reason"
+  ]
+ },
+ {
+  "id": "ah389-minus-sign-tighten",
+  "guard": "A row that breaks a three-column sum rule by exactly twice one negative cell is that cell's minus sign: flagged for it, never a card, never the exchange of two columns (AH-389)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "elif len(minus := [j for j in combo if np.isfinite(x[i, j]) and y[i, j] < 0",
+  "new": "elif len(minus := [j for j in combo if np.isfinite(x[i, j]) and y[i, j] < -1e300",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_transposed_digits.py::test_a_paid_with_a_minus_sign_that_the_amount_rule_holds_without_is_flagged_for_that_cell_and_is_never_swapped_with_another_column"
+  ]
+ },
+ {
+  "id": "ah389-text-explains-loosen",
+  "guard": "A number typed as text is counted in the rows above a typed total, so it explains only a total that is off by its own value, and silences no other total (AH-389)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "abs(abs(t - above) - abs(g)) <= 1e-9 * (1 + abs(t)) for g in ((*texted, sum(texted)) if texted else ())",
+  "new": "abs(abs(t - above) - abs(g)) <= 1e9 * (1 + abs(t)) for g in ((*texted, sum(texted)) if texted else ())",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_typed_totals.py::test_a_total_that_misses_three_rows_is_still_flagged_where_a_number_typed_as_text_sits_above_it"
+  ]
+ },
+ {
+  "id": "ah389-text-explains-tighten",
+  "guard": "A number typed as text is counted in the rows above a typed total, so it explains only a total that is off by its own value, and silences no other total (AH-389)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "texted = [a[j, k] for j in np.flatnonzero(rows) if j in df.attrs.get(\"texted\", {}).get(cols[k], ())]",
+  "new": "texted = []",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_typed_totals.py::test_a_total_that_is_the_sum_without_the_number_typed_as_text_is_left_to_the_text_row"
+  ]
+ },
+ {
+  "id": "ah389-text-silences-loosen",
+  "guard": "A number typed as text is counted in the rows above a typed total, so it explains only a total that is off by its own value, and silences no other total (AH-389)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "pd.notna(df[r.cols[0]].iat[j]) and j not in df.attrs.get(\"texted\", {}).get(r.cols[0], ()) or (df.index",
+  "new": "pd.notna(df[r.cols[0]].iat[j]) or (df.index",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_typed_totals.py::test_a_total_that_misses_three_rows_is_still_flagged_where_a_number_typed_as_text_sits_above_it"
+  ]
+ },
+ {
+  "id": "ah389-minus-sign-signed-loosen",
+  "guard": "A row that breaks a three-column sum rule by exactly twice one negative cell is that cell's minus sign: flagged for it, never a card, never the exchange of two columns (AH-389)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": " and (y[good, j] >= 0).all()",
+  "new": "",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_treasury_fixes.py::test_receipts_and_outlays_typed_in_each_others_column_swap_back_when_the_sum_check_already_speaks"
+  ]
+ },
+ {
+  "id": "ah389-whole-units-loosen",
+  "guard": "A one-unit break is rounding only in a ledger whose balance and parts are all whole numbers: a cent of drift or a five-cent fee in a ledger kept in cents is still flagged (AH-389, regression of AH-386)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": " and all((np.abs(v[c][np.isfinite(v[c])] % 1) < 1e-9).all() for c in (b, plus, minus) if c)",
+  "new": "",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_running_balance.py::test_a_cent_of_drift_in_a_ledger_kept_in_cents_is_caught_and_its_honest_cents_are_not",
+   "backend/tests/test_running_balance.py::test_a_five_cent_fee_on_a_balance_of_millions_is_judged_against_the_balance_not_the_fee"
+  ]
+ },
+ {
+  "id": "ah389-whole-units-tighten",
+  "guard": "A one-unit break is rounding only in a ledger whose balance and parts are all whole numbers: a cent of drift or a five-cent fee in a ledger kept in cents is still flagged (AH-389, regression of AH-386)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": " and all((np.abs(v[c][np.isfinite(v[c])] % 1) < 1e-9).all() for c in (b, plus, minus) if c)",
+  "new": " and False",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_a_balance_one_unit_off_in_a_schedule_of_rounded_values_is_rounding_and_no_flag"
   ]
  }
 ]

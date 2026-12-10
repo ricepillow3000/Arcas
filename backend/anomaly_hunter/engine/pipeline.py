@@ -85,7 +85,10 @@ def typed_totals(df, column_types, skip, grid=None, swaps=None):
         if grid and grid[i][list(df.columns).index(cols[k])] is not None:
             continue
         above, t = np.nansum(a[:i][rows, k]), a[i, k]
+        texted = [a[j, k] for j in np.flatnonzero(rows) if j in df.attrs.get("texted", {}).get(cols[k], ())]
         if abs(t - above) > 1e-9 * (1 + abs(above)):
+            if any(abs(abs(t - above) - abs(g)) <= 1e-9 * (1 + abs(t)) for g in ((*texted, sum(texted)) if texted else ())):  # counted above, skipped by Excel's SUM: the text row says it
+                continue
             if swaps is not None:
                 typed = [(cols[k], j, a[j, k], -1) for j in np.flatnonzero(rows) if not (grid and grid[j][list(df.columns).index(cols[k])] is not None)]
                 found = _swap_closes(t - above, typed + [(cols[k], i, t, 1)])
@@ -2767,6 +2770,10 @@ def swapped_sums(df, column_types, skip, computed):
                     said = " or ".join(f"{c} {say(v)} for {say(w)}" for c, _, v, w in found)
                     out[i].append(Why(f"{rule} on {good.sum()} of {live.sum()} rows, but not here (off by {say(round(abs(gap[i]), 6))}): two digits swapped in "
                                       f"{said} would close it, and which is wrong is unknown", *(c for c, *_ in found)))
+                elif len(minus := [j for j in combo if np.isfinite(x[i, j]) and y[i, j] < 0 and (y[good, j] >= 0).all()
+                                   and abs(gap[i] - 2 * (-1 if j == s else 1) * y[i, j]) <= tol]) == 1:
+                    out[i].append(Why(f"{cols[minus[0]]} {say(y[i, minus[0]])} has a minus sign: {rule} on {good.sum()} of {live.sum()} rows, "
+                                      "and it holds here without the minus sign (which cell it is is no guess: no card)", cols[minus[0]]))
                 elif len(pairs := [(p, q) for p, q in itertools.combinations(combo, 2) if _closes_exchanged(gap[i], y[i], combo, s, p, q, tol, x[i])]) == 1:
                     p, q = pairs[0]
                     out[i].append(Why(f"{cols[p]} {say(y[i, p])} and {cols[q]} {say(y[i, q])} are in each other's column: {rule} on {good.sum()} "
@@ -3464,6 +3471,8 @@ def formulas(df, column_types, skip, grid=None):
     holds a typed value, or another formula (=RC[-2]*R[1]C[-1], one row off). The values alone never show it: a typed
     250 that equals Qty x Price today is wrong the day Qty changes. grid = each cell's R1C1 formula or None, as the pane
     reads it; 80%+ of the column's filled cells, and 5+, must share one formula. A totals row's SUM is left out (skip).
+    Never the first typed row of a column whose formula reads the row above (=R[-1]C+...): that row is the opening balance,
+    and the card wrote =F1+D2-E2, reading the header (AH-389).
     -> (reasons, fix): fix[i] = {column: the shared formula}, the card's fix, known from the column, never invented."""
     out, fix = [[] for _ in range(len(df))], [{} for _ in range(len(df))]
     if not grid:
@@ -3491,8 +3500,9 @@ def formulas(df, column_types, skip, grid=None):
         # every row of a label, those rows only (each assembly's roll-up, never a part's)
         variant = {i for i in filled if f[i] is not None and counts[f[i]] >= VARIANT} | _role(df, column_types, skip, filled, {
             i for i in filled if f[i] is not None and f[i] != top[0][0]})
+        opening = filled[0] if CHAIN["col"].search(top[0][0]) else None  # a column that carries on from the row above starts from a typed row: the opening balance
         for i in filled:
-            if i in variant - own:
+            if i in variant - own or i == opening and f[i] is None:
                 continue
             if f[i] is None:
                 v = df[col].iat[i]
@@ -3809,8 +3819,8 @@ def _running_drift(df, column_types, pins=None, computed=None, fixes=None):
     sheet order (a try is a column and an ordered pair). AH-362: with `pins` (see confirm) the rows where it holds pin the
     balance and its parts, none of which is a formula (`computed`, AH-224): the balance carries a Debit of 412.5. AH-365: with
     `fixes` (a list of dicts), a break on one row alone that two digits swapped in one typed cell put right (`_swapped_balance`)
-    is said of that cell and its value is `fixes`' "likely". AH-386: a break of one unit of the balance's last digit (`ONE_UNIT`)
-    is no slip: an amortization schedule rounds each row's interest to the unit, so a textbook's Balance 154759 beside
+    is said of that cell and its value is `fixes`' "likely". AH-386: a break of one unit (`ONE_UNIT`) in a ledger of whole numbers only
+    (no cents typed in the balance or its parts, AH-389) is no slip: an amortization schedule rounds each row's interest to the unit, so a textbook's Balance 154759 beside
     267949 + 18756 - 131947 = 154758 is rounding."""
     out = [[] for _ in range(len(df))]
     cols = numbers(column_types)[:RUN_COLS]
@@ -3850,7 +3860,7 @@ def _running_drift(df, column_types, pins=None, computed=None, fixes=None):
             said = False
             for k in (j + 1 for j in broke):
                 gap = step[k - 1] - move[k - 1]
-                if abs(gap) <= ONE_UNIT * 10.0 ** -_decimals(v[b]):
+                if abs(gap) <= ONE_UNIT and all((np.abs(v[c][np.isfinite(v[c])] % 1) < 1e-9).all() for c in (b, plus, minus) if c):
                     continue
                 if any(not np.nan_to_num(v[c][1:][held]).any() and _closes(gap, v[c][k], _facing(((plus, 1), (minus, -1))) * _way(c), noise[k - 1]) for c in cols if c not in (b, plus, minus)):
                     continue
@@ -4252,7 +4262,7 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
     typed_text = {(i, c) for i, c, _ in errors_log}  # a cell typed as text or an error is no blank: it was a value
     for i in range(n):
         # one problem, one flag: a total that is off because a row above it in the same column is already flagged says nothing more (AH-292)
-        said_total[i] = [r for r in said_total[i] if not any(rows[j]["severity"] in ("Medium", "High") and r.cols[0] in rows[j].get("cells", ()) and (pd.notna(df[r.cols[0]].iat[j]) or (df.index[j], r.cols[0]) in typed_text) for j in range(i))]
+        said_total[i] = [r for r in said_total[i] if not any(rows[j]["severity"] in ("Medium", "High") and r.cols[0] in rows[j].get("cells", ()) and (pd.notna(df[r.cols[0]].iat[j]) and j not in df.attrs.get("texted", {}).get(r.cols[0], ()) or (df.index[j], r.cols[0]) in typed_text) for j in range(i))]
         if skip[i] and not tot[i] and not fml[i] and not jump[i] and not bal[i] and not ledger[i] and not said_total[i] and not line[i]:  # a totals row is said only where its own formula is wrong (AH-213, AH-214) or its sheet's two sides differ (AH-287, AH-286)
             rows.append({"severity": None, "bucket": None, "magnitude": 0.0, "reason": "" if empty[i] else
                          "Parameter row (the table's formulas read it) - not checked" if params[i] else "Totals/summary row - not checked"})
