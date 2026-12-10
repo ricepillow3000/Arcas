@@ -185,3 +185,32 @@ def test_a_total_that_is_the_sum_without_the_number_typed_as_text_is_left_to_the
 def test_a_total_that_is_the_sum_with_the_number_typed_as_text_stays_a_summary_row():
     out = scan_all(with_text_number(lambda s, v, r: s))
     assert out[-1]["severity"] in (None, "Noted")
+
+
+# AH-415 fix round 2: a comparative P&L's Total operating expenses adds the expenses under Gross profit, never Sales and the
+# subtotals above it: read against every row it was "the rows above add up to 1860450" on a statement that was right
+PL = [("Sales", 1250000), ("Sales returns", -25000), ("Net sales", 1225000), ("Cost of goods sold", -735000),
+      ("Gross profit", 490000), ("Salaries", -180000), ("Rent", -48000), ("Utilities", -12500), ("Advertising", -30000),
+      ("Depreciation", -22000), ("Insurance", -9000), ("Repairs", -6400), ("Office supplies", -3100), ("Travel", -8800),
+      ("Telephone", -2600), ("Bank charges", -950), ("Professional fees", -14000), ("Bad debts", -4200),
+      ("Amortization", -3000), ("Total operating expenses", -344550), ("Operating income", 145450)]
+
+
+def statement(off=0, spacers=False):
+    rows = [[k, v + (off if k == "Total operating expenses" else 0), round(v * 0.93, 2)] for k, v in PL]
+    if spacers:
+        return ["Item", "", "FY2024", "", "FY2023"], [[k, None, a, None, b] for k, a, b in rows]
+    return ["Item", "FY2024", "FY2023"], rows
+
+
+def test_a_statements_total_that_adds_the_rows_after_its_last_subtotal_is_no_slip_with_or_without_spacer_columns():
+    for spacers in (False, True):
+        columns, rows = statement(spacers=spacers)
+        out = APP.post("/scan", json={"columns": columns, "rows": rows, "strength": 5}).get_json()["rows"]
+        assert not [r for r in out if r["severity"] in SURE], spacers
+
+
+def test_a_statements_total_typed_1000_off_its_expenses_is_still_flagged():
+    columns, rows = statement(off=-1000)
+    out = APP.post("/scan", json={"columns": columns, "rows": rows, "strength": 5}).get_json()["rows"]
+    assert out[19]["severity"] in SURE and "FY2024 -345550 on the totals row" in plain(out[19]["reason"])

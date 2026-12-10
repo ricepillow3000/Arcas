@@ -189,20 +189,31 @@ def test_a_balance_the_row_above_carries_on_to_is_never_the_swapped_cell():
     assert rows[13]["likely"] == {"Debit": 560}
 
 
-def test_a_balance_swapped_on_the_last_row_gets_the_swap_as_its_likely_fix():
+# AH-414 fix round 2: a balance no row below (or above) carries on from could be the slip as well as any part of its row,
+# so a swap there proves nothing: flagged, no fix
+def test_a_balance_swapped_on_the_last_row_is_flagged_with_no_fix_since_its_amount_could_be_the_slip():
     grid = ledger()
     true = grid[-1][5]
     grid[-1][5] = swap_first_two(true) if swap_first_two(true) != true else true
     t, rows = scanned(grid)
-    assert rows[-1]["likely"] == {"Balance": true}
+    assert rows[-1]["severity"] == "Medium" and not rows[-1].get("likely")
 
 
-def test_the_opening_balance_swapped_gets_the_swap_as_its_likely_fix():
+def test_the_opening_balance_swapped_is_flagged_with_no_fix_since_the_next_amount_could_be_the_slip():
     grid = ledger()
     assert grid[1][5] == 4850
     grid[1][5] = 4580
     t, rows = scanned(grid)
-    assert rows[0]["likely"] == {"Balance": 4850}
+    assert not any(r.get("likely") for r in rows[:2])
+
+
+def test_a_last_balance_typed_wrong_by_a_gap_a_swap_of_its_debit_would_close_gets_no_card_for_the_right_debit():
+    grid = ledger()
+    grid[-1][3], grid[-1][4] = 250, 0
+    grid[-1][5] = grid[-2][5] + 250 + 270  # Debit 250 right, Balance typed 270 over: 520 would close it
+    t, rows = scanned(grid)
+    assert rows[-1]["severity"] == "Medium" and not rows[-1].get("likely")
+    assert direct(grid) == {} and carried_fixes(grid) == {}
 
 
 def test_two_swapped_amounts_in_24_invoices_are_both_found_and_three_are_not():
@@ -331,10 +342,10 @@ def test_the_running_balance_check_alone_names_the_one_cell_a_swap_puts_right():
     grid = ledger()
     true = grid[-1][5]
     grid[-1][5] = swap_first_two(true)
-    assert direct(grid) == {29: {"Balance": true}}
+    assert direct(grid) == {}  # the last balance, and the opening one, could be the slip as well (AH-414 fix round 2)
     grid = ledger()
     grid[1][5] = 4580
-    assert direct(grid) == {0: {"Balance": 4850}}
+    assert direct(grid) == {}
 
 
 def test_the_running_balance_check_alone_writes_nothing_for_a_break_two_cells_could_close_a_formula_or_a_pair_of_breaks():
@@ -399,10 +410,10 @@ def test_the_carry_check_alone_names_the_one_cell_a_swap_puts_right():
     grid = ledger()
     true = grid[-1][5]
     grid[-1][5] = swap_first_two(true)
-    assert carried_fixes(grid) == {29: {"Balance": true}}
+    assert carried_fixes(grid) == {}  # the last balance, and the opening one, could be the slip as well (AH-414 fix round 2)
     grid = ledger()
     grid[1][5] = 4580
-    assert carried_fixes(grid) == {0: {"Balance": 4850}}
+    assert carried_fixes(grid) == {}
     grid = ledger(start=5000 + 7880 - ledger()[-1][5])
     grid[-1][3] = 808
     assert carried_fixes(grid) == {}
@@ -557,3 +568,20 @@ def test_a_balance_break_that_un_signing_a_credit_and_swapping_the_digits_of_a_d
     t, rows = scanned(grid)
     assert rows[10]["severity"] == "Medium"
     assert not rows[10].get("likely") and card(t, rows, 10)["changes"] == []
+
+
+def test_the_second_rows_amount_swapped_gets_no_fix_since_the_opening_balance_above_it_could_be_the_slip():
+    grid = ledger()
+    assert grid[2][3] == 320
+    grid[2][3] = 230
+    assert direct(grid) == {} and carried_fixes(grid) == {}
+
+
+def test_a_break_that_a_rows_debit_and_its_credit_could_each_be_swapped_to_close_gets_no_fix():
+    grid = ledger()
+    assert grid[14][3] == 560 and grid[14][4] == 0
+    for r in range(14, len(grid)):
+        grid[r][5] -= 120
+    grid[14][3], grid[14][4] = 650, 120  # 650 for 560 or 120 for 210: each swap closes the gap of 90
+    assert direct(grid) == {} and carried_fixes(grid) == {}
+

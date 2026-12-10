@@ -36,13 +36,14 @@ function blocks(used, H, W) {
     const rows = runs(a, b, (r) => { for (let j = c; j <= d; j++) if (used(r, j)) return true; return false; });
     if (rows.length !== 1) { rows.forEach(([x, y]) => todo.push([x, y, c, d])); continue; }
     const [x, y] = rows[0], cols = runs(c, d, (j) => { for (let r = x; r <= y; r++) if (used(r, j)) return true; return false; });
-    // AH-415: a blank spacer column inside one table is no edge: a column alone on exactly the rows of the columns beside it
+    // AH-415: a blank spacer column inside one table is no edge: a column alone on exactly the rows of the 2+ columns beside it
     // is theirs. An IRS depreciation table (Year, blank, Basis, Percentage, blank, Deduction) lost its Year, so 2027 and 2029,
-    // one rate apart, were "Duplicate of row 5", and its Deduction column was never checked
+    // one rate apart, were "Duplicate of row 5", and its Deduction column was never checked. Never two columns alone: a
+    // statement's Item, blank, FY2024 is no table of records, and read as one each amount was "weird" (fix round 2)
     const span = ([p, q]) => { const on = (r) => { for (let j = p; j <= q; j++) if (used(r, j)) return true; return false; }; let a = x, z = y; while (!on(a)) a++; while (!on(z)) z--; return `${a}:${z}`; };
     for (let k = cols.length - 1; k > 0; k--) {
       const [l, r] = [cols[k - 1], cols[k]];
-      if ((l[0] === l[1] || r[0] === r[1]) && span(l) === span(r)) cols.splice(k - 1, 2, [l[0], r[1]]);
+      if ((l[0] === l[1]) !== (r[0] === r[1]) && span(l) === span(r)) cols.splice(k - 1, 2, [l[0], r[1]]);
     }
     if (cols.length > 1) cols.forEach(([p, q]) => todo.push([x, y, p, q]));
     else out.push({ r1: x, r2: y, c1: cols[0][0], c2: cols[0][1] });

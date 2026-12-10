@@ -244,3 +244,13 @@ def test_balances_of_other_months_accounts_on_many_rows_or_a_row_to_itself_are_s
 
 def test_a_list_of_balances_still_judges_a_column_that_is_not_money():
     assert weird(*balances(rate=True), "Rate")
+
+
+def test_a_statement_reads_the_same_with_or_without_blank_spacer_columns_even_where_they_load_as_numbers():
+    rows = [[f"Line {i}", 1000 + 37 * i, 900 + 41 * i] for i in range(12)]
+    spaced = [[a, None, b, None, c] for a, b, c in rows]
+    df, types, errors = load_from_records(["Item", "", "FY2024", "", "FY2023"], spaced)
+    plain = report(["Item", "FY2024", "FY2023"], rows)
+    assert report(["Item", "", "FY2024", "", "FY2023"], spaced) == plain
+    types = {c: "number" if c != "Item" else t for c, t in types.items()}  # AH-415 fix round 2: a KeyError when typed number
+    assert is_report(df, types, summary_rows(df), errors) == plain

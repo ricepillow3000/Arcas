@@ -293,9 +293,17 @@ def sided_card(rows, columns=("", "Debit", "Credit")):
     return out["res"]["rows"][0], [c["new"] for c in rec["changes"]] if rec else None
 
 
-def test_a_minus_sign_in_a_credit_column_that_writes_every_other_amount_positive_is_flagged_with_its_card():
-    row, card = sided_card(SIDED)
+BALANCED = SIDED + [["Owner capital", None, 47810]]  # debits 91010 = credits 91010 only with the Credit 6100 unsigned
+
+
+def test_a_minus_sign_in_a_credit_column_that_the_trial_balance_proves_is_flagged_with_its_card():
+    row, card = sided_card(BALANCED)
     assert row["severity"] == "Medium" and SIDE_SAYS in row["reason"] and card == ["6100"]
+
+
+def test_a_minus_sign_no_equation_of_the_sheet_proves_is_a_low_question_with_no_card():
+    row, card = sided_card(SIDED)  # AH-413 fix round 2: the column's habit alone is no proof
+    assert row["severity"] == "Low" and SIDE_SAYS in row["reason"] and not row.get("likely") and not card
 
 
 def test_two_other_credits_are_enough_to_say_how_the_column_writes_its_amounts_and_one_is_not():
@@ -320,8 +328,8 @@ def test_a_minus_sign_in_a_sheet_without_both_sides_is_not_read_as_a_side_slip()
 def test_a_minus_sign_whose_twin_in_the_other_column_sits_more_than_three_rows_away_is_still_a_side_slip():
     rows = [r[:] for r in SIDED]
     rows[8][1] = -6100
-    row, card = sided_card(rows)
-    assert SIDE_SAYS in row["reason"] and card == ["6100"]
+    row, _ = sided_card(rows)
+    assert SIDE_SAYS in row["reason"]
 
 
 # AH-413: a minus sign the sheet's own arithmetic carries as typed is a correction written that way, never a slip to undo
@@ -372,3 +380,78 @@ def test_a_minus_debit_that_leaves_its_entry_off_is_still_flagged_with_the_amoun
     rows[0][2] = 300
     row, card = row_and_card(ENTRY_COLS, rows, 1)
     assert row["severity"] == "Medium" and DEBIT_SAYS in row["reason"] and card == ["100"]
+
+
+# AH-413 fix round 2: a balance proves the sign only where it is read: a short cash book's, and each account's in one list
+def test_a_minus_debit_a_six_or_eight_row_cash_book_carries_as_typed_has_no_flag_and_no_card():
+    for n in (6, 8):
+        row, card = row_and_card(RUN_COLS, running(RUN[:n]), 3)
+        assert DEBIT_SAYS not in row["reason"] and not row.get("likely") and card == [], n
+
+
+def test_a_minus_debit_that_breaks_a_six_row_cash_book_is_still_flagged_with_the_amount_without_it():
+    honest = [(100, None) if k == 3 else a for k, a in enumerate(RUN[:6])]
+    row, card = row_and_card(RUN_COLS, running(honest, {3: (-100, None)}), 3)
+    assert row["severity"] == "Medium" and card == ["100"]
+
+
+def accounts_in_turn(minus=True):
+    rows, bal = [], {"Cash": 0, "Bank": 0}
+    for k, (g, d, c) in enumerate([("Cash", 500, None), ("Bank", 800, None), ("Cash", None, 120), ("Bank", None, 200), ("Cash", 100, None),
+                                   ("Bank", 300, None), ("Cash", 250, None), ("Bank", None, 90), ("Cash", None, 60), ("Bank", 150, None),
+                                   ("Cash", 70, None), ("Bank", None, 40)]):
+        d = -d if minus and k == 4 else d
+        bal[g] += (d or 0) - (c or 0)
+        rows.append([f"2024-02-{k + 1:02d}", g, d, c, bal[g]])
+    return rows
+
+
+def test_a_minus_debit_its_own_accounts_balance_carries_among_another_accounts_lines_has_no_flag_and_no_card():
+    row, card = row_and_card(["Date", "Account", "Debit", "Credit", "Balance"], accounts_in_turn(), 4)
+    assert DEBIT_SAYS not in row["reason"] and not row.get("likely") and card == []
+
+
+def test_a_minus_debit_that_breaks_its_own_accounts_balance_is_flagged_with_the_amount_without_it():
+    rows = accounts_in_turn(minus=False)
+    rows[4][2] = -100
+    row, card = row_and_card(["Date", "Account", "Debit", "Credit", "Balance"], rows, 4)
+    assert row["severity"] == "Medium" and card == ["100"]
+
+
+
+def test_a_minus_debit_its_own_entry_proves_keeps_its_card_where_another_entry_is_off_too():
+    rows = [r[:] for r in DISCOUNT]
+    rows[0][2], rows[8][3] = 300, 650  # the sheet's debits = credits proves nothing now; JE-1 still does
+    row, card = row_and_card(ENTRY_COLS, rows, 1)
+    assert row["severity"] == "Medium" and DEBIT_SAYS in row["reason"] and card == ["100"]
+
+
+def test_a_minus_debit_its_own_entry_balances_with_as_typed_is_not_asked_where_another_entry_is_off():
+    rows = [r[:] for r in DISCOUNT]
+    rows[8][3] = 650  # the sheet's debits = credits says nothing; JE-1 balances with the -100 as typed
+    row, card = row_and_card(ENTRY_COLS, rows, 1)
+    assert DEBIT_SAYS not in row["reason"] and card == []
+
+
+# a journal that dates only each entry's first line: its entry proves the sign where another entry leaves the sheet off
+DATED = [["May 4", "Accounts Receivable", -30000, None], [None, "Sales Revenue", None, 30000], [None, "To record a sale on credit", None, None],
+         ["May 4", "Cost of goods sold", 18000, None], [None, "Merchandise Inventory", None, 18000], [None, "To record its cost", None, None],
+         ["May 21", "Cash", 20000, None], [None, "Sales Revenue", None, 20000], [None, "To record a sale for cash", None, None],
+         ["May 21", "Cost of goods sold", 15000, None], [None, "Merchandise Inventory", None, 15000], [None, "To record its cost", None, None]]
+
+
+def test_a_minus_debit_its_dated_entry_proves_gets_its_card_where_another_entry_is_off_too():
+    rows = [r[:] for r in DATED]
+    rows[4][3] = 81000  # 18000 typed 81000, and a line typed twice: neither the sheet's debits = credits nor every
+    rows.insert(9, rows[9][:])  # other date's proves anything now; the first entry's own lines still do
+    row, card = row_and_card(["Date", "Account", "Debit", "Credit"], rows, 0)
+    assert row["severity"] == "Medium" and "Debit -30000 has a minus sign" in row["reason"] and card == ["30000"]
+
+
+def test_a_minus_debit_its_dated_entry_balances_with_as_typed_is_neither_flagged_nor_asked():
+    rows = [["May 4", "Accounts Receivable", 50000, None], [None, "Sales returns", -20000, None], [None, "Sales Revenue", None, 30000]]
+    rows += [[None, "To record a sale net of returns", None, None]] + [r[:] for r in DATED[3:]]
+    rows[5][3] = 81000  # with a line typed twice, neither the sheet's debits = credits nor every other date's says
+    rows.insert(10, rows[10][:])  # anything; May 4's entry balances with the -20000 as typed
+    row, card = row_and_card(["Date", "Account", "Debit", "Credit"], rows, 1)
+    assert "Debit -20000 has a minus sign" not in row["reason"] and card == []

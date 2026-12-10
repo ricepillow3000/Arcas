@@ -1590,6 +1590,9 @@ for (const [f, src] of paneSrc) assert.ok(!src.includes("setStartupBehavior"), `
     assert.deepEqual(tablesFromGrid(S, null, 0, 0, null).tables.map((t) => t.startCol), [0, 3], "AH-415: two tables side by side stay two");
     const L = [["Item", "Qty", "", "Rate"], ["a", 1, "", 5], ["b", 2, "", ""], ["c", 3, "", ""]];
     assert.deepEqual(tablesFromGrid(L, null, 0, 0, null).tables.map((t) => t.columns), [["Item", "Qty"]], "AH-415: a column on fewer rows is not the table's");
+    // fix round 2: two columns alone are never joined across a spacer (a statement's Item | FY2024 | FY2023, two lists side by side)
+    const P = [["Item", "", "FY2024", "", "FY2023"], ...Array.from({ length: 30 }, (_, i) => [`Line ${i}`, "", 1000 + 37 * i, "", 900 + 41 * i])];
+    assert.ok(!tablesFromGrid(P, null, 0, 0, null).tables.some((t) => t.columns.length > 1), "AH-415: lone columns stay apart");
   }
   // blank rows inside one table: the rows below, as full as its own, are more of it; a header there starts a new table
   {

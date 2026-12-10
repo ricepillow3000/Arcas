@@ -15888,8 +15888,8 @@
   "id": "total-exact-loosen",
   "guard": "A totals row typed off its rows is flagged however small the gap (float noise aside): no rounding allowance (John, 2026-12-04 and 2026-12-06)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "if abs(t - above) > 1e-9 * (1 + abs(above)):",
-  "new": "if abs(t - above) > 0.5:",
+  "old": "if abs(t - above) > 1e-9 * (1 + abs(above)) and abs(t - _after_subtotals(a[:i, k], rows)) > 1e-9 * (1 + abs(t)):",
+  "new": "if abs(t - above) > 0.5 and abs(t - _after_subtotals(a[:i, k], rows)) > 0.5:",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_small_student_sheets.py::test_a_total_rounded_to_the_dollar_over_cents_is_flagged_because_there_is_no_rounding_allowance"
@@ -15899,8 +15899,8 @@
   "id": "total-exact-tighten",
   "guard": "A totals row typed off its rows is flagged however small the gap (float noise aside): no rounding allowance (John, 2026-12-04 and 2026-12-06)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "if abs(t - above) > 1e-9 * (1 + abs(above)):",
-  "new": "if abs(t - above) >= 0:",
+  "old": "if abs(t - above) > 1e-9 * (1 + abs(above)) and abs(t - _after_subtotals(a[:i, k], rows)) > 1e-9 * (1 + abs(t)):",
+  "new": "if True:",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_small_student_sheets.py::test_a_total_rounded_to_the_dollar_over_cents_is_flagged_because_there_is_no_rounding_allowance"
@@ -16939,7 +16939,9 @@
   "new": "    if len(found) + len(signed) < 1:\n        return None",
   "kind": "loosen",
   "tests": [
-   "backend/tests/test_transposed_digits.py::test_a_break_that_a_debit_and_the_last_balance_could_each_be_swapped_to_close_gets_no_fix"
+   "backend/tests/test_transposed_digits.py::test_a_break_that_a_debit_and_the_last_balance_could_each_be_swapped_to_close_gets_no_fix",
+   "backend/tests/test_transposed_digits.py::test_the_second_rows_amount_swapped_gets_no_fix_since_the_opening_balance_above_it_could_be_the_slip",
+   "backend/tests/test_transposed_digits.py::test_a_break_that_a_rows_debit_and_its_credit_could_each_be_swapped_to_close_gets_no_fix"
   ]
  },
  {
@@ -16950,51 +16952,81 @@
   "new": "    if True:\n        return None",
   "kind": "tighten",
   "tests": [
-   "backend/tests/test_transposed_digits.py::test_a_debit_with_two_digits_swapped_in_a_running_balance_ledger_gets_the_swap_as_its_likely_fix"
+   "backend/tests/test_transposed_digits.py::test_a_debit_with_two_digits_swapped_in_a_running_balance_ledger_gets_the_swap_as_its_likely_fix",
+   "backend/tests/test_transposed_digits.py::test_the_second_rows_amount_swapped_gets_no_fix_since_the_opening_balance_above_it_could_be_the_slip",
+   "backend/tests/test_transposed_digits.py::test_a_break_that_a_rows_debit_and_its_credit_could_each_be_swapped_to_close_gets_no_fix"
   ]
  },
  {
   "id": "swap-balance-below-loosen",
-  "guard": "A running balance that breaks on one row alone, with exactly one cell whose swap puts it right (the Debit or Credit of the row, the balance itself only where no row carries on from it, the balance above only where nothing above does), names that cell (AH-365)",
+  "guard": "A running balance that breaks on one row alone names the one part of its row one swap puts right only where the balances above and below it are both pinned: a last or opening balance could be the slip as well (AH-365, AH-414 fix round 2)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "    if not below:\n",
-  "new": "    if True:\n",
+  "old": "    if not (below and above):\n        return None\n",
+  "new": "    if not above:\n        return None\n",
   "kind": "loosen",
   "tests": [
-   "backend/tests/test_transposed_digits.py::test_a_balance_the_row_below_carries_on_from_is_never_the_swapped_cell"
+   "backend/tests/test_transposed_digits.py::test_a_balance_swapped_on_the_last_row_is_flagged_with_no_fix_since_its_amount_could_be_the_slip",
+   "backend/tests/test_transposed_digits.py::test_a_last_balance_typed_wrong_by_a_gap_a_swap_of_its_debit_would_close_gets_no_card_for_the_right_debit",
+   "backend/tests/test_transposed_digits.py::test_the_running_balance_check_alone_names_the_one_cell_a_swap_puts_right",
+   "backend/tests/test_transposed_digits.py::test_the_carry_check_alone_names_the_one_cell_a_swap_puts_right",
+   "backend/tests/test_transposed_digits.py::test_a_balance_the_row_below_carries_on_from_is_never_the_swapped_cell",
+   "backend/tests/test_transposed_digits.py::test_a_balance_the_row_above_carries_on_to_is_never_the_swapped_cell",
+   "backend/tests/test_transposed_digits.py::test_the_second_rows_amount_swapped_gets_no_fix_since_the_opening_balance_above_it_could_be_the_slip",
+   "backend/tests/test_transposed_digits.py::test_a_break_that_a_rows_debit_and_its_credit_could_each_be_swapped_to_close_gets_no_fix"
   ]
  },
  {
   "id": "swap-balance-below-tighten",
-  "guard": "A running balance that breaks on one row alone, with exactly one cell whose swap puts it right (the Debit or Credit of the row, the balance itself only where no row carries on from it, the balance above only where nothing above does), names that cell (AH-365)",
+  "guard": "A running balance that breaks on one row alone names the one part of its row one swap puts right only where the balances above and below it are both pinned: a last or opening balance could be the slip as well (AH-365, AH-414 fix round 2)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "    if not below:\n",
-  "new": "    if False:\n",
+  "old": "    if not (below and above):\n        return None\n",
+  "new": "    return None\n",
   "kind": "tighten",
   "tests": [
-   "backend/tests/test_transposed_digits.py::test_a_balance_swapped_on_the_last_row_gets_the_swap_as_its_likely_fix"
+   "backend/tests/test_transposed_digits.py::test_a_balance_swapped_on_the_last_row_is_flagged_with_no_fix_since_its_amount_could_be_the_slip",
+   "backend/tests/test_transposed_digits.py::test_a_last_balance_typed_wrong_by_a_gap_a_swap_of_its_debit_would_close_gets_no_card_for_the_right_debit",
+   "backend/tests/test_transposed_digits.py::test_the_running_balance_check_alone_names_the_one_cell_a_swap_puts_right",
+   "backend/tests/test_transposed_digits.py::test_the_carry_check_alone_names_the_one_cell_a_swap_puts_right",
+   "backend/tests/test_transposed_digits.py::test_a_balance_the_row_below_carries_on_from_is_never_the_swapped_cell",
+   "backend/tests/test_transposed_digits.py::test_a_balance_the_row_above_carries_on_to_is_never_the_swapped_cell",
+   "backend/tests/test_transposed_digits.py::test_the_second_rows_amount_swapped_gets_no_fix_since_the_opening_balance_above_it_could_be_the_slip",
+   "backend/tests/test_transposed_digits.py::test_a_break_that_a_rows_debit_and_its_credit_could_each_be_swapped_to_close_gets_no_fix"
   ]
  },
  {
   "id": "swap-balance-above-loosen",
-  "guard": "A running balance that breaks on one row alone, with exactly one cell whose swap puts it right (the Debit or Credit of the row, the balance itself only where no row carries on from it, the balance above only where nothing above does), names that cell (AH-365)",
+  "guard": "A running balance that breaks on one row alone names the one part of its row one swap puts right only where the balances above and below it are both pinned: a last or opening balance could be the slip as well (AH-365, AH-414 fix round 2)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "    if not above:\n",
-  "new": "    if True:\n",
+  "old": "    if not (below and above):\n        return None\n",
+  "new": "    if not below:\n        return None\n",
   "kind": "loosen",
   "tests": [
-   "backend/tests/test_transposed_digits.py::test_a_balance_the_row_above_carries_on_to_is_never_the_swapped_cell"
+   "backend/tests/test_transposed_digits.py::test_a_balance_swapped_on_the_last_row_is_flagged_with_no_fix_since_its_amount_could_be_the_slip",
+   "backend/tests/test_transposed_digits.py::test_a_last_balance_typed_wrong_by_a_gap_a_swap_of_its_debit_would_close_gets_no_card_for_the_right_debit",
+   "backend/tests/test_transposed_digits.py::test_the_running_balance_check_alone_names_the_one_cell_a_swap_puts_right",
+   "backend/tests/test_transposed_digits.py::test_the_carry_check_alone_names_the_one_cell_a_swap_puts_right",
+   "backend/tests/test_transposed_digits.py::test_a_balance_the_row_below_carries_on_from_is_never_the_swapped_cell",
+   "backend/tests/test_transposed_digits.py::test_a_balance_the_row_above_carries_on_to_is_never_the_swapped_cell",
+   "backend/tests/test_transposed_digits.py::test_the_second_rows_amount_swapped_gets_no_fix_since_the_opening_balance_above_it_could_be_the_slip",
+   "backend/tests/test_transposed_digits.py::test_a_break_that_a_rows_debit_and_its_credit_could_each_be_swapped_to_close_gets_no_fix"
   ]
  },
  {
   "id": "swap-balance-above-tighten",
-  "guard": "A running balance that breaks on one row alone, with exactly one cell whose swap puts it right (the Debit or Credit of the row, the balance itself only where no row carries on from it, the balance above only where nothing above does), names that cell (AH-365)",
+  "guard": "A running balance that breaks on one row alone names the one part of its row one swap puts right only where the balances above and below it are both pinned: a last or opening balance could be the slip as well (AH-365, AH-414 fix round 2)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "    if not above:\n",
-  "new": "    if False:\n",
+  "old": "    if not (below and above):\n        return None\n",
+  "new": "    if not (below and above) or True:\n        return None\n",
   "kind": "tighten",
   "tests": [
-   "backend/tests/test_transposed_digits.py::test_the_opening_balance_swapped_gets_the_swap_as_its_likely_fix"
+   "backend/tests/test_transposed_digits.py::test_a_balance_swapped_on_the_last_row_is_flagged_with_no_fix_since_its_amount_could_be_the_slip",
+   "backend/tests/test_transposed_digits.py::test_a_last_balance_typed_wrong_by_a_gap_a_swap_of_its_debit_would_close_gets_no_card_for_the_right_debit",
+   "backend/tests/test_transposed_digits.py::test_the_running_balance_check_alone_names_the_one_cell_a_swap_puts_right",
+   "backend/tests/test_transposed_digits.py::test_the_carry_check_alone_names_the_one_cell_a_swap_puts_right",
+   "backend/tests/test_transposed_digits.py::test_a_balance_the_row_below_carries_on_from_is_never_the_swapped_cell",
+   "backend/tests/test_transposed_digits.py::test_a_balance_the_row_above_carries_on_to_is_never_the_swapped_cell",
+   "backend/tests/test_transposed_digits.py::test_the_second_rows_amount_swapped_gets_no_fix_since_the_opening_balance_above_it_could_be_the_slip",
+   "backend/tests/test_transposed_digits.py::test_a_break_that_a_rows_debit_and_its_credit_could_each_be_swapped_to_close_gets_no_fix"
   ]
  },
  {
@@ -17005,7 +17037,11 @@
   "new": "False, r >= 2 and held[r - 2],",
   "kind": "loosen",
   "tests": [
-   "backend/tests/test_transposed_digits.py::test_the_carry_check_alone_names_the_one_cell_a_swap_puts_right"
+   "backend/tests/test_transposed_digits.py::test_the_carry_check_alone_names_the_one_cell_a_swap_puts_right",
+   "backend/tests/test_transposed_digits.py::test_the_second_rows_amount_swapped_gets_no_fix_since_the_opening_balance_above_it_could_be_the_slip",
+   "backend/tests/test_transposed_digits.py::test_a_balance_swapped_on_the_last_row_is_flagged_with_no_fix_since_its_amount_could_be_the_slip",
+   "backend/tests/test_transposed_digits.py::test_a_last_balance_typed_wrong_by_a_gap_a_swap_of_its_debit_would_close_gets_no_card_for_the_right_debit",
+   "backend/tests/test_transposed_digits.py::test_the_running_balance_check_alone_names_the_one_cell_a_swap_puts_right"
   ]
  },
  {
@@ -17016,7 +17052,11 @@
   "new": "True, r >= 2 and held[r - 2],",
   "kind": "tighten",
   "tests": [
-   "backend/tests/test_transposed_digits.py::test_the_carry_check_alone_names_the_one_cell_a_swap_puts_right"
+   "backend/tests/test_transposed_digits.py::test_the_carry_check_alone_names_the_one_cell_a_swap_puts_right",
+   "backend/tests/test_transposed_digits.py::test_the_second_rows_amount_swapped_gets_no_fix_since_the_opening_balance_above_it_could_be_the_slip",
+   "backend/tests/test_transposed_digits.py::test_a_balance_swapped_on_the_last_row_is_flagged_with_no_fix_since_its_amount_could_be_the_slip",
+   "backend/tests/test_transposed_digits.py::test_a_last_balance_typed_wrong_by_a_gap_a_swap_of_its_debit_would_close_gets_no_card_for_the_right_debit",
+   "backend/tests/test_transposed_digits.py::test_the_running_balance_check_alone_names_the_one_cell_a_swap_puts_right"
   ]
  },
  {
@@ -17027,7 +17067,11 @@
   "new": "r + 1 < n and held[r], False,",
   "kind": "loosen",
   "tests": [
-   "backend/tests/test_transposed_digits.py::test_the_carry_check_alone_names_the_one_cell_a_swap_puts_right"
+   "backend/tests/test_transposed_digits.py::test_the_carry_check_alone_names_the_one_cell_a_swap_puts_right",
+   "backend/tests/test_transposed_digits.py::test_the_second_rows_amount_swapped_gets_no_fix_since_the_opening_balance_above_it_could_be_the_slip",
+   "backend/tests/test_transposed_digits.py::test_a_balance_swapped_on_the_last_row_is_flagged_with_no_fix_since_its_amount_could_be_the_slip",
+   "backend/tests/test_transposed_digits.py::test_a_last_balance_typed_wrong_by_a_gap_a_swap_of_its_debit_would_close_gets_no_card_for_the_right_debit",
+   "backend/tests/test_transposed_digits.py::test_the_running_balance_check_alone_names_the_one_cell_a_swap_puts_right"
   ]
  },
  {
@@ -17038,7 +17082,11 @@
   "new": "r + 1 < n and held[r], True,",
   "kind": "tighten",
   "tests": [
-   "backend/tests/test_transposed_digits.py::test_the_carry_check_alone_names_the_one_cell_a_swap_puts_right"
+   "backend/tests/test_transposed_digits.py::test_the_carry_check_alone_names_the_one_cell_a_swap_puts_right",
+   "backend/tests/test_transposed_digits.py::test_the_second_rows_amount_swapped_gets_no_fix_since_the_opening_balance_above_it_could_be_the_slip",
+   "backend/tests/test_transposed_digits.py::test_a_balance_swapped_on_the_last_row_is_flagged_with_no_fix_since_its_amount_could_be_the_slip",
+   "backend/tests/test_transposed_digits.py::test_a_last_balance_typed_wrong_by_a_gap_a_swap_of_its_debit_would_close_gets_no_card_for_the_right_debit",
+   "backend/tests/test_transposed_digits.py::test_the_running_balance_check_alone_names_the_one_cell_a_swap_puts_right"
   ]
  },
  {
@@ -17049,7 +17097,11 @@
   "new": "False",
   "kind": "loosen",
   "tests": [
-   "backend/tests/test_transposed_digits.py::test_the_running_balance_check_alone_names_the_one_cell_a_swap_puts_right"
+   "backend/tests/test_transposed_digits.py::test_the_running_balance_check_alone_names_the_one_cell_a_swap_puts_right",
+   "backend/tests/test_transposed_digits.py::test_the_second_rows_amount_swapped_gets_no_fix_since_the_opening_balance_above_it_could_be_the_slip",
+   "backend/tests/test_transposed_digits.py::test_a_balance_swapped_on_the_last_row_is_flagged_with_no_fix_since_its_amount_could_be_the_slip",
+   "backend/tests/test_transposed_digits.py::test_a_last_balance_typed_wrong_by_a_gap_a_swap_of_its_debit_would_close_gets_no_card_for_the_right_debit",
+   "backend/tests/test_transposed_digits.py::test_the_carry_check_alone_names_the_one_cell_a_swap_puts_right"
   ]
  },
  {
@@ -17060,7 +17112,11 @@
   "new": "True",
   "kind": "tighten",
   "tests": [
-   "backend/tests/test_transposed_digits.py::test_the_running_balance_check_alone_names_the_one_cell_a_swap_puts_right"
+   "backend/tests/test_transposed_digits.py::test_the_running_balance_check_alone_names_the_one_cell_a_swap_puts_right",
+   "backend/tests/test_transposed_digits.py::test_the_second_rows_amount_swapped_gets_no_fix_since_the_opening_balance_above_it_could_be_the_slip",
+   "backend/tests/test_transposed_digits.py::test_a_balance_swapped_on_the_last_row_is_flagged_with_no_fix_since_its_amount_could_be_the_slip",
+   "backend/tests/test_transposed_digits.py::test_a_last_balance_typed_wrong_by_a_gap_a_swap_of_its_debit_would_close_gets_no_card_for_the_right_debit",
+   "backend/tests/test_transposed_digits.py::test_the_carry_check_alone_names_the_one_cell_a_swap_puts_right"
   ]
  },
  {
@@ -17071,7 +17127,11 @@
   "new": "False",
   "kind": "loosen",
   "tests": [
-   "backend/tests/test_transposed_digits.py::test_the_running_balance_check_alone_names_the_one_cell_a_swap_puts_right"
+   "backend/tests/test_transposed_digits.py::test_the_running_balance_check_alone_names_the_one_cell_a_swap_puts_right",
+   "backend/tests/test_transposed_digits.py::test_the_second_rows_amount_swapped_gets_no_fix_since_the_opening_balance_above_it_could_be_the_slip",
+   "backend/tests/test_transposed_digits.py::test_a_balance_swapped_on_the_last_row_is_flagged_with_no_fix_since_its_amount_could_be_the_slip",
+   "backend/tests/test_transposed_digits.py::test_a_last_balance_typed_wrong_by_a_gap_a_swap_of_its_debit_would_close_gets_no_card_for_the_right_debit",
+   "backend/tests/test_transposed_digits.py::test_the_carry_check_alone_names_the_one_cell_a_swap_puts_right"
   ]
  },
  {
@@ -17082,29 +17142,11 @@
   "new": "True",
   "kind": "tighten",
   "tests": [
-   "backend/tests/test_transposed_digits.py::test_the_running_balance_check_alone_names_the_one_cell_a_swap_puts_right"
-  ]
- },
- {
-  "id": "swap-drift-alone-loosen",
-  "guard": "A running balance that breaks on one row alone, with exactly one cell whose swap puts it right (the Debit or Credit of the row, the balance itself only where no row carries on from it, the balance above only where nothing above does), names that cell (AH-365)",
-  "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "fixes is not None and k in alone_runs and (swap",
-  "new": "fixes is not None and (swap",
-  "kind": "loosen",
-  "tests": [
-   "backend/tests/test_transposed_digits.py::test_the_running_balance_check_alone_writes_nothing_for_a_break_two_cells_could_close_a_formula_or_a_pair_of_breaks"
-  ]
- },
- {
-  "id": "swap-drift-alone-tighten",
-  "guard": "A running balance that breaks on one row alone, with exactly one cell whose swap puts it right (the Debit or Credit of the row, the balance itself only where no row carries on from it, the balance above only where nothing above does), names that cell (AH-365)",
-  "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "fixes is not None and k in alone_runs and (swap",
-  "new": "fixes is not None and k not in alone_runs and (swap",
-  "kind": "tighten",
-  "tests": [
-   "backend/tests/test_transposed_digits.py::test_the_running_balance_check_alone_names_the_one_cell_a_swap_puts_right"
+   "backend/tests/test_transposed_digits.py::test_the_running_balance_check_alone_names_the_one_cell_a_swap_puts_right",
+   "backend/tests/test_transposed_digits.py::test_the_second_rows_amount_swapped_gets_no_fix_since_the_opening_balance_above_it_could_be_the_slip",
+   "backend/tests/test_transposed_digits.py::test_a_balance_swapped_on_the_last_row_is_flagged_with_no_fix_since_its_amount_could_be_the_slip",
+   "backend/tests/test_transposed_digits.py::test_a_last_balance_typed_wrong_by_a_gap_a_swap_of_its_debit_would_close_gets_no_card_for_the_right_debit",
+   "backend/tests/test_transposed_digits.py::test_the_carry_check_alone_names_the_one_cell_a_swap_puts_right"
   ]
  },
  {
@@ -20076,31 +20118,7 @@
   "new": "|| signed || stretched ||",
   "kind": "tighten",
   "tests": [
-   "backend/tests/test_double_entry.py::test_a_minus_sign_in_a_credit_column_that_writes_every_other_amount_positive_is_flagged_with_its_card"
-  ]
- },
- {
-  "id": "ah413-side-carried-loosen",
-  "guard": "A minus sign in a side column that the row's own arithmetic carries as typed (the running balance, its entry's debits = credits, any rule of `held`) is a correction: no flag, no card (AH-413)",
-  "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "    carries = lambda i, c: any(m[i] for m, _ in held.get(c, ()))\n",
-  "new": "    carries = lambda i, c: False\n",
-  "kind": "loosen",
-  "tests": [
-   "backend/tests/test_double_entry.py::test_a_minus_debit_the_running_balance_takes_off_as_typed_is_a_correction_with_no_flag_and_no_card",
-   "backend/tests/test_double_entry.py::test_a_minus_debit_its_entry_balances_only_with_is_a_contra_line_with_no_flag_and_no_card"
-  ]
- },
- {
-  "id": "ah413-side-carried-tighten",
-  "guard": "A minus sign is excused only on its own row's arithmetic: a column the balance pins on other rows still has its slip said (AH-413)",
-  "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "    carries = lambda i, c: any(m[i] for m, _ in held.get(c, ()))\n",
-  "new": "    carries = lambda i, c: any(m.any() for m, _ in held.get(c, ()))\n",
-  "kind": "tighten",
-  "tests": [
-   "backend/tests/test_double_entry.py::test_a_minus_debit_that_breaks_the_running_balance_is_still_flagged_with_the_amount_without_it",
-   "backend/tests/test_double_entry.py::test_a_minus_debit_that_leaves_its_entry_off_is_still_flagged_with_the_amount_without_it"
+   "backend/tests/test_double_entry.py::test_a_minus_sign_in_a_credit_column_that_the_trial_balance_proves_is_flagged_with_its_card"
   ]
  },
  {
@@ -20145,7 +20163,8 @@
   "new": "SIDE_OTHERS and not 0 * np.isin(",
   "kind": "loosen",
   "tests": [
-   "backend/tests/test_counter_entries.py::test_a_value_mirrored_by_the_other_column_a_few_rows_away_is_no_slip"
+   "backend/tests/test_counter_entries.py::test_a_value_mirrored_by_the_other_column_a_few_rows_away_is_no_slip",
+   "backend/tests/test_counter_entries.py::test_a_storno_on_a_sheet_another_slip_leaves_off_is_still_neither_flagged_nor_asked"
   ]
  },
  {
@@ -20174,11 +20193,11 @@
   "id": "ah405-side-balance-tighten",
   "guard": "A side column's lone minus gets no card where a running balance breaks on its row and names that cell without proving it: un-signing it and another cell's slip both close the break (AH-405)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "if not carries(i, c) and not any(c in r.cols for r in d)}",
+  "old": "if proof[i][c] == \"fix\" and not any(c in r.cols for r in d)}",
   "new": "if False}",
   "kind": "tighten",
   "tests": [
-   "backend/tests/test_double_entry.py::test_a_minus_sign_in_a_credit_column_that_writes_every_other_amount_positive_is_flagged_with_its_card"
+   "backend/tests/test_double_entry.py::test_a_minus_sign_in_a_credit_column_that_the_trial_balance_proves_is_flagged_with_its_card"
   ]
  },
  {
@@ -21116,7 +21135,7 @@
   "id": "ah415-spacer-wide-loosen",
   "guard": "The pane joins a column alone across a blank spacer column to the table beside it, never two tables of 2+ columns (AH-415)",
   "file": "frontend/utils/layout.js",
-  "old": "if ((l[0] === l[1] || r[0] === r[1]) && span(l) === span(r)) cols.splice",
+  "old": "if ((l[0] === l[1]) !== (r[0] === r[1]) && span(l) === span(r)) cols.splice",
   "new": "if (span(l) === span(r)) cols.splice",
   "kind": "loosen",
   "tests": [
@@ -21127,8 +21146,8 @@
   "id": "ah415-spacer-rows-loosen",
   "guard": "The pane joins a column alone across a blank spacer column only when it fills exactly the rows the table beside it fills (AH-415)",
   "file": "frontend/utils/layout.js",
-  "old": "if ((l[0] === l[1] || r[0] === r[1]) && span(l) === span(r)) cols.splice",
-  "new": "if ((l[0] === l[1] || r[0] === r[1])) cols.splice",
+  "old": "if ((l[0] === l[1]) !== (r[0] === r[1]) && span(l) === span(r)) cols.splice",
+  "new": "if ((l[0] === l[1]) !== (r[0] === r[1])) cols.splice",
   "kind": "loosen",
   "tests": [
    "node frontend/selfcheck.js"
@@ -21138,7 +21157,7 @@
   "id": "ah415-spacer-tighten",
   "guard": "A blank spacer column inside one table is no edge: the Year beyond it is the table's (AH-415)",
   "file": "frontend/utils/layout.js",
-  "old": "if ((l[0] === l[1] || r[0] === r[1]) && span(l) === span(r)) cols.splice",
+  "old": "if ((l[0] === l[1]) !== (r[0] === r[1]) && span(l) === span(r)) cols.splice",
   "new": "if (false) cols.splice",
   "kind": "tighten",
   "tests": [
@@ -21167,5 +21186,282 @@
   "tests": [
    "backend/tests/test_many_duplicates.py::test_a_year_typed_twice_in_that_table_is_still_a_duplicate"
   ]
+ },
+ {
+  "id": "ah413-proof-fix-loosen",
+  "guard": "A minus sign in a side column gets its sure flag and card only where an equation of the sheet breaks with it as typed and holds with it dropped (a running balance, plain or per account, either way; all lines' debits = credits; its entry's), nothing where one holds as typed, and a Low question with no card where none speaks (AH-413 fix round 2)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "    sided_fix = [{c: w for c, w in f.items() if proof[i][c] == \"fix\" and",
+  "new": "    sided_fix = [{c: w for c, w in f.items() if proof[i][c] != \"typed\" and",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_a_minus_sign_in_a_credit_column_that_the_trial_balance_proves_is_flagged_with_its_card",
+   "backend/tests/test_double_entry.py::test_a_minus_sign_no_equation_of_the_sheet_proves_is_a_low_question_with_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_a_six_or_eight_row_cash_book_carries_as_typed_has_no_flag_and_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_that_breaks_a_six_row_cash_book_is_still_flagged_with_the_amount_without_it",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_own_accounts_balance_carries_among_another_accounts_lines_has_no_flag_and_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_that_breaks_its_own_accounts_balance_is_flagged_with_the_amount_without_it",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_the_running_balance_takes_off_as_typed_is_a_correction_with_no_flag_and_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_that_breaks_the_running_balance_is_still_flagged_with_the_amount_without_it",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_entry_balances_only_with_is_a_contra_line_with_no_flag_and_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_that_leaves_its_entry_off_is_still_flagged_with_the_amount_without_it",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_own_entry_proves_keeps_its_card_where_another_entry_is_off_too",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_own_entry_balances_with_as_typed_is_not_asked_where_another_entry_is_off",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_dated_entry_proves_gets_its_card_where_another_entry_is_off_too",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_dated_entry_balances_with_as_typed_is_neither_flagged_nor_asked"
+  ]
+ },
+ {
+  "id": "ah413-proof-fix-tighten",
+  "guard": "A minus sign in a side column gets its sure flag and card only where an equation of the sheet breaks with it as typed and holds with it dropped (a running balance, plain or per account, either way; all lines' debits = credits; its entry's), nothing where one holds as typed, and a Low question with no card where none speaks (AH-413 fix round 2)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "    sided_fix = [{c: w for c, w in f.items() if proof[i][c] == \"fix\" and",
+  "new": "    sided_fix = [{c: w for c, w in f.items() if False and",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_a_minus_sign_in_a_credit_column_that_the_trial_balance_proves_is_flagged_with_its_card",
+   "backend/tests/test_double_entry.py::test_a_minus_sign_no_equation_of_the_sheet_proves_is_a_low_question_with_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_a_six_or_eight_row_cash_book_carries_as_typed_has_no_flag_and_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_that_breaks_a_six_row_cash_book_is_still_flagged_with_the_amount_without_it",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_own_accounts_balance_carries_among_another_accounts_lines_has_no_flag_and_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_that_breaks_its_own_accounts_balance_is_flagged_with_the_amount_without_it",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_the_running_balance_takes_off_as_typed_is_a_correction_with_no_flag_and_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_that_breaks_the_running_balance_is_still_flagged_with_the_amount_without_it",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_entry_balances_only_with_is_a_contra_line_with_no_flag_and_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_that_leaves_its_entry_off_is_still_flagged_with_the_amount_without_it",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_own_entry_proves_keeps_its_card_where_another_entry_is_off_too",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_own_entry_balances_with_as_typed_is_not_asked_where_another_entry_is_off",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_dated_entry_proves_gets_its_card_where_another_entry_is_off_too",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_dated_entry_balances_with_as_typed_is_neither_flagged_nor_asked"
+  ]
+ },
+ {
+  "id": "ah413-proof-ask-loosen",
+  "guard": "A minus sign in a side column gets its sure flag and card only where an equation of the sheet breaks with it as typed and holds with it dropped (a running balance, plain or per account, either way; all lines' debits = credits; its entry's), nothing where one holds as typed, and a Low question with no card where none speaks (AH-413 fix round 2)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "    sided = [[r for r in said if proof[i][r.cols[0]] == \"fix\"] for i, said in enumerate(sided)]\n",
+  "new": "    sided = [[r for r in said if proof[i][r.cols[0]] != \"typed\"] for i, said in enumerate(sided)]\n",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_a_minus_sign_in_a_credit_column_that_the_trial_balance_proves_is_flagged_with_its_card",
+   "backend/tests/test_double_entry.py::test_a_minus_sign_no_equation_of_the_sheet_proves_is_a_low_question_with_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_a_six_or_eight_row_cash_book_carries_as_typed_has_no_flag_and_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_that_breaks_a_six_row_cash_book_is_still_flagged_with_the_amount_without_it",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_own_accounts_balance_carries_among_another_accounts_lines_has_no_flag_and_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_that_breaks_its_own_accounts_balance_is_flagged_with_the_amount_without_it",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_the_running_balance_takes_off_as_typed_is_a_correction_with_no_flag_and_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_that_breaks_the_running_balance_is_still_flagged_with_the_amount_without_it",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_entry_balances_only_with_is_a_contra_line_with_no_flag_and_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_that_leaves_its_entry_off_is_still_flagged_with_the_amount_without_it",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_own_entry_proves_keeps_its_card_where_another_entry_is_off_too",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_own_entry_balances_with_as_typed_is_not_asked_where_another_entry_is_off",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_dated_entry_proves_gets_its_card_where_another_entry_is_off_too",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_dated_entry_balances_with_as_typed_is_neither_flagged_nor_asked"
+  ]
+ },
+ {
+  "id": "ah413-proof-ask-tighten",
+  "guard": "A minus sign in a side column gets its sure flag and card only where an equation of the sheet breaks with it as typed and holds with it dropped (a running balance, plain or per account, either way; all lines' debits = credits; its entry's), nothing where one holds as typed, and a Low question with no card where none speaks (AH-413 fix round 2)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "    asked = [[r for r in said if proof[i][r.cols[0]] is None] for i, said in enumerate(sided)]\n",
+  "new": "    asked = [[] for said in sided]\n",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_a_minus_sign_in_a_credit_column_that_the_trial_balance_proves_is_flagged_with_its_card",
+   "backend/tests/test_double_entry.py::test_a_minus_sign_no_equation_of_the_sheet_proves_is_a_low_question_with_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_a_six_or_eight_row_cash_book_carries_as_typed_has_no_flag_and_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_that_breaks_a_six_row_cash_book_is_still_flagged_with_the_amount_without_it",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_own_accounts_balance_carries_among_another_accounts_lines_has_no_flag_and_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_that_breaks_its_own_accounts_balance_is_flagged_with_the_amount_without_it",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_the_running_balance_takes_off_as_typed_is_a_correction_with_no_flag_and_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_that_breaks_the_running_balance_is_still_flagged_with_the_amount_without_it",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_entry_balances_only_with_is_a_contra_line_with_no_flag_and_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_that_leaves_its_entry_off_is_still_flagged_with_the_amount_without_it",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_own_entry_proves_keeps_its_card_where_another_entry_is_off_too",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_own_entry_balances_with_as_typed_is_not_asked_where_another_entry_is_off",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_dated_entry_proves_gets_its_card_where_another_entry_is_off_too",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_dated_entry_balances_with_as_typed_is_neither_flagged_nor_asked"
+  ]
+ },
+ {
+  "id": "ah413-proof-typed-loosen",
+  "guard": "A minus sign in a side column gets its sure flag and card only where an equation of the sheet breaks with it as typed and holds with it dropped (a running balance, plain or per account, either way; all lines' debits = credits; its entry's), nothing where one holds as typed, and a Low question with no card where none speaks (AH-413 fix round 2)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "                    if gap[i] <= tol[i]:\n                        said.add(\"typed\")\n",
+  "new": "                    if False:\n                        said.add(\"typed\")\n",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_a_minus_sign_in_a_credit_column_that_the_trial_balance_proves_is_flagged_with_its_card",
+   "backend/tests/test_double_entry.py::test_a_minus_sign_no_equation_of_the_sheet_proves_is_a_low_question_with_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_a_six_or_eight_row_cash_book_carries_as_typed_has_no_flag_and_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_that_breaks_a_six_row_cash_book_is_still_flagged_with_the_amount_without_it",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_own_accounts_balance_carries_among_another_accounts_lines_has_no_flag_and_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_that_breaks_its_own_accounts_balance_is_flagged_with_the_amount_without_it",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_the_running_balance_takes_off_as_typed_is_a_correction_with_no_flag_and_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_that_breaks_the_running_balance_is_still_flagged_with_the_amount_without_it",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_entry_balances_only_with_is_a_contra_line_with_no_flag_and_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_that_leaves_its_entry_off_is_still_flagged_with_the_amount_without_it",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_own_entry_proves_keeps_its_card_where_another_entry_is_off_too",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_own_entry_balances_with_as_typed_is_not_asked_where_another_entry_is_off",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_dated_entry_proves_gets_its_card_where_another_entry_is_off_too",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_dated_entry_balances_with_as_typed_is_neither_flagged_nor_asked"
+  ]
+ },
+ {
+  "id": "ah413-proof-typed-tighten",
+  "guard": "A minus sign in a side column gets its sure flag and card only where an equation of the sheet breaks with it as typed and holds with it dropped (a running balance, plain or per account, either way; all lines' debits = credits; its entry's), nothing where one holds as typed, and a Low question with no card where none speaks (AH-413 fix round 2)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "                    if gap[i] <= tol[i]:\n                        said.add(\"typed\")\n",
+  "new": "                    if True:\n                        said.add(\"typed\")\n",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_a_minus_sign_in_a_credit_column_that_the_trial_balance_proves_is_flagged_with_its_card",
+   "backend/tests/test_double_entry.py::test_a_minus_sign_no_equation_of_the_sheet_proves_is_a_low_question_with_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_a_six_or_eight_row_cash_book_carries_as_typed_has_no_flag_and_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_that_breaks_a_six_row_cash_book_is_still_flagged_with_the_amount_without_it",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_own_accounts_balance_carries_among_another_accounts_lines_has_no_flag_and_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_that_breaks_its_own_accounts_balance_is_flagged_with_the_amount_without_it",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_the_running_balance_takes_off_as_typed_is_a_correction_with_no_flag_and_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_that_breaks_the_running_balance_is_still_flagged_with_the_amount_without_it",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_entry_balances_only_with_is_a_contra_line_with_no_flag_and_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_that_leaves_its_entry_off_is_still_flagged_with_the_amount_without_it",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_own_entry_proves_keeps_its_card_where_another_entry_is_off_too",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_own_entry_balances_with_as_typed_is_not_asked_where_another_entry_is_off",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_dated_entry_proves_gets_its_card_where_another_entry_is_off_too",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_dated_entry_balances_with_as_typed_is_neither_flagged_nor_asked"
+  ]
+ },
+ {
+  "id": "ah413-proof-groups-loosen",
+  "guard": "A minus sign in a side column gets its sure flag and card only where an equation of the sheet breaks with it as typed and holds with it dropped (a running balance, plain or per account, either way; all lines' debits = credits; its entry's), nothing where one holds as typed, and a Low question with no card where none speaks (AH-413 fix round 2)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "    groups = [None] + [g for g, t in column_types.items()",
+  "new": "    groups = [None] + [] + [g for g, t in column_types.items() if False",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_a_minus_sign_in_a_credit_column_that_the_trial_balance_proves_is_flagged_with_its_card",
+   "backend/tests/test_double_entry.py::test_a_minus_sign_no_equation_of_the_sheet_proves_is_a_low_question_with_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_a_six_or_eight_row_cash_book_carries_as_typed_has_no_flag_and_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_that_breaks_a_six_row_cash_book_is_still_flagged_with_the_amount_without_it",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_own_accounts_balance_carries_among_another_accounts_lines_has_no_flag_and_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_that_breaks_its_own_accounts_balance_is_flagged_with_the_amount_without_it",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_the_running_balance_takes_off_as_typed_is_a_correction_with_no_flag_and_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_that_breaks_the_running_balance_is_still_flagged_with_the_amount_without_it",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_entry_balances_only_with_is_a_contra_line_with_no_flag_and_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_that_leaves_its_entry_off_is_still_flagged_with_the_amount_without_it",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_own_entry_proves_keeps_its_card_where_another_entry_is_off_too",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_own_entry_balances_with_as_typed_is_not_asked_where_another_entry_is_off",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_dated_entry_proves_gets_its_card_where_another_entry_is_off_too",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_dated_entry_balances_with_as_typed_is_neither_flagged_nor_asked"
+  ]
+ },
+ {
+  "id": "ah413-proof-hold-tighten",
+  "guard": "A minus sign in a side column gets its sure flag and card only where an equation of the sheet breaks with it as typed and holds with it dropped (a running balance, plain or per account, either way; all lines' debits = credits; its entry's), nothing where one holds as typed, and a Low question with no card where none speaks (AH-413 fix round 2)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "SIDE_HOLD = 2 ",
+  "new": "SIDE_HOLD = 50 ",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_a_minus_sign_in_a_credit_column_that_the_trial_balance_proves_is_flagged_with_its_card",
+   "backend/tests/test_double_entry.py::test_a_minus_sign_no_equation_of_the_sheet_proves_is_a_low_question_with_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_a_six_or_eight_row_cash_book_carries_as_typed_has_no_flag_and_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_that_breaks_a_six_row_cash_book_is_still_flagged_with_the_amount_without_it",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_own_accounts_balance_carries_among_another_accounts_lines_has_no_flag_and_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_that_breaks_its_own_accounts_balance_is_flagged_with_the_amount_without_it",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_the_running_balance_takes_off_as_typed_is_a_correction_with_no_flag_and_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_that_breaks_the_running_balance_is_still_flagged_with_the_amount_without_it",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_entry_balances_only_with_is_a_contra_line_with_no_flag_and_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_that_leaves_its_entry_off_is_still_flagged_with_the_amount_without_it",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_own_entry_proves_keeps_its_card_where_another_entry_is_off_too",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_own_entry_balances_with_as_typed_is_not_asked_where_another_entry_is_off",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_dated_entry_proves_gets_its_card_where_another_entry_is_off_too",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_dated_entry_balances_with_as_typed_is_neither_flagged_nor_asked"
+  ]
+ },
+ {
+  "id": "ah415-subtotal-loosen",
+  "guard": "A statement's typed total that adds the rows after its last subtotal (a row the sum of the 2+ rows above it) is no slip; one that adds neither those nor all the rows above is (AH-415 fix round 2)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": " and abs(t - _after_subtotals(a[:i, k], rows)) > 1e-9 * (1 + abs(t)):",
+  "new": ":",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_typed_totals.py::test_a_statements_total_that_adds_the_rows_after_its_last_subtotal_is_no_slip_with_or_without_spacer_columns",
+   "backend/tests/test_typed_totals.py::test_a_statements_total_typed_1000_off_its_expenses_is_still_flagged",
+   "backend/tests/test_typed_totals.py::test_a_total_typed_43_over_its_column_s_sum_is_flagged_naming_the_real_sum"
+  ]
+ },
+ {
+  "id": "ah415-subtotal-tighten",
+  "guard": "A statement's typed total that adds the rows after its last subtotal (a row the sum of the 2+ rows above it) is no slip; one that adds neither those nor all the rows above is (AH-415 fix round 2)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": " and abs(t - _after_subtotals(a[:i, k], rows)) > 1e-9 * (1 + abs(t)):",
+  "new": " and False:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_typed_totals.py::test_a_statements_total_that_adds_the_rows_after_its_last_subtotal_is_no_slip_with_or_without_spacer_columns",
+   "backend/tests/test_typed_totals.py::test_a_statements_total_typed_1000_off_its_expenses_is_still_flagged",
+   "backend/tests/test_typed_totals.py::test_a_total_typed_43_over_its_column_s_sum_is_flagged_naming_the_real_sum"
+  ]
+ },
+ {
+  "id": "ah415-lone-columns-loosen",
+  "guard": "Two columns alone are never joined across a blank spacer column; a lone column joins the 2+ columns beside it on exactly their rows (AH-415 fix round 2)",
+  "file": "frontend/utils/layout.js",
+  "old": "if ((l[0] === l[1]) !== (r[0] === r[1]) && span(l) === span(r)) cols.splice",
+  "new": "if ((l[0] === l[1] || r[0] === r[1]) && span(l) === span(r)) cols.splice",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ah413-proof-held-loosen",
+  "guard": "A minus sign in a side column gets its sure flag and card only where an equation of the sheet breaks with it as typed and holds with it dropped (a running balance, plain or per account, either way; all lines' debits = credits; its entry's), nothing where one holds as typed, and a Low question with no card where none speaks (AH-413 fix round 2)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "\"typed\" if any(m[i] for m, _ in held.get(c, ())) else",
+  "new": "\"typed\" if False else",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_a_minus_sign_in_a_credit_column_that_the_trial_balance_proves_is_flagged_with_its_card",
+   "backend/tests/test_double_entry.py::test_a_minus_sign_no_equation_of_the_sheet_proves_is_a_low_question_with_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_a_six_or_eight_row_cash_book_carries_as_typed_has_no_flag_and_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_that_breaks_a_six_row_cash_book_is_still_flagged_with_the_amount_without_it",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_own_accounts_balance_carries_among_another_accounts_lines_has_no_flag_and_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_that_breaks_its_own_accounts_balance_is_flagged_with_the_amount_without_it",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_the_running_balance_takes_off_as_typed_is_a_correction_with_no_flag_and_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_that_breaks_the_running_balance_is_still_flagged_with_the_amount_without_it",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_entry_balances_only_with_is_a_contra_line_with_no_flag_and_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_that_leaves_its_entry_off_is_still_flagged_with_the_amount_without_it",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_own_entry_proves_keeps_its_card_where_another_entry_is_off_too",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_own_entry_balances_with_as_typed_is_not_asked_where_another_entry_is_off",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_dated_entry_proves_gets_its_card_where_another_entry_is_off_too",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_dated_entry_balances_with_as_typed_is_neither_flagged_nor_asked"
+  ]
+ },
+ {
+  "guard": "A minus sign in a side column gets its sure flag and card only where an equation of the sheet breaks with it as typed and holds with it dropped (a running balance, plain or per account, either way; all lines' debits = credits; its entry's), nothing where one holds as typed, and a Low question with no card where none speaks (AH-413 fix round 2)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_a_minus_sign_in_a_credit_column_that_the_trial_balance_proves_is_flagged_with_its_card",
+   "backend/tests/test_double_entry.py::test_a_minus_sign_no_equation_of_the_sheet_proves_is_a_low_question_with_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_a_six_or_eight_row_cash_book_carries_as_typed_has_no_flag_and_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_that_breaks_a_six_row_cash_book_is_still_flagged_with_the_amount_without_it",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_own_accounts_balance_carries_among_another_accounts_lines_has_no_flag_and_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_that_breaks_its_own_accounts_balance_is_flagged_with_the_amount_without_it",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_the_running_balance_takes_off_as_typed_is_a_correction_with_no_flag_and_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_that_breaks_the_running_balance_is_still_flagged_with_the_amount_without_it",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_entry_balances_only_with_is_a_contra_line_with_no_flag_and_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_that_leaves_its_entry_off_is_still_flagged_with_the_amount_without_it",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_own_entry_proves_keeps_its_card_where_another_entry_is_off_too",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_own_entry_balances_with_as_typed_is_not_asked_where_another_entry_is_off",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_dated_entry_proves_gets_its_card_where_another_entry_is_off_too",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_dated_entry_balances_with_as_typed_is_neither_flagged_nor_asked"
+  ],
+  "id": "ah413-proof-entry-tighten",
+  "old": "        if 3 <= len(starts) <= ENTRY_FIRST * n and starts[0] == 0:",
+  "new": "        if False:",
+  "kind": "tighten"
  }
 ]

@@ -126,12 +126,12 @@ def is_report(df, column_types, skip=None, errors=()):
     cols = [c for c in df.columns if c != "source_file"]
     if not len(df) or is_ledger(df, column_types):
         return False
-    nums = [c for c, t in column_types.items() if t in ("number", "id") and c in cols]
     filled = ~df[cols].apply(_blank)
     # AH-415: a column blank top to bottom under no header is a spacer between a table's columns, neither a blank header nor
     # empty cells: IRS Pub 946's Year, blank, Basis, Percentage, blank, Deduction read as a report, so its copied row went unsaid
     cols = [c for c in cols if filled[c].any() or not UNNAMED.fullmatch(str(c).strip().lower())]
     filled = filled[cols]
+    nums = [c for c, t in column_types.items() if t in ("number", "id") and c in cols]
     heads = [str(c).strip().lower() for c in cols]
     unnamed = 0 if all(LETTERED.fullmatch(h) for h in heads) else sum(bool(UNNAMED.fullmatch(h)) for h in heads)
     skip = np.zeros(len(df), bool) if skip is None else np.asarray(skip)
