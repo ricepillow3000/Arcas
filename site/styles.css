@@ -727,8 +727,8 @@ details.form-card h2 { padding-right: 0; border-bottom: 0; }
   html[data-ah="enter"] :is([data-enter], .notice-bar p, .bar .brand, .bar .links a) { opacity: 0; }
   /* a reveal item waits --reveal-rise below its place, see-through, already on its own layer */
   html[data-js] .reveal-item:not([data-revealed]) { opacity: 0; transform: translate3d(0, var(--reveal-rise), 0); will-change: transform, opacity; }
-  /* seen (motion.js): it rises into place after its group delay --d; settled, its layer is let go */
-  html[data-js] .reveal-item[data-revealed] { transition: opacity var(--reveal-dur) var(--ease-out) var(--d, 0ms), transform var(--reveal-dur) var(--ease-out) var(--d, 0ms); }
+  /* seen (motion.js): it rises into place after its group delay; settled, its layer is let go */
+  html[data-js] .reveal-item[data-revealed] { transition: opacity var(--reveal-dur) var(--ease-out), transform var(--reveal-dur) var(--ease-out); }
   html[data-js] .reveal-item[data-revealed]:not([data-settled]) { will-change: transform, opacity; }
   /* John, 2026-11-02: the checks' heading "has that premium animation... as if it was face down and then it is being
      lifted up like a deck of cards" (AH-91): a .lift item waits lying face down, hinged on its bottom edge and tipped
