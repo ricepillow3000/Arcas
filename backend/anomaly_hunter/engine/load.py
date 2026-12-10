@@ -365,15 +365,39 @@ def unique(names, alias, first):
     return out
 
 
+HEADING_WORDS = 2
+HEADING_SHARE = 0.8
+
+
+def heading_lines(rows):
+    """AH-394: the rows that are a second line of the header, not a value row: no number cell, and HEADING_WORDS or more words
+    ("Carrying Amount", "Balance") each over a column whose other 2+ filled cells are HEADING_SHARE or more numbers. A rate
+    written in such a row ("7%" over Payment) names its column, it is no number typed as text. -> set of row numbers."""
+    isnum = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool)
+    filled = lambda v: v is not None and str(v).strip() != ""
+    width = max((len(r) for r in rows), default=0)
+    total = [sum(filled(r[j]) for r in rows if j < len(r)) for j in range(width)]
+    count = [sum(isnum(r[j]) for r in rows if j < len(r)) for j in range(width)]
+    out = set()
+    for i, r in enumerate(rows):
+        if any(isnum(v) for v in r):
+            continue
+        over = [j for j, v in enumerate(r) if isinstance(v, str) and v.strip() and count[j] >= 2 and count[j] >= HEADING_SHARE * (total[j] - 1)
+                and not _num(pd.Series([v])).notna().any()]
+        if len(over) >= HEADING_WORDS:
+            out.add(i)
+    return out
+
+
 def load_from_records(columns, rows):
     """Panel rows -> (df, types, errors_log). Stringify first so it matches the file path."""
     # dedupe headers pandas-style (Name, Name.1), skipping names already taken: dup label breaks df[c]
     cols = unique(map(str, columns), lambda c, k: f"{c}.{k}", 1)
     df = pd.DataFrame([["" if v is None else str(v) for v in r] for r in rows], columns=cols)
     types, errors = _coerce(df, cols)
-    texted = {}
+    texted, heading = {}, heading_lines(rows)
     for j, c in enumerate(cols):
         if types[c] == "number":
-            texted[c] = {i: r[j] for i, r in enumerate(rows) if isinstance(r[j], str) and df[c].iat[i] == df[c].iat[i] and r[j].strip() != "-"}
+            texted[c] = {i: r[j] for i, r in enumerate(rows) if isinstance(r[j], str) and df[c].iat[i] == df[c].iat[i] and r[j].strip() != "-" and i not in heading}
     df.attrs["texted"] = _Shared(texted)
     return df, types, errors

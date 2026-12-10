@@ -1957,6 +1957,8 @@ def pairs(df, column_types, skip, limits=None, held=None, grid=None):
                     continue
                 if rated and any(usual(cs[0], a[i, cs[0]] * 10.0 ** k) and fits_with(i, cs[0], a[i, cs[0]] * 10.0 ** k) for k in (-3, -2, -1, 1, 2, 3)):  # a base a power of ten off explains the row better than a new rated cell: Net x10 left its Tax right
                     continue
+                if rated and any(len(say(w)) == len(say(a[i, cs[0]])) and usual(cs[0], w) and fits_with(i, cs[0], w) for w in _swaps(a[i, cs[0]])):
+                    continue
                 cells = [j for j in (t, *cs) if j < real and not (rated and (j != t or y[i] == 0 or any(m[index[i]] for m, _ in (held or {}).get(cols[j], ()))))]
                 odd = [j for j in cells if not usual(j, a[i, j])]
                 # no odd cell (row 42 of a shop sheet: Total 30.93 for 7 x 2.99, every cell inside its range) is still
@@ -4250,6 +4252,8 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
     spell, spell_fix, missed, spell_maybe, spell_exact = spellings(df, column_types, skip)
     spell, spell_fix, spell_exact, missed = ([[] for _ in range(n)], [{} for _ in range(n)], [{} for _ in range(n)], [m + s for m, s in zip(missed, spell, strict=True)]) if ledger_sheet else (spell, spell_fix, spell_exact, missed)
     proven = coded_spellings(df, column_types, skip, spell_maybe)  # AH-198: "Acounts Payable" on Account 2000
+    if ledger_sheet:
+        spell_maybe = [{c: w for c, w in m.items() if any(c in r.cols for r in p)} for m, p in zip(spell_maybe, proven, strict=True)]
     look, look_maybe = lookalikes(df, column_types, skip)  # AH-252: a code with a Cyrillic or dotted letter
     for fix, found in zip(spell_maybe, look_maybe, strict=True):
         fix.update(found)

@@ -19755,5 +19755,126 @@
   "tests": [
    "backend/tests/test_running_balance.py::test_a_balance_that_gains_100_from_nowhere_on_one_row_is_flagged_there_naming_its_parts"
   ]
+ },
+ {
+  "id": "ah394-ledger-spell-loosen",
+  "guard": "On a ledger a misspelling guess is no card unless the row's own code proves it: a payee typed Depost is a flag, a question (AH-394)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "    if ledger_sheet:\n        spell_maybe =",
+  "new": "    if False:\n        spell_maybe =",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_wrong_fixes_on_real_ledgers.py::test_a_misspelt_payee_on_a_bank_statement_is_a_flag_with_no_card"
+  ]
+ },
+ {
+  "id": "ah394-ledger-spell-tighten",
+  "guard": "On a ledger a misspelling guess is no card unless the row's own code proves it: a payee typed Depost is a flag, a question (AH-394)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if any(c in r.cols for r in p)} for m, p in zip(spell_maybe",
+  "new": "if False} for m, p in zip(spell_maybe",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_wrong_fixes_on_real_ledgers.py::test_a_misspelt_name_the_rows_own_account_code_proves_still_gets_its_card_on_a_ledger"
+  ]
+ },
+ {
+  "id": "ah394-tax-swap-loosen",
+  "guard": "A tax a transposed amount would also explain is a question about two cells, not a card for the tax (AH-394)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "                if rated and any(len(say(w)) == len(say(a[i, cs[0]]))",
+  "new": "                if False and any(len(say(w)) == len(say(a[i, cs[0]]))",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_wrong_fixes_on_real_ledgers.py::test_a_tax_a_transposed_amount_explains_is_no_card_for_the_tax"
+  ]
+ },
+ {
+  "id": "ah394-tax-swap-tighten",
+  "guard": "A tax a transposed amount would also explain is a question about two cells, not a card for the tax (AH-394)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "and usual(cs[0], w) and fits_with(i, cs[0], w) for w in _swaps(a[i, cs[0]])):",
+  "new": "and usual(cs[0], w) and True for w in _swaps(a[i, cs[0]])):",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_wrong_fixes_on_real_ledgers.py::test_a_tax_that_is_the_slip_with_no_swap_of_its_amount_to_blame_still_gets_its_card"
+  ]
+ },
+ {
+  "id": "ah394-heading-words-loosen",
+  "guard": "A row of words over columns of numbers, with no number of its own, is a second line of the header, not a value row: its rate is no number typed as text (AH-394)",
+  "file": "backend/anomaly_hunter/engine/load.py",
+  "old": "HEADING_WORDS = 2\n",
+  "new": "HEADING_WORDS = 1\n",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_wrong_fixes_on_real_ledgers.py::test_one_word_over_a_column_of_numbers_is_not_yet_a_second_header_line"
+  ]
+ },
+ {
+  "id": "ah394-heading-words-tighten",
+  "guard": "A row of words over columns of numbers, with no number of its own, is a second line of the header, not a value row: its rate is no number typed as text (AH-394)",
+  "file": "backend/anomaly_hunter/engine/load.py",
+  "old": "HEADING_WORDS = 2\n",
+  "new": "HEADING_WORDS = 4\n",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_wrong_fixes_on_real_ledgers.py::test_a_second_line_of_the_header_is_no_row_of_values"
+  ]
+ },
+ {
+  "id": "ah394-heading-share-loosen",
+  "guard": "A row of words over columns of numbers, with no number of its own, is a second line of the header, not a value row: its rate is no number typed as text (AH-394)",
+  "file": "backend/anomaly_hunter/engine/load.py",
+  "old": "HEADING_SHARE = 0.8\n",
+  "new": "HEADING_SHARE = 0.4\n",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_wrong_fixes_on_real_ledgers.py::test_words_over_columns_that_are_mostly_text_are_no_second_header_line"
+  ]
+ },
+ {
+  "id": "ah394-heading-share-tighten",
+  "guard": "A row of words over columns of numbers, with no number of its own, is a second line of the header, not a value row: its rate is no number typed as text (AH-394)",
+  "file": "backend/anomaly_hunter/engine/load.py",
+  "old": "HEADING_SHARE = 0.8\n",
+  "new": "HEADING_SHARE = 0.99\n",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_wrong_fixes_on_real_ledgers.py::test_a_second_header_line_over_columns_of_numbers_with_one_stray_word_is_still_read"
+  ]
+ },
+ {
+  "id": "ah394-heading-number-loosen",
+  "guard": "A row of words over columns of numbers, with no number of its own, is a second line of the header, not a value row: its rate is no number typed as text (AH-394)",
+  "file": "backend/anomaly_hunter/engine/load.py",
+  "old": "        if any(isnum(v) for v in r):\n            continue\n",
+  "new": "        if False:\n            continue\n",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_wrong_fixes_on_real_ledgers.py::test_a_row_with_a_real_number_in_it_is_a_value_row_even_with_words_over_numbers"
+  ]
+ },
+ {
+  "id": "ah394-heading-count-loosen",
+  "guard": "A row of words over columns of numbers, with no number of its own, is a second line of the header, not a value row: its rate is no number typed as text (AH-394)",
+  "file": "backend/anomaly_hunter/engine/load.py",
+  "old": "and count[j] >= 2 and count[j] >=",
+  "new": "and count[j] >= 1 and count[j] >=",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_wrong_fixes_on_real_ledgers.py::test_a_second_header_line_over_two_rows_of_numbers_is_read_and_over_one_is_not"
+  ]
+ },
+ {
+  "id": "ah394-heading-count-tighten",
+  "guard": "A row of words over columns of numbers, with no number of its own, is a second line of the header, not a value row: its rate is no number typed as text (AH-394)",
+  "file": "backend/anomaly_hunter/engine/load.py",
+  "old": "and count[j] >= 2 and count[j] >=",
+  "new": "and count[j] >= 3 and count[j] >=",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_wrong_fixes_on_real_ledgers.py::test_a_second_header_line_over_two_rows_of_numbers_is_read_and_over_one_is_not"
+  ]
  }
 ]
