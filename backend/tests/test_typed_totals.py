@@ -214,3 +214,13 @@ def test_a_statements_total_typed_1000_off_its_expenses_is_still_flagged():
     columns, rows = statement(off=-1000)
     out = APP.post("/scan", json={"columns": columns, "rows": rows, "strength": 5}).get_json()["rows"]
     assert out[19]["severity"] in SURE and "FY2024 -345550 on the totals row" in plain(out[19]["reason"])
+
+
+# AH-417: a row that is the sum of the two above it is a subtotal only where its label says so: a plain list of invoices
+INVOICES = [120, 80, 200, 350, 90, 410, 60, 275, 130, 45]
+
+
+def test_a_total_that_skips_the_first_rows_of_a_plain_list_is_flagged_where_a_row_is_the_sum_of_two_above_by_chance():
+    rows = [[f"2024-04-{k + 1:02d}", f"Invoice {k}", a] for k, a in enumerate(INVOICES)] + [["Total", None, sum(INVOICES[3:])]]
+    out = APP.post("/scan", json={"columns": ["Date", "Item", "Amount"], "rows": rows, "strength": 5}).get_json()["rows"]
+    assert out[-1]["severity"] in SURE and "Amount 1360 on the totals row, but the rows above add up to 1760" in plain(out[-1]["reason"])

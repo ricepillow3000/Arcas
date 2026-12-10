@@ -455,3 +455,92 @@ def test_a_minus_debit_its_dated_entry_balances_with_as_typed_is_neither_flagged
     rows.insert(10, rows[10][:])  # anything; May 4's entry balances with the -20000 as typed
     row, card = row_and_card(["Date", "Account", "Debit", "Credit"], rows, 1)
     assert "Debit -20000 has a minus sign" not in row["reason"] and card == []
+
+
+# AH-417: a balance carries over every line since the one it was last typed on, so a line whose Balance was left blank still moves it
+def blank_balance_above(minus):
+    amounts = [(1000, None), (None, 200), (350, None), (200, None), (100, None), (500, None), (None, 75), (220, None), (None, 310),
+               (140, None), (None, 60), (410, None), (None, 90)]
+    if not minus:
+        amounts[4] = (-100, None)  # a refund of half the sale above, written as a minus and taken off the balance
+    rows = running(amounts, {4: (-100, None)} if minus else None)
+    rows[3][4] = None  # the sale's Balance left blank
+    return rows
+
+
+def test_a_minus_debit_the_balance_takes_off_after_a_line_whose_balance_was_left_blank_has_no_card():
+    row, card = row_and_card(RUN_COLS, blank_balance_above(minus=False), 4)
+    assert DEBIT_SAYS not in row["reason"] and not row.get("likely") and card == []
+
+
+def test_a_minus_debit_that_breaks_the_balance_after_a_line_whose_balance_was_left_blank_keeps_its_card():
+    row, card = row_and_card(RUN_COLS, blank_balance_above(minus=True), 4)
+    assert row["severity"] == "Medium" and DEBIT_SAYS in row["reason"] and card == ["100"]
+
+
+# AH-417: an entry or a trial balance is one sum no other equation pins: the minus proves it only as the one slip that closes it
+CONTRA_TB = [["Cash", 15000, None], ["Accounts receivable", 8000, None], ["Equipment", 20000, None], ["Accumulated depreciation", -2000, None],
+             ["Supplies", 1200, None], ["Accounts payable", None, 6000], ["Notes payable", None, 10000], ["Capital", None, 23000],
+             ["Revenue", None, 14200], ["Rent expense", 3000, None], ["Wages expense", 4000, None]]
+
+
+def test_a_contra_accounts_minus_debit_in_a_trial_balance_another_line_leaves_off_is_asked_with_no_card():
+    row, card = row_and_card(["Account", "Debit", "Credit"], CONTRA_TB, 3)  # Capital 23000 typed for 19000: the same gap
+    assert row["severity"] == "Low" and "Debit -2000 has a minus sign" in row["reason"] and card == []
+
+
+def swap_tb(payable):
+    return [["Cash", 15000, None], ["Accounts receivable", 8000, None], ["Supplies", -1350, None], ["Rent expense", 3000, None],
+            ["Wages expense", 4000, None], ["Accounts payable", None, payable], ["Capital", None, 10000], ["Revenue", None, 21350 - payable]]
+
+
+def test_a_minus_debit_in_a_trial_balance_where_another_lines_swap_closes_the_same_gap_has_no_card():
+    row, card = row_and_card(["Account", "Debit", "Credit"], swap_tb(6300), 2)  # 6300 for 3600 closes it too
+    assert "Debit -1350 has a minus sign" in row["reason"] and card == []
+
+
+def test_a_minus_debit_in_a_trial_balance_that_only_its_sign_closes_keeps_its_card():
+    row, card = row_and_card(["Account", "Debit", "Credit"], swap_tb(6200), 2)
+    assert row["severity"] == "Medium" and "Debit -1350 has a minus sign" in row["reason"] and card == ["1350"]
+
+
+# AH-417: a cash book's receipts and payments have no reason to balance, and a cheque Ref column is no entry
+RECEIPTS = [["2024-03-01", "Rent", None, 400], ["2024-03-02", "Sales", 250, None], ["2024-03-03", "Customer refund", -150, None],
+            ["2024-03-04", "Wages", None, 300], ["2024-03-05", "Sales", 800, None], ["2024-03-06", "Power", None, 90],
+            ["2024-03-07", "Sales", 120, None], ["2024-03-08", "Phone", None, 60], ["2024-03-09", "Sales", 500, None],
+            ["2024-03-10", "Sales", 210, None], ["2024-03-11", "Transfer to savings", None, 1180]]
+
+
+def test_a_minus_debit_on_a_cash_books_receipts_that_net_to_twice_it_by_chance_has_no_card():
+    row, card = row_and_card(["Date", "Description", "Debit", "Credit"], RECEIPTS, 2)
+    assert "Debit -150 has a minus sign" in row["reason"] and card == []
+
+
+def test_a_minus_debit_where_a_cheque_ref_column_would_cut_entries_has_no_card():
+    rows = [r[:3] + [r[3], ref] for r, ref in zip(RECEIPTS[:10], ["101", "", "", "102", "", "103", "", "104", "", ""])]
+    rows[8][2] = 170  # the "entry" from cheque 104 on now nets to -2 x 150
+    row, card = row_and_card(["Date", "Description", "Debit", "Credit", "Ref"], rows, 2)
+    assert "Debit -150 has a minus sign" in row["reason"] and card == []
+
+
+def test_a_minus_debit_its_entry_numbered_on_the_first_line_proves_keeps_its_card():
+    rows = [["1", "Cash", 500, None], ["", "Sales", None, 500], ["2", "Rent", 900, None], ["", "Cash", None, 900],
+            ["3", "Supplies", -250, None], ["", "Cash", None, 250], ["4", "Cash", 700, None], ["", "Sales", None, 700],
+            ["5", "Wages", 300, None], ["", "Cash", None, 300]]
+    row, card = row_and_card(["Entry", "Account", "Debit", "Credit"], rows, 4)
+    assert row["severity"] == "Medium" and "Debit -250 has a minus sign" in row["reason"] and card == ["250"]
+
+
+def test_a_minus_debit_after_a_line_with_no_balance_and_an_error_or_na_for_its_debit_has_no_card():
+    for unknown in ("#VALUE!", "NA"):  # what that line moved is unknown, never 0, so the balance across it proves nothing
+        rows = blank_balance_above(minus=False)
+        rows[3][2] = unknown
+        _, card = row_and_card(RUN_COLS, rows, 4)
+        assert card == [], unknown
+
+
+def test_a_minus_debit_its_entry_numbered_on_the_first_line_balances_with_is_not_asked_where_most_entries_are_off():
+    rows = [["1", "Cash", 500, None], ["", "Sales discount", -100, None], ["", "Sales", None, 400], ["2", "Rent", 900, None],
+            ["", "Cash", None, 950], ["3", "Supplies", 250, None], ["", "Cash", None, 260], ["4", "Cash", 700, None], ["", "Sales", None, 720]]
+    row, card = row_and_card(["Entry", "Account", "Debit", "Credit"], rows, 1)  # entry 1 balances with the -100: a contra written so
+    assert "Debit -100 has a minus sign" not in row["reason"] and card == []

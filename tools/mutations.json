@@ -15888,8 +15888,8 @@
   "id": "total-exact-loosen",
   "guard": "A totals row typed off its rows is flagged however small the gap (float noise aside): no rounding allowance (John, 2026-12-04 and 2026-12-06)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "if abs(t - above) > 1e-9 * (1 + abs(above)) and abs(t - _after_subtotals(a[:i, k], rows)) > 1e-9 * (1 + abs(t)):",
-  "new": "if abs(t - above) > 0.5 and abs(t - _after_subtotals(a[:i, k], rows)) > 0.5:",
+  "old": "if abs(t - above) > 1e-9 * (1 + abs(above)) and abs(t - _after_subtotals(a[:i, k], rows, named)) > 1e-9 * (1 + abs(t)):",
+  "new": "if abs(t - above) > 0.5 and abs(t - _after_subtotals(a[:i, k], rows, named)) > 0.5:",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_small_student_sheets.py::test_a_total_rounded_to_the_dollar_over_cents_is_flagged_because_there_is_no_rounding_allowance"
@@ -15899,7 +15899,7 @@
   "id": "total-exact-tighten",
   "guard": "A totals row typed off its rows is flagged however small the gap (float noise aside): no rounding allowance (John, 2026-12-04 and 2026-12-06)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "if abs(t - above) > 1e-9 * (1 + abs(above)) and abs(t - _after_subtotals(a[:i, k], rows)) > 1e-9 * (1 + abs(t)):",
+  "old": "if abs(t - above) > 1e-9 * (1 + abs(above)) and abs(t - _after_subtotals(a[:i, k], rows, named)) > 1e-9 * (1 + abs(t)):",
   "new": "if True:",
   "kind": "tighten",
   "tests": [
@@ -21287,7 +21287,7 @@
   "id": "ah413-proof-typed-loosen",
   "guard": "A minus sign in a side column gets its sure flag and card only where an equation of the sheet breaks with it as typed and holds with it dropped (a running balance, plain or per account, either way; all lines' debits = credits; its entry's), nothing where one holds as typed, and a Low question with no card where none speaks (AH-413 fix round 2)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "                    if gap[i] <= tol[i]:\n                        said.add(\"typed\")\n",
+  "old": "                    if gap[k] <= tol[k]:\n                        said.add(\"typed\")\n",
   "new": "                    if False:\n                        said.add(\"typed\")\n",
   "kind": "loosen",
   "tests": [
@@ -21311,7 +21311,7 @@
   "id": "ah413-proof-typed-tighten",
   "guard": "A minus sign in a side column gets its sure flag and card only where an equation of the sheet breaks with it as typed and holds with it dropped (a running balance, plain or per account, either way; all lines' debits = credits; its entry's), nothing where one holds as typed, and a Low question with no card where none speaks (AH-413 fix round 2)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "                    if gap[i] <= tol[i]:\n                        said.add(\"typed\")\n",
+  "old": "                    if gap[k] <= tol[k]:\n                        said.add(\"typed\")\n",
   "new": "                    if True:\n                        said.add(\"typed\")\n",
   "kind": "tighten",
   "tests": [
@@ -21383,7 +21383,7 @@
   "id": "ah415-subtotal-loosen",
   "guard": "A statement's typed total that adds the rows after its last subtotal (a row the sum of the 2+ rows above it) is no slip; one that adds neither those nor all the rows above is (AH-415 fix round 2)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": " and abs(t - _after_subtotals(a[:i, k], rows)) > 1e-9 * (1 + abs(t)):",
+  "old": " and abs(t - _after_subtotals(a[:i, k], rows, named)) > 1e-9 * (1 + abs(t)):",
   "new": ":",
   "kind": "loosen",
   "tests": [
@@ -21396,7 +21396,7 @@
   "id": "ah415-subtotal-tighten",
   "guard": "A statement's typed total that adds the rows after its last subtotal (a row the sum of the 2+ rows above it) is no slip; one that adds neither those nor all the rows above is (AH-415 fix round 2)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": " and abs(t - _after_subtotals(a[:i, k], rows)) > 1e-9 * (1 + abs(t)):",
+  "old": " and abs(t - _after_subtotals(a[:i, k], rows, named)) > 1e-9 * (1 + abs(t)):",
   "new": " and False:",
   "kind": "tighten",
   "tests": [
@@ -21463,5 +21463,245 @@
   "old": "        if 3 <= len(starts) <= ENTRY_FIRST * n and starts[0] == 0:",
   "new": "        if False:",
   "kind": "tighten"
+ },
+ {
+  "id": "ah417-carry-span-loosen",
+  "guard": "A running balance proves a side column's minus sign over every line since the balance was last typed (a line whose Balance is blank still moves it), and not at all over a line whose Debit or Credit is no number (#VALUE!, NA) (AH-417)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "before[k], moved[k], cover[span] = last[lab[k]], step[span].sum(), k",
+  "new": "before[k], moved[k], cover[span] = last[lab[k]], step[k], k",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_a_minus_debit_the_balance_takes_off_after_a_line_whose_balance_was_left_blank_has_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_that_breaks_the_balance_after_a_line_whose_balance_was_left_blank_keeps_its_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_after_a_line_with_no_balance_and_an_error_or_na_for_its_debit_has_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_the_running_balance_takes_off_as_typed_is_a_correction_with_no_flag_and_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_that_breaks_the_running_balance_is_still_flagged_with_the_amount_without_it"
+  ]
+ },
+ {
+  "id": "ah417-carry-span-tighten",
+  "guard": "A running balance proves a side column's minus sign over every line since the balance was last typed (a line whose Balance is blank still moves it), and not at all over a line whose Debit or Credit is no number (#VALUE!, NA) (AH-417)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if lab[k] in last and not unknown[span].any():",
+  "new": "if lab[k] in last and len(span) == 1 and not unknown[span].any():",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_a_minus_debit_the_balance_takes_off_after_a_line_whose_balance_was_left_blank_has_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_that_breaks_the_balance_after_a_line_whose_balance_was_left_blank_keeps_its_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_after_a_line_with_no_balance_and_an_error_or_na_for_its_debit_has_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_the_running_balance_takes_off_as_typed_is_a_correction_with_no_flag_and_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_that_breaks_the_running_balance_is_still_flagged_with_the_amount_without_it"
+  ]
+ },
+ {
+  "id": "ah417-carry-unknown-loosen",
+  "guard": "A running balance proves a side column's minus sign over every line since the balance was last typed (a line whose Balance is blank still moves it), and not at all over a line whose Debit or Credit is no number (#VALUE!, NA) (AH-417)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if lab[k] in last and not unknown[span].any():",
+  "new": "if lab[k] in last:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_a_minus_debit_the_balance_takes_off_after_a_line_whose_balance_was_left_blank_has_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_that_breaks_the_balance_after_a_line_whose_balance_was_left_blank_keeps_its_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_after_a_line_with_no_balance_and_an_error_or_na_for_its_debit_has_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_the_running_balance_takes_off_as_typed_is_a_correction_with_no_flag_and_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_that_breaks_the_running_balance_is_still_flagged_with_the_amount_without_it"
+  ]
+ },
+ {
+  "id": "ah417-carry-unknown-tighten",
+  "guard": "A running balance proves a side column's minus sign over every line since the balance was last typed (a line whose Balance is blank still moves it), and not at all over a line whose Debit or Credit is no number (#VALUE!, NA) (AH-417)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "unknown = lines & np.any(",
+  "new": "unknown = lines | np.any(",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_a_minus_debit_the_balance_takes_off_after_a_line_whose_balance_was_left_blank_has_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_that_breaks_the_balance_after_a_line_whose_balance_was_left_blank_keeps_its_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_after_a_line_with_no_balance_and_an_error_or_na_for_its_debit_has_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_the_running_balance_takes_off_as_typed_is_a_correction_with_no_flag_and_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_that_breaks_the_running_balance_is_still_flagged_with_the_amount_without_it"
+  ]
+ },
+ {
+  "id": "ah417-contra-loosen",
+  "guard": "An entry or a trial balance proves a side column's minus sign only as the one slip that closes it: never on an account whose normal side is the other column's (a contra written negative), nor where another line's slip closes the same gap (AH-417)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if abs(total - step[i] + dropped) > 0.005 or contra:",
+  "new": "if abs(total - step[i] + dropped) > 0.005:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_a_contra_accounts_minus_debit_in_a_trial_balance_another_line_leaves_off_is_asked_with_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_in_a_trial_balance_where_another_lines_swap_closes_the_same_gap_has_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_in_a_trial_balance_that_only_its_sign_closes_keeps_its_card",
+   "backend/tests/test_double_entry.py::test_a_minus_sign_in_a_credit_column_that_the_trial_balance_proves_is_flagged_with_its_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_that_leaves_its_entry_off_is_still_flagged_with_the_amount_without_it",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_dated_entry_proves_gets_its_card_where_another_entry_is_off_too"
+  ]
+ },
+ {
+  "id": "ah417-contra-tighten",
+  "guard": "An entry or a trial balance proves a side column's minus sign only as the one slip that closes it: never on an account whose normal side is the other column's (a contra written negative), nor where another line's slip closes the same gap (AH-417)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if abs(total - step[i] + dropped) > 0.005 or contra:",
+  "new": "if abs(total - step[i] + dropped) > 0.005 or bool(other):",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_a_contra_accounts_minus_debit_in_a_trial_balance_another_line_leaves_off_is_asked_with_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_in_a_trial_balance_where_another_lines_swap_closes_the_same_gap_has_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_in_a_trial_balance_that_only_its_sign_closes_keeps_its_card",
+   "backend/tests/test_double_entry.py::test_a_minus_sign_in_a_credit_column_that_the_trial_balance_proves_is_flagged_with_its_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_that_leaves_its_entry_off_is_still_flagged_with_the_amount_without_it",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_dated_entry_proves_gets_its_card_where_another_entry_is_off_too"
+  ]
+ },
+ {
+  "id": "ah417-other-slip-loosen",
+  "guard": "An entry or a trial balance proves a side column's minus sign only as the one slip that closes it: never on an account whose normal side is the other column's (a contra written negative), nor where another line's slip closes the same gap (AH-417)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "return \"\" if any(abs(total + s * (w - x[k][j])) <= 0.005",
+  "new": "return \"\" if False and any(abs(total + s * (w - x[k][j])) <= 0.005",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_a_contra_accounts_minus_debit_in_a_trial_balance_another_line_leaves_off_is_asked_with_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_in_a_trial_balance_where_another_lines_swap_closes_the_same_gap_has_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_in_a_trial_balance_that_only_its_sign_closes_keeps_its_card",
+   "backend/tests/test_double_entry.py::test_a_minus_sign_in_a_credit_column_that_the_trial_balance_proves_is_flagged_with_its_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_that_leaves_its_entry_off_is_still_flagged_with_the_amount_without_it",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_dated_entry_proves_gets_its_card_where_another_entry_is_off_too"
+  ]
+ },
+ {
+  "id": "ah417-other-slip-tighten",
+  "guard": "An entry or a trial balance proves a side column's minus sign only as the one slip that closes it: never on an account whose normal side is the other column's (a contra written negative), nor where another line's slip closes the same gap (AH-417)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "return \"\" if any(abs(total + s * (w - x[k][j])) <= 0.005",
+  "new": "return \"\" if any(abs(total + s * (w - x[k][j])) <= 1e12",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_a_contra_accounts_minus_debit_in_a_trial_balance_another_line_leaves_off_is_asked_with_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_in_a_trial_balance_where_another_lines_swap_closes_the_same_gap_has_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_in_a_trial_balance_that_only_its_sign_closes_keeps_its_card",
+   "backend/tests/test_double_entry.py::test_a_minus_sign_in_a_credit_column_that_the_trial_balance_proves_is_flagged_with_its_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_that_leaves_its_entry_off_is_still_flagged_with_the_amount_without_it",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_dated_entry_proves_gets_its_card_where_another_entry_is_off_too"
+  ]
+ },
+ {
+  "id": "ah417-entry-cols-loosen",
+  "guard": "A side column's minus sign is proven by an entry read only from an entry number or a date on its first line, and by all the lines' debits = credits only on a sheet meant to balance: a trial balance or a journal of such entries, never a cash book (AH-417)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if g not in pair and (column_types.get(g) == \"date\" or",
+  "new": "if g not in pair and (True or",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_a_minus_debit_on_a_cash_books_receipts_that_net_to_twice_it_by_chance_has_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_where_a_cheque_ref_column_would_cut_entries_has_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_entry_numbered_on_the_first_line_proves_keeps_its_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_dated_entry_proves_gets_its_card_where_another_entry_is_off_too",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_dated_entry_balances_with_as_typed_is_neither_flagged_nor_asked",
+   "backend/tests/test_double_entry.py::test_a_minus_sign_in_a_credit_column_that_the_trial_balance_proves_is_flagged_with_its_card",
+   "backend/tests/test_double_entry.py::test_a_minus_sign_no_equation_of_the_sheet_proves_is_a_low_question_with_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_entry_numbered_on_the_first_line_balances_with_is_not_asked_where_most_entries_are_off"
+  ]
+ },
+ {
+  "id": "ah417-entry-head-tighten",
+  "guard": "A side column's minus sign is proven by an entry read only from an entry number or a date on its first line, and by all the lines' debits = credits only on a sheet meant to balance: a trial balance or a journal of such entries, never a cash book (AH-417)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "or WORDS[\"date\"].search(str(g).lower()) or ENTRY_HEAD.search(str(g)))]",
+  "new": "or WORDS[\"date\"].search(str(g).lower()))]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_a_minus_debit_on_a_cash_books_receipts_that_net_to_twice_it_by_chance_has_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_where_a_cheque_ref_column_would_cut_entries_has_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_entry_numbered_on_the_first_line_proves_keeps_its_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_dated_entry_proves_gets_its_card_where_another_entry_is_off_too",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_dated_entry_balances_with_as_typed_is_neither_flagged_nor_asked",
+   "backend/tests/test_double_entry.py::test_a_minus_sign_in_a_credit_column_that_the_trial_balance_proves_is_flagged_with_its_card",
+   "backend/tests/test_double_entry.py::test_a_minus_sign_no_equation_of_the_sheet_proves_is_a_low_question_with_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_entry_numbered_on_the_first_line_balances_with_is_not_asked_where_most_entries_are_off"
+  ]
+ },
+ {
+  "id": "ah417-entry-date-tighten",
+  "guard": "A side column's minus sign is proven by an entry read only from an entry number or a date on its first line, and by all the lines' debits = credits only on a sheet meant to balance: a trial balance or a journal of such entries, never a cash book (AH-417)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "(column_types.get(g) == \"date\" or WORDS[\"date\"].search(str(g).lower()) or",
+  "new": "(column_types.get(g) == \"date\" or",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_a_minus_debit_on_a_cash_books_receipts_that_net_to_twice_it_by_chance_has_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_where_a_cheque_ref_column_would_cut_entries_has_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_entry_numbered_on_the_first_line_proves_keeps_its_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_dated_entry_proves_gets_its_card_where_another_entry_is_off_too",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_dated_entry_balances_with_as_typed_is_neither_flagged_nor_asked",
+   "backend/tests/test_double_entry.py::test_a_minus_sign_in_a_credit_column_that_the_trial_balance_proves_is_flagged_with_its_card",
+   "backend/tests/test_double_entry.py::test_a_minus_sign_no_equation_of_the_sheet_proves_is_a_low_question_with_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_entry_numbered_on_the_first_line_balances_with_is_not_asked_where_most_entries_are_off"
+  ]
+ },
+ {
+  "id": "ah417-meant-loosen",
+  "guard": "A side column's minus sign is proven by an entry read only from an entry number or a date on its first line, and by all the lines' debits = credits only on a sheet meant to balance: a trial balance or a journal of such entries, never a cash book (AH-417)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "elif not said and (entry is not None or account_amounts(df, column_types)):",
+  "new": "elif not said:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_a_minus_debit_on_a_cash_books_receipts_that_net_to_twice_it_by_chance_has_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_where_a_cheque_ref_column_would_cut_entries_has_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_entry_numbered_on_the_first_line_proves_keeps_its_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_dated_entry_proves_gets_its_card_where_another_entry_is_off_too",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_dated_entry_balances_with_as_typed_is_neither_flagged_nor_asked",
+   "backend/tests/test_double_entry.py::test_a_minus_sign_in_a_credit_column_that_the_trial_balance_proves_is_flagged_with_its_card",
+   "backend/tests/test_double_entry.py::test_a_minus_sign_no_equation_of_the_sheet_proves_is_a_low_question_with_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_entry_numbered_on_the_first_line_balances_with_is_not_asked_where_most_entries_are_off"
+  ]
+ },
+ {
+  "id": "ah417-meant-tighten",
+  "guard": "A side column's minus sign is proven by an entry read only from an entry number or a date on its first line, and by all the lines' debits = credits only on a sheet meant to balance: a trial balance or a journal of such entries, never a cash book (AH-417)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "elif not said and (entry is not None or account_amounts(df, column_types)):",
+  "new": "elif not said and entry is not None:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_a_minus_debit_on_a_cash_books_receipts_that_net_to_twice_it_by_chance_has_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_where_a_cheque_ref_column_would_cut_entries_has_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_entry_numbered_on_the_first_line_proves_keeps_its_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_dated_entry_proves_gets_its_card_where_another_entry_is_off_too",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_dated_entry_balances_with_as_typed_is_neither_flagged_nor_asked",
+   "backend/tests/test_double_entry.py::test_a_minus_sign_in_a_credit_column_that_the_trial_balance_proves_is_flagged_with_its_card",
+   "backend/tests/test_double_entry.py::test_a_minus_sign_no_equation_of_the_sheet_proves_is_a_low_question_with_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_entry_numbered_on_the_first_line_balances_with_is_not_asked_where_most_entries_are_off"
+  ]
+ },
+ {
+  "id": "ah417-subtotal-label-loosen",
+  "guard": "A row that is the sum of the 2+ rows above it is a subtotal a typed total may start after only where its label reads Total, Subtotal, Net or Gross: a plain list's chance sum is none (AH-417)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if col[r] != 0 and named[r] and round(run - col[r], 4) in seen:",
+  "new": "if col[r] != 0 and round(run - col[r], 4) in seen:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_typed_totals.py::test_a_total_that_skips_the_first_rows_of_a_plain_list_is_flagged_where_a_row_is_the_sum_of_two_above_by_chance",
+   "backend/tests/test_typed_totals.py::test_a_statements_total_that_adds_the_rows_after_its_last_subtotal_is_no_slip_with_or_without_spacer_columns",
+   "backend/tests/test_typed_totals.py::test_a_statements_total_typed_1000_off_its_expenses_is_still_flagged"
+  ]
+ },
+ {
+  "id": "ah417-subtotal-label-tighten",
+  "guard": "A row that is the sum of the 2+ rows above it is a subtotal a typed total may start after only where its label reads Total, Subtotal, Net or Gross: a plain list's chance sum is none (AH-417)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if col[r] != 0 and named[r] and round(run - col[r], 4) in seen:",
+  "new": "if col[r] != 0 and False and round(run - col[r], 4) in seen:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_typed_totals.py::test_a_total_that_skips_the_first_rows_of_a_plain_list_is_flagged_where_a_row_is_the_sum_of_two_above_by_chance",
+   "backend/tests/test_typed_totals.py::test_a_statements_total_that_adds_the_rows_after_its_last_subtotal_is_no_slip_with_or_without_spacer_columns",
+   "backend/tests/test_typed_totals.py::test_a_statements_total_typed_1000_off_its_expenses_is_still_flagged"
+  ]
  }
 ]
