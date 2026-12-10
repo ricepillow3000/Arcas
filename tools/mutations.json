@@ -5830,8 +5830,8 @@
   "id": "kept-rules-mute-tighten",
   "guard": "A rule the sheet kept is judged again on each scan's rows with /rules' own code, no AI: a row against one that still holds is flagged, Medium; one that no longer holds flags nothing (AH-217)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "\"validation\", \"group\", \"format\", \"rule\", \"ledger\", \"total\", \"number_gap\", \"depreciation\")",
-  "new": "\"validation\", \"group\", \"format\", \"ledger\", \"total\", \"number_gap\", \"depreciation\")",
+  "old": "\"validation\", \"group\", \"format\", \"rule\", \"ledger\", \"total\", \"number_gap\", \"depreciation\", \"schedule\")",
+  "new": "\"validation\", \"group\", \"format\", \"ledger\", \"total\", \"number_gap\", \"depreciation\", \"schedule\")",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_kept_rules.py::test_stop_checking_mutes_a_kept_rule_in_its_column_and_an_accepted_value_never_does"
@@ -14545,8 +14545,8 @@
   "id": "date-swap-likely-loosen",
   "guard": "A swapped date is a maybe (a question), never likely (AH-253)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "**carry_fix[i], **drift_fix[i], **swap_fix[i]})",
-  "new": "**carry_fix[i], **drift_fix[i], **swap_fix[i], **before_maybe[i], **slipped_maybe[i]})",
+  "old": "**carry_fix[i], **drift_fix[i], **swap_fix[i], **sched_fix[i]})",
+  "new": "**carry_fix[i], **drift_fix[i], **swap_fix[i], **sched_fix[i], **before_maybe[i], **slipped_maybe[i]})",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_date_swaps.py::test_the_swapped_date_is_a_question_never_a_likely_fix_and_never_an_exact_one",
@@ -16846,8 +16846,8 @@
   "id": "carried-card-offered-tighten",
   "guard": "The pane offers the change for a carried balance (AH-363)",
   "file": "frontend/features/fix.js",
-  "old": "|| text || carried || swapped || signed || sided || stretched || exchanged || owned || dated || entry)) return;",
-  "new": "|| text || swapped || signed || sided || stretched || exchanged || owned || dated || entry)) return;",
+  "old": "|| text || carried || swapped || signed || sided || stretched || exchanged || owned || scheduled || dated || entry)) return;",
+  "new": "|| text || swapped || signed || sided || stretched || exchanged || owned || scheduled || dated || entry)) return;",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_balance_fix_card.py::test_the_pane_offers_the_change_on_that_balance_cell"
@@ -17298,8 +17298,8 @@
   "id": "swap-card-offered-tighten",
   "guard": "The pane writes a likely value as a swap only where the engine says so in the row's own sentence, and offers it (AH-365)",
   "file": "frontend/features/fix.js",
-  "old": "|| text || carried || swapped || signed || sided || stretched || exchanged || owned || dated || entry)) return;",
-  "new": "|| text || carried || sided || exchanged || owned || dated || entry)) return;",
+  "old": "|| text || carried || swapped || signed || sided || stretched || exchanged || owned || scheduled || dated || entry)) return;",
+  "new": "|| text || carried || sided || exchanged || owned || scheduled || dated || entry)) return;",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_transposed_digits.py::test_a_debit_with_two_digits_swapped_in_a_running_balance_ledger_gets_the_swap_as_its_likely_fix"
@@ -19120,8 +19120,8 @@
   "id": "ah386-card-offered-tighten",
   "guard": "The pane writes the value an entry's balance proves into the cell the engine names, only where the sentence says so (AH-386)",
   "file": "frontend/features/fix.js",
-  "old": "|| text || carried || swapped || signed || sided || stretched || exchanged || owned || dated || entry)) return;",
-  "new": "|| text || carried || swapped || signed || sided || stretched || exchanged || owned || dated)) return;",
+  "old": "|| text || carried || swapped || signed || sided || stretched || exchanged || owned || scheduled || dated || entry)) return;",
+  "new": "|| text || carried || swapped || signed || sided || stretched || exchanged || owned || scheduled || dated)) return;",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_double_entry.py::test_the_pane_writes_the_value_the_entrys_balance_proves_into_the_cell_it_names"
@@ -20394,6 +20394,426 @@
   "kind": "tighten",
   "tests": [
    "backend/tests/test_schedule_percents_and_month_headers.py::test_a_column_headed_by_a_word_or_a_year_keeps_its_card"
+  ]
+ },
+ {
+  "id": "schedule-share-loosen",
+  "guard": "An equation is read only where it holds on 80%+ of the rows it can be read on, two broken rows in a row counting once (AH-408)",
+  "file": "backend/anomaly_hunter/engine/schedules.py",
+  "old": "SHARE, MIN_ROWS = 0.8, 4",
+  "new": "SHARE, MIN_ROWS = 0.6, 4",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_schedules.py::test_an_equation_that_holds_on_four_in_five_of_its_rows_proves_two_slips_and_on_two_in_three_says_nothing"
+  ]
+ },
+ {
+  "id": "schedule-share-tighten",
+  "guard": "An equation is read only where it holds on 80%+ of the rows it can be read on, two broken rows in a row counting once (AH-408)",
+  "file": "backend/anomaly_hunter/engine/schedules.py",
+  "old": "SHARE, MIN_ROWS = 0.8, 4",
+  "new": "SHARE, MIN_ROWS = 0.9, 4",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_schedules.py::test_an_equation_that_holds_on_four_in_five_of_its_rows_proves_two_slips_and_on_two_in_three_says_nothing"
+  ]
+ },
+ {
+  "id": "schedule-share-tighten-2",
+  "guard": "An equation is read only where it holds on 80%+ of the rows it can be read on, two broken rows in a row counting once (AH-408)",
+  "file": "backend/anomaly_hunter/engine/schedules.py",
+  "old": "    starts = breaks & ~np.vstack([breaks[:1] & False, breaks[:-1]])",
+  "new": "    starts = breaks",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_schedules.py::test_a_sinking_fund_balance_slip_is_written_back_not_the_interest_beside_it",
+   "backend/tests/test_schedules.py::test_a_last_balance_of_zero_still_witnesses_the_chain_of_a_short_loan"
+  ]
+ },
+ {
+  "id": "schedule-min-tighten",
+  "guard": "An equation is read where it holds on 4 rows, the fewest it needs (AH-408)",
+  "file": "backend/anomaly_hunter/engine/schedules.py",
+  "old": "SHARE, MIN_ROWS = 0.8, 4",
+  "new": "SHARE, MIN_ROWS = 0.8, 5",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_schedules.py::test_four_rows_that_hold_are_enough_to_read_an_equation"
+  ]
+ },
+ {
+  "id": "schedule-half-loosen",
+  "guard": "An equation is read only where it holds on half the table's rows (AH-408)",
+  "file": "backend/anomaly_hunter/engine/schedules.py",
+  "old": "max(MIN_ROWS, np.any(~np.isnan(v), axis=1).sum() / 2)",
+  "new": "MIN_ROWS",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_schedules.py::test_an_equation_read_on_fewer_than_half_the_rows_says_nothing"
+  ]
+ },
+ {
+  "id": "schedule-half-tighten",
+  "guard": "An equation is read only where it holds on half the table's rows (AH-408)",
+  "file": "backend/anomaly_hunter/engine/schedules.py",
+  "old": "np.any(~np.isnan(v), axis=1).sum() / 2",
+  "new": "np.any(~np.isnan(v), axis=1).sum()",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_schedules.py::test_a_transposed_interest_is_proved_by_the_payment_and_principal_beside_it"
+  ]
+ },
+ {
+  "id": "schedule-tol-loosen",
+  "guard": "A gap within the rounding of the cells an equation adds (a penny on a cent table) is no slip; a few cents past it is (AH-408)",
+  "file": "backend/anomaly_hunter/engine/schedules.py",
+  "old": "tol = unit @ used / 2",
+  "new": "tol = unit @ used * 3",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_schedules.py::test_a_slip_of_five_cents_is_a_slip"
+  ]
+ },
+ {
+  "id": "schedule-tol-tighten",
+  "guard": "A gap within the rounding of the cells an equation adds (a penny on a cent table) is no slip; a few cents past it is (AH-408)",
+  "file": "backend/anomaly_hunter/engine/schedules.py",
+  "old": "tol = unit @ used / 2",
+  "new": "tol = unit @ used / 20",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_schedules.py::test_a_penny_of_rounding_is_no_slip_of_the_schedule"
+  ]
+ },
+ {
+  "id": "schedule-step-loosen",
+  "guard": "On a table of whole amounts only, each cell's rounding is the coarsest power of ten all of them are multiples of (a roll-forward in thousands is off by a step honestly); beside cents a whole column rounds to 1 (AH-408)",
+  "file": "backend/anomaly_hunter/engine/schedules.py",
+  "old": "    whole = float(_step(held)) if len(held) and np.all(held == np.round(held)) else 1.0",
+  "new": "    whole = 1.0",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_schedules.py::test_a_roll_forward_rounded_to_thousands_is_off_by_a_step_honestly_and_by_three_it_is_not"
+  ]
+ },
+ {
+  "id": "schedule-step-tighten",
+  "guard": "On a table of whole amounts only, each cell's rounding is the coarsest power of ten all of them are multiples of (a roll-forward in thousands is off by a step honestly); beside cents a whole column rounds to 1 (AH-408)",
+  "file": "backend/anomaly_hunter/engine/schedules.py",
+  "old": "            return 10.0 ** -d if d else whole",
+  "new": "            return 10.0 ** -d if d else 1e6",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_schedules.py::test_a_roll_forward_rounded_to_thousands_is_off_by_a_step_honestly_and_by_three_it_is_not"
+  ]
+ },
+ {
+  "id": "schedule-ext-loosen",
+  "guard": "A gap that is exactly another cell of its row is a part the row adds, not a slip (AH-408)",
+  "file": "backend/anomaly_hunter/engine/schedules.py",
+  "old": "              if not np.any(np.abs(np.abs(m[i]) - abs(res[i, e])) <= tol[e] + unit / 2)]",
+  "new": "              if True]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_schedules.py::test_a_gap_that_is_exactly_another_cell_of_its_row_is_a_part_the_row_adds_not_a_slip"
+  ]
+ },
+ {
+  "id": "schedule-ext-tighten",
+  "guard": "A gap that is exactly another cell of its row is a part the row adds, not a slip (AH-408)",
+  "file": "backend/anomaly_hunter/engine/schedules.py",
+  "old": "<= tol[e] + unit / 2)]",
+  "new": "<= abs(res[i, e]))]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_schedules.py::test_a_transposed_interest_is_proved_by_the_payment_and_principal_beside_it"
+  ]
+ },
+ {
+  "id": "schedule-alone-loosen",
+  "guard": "An equation that holds only where another column is zero or blank and breaks where it is filled leaves that column out: no flag (AH-408)",
+  "file": "backend/anomaly_hunter/engine/schedules.py",
+  "old": "    keep &= ~alone.any(axis=1)\n",
+  "new": "",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_schedules.py::test_an_equation_that_holds_only_where_two_other_columns_are_zero_leaves_them_out"
+  ]
+ },
+ {
+  "id": "schedule-alone-tighten",
+  "guard": "An equation that holds only where another column is zero or blank and breaks where it is filled leaves that column out: no flag (AH-408)",
+  "file": "backend/anomaly_hunter/engine/schedules.py",
+  "old": "(witness.T.astype(float) @ filled == 0)",
+  "new": "(witness.T.astype(float) @ filled >= 0)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_schedules.py::test_a_transposed_interest_is_proved_by_the_payment_and_principal_beside_it"
+  ]
+ },
+ {
+  "id": "schedule-zero-loosen",
+  "guard": "A row where every cell of an equation is zero is no witness for it (a dash read as 0); a row with one zero is (AH-408)",
+  "file": "backend/anomaly_hunter/engine/schedules.py",
+  "old": "(zero != 0).astype(float) @ used >= 2)",
+  "new": "(zero != 0).astype(float) @ used >= 0)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_schedules.py::test_rows_where_every_cell_of_an_equation_is_zero_witness_nothing"
+  ]
+ },
+ {
+  "id": "schedule-zero-tighten",
+  "guard": "A row where every cell of an equation is zero is no witness for it (a dash read as 0); a row with one zero is (AH-408)",
+  "file": "backend/anomaly_hunter/engine/schedules.py",
+  "old": "(zero != 0).astype(float) @ used >= 2)",
+  "new": "(zero != 0).astype(float) @ used >= width)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_schedules.py::test_a_last_balance_of_zero_still_witnesses_the_chain_of_a_short_loan"
+  ]
+ },
+ {
+  "id": "schedule-restate-loosen",
+  "guard": "An equation that only restates a steady column or a steady sum (the row above's Payment, this Interest + Principal less the row above's, two columns read only on the row above) is not read: it broke on an honest last payment (AH-408)",
+  "file": "backend/anomaly_hunter/engine/schedules.py",
+  "old": "    keep &= ~used[1::2][steady].any(axis=0) | (width == 2)\n",
+  "new": "",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_a_balance_one_unit_off_in_a_schedule_of_rounded_values_is_rounding_and_no_flag"
+  ]
+ },
+ {
+  "id": "schedule-restate-tighten",
+  "guard": "An equation that only restates a steady column or a steady sum (the row above's Payment, this Interest + Principal less the row above's, two columns read only on the row above) is not read: it broke on an honest last payment (AH-408)",
+  "file": "backend/anomaly_hunter/engine/schedules.py",
+  "old": " | (width == 2)",
+  "new": "",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_schedules.py::test_a_transposed_interest_is_proved_by_the_payment_and_principal_beside_it"
+  ]
+ },
+ {
+  "id": "schedule-restate-loosen-2",
+  "guard": "An equation that only restates a steady column or a steady sum (the row above's Payment, this Interest + Principal less the row above's, two columns read only on the row above) is not read: it broke on an honest last payment (AH-408)",
+  "file": "backend/anomaly_hunter/engine/schedules.py",
+  "old": "                if size == 4 and all(k.get(s ^ 1) == -k[s] for s in pick):",
+  "new": "                if False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_a_balance_one_unit_off_in_a_schedule_of_rounded_values_is_rounding_and_no_flag"
+  ]
+ },
+ {
+  "id": "schedule-restate-tighten-2",
+  "guard": "An equation that only restates a steady column or a steady sum (the row above's Payment, this Interest + Principal less the row above's, two columns read only on the row above) is not read: it broke on an honest last payment (AH-408)",
+  "file": "backend/anomaly_hunter/engine/schedules.py",
+  "old": "                if size == 4 and all(k.get(s ^ 1) == -k[s] for s in pick):",
+  "new": "                if size == 4 and any(k.get(s ^ 1) == -k[s] for s in pick):",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_schedules.py::test_a_sinking_fund_balance_slip_is_written_back_not_the_interest_beside_it"
+  ]
+ },
+ {
+  "id": "schedule-restate-loosen-3",
+  "guard": "An equation that only restates a steady column or a steady sum (the row above's Payment, this Interest + Principal less the row above's, two columns read only on the row above) is not read: it broke on an honest last payment (AH-408)",
+  "file": "backend/anomaly_hunter/engine/schedules.py",
+  "old": "sum(s % 2 and s - 1 not in pick for s in pick) > 1",
+  "new": "sum(s % 2 and s - 1 not in pick for s in pick) > 2",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_a_balance_one_unit_off_in_a_schedule_of_rounded_values_is_rounding_and_no_flag"
+  ]
+ },
+ {
+  "id": "schedule-unique-loosen",
+  "guard": "A value is offered only where exactly one cell, changed to one value, closes every broken equation near it; two such cells get a flag and no card (AH-408)",
+  "file": "backend/anomaly_hunter/engine/schedules.py",
+  "old": "if len(sure) == 1 and",
+  "new": "if len(sure) >= 1 and",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_schedules.py::test_where_two_cells_could_each_close_the_gap_the_row_is_flagged_and_nothing_is_written"
+  ]
+ },
+ {
+  "id": "schedule-unique-loosen-2",
+  "guard": "A value is offered only where exactly one cell, changed to one value, closes every broken equation near it; two such cells get a flag and no card (AH-408)",
+  "file": "backend/anomaly_hunter/engine/schedules.py",
+  "old": "set(where[c]) == cluster",
+  "new": "set(where[c]) <= cluster",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_schedules.py::test_a_sinking_fund_balance_slip_is_written_back_not_the_interest_beside_it"
+  ]
+ },
+ {
+  "id": "schedule-unique-tighten",
+  "guard": "A value is offered only where exactly one cell, changed to one value, closes every broken equation near it; two such cells get a flag and no card (AH-408)",
+  "file": "backend/anomaly_hunter/engine/schedules.py",
+  "old": "if len(sure) == 1 and",
+  "new": "if len(sure) == 0 and",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_schedules.py::test_a_wrong_balance_is_named_on_its_own_row_only_with_the_balance_it_should_carry"
+  ]
+ },
+ {
+  "id": "schedule-once-loosen",
+  "guard": "An equation that breaks in two places is a pattern of the table (a Treasury statement's lines), so it flags no row it proves no cell of; one that breaks in one place flags it (AH-408)",
+  "file": "backend/anomaly_hunter/engine/schedules.py",
+  "old": "starts[:, idx].sum(axis=0) == 1",
+  "new": "starts[:, idx].sum(axis=0) >= 1",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_schedules.py::test_an_equation_broken_in_two_places_flags_neither_row_where_it_proves_no_cell"
+  ]
+ },
+ {
+  "id": "schedule-once-tighten",
+  "guard": "An equation that breaks in two places is a pattern of the table (a Treasury statement's lines), so it flags no row it proves no cell of; one that breaks in one place flags it (AH-408)",
+  "file": "backend/anomaly_hunter/engine/schedules.py",
+  "old": "starts[:, idx].sum(axis=0) == 1",
+  "new": "starts[:, idx].sum(axis=0) == 0",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_schedules.py::test_where_two_cells_could_each_close_the_gap_the_row_is_flagged_and_nothing_is_written"
+  ]
+ },
+ {
+  "id": "schedule-above-loosen",
+  "guard": "A break a cell of the row above could close flags no row with no value: the slip may be that row's, which another check names (AH-408)",
+  "file": "backend/anomaly_hunter/engine/schedules.py",
+  "old": " or any(r != i for _, r in sure):",
+  "new": ":",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_schedules.py::test_a_break_the_row_above_could_have_made_is_not_said_of_the_row_below"
+  ]
+ },
+ {
+  "id": "schedule-above-tighten",
+  "guard": "A break a cell of the row above could close flags no row with no value: the slip may be that row's, which another check names (AH-408)",
+  "file": "backend/anomaly_hunter/engine/schedules.py",
+  "old": " or any(r != i for _, r in sure):",
+  "new": " or bool(sure):",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_schedules.py::test_where_two_cells_could_each_close_the_gap_the_row_is_flagged_and_nothing_is_written"
+  ]
+ },
+ {
+  "id": "schedule-cancel-loosen",
+  "guard": "A row where two cells of a 4-cell equation cancel on their own witnesses nothing for it: a journal's Credit + raw delta = 0 made signed delta = raw delta look read across lines (AH-408)",
+  "file": "backend/anomaly_hunter/engine/schedules.py",
+  "old": "    witness &= ~(witness.astype(float) @ pairs).astype(bool)\n",
+  "new": "",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_schedules.py::test_two_cells_that_cancel_on_a_line_witness_nothing_for_an_equation_read_across_it"
+  ]
+ },
+ {
+  "id": "schedule-cancel-tighten",
+  "guard": "A row where two cells of a 4-cell equation cancel on their own witnesses nothing for it: a journal's Credit + raw delta = 0 made signed delta = raw delta look read across lines (AH-408)",
+  "file": "backend/anomaly_hunter/engine/schedules.py",
+  "old": "            if len(p) == 4 and (q :=",
+  "new": "            if len(p) >= 3 and (q :=",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_schedules.py::test_a_last_balance_of_zero_still_witnesses_the_chain_of_a_short_loan"
+  ]
+ },
+ {
+  "id": "schedule-two-loosen",
+  "guard": "A 2-cell equation (a steady Payment, a next Beginning) only pins its cells: it never flags, and never gives a value alone (AH-408)",
+  "file": "backend/anomaly_hunter/engine/schedules.py",
+  "old": "if len(t) < 3 or",
+  "new": "if len(t) < 2 or",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_schedules.py::test_a_last_payment_rounded_up_to_close_the_loan_is_no_slip"
+  ]
+ },
+ {
+  "id": "schedule-two-loosen-2",
+  "guard": "A 2-cell equation (a steady Payment, a next Beginning) only pins its cells: it never flags, and never gives a value alone (AH-408)",
+  "file": "backend/anomaly_hunter/engine/schedules.py",
+  "old": " and any(len(eqs[e][0]) >= 3 for _, e in cluster)",
+  "new": "",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_schedules.py::test_a_steady_column_with_one_other_value_gets_no_value_from_the_schedule"
+  ]
+ },
+ {
+  "id": "schedule-copy-loosen",
+  "guard": "A row that repeats the one above is a copy, not a step of the schedule (AH-408)",
+  "file": "backend/anomaly_hunter/engine/schedules.py",
+  "old": "v[skipped | np.r_[False, np.all((v[1:] == v[:-1]) | np.isnan(v[1:]), axis=1)]] = np.nan",
+  "new": "v[skipped] = np.nan",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_schedules.py::test_a_row_copied_twice_is_a_copy_not_a_step"
+  ]
+ },
+ {
+  "id": "schedule-rows-loosen",
+  "guard": "A schedule is read on tables of up to 200 rows; a longer one is a list the other checks read (AH-408)",
+  "file": "backend/anomaly_hunter/engine/schedules.py",
+  "old": "MAX_ROWS = 200",
+  "new": "MAX_ROWS = 1000",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_schedules.py::test_a_schedule_of_200_rows_is_read_and_one_of_201_is_left_to_the_other_checks"
+  ]
+ },
+ {
+  "id": "schedule-rows-tighten",
+  "guard": "A schedule is read on tables of up to 200 rows; a longer one is a list the other checks read (AH-408)",
+  "file": "backend/anomaly_hunter/engine/schedules.py",
+  "old": "MAX_ROWS = 200",
+  "new": "MAX_ROWS = 199",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_schedules.py::test_a_schedule_of_200_rows_is_read_and_one_of_201_is_left_to_the_other_checks"
+  ]
+ },
+ {
+  "id": "schedule-card-tighten",
+  "guard": "The pane writes the schedule's value only where the engine's own sentence says that cell should be that value (AH-408)",
+  "file": "frontend/features/fix.js",
+  "old": "      && issuesOf(reason).some(({ text }) => text.startsWith(`${c} ${v} should be ${likely[c]}: `));",
+  "new": "      && false;",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_schedules.py::test_a_roll_forward_ending_that_the_next_beginning_does_not_carry_is_written_back",
+   "backend/tests/test_schedules.py::test_a_sinking_fund_balance_slip_is_written_back_not_the_interest_beside_it"
+  ]
+ },
+ {
+  "id": "schedule-merge-loosen",
+  "guard": "The schedule check says nothing of a cell another check already names on its row, so a slip is said once (AH-408)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "    sched = [[r for r in said if not set(r.cols) & told[i]] for i, said in enumerate(sched)]",
+  "new": "    sched = [list(said) for said in sched]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_schedules.py::test_a_cell_another_check_already_names_is_not_said_again_by_the_schedule"
+  ]
+ },
+ {
+  "id": "schedule-merge-tighten",
+  "guard": "The schedule check says nothing of a cell another check already names on its row, so a slip is said once (AH-408)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "    sched = [[r for r in said if not set(r.cols) & told[i]] for i, said in enumerate(sched)]",
+  "new": "    sched = [[] for said in sched]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_schedules.py::test_a_roll_forward_ending_that_the_next_beginning_does_not_carry_is_written_back"
   ]
  }
 ]

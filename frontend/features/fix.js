@@ -121,6 +121,8 @@ export function recommendFix(columns, rows, i, limits, reason, startRow, startCo
       && issuesOf(reason).some(({ text }) => text.includes(" are in each other's column: ") && (text.startsWith(`${c} ${v} and `) || text.includes(` and ${c} ${v} are in each other's column: `)));
     const owned = typeof v === "number" && likely && typeof likely[c] === "number"
       && issuesOf(reason).some(({ text }) => text.startsWith(`${c} ${v} does not follow the row above (`) && text.includes(", so it starts from "));
+    const scheduled = typeof v === "number" && likely && typeof likely[c] === "number"
+      && issuesOf(reason).some(({ text }) => text.startsWith(`${c} ${v} should be ${likely[c]}: `));
     const dated = typeof v === "string" && issuesOf(reason).map(({ text }) => dayFirstDate(text, c, v)).find(Boolean);
     const entry = typeof v === "number" && likely && typeof likely[c] === "number"
       && issuesOf(reason).some(({ text }) => text.startsWith(`${c} ${v} leaves `) && text.endsWith(` (likely ${likely[c]})`));
@@ -132,7 +134,7 @@ export function recommendFix(columns, rows, i, limits, reason, startRow, startCo
     // is the engine's typo, kept over the arithmetic where the rule holds with it within its rounding: "the row's own
     // numbers say 3314.28" was untrue beside Clicks × CPC = 3314.7 (AH-128)
     const sum = typeof v === "number" && likely && likely[c] != null && likely[c] !== -v ? sums.find((s) => s.cols.includes(c)) : null;
-    if (!(variant || miss || weak || blank || outside || sum || text || carried || swapped || signed || sided || stretched || exchanged || owned || dated || entry)) return;
+    if (!(variant || miss || weak || blank || outside || sum || text || carried || swapped || signed || sided || stretched || exchanged || owned || scheduled || dated || entry)) return;
     seen.add(c);
     if (calc && String(calc[j]).startsWith("=")) return void calcCells.push(cell); // never type over a formula
     if (text) {
@@ -159,6 +161,10 @@ export function recommendFix(columns, rows, i, limits, reason, startRow, startCo
         : reason.includes(`"${v}" is lowercase where`) ? `lowercase where the column's other labels are capitalised ("${maybe[c]}")`
           : `probably a misspelling of "${maybe[c]}", one letter off`;
       return void typos.push(`${c} says "${v}", ${said}`);
+    }
+    if (scheduled) {
+      changes.push({ cell, new: String(likely[c]) });
+      return void typos.push(`${c} is ${v}, but the schedule's own arithmetic says ${likely[c]}`);
     }
     if (weak) {
       changes.push({ cell, new: String(maybe[c]) });

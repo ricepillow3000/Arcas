@@ -1,0 +1,290 @@
+"""AH-408: a schedule's own arithmetic, read from its numbers: a loan's Principal = Payment - Interest and Balance = the
+row above's less this Principal, a sinking fund's Balance = the row above's + Payment + Interest, a roll-forward's
+Ending = Beginning + Additions - Deductions with the next Beginning this Ending. A row that breaks one is flagged; a value
+is offered only where one cell, changed to one value, closes every equation it sits in. Synthetic sheets only."""
+import json
+import os
+import subprocess
+
+import numpy as np
+import pandas as pd
+from anomaly_hunter.engine.schedules import check
+from anomaly_hunter.server import create_app
+
+APP = create_app().test_client()
+REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+BRIDGE = os.path.join(REPO, "backend", "bench", "bridge.js")
+LOAN = ["Payment Number", "Payment", "Interest", "Principal", "Balance"]
+
+
+def node(jobs):
+    out = subprocess.run(["node", BRIDGE, os.path.join(REPO, "frontend")], input=json.dumps(jobs), capture_output=True,
+                         text=True, check=True)
+    return json.loads(out.stdout)
+
+
+def scanned(grid):
+    t = node([{"op": "table", "grid": grid}])[0]
+    post = lambda lim: APP.post("/scan", json={"columns": t["columns"], "rows": t["rows"], "limits": lim, "order_by": None}).get_json()
+    t["limits"] = {k: list(v) for k, v in post(None)["suggested_limits"].items()}
+    return t, post(t["limits"])["rows"]
+
+
+def card(t, rows, i):
+    job = {"op": "rec", "columns": t["columns"], "rows": t["rows"], "i": i, "limits": t["limits"], "reason": rows[i]["reason"],
+           "startRow": t["startRow"], "startCol": t["startCol"], "extra": rows[i], "calc": None}
+    return node([job])[0]
+
+
+def checked(grid):
+    return said(grid[0][1:], [[np.nan if x == "" else x for x in r[1:]] for r in grid[1:]])
+
+
+def flagged(rows):
+    return [i for i, r in enumerate(rows) if r["severity"] in ("Medium", "High")]
+
+
+def loan(amount=12000.0, rate=0.01, n=12):
+    pmt = round(amount * rate / (1 - (1 + rate) ** -n), 2)
+    grid, bal = [LOAN, ["0 - Start", "", "", "", amount]], amount
+    for k in range(1, n + 1):
+        interest = round(bal * rate, 2)
+        principal = round(pmt - interest, 2)
+        bal = round(bal - principal, 2)
+        grid.append([k, pmt, interest, principal, bal])
+    return grid
+
+
+def sinking(pmt=5000.0, rate=0.04, n=10):
+    grid, bal = [["Period", "Deposit", "Interest Earned", "Fund Balance"]], 0.0
+    for k in range(1, n + 1):
+        interest = round(bal * rate, 2)
+        bal = round(bal + pmt + interest, 2)
+        grid.append([k, pmt, interest, bal])
+    return grid
+
+
+def rollforward():
+    grid, begin = [["Quarter", "Beginning", "Additions", "Deductions", "Ending"]], 4000
+    for k, (a, d) in enumerate([(700, 250), (820, 310), (640, 900), (910, 420), (560, 380), (730, 615), (480, 290)], 1):
+        grid.append([f"Q{k}", begin, a, d, begin + a - d])
+        begin += a - d
+    return grid
+
+
+def test_a_clean_loan_sinking_fund_and_roll_forward_raise_no_flag():
+    for grid in (loan(), sinking(), rollforward()):
+        assert flagged(scanned(grid)[1]) == []
+
+
+def test_a_transposed_interest_is_proved_by_the_payment_and_principal_beside_it():
+    grid = loan()
+    assert grid[7][2] == 71.73
+    grid[7][2] = 17.73
+    assert checked(grid) == {6: (["Interest 17.73 should be 71.73: Payment 1066.19 minus Principal 994.46 is 71.73"], {"Interest": 71.73})}
+    t, rows = scanned(grid)
+    assert flagged(rows) == [6]
+    assert [c["new"] for c in card(t, rows, 6)["changes"]] == ["71.73"]
+
+
+def test_a_wrong_balance_is_named_on_its_own_row_only_with_the_balance_it_should_carry():
+    grid = loan()
+    true = grid[8][4]
+    grid[8][4] = round(true + 396, 2)
+    got = checked(grid)
+    assert list(got) == [7] and got[7][1] == {"Balance": true}
+    assert "the row above's Balance 6179.02 minus Principal 1004.4 is" in got[7][0][0]
+
+
+def test_a_wrong_last_balance_is_still_proved_by_its_own_row():
+    grid = loan()
+    true = grid[-1][4]
+    grid[-1][4] = 45.0
+    assert checked(grid)[len(grid) - 2][1] == {"Balance": true}
+
+def test_a_sinking_fund_interest_slip_is_proved_by_its_balance():
+    grid = sinking()
+    true = grid[5][2]
+    grid[5][2] = round(true + 90, 2)
+    assert checked(grid) == {4: ([f"Interest Earned {grid[5][2]} should be {true}: Fund Balance {grid[5][3]} minus the row above's Fund Balance {grid[4][3]} minus Deposit 5000 is {true}".replace(".0 ", " ")], {"Interest Earned": true})}
+
+
+def test_a_roll_forward_ending_that_the_next_beginning_does_not_carry_is_written_back():
+    grid = rollforward()
+    true = grid[3][4]
+    grid[3][4] = true + 555
+    t, rows = scanned(grid)
+    assert flagged(rows) == [2]
+    assert [float(c["new"]) for c in card(t, rows, 2)["changes"]] == [true]
+
+
+def test_where_two_cells_could_each_close_the_gap_the_row_is_flagged_and_nothing_is_written():
+    grid = [["Payment", "Interest", "Principal"]] + [[300 + 7 * k, 40 + 3 * k, 260 + 4 * k] for k in range(8)]
+    grid[4][2] = 999
+    t, rows = scanned(grid)
+    assert 3 in flagged(rows)
+    assert card(t, rows, 3)["changes"] == []
+
+
+def test_a_penny_of_rounding_is_no_slip_of_the_schedule():
+    grid = loan()
+    grid[5][3] = round(grid[5][3] + 0.01, 2)
+    assert checked(grid) == {}
+
+
+def test_a_last_payment_rounded_up_to_close_the_loan_is_no_slip():
+    grid = [["Jahr", "Restschuld", "Zins", "Tilgung", "Annuitaet"], [1, 100000, 5000, 18097, 23097],
+            [2, 81903, 4095, 19002, 23097], [3, 62901, 3145, 19952, 23097], [4, 42949, 2147, 20950, 23097],
+            [5, 21999, 1100, 21999, 23099]]
+    assert flagged(scanned(grid)[1]) == []
+    assert checked(grid) == {}
+    grid = loan()
+    grid[-1][1], grid[-1][3], grid[-1][4] = round(grid[-1][1] + 0.03, 2), round(grid[-1][3] + 0.03, 2), round(grid[-1][4] - 0.03, 2)
+    assert checked(grid) == {}
+
+
+def said(columns, rows):
+    """The schedule check alone: {row: (reasons, fixes)} where it says anything."""
+    df = pd.DataFrame(rows, columns=columns, dtype=float)
+    out, fixes = check(df, {c: "number" for c in columns}, np.zeros(len(df), bool))
+    return {i: (o, fixes[i]) for i, o in enumerate(out) if o}
+
+
+def parts(n, gaps=(), off=7.0):
+    """Rows of a, b, c with c = a - b, off by `off` on the rows in gaps."""
+    return [[1000.0 + 37 * k, 100.0 + 11 * k, 900.0 + 26 * k + (off if k in gaps else 0)] for k in range(n)]
+
+
+def test_an_equation_that_holds_on_four_in_five_of_its_rows_proves_two_slips_and_on_two_in_three_says_nothing():
+    grid = loan()
+    for row in (3, 9):
+        grid[row][4] = round(grid[row][4] + 300, 2)
+    assert sorted(checked(grid)) == [2, 8]
+    grid = loan(n=24)
+    for row in (3, 7, 11, 15, 19):
+        grid[row][4] = round(grid[row][4] + 300, 2)
+    assert checked(grid) == {}
+
+
+def test_an_equation_broken_in_two_places_flags_neither_row_where_it_proves_no_cell():
+    assert said(["a", "b", "c"], parts(12, gaps=(5,)))
+    assert said(["a", "b", "c"], parts(12, gaps=(2, 8))) == {}
+
+
+def test_four_rows_that_hold_are_enough_to_read_an_equation():
+    assert list(said(["a", "b", "c"], parts(5, gaps=(2,)))) == [2]
+
+
+def test_an_equation_read_on_fewer_than_half_the_rows_says_nothing():
+    rows = parts(5, gaps=(2,)) + [[2000.0 + k, 300.0 + 7 * k, np.nan] for k in range(7)]
+    assert said(["a", "b", "c"], rows) == {}
+
+
+def test_a_slip_of_five_cents_is_a_slip():
+    grid = loan()
+    true = grid[6][3]
+    grid[6][3] = round(true + 0.05, 2)
+    assert checked(grid)[5][1] == {"Principal": true}
+
+
+def test_a_gap_that_is_exactly_another_cell_of_its_row_is_a_part_the_row_adds_not_a_slip():
+    rows = [r + [50.0 + 13 * k] for k, r in enumerate(parts(10))]
+    rows[4][2] -= rows[4][3]
+    assert said(["a", "b", "c", "d"], rows) == {}
+
+
+def test_an_equation_that_holds_only_where_two_other_columns_are_zero_leaves_them_out():
+    rows = [r + [0.0, 0.0] for r in parts(10)]
+    rows[3][3], rows[3][4] = 44.0, 69.0
+    rows[3][2] -= 113.0
+    assert said(["a", "b", "c", "d", "e"], rows) == {}
+
+
+def test_an_equation_that_holds_only_on_rows_where_two_of_its_cells_are_zero_proves_nothing():
+    rows = [[500.0 + 31 * k, 500.0 + 31 * k, 0.0, 0.0] for k in range(10)]
+    rows[3][2], rows[3][3] = 43.0, 63.0
+    assert said(["a", "b", "c", "d"], rows) == {}
+
+
+def test_a_last_balance_of_zero_still_witnesses_the_chain_of_a_short_loan():
+    rows = [[np.nan, np.nan, np.nan, 1200.0]] + [[260.0 - 10 * k, 60.0 - 10 * k, 200.0, 1000.0 - 200 * k] for k in range(6)]
+    rows[3][3] = 690.0
+    got = said(["Payment", "Interest", "Principal", "Balance"], rows)
+    assert list(got) == [3] and got[3][1] == {"Balance": 600.0}
+
+
+def test_a_sinking_fund_balance_slip_is_written_back_not_the_interest_beside_it():
+    grid = sinking()
+    true = grid[6][3]
+    grid[6][3] = round(true + 900, 2)
+    t, rows = scanned(grid)
+    assert flagged(rows) == [5]
+    assert [(c["cell"][0], float(c["new"])) for c in card(t, rows, 5)["changes"]] == [("D", true)]
+
+
+def test_a_steady_column_with_one_other_value_gets_no_value_from_the_schedule():
+    rows = [[500.0, 120.0 + 17 * k, 3000.0 - 41 * k] for k in range(10)]
+    rows[4][0] = 550.0
+    assert said(["a", "b", "c"], rows) == {}
+
+
+def test_a_row_copied_twice_is_a_copy_not_a_step():
+    grid = loan()
+    grid.insert(7, list(grid[6]))
+    assert checked(grid) == {}
+    grid = sinking()
+    grid.insert(5, list(grid[4]))
+    assert checked(grid) == {}
+
+
+def test_a_schedule_of_200_rows_is_read_and_one_of_201_is_left_to_the_other_checks():
+    for n, read in ((199, True), (200, False)):
+        grid = loan(amount=200000.0, rate=0.004, n=n)
+        grid[50][2] = round(grid[50][2] + 9, 2)
+        assert bool(checked(grid)) == read
+
+
+def test_a_roll_forward_rounded_to_thousands_is_off_by_a_step_honestly_and_by_three_it_is_not():
+    rows = [[1000.0 * x for x in r[1:]] for r in rollforward()[1:]]
+    rows[4][3] += 1000
+    assert said(["Beginning", "Additions", "Deductions", "Ending"], rows) == {}
+    rows[4][3] += 2000
+    assert list(said(["Beginning", "Additions", "Deductions", "Ending"], rows)) == [4]
+
+
+def test_a_cell_another_check_already_names_is_not_said_again_by_the_schedule():
+    grid = loan()
+    grid[8][4] = round(grid[8][4] + 396, 2)
+    t, rows = scanned(grid)
+    assert flagged(rows) == [7]
+    assert "schedule" not in {k for k, _ in rows[7]["kinds"]}
+
+
+def test_a_break_the_row_above_could_have_made_is_not_said_of_the_row_below():
+    rows, balance = [], 5000.0
+    for k in range(30):
+        debit, credit = (300.0 + 20 * k, np.nan) if k % 3 else (np.nan, 150.0 + 10 * k)
+        balance += np.nan_to_num(debit) - np.nan_to_num(credit)
+        rows.append([debit, credit, balance])
+    rows[12][2] += 20
+    assert 13 not in said(["Debit", "Credit", "Balance"], rows)
+
+
+def test_a_roll_forward_beginning_that_is_not_the_last_ending_is_written_back_from_it():
+    grid = rollforward()
+    true = grid[4][1]
+    grid[4][1] = true + 90
+    assert checked(grid) == {3: ([f"Beginning {true + 90} should be {true}: Deductions 420 plus Ending 5190 minus Additions 910 is {true}"], {"Beginning": true})}
+
+
+def test_two_cells_that_cancel_on_a_line_witness_nothing_for_an_equation_read_across_it():
+    rows = []
+    for k, (amount, kept) in enumerate(zip([700.0, 1400, 1500, 350, 900, 180, 350, 800, 120, 95], [1, -1, 1, 1, -1, 1, 1, -1, 1, -1])):
+        rows += [[1.0, amount, 0.0, amount, -amount if k == 6 else amount], [2.0, 0.0, amount, -amount, kept * amount]]
+    assert said(["Line", "Debit", "Credit", "Raw", "Signed"], rows) == {}
+
+
+def test_rows_where_every_cell_of_an_equation_is_zero_witness_nothing():
+    rows = [[500.0 + 31 * k, 90.0 + 7 * k, 0.0, 0.0, 0.0] for k in range(10)]
+    rows[3][2:] = [50.0, 20.0, 10.0]
+    assert said(["a", "b", "c", "d", "e"], rows) == {}
