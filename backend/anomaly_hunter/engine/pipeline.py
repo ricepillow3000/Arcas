@@ -13,7 +13,7 @@ import pandas as pd
 
 from anomaly_hunter.engine import fairness
 from anomaly_hunter.engine.depreciation import check as depreciation
-from anomaly_hunter.engine.ledger import UNNAMED, account_amounts, accounts, broad, is_report, labels, layout_rows, lists_accounts, reads_as_ledger, trial_balance_amounts
+from anomaly_hunter.engine.ledger import UNNAMED, WORDS, account_amounts, accounts, broad, is_report, labels, layout_rows, lists_accounts, reads_as_ledger, trial_balance_amounts
 from anomaly_hunter.engine.detectors import SIBLINGS as ENTRY_ROWS, Why, _result, ecod_detector, far_off, limits_detector, opens_books, say, sequence_detector, unexplained
 from anomaly_hunter.engine.load import EXCEL_ERROR, NO_VALUE_WORD, PLACEHOLDER, TEXT_FEW, _blank, _dates, _in_sequence, _orders, numbers
 from anomaly_hunter.powerbi import FORMULA_START
@@ -283,6 +283,27 @@ def side_minus(df, column_types, skip):
             out[i].append(Why(f"{c} {say(v)} has a minus sign, but this {c} column writes every other amount as a positive number", c))
             fix[i][c] = -v
     return out, fix
+
+
+ONE_SIDED = 4
+
+
+def both_sides(df, column_types, skip):
+    """AH-403: in a sheet with a Debit and a Credit column a line writes its amount on one side. The one line with an
+    amount on both (a posted journal's Rent expense Dr 30,000 and Cr 5,000), where ONE_SIDED+ other lines hold one side
+    only, is asked about: which side is right is unknown, so no card. A sheet that writes both on 2+ lines is left alone."""
+    out = [[] for _ in range(len(df))]
+    if not (pair := ledger_pair(column_types)):
+        return out
+    a, b = pair
+    lines = ~skip & ~df.index.isin(df.attrs.get("total_rows", ()))
+    x = {c: pd.to_numeric(df[c], errors="coerce").where(lines).fillna(0).to_numpy(dtype=float) for c in pair}
+    on = (x[a] != 0) & (x[b] != 0)
+    if on.sum() == 1 and ((x[a] != 0) ^ (x[b] != 0)).sum() >= ONE_SIDED:
+        i = np.flatnonzero(on)[0]
+        out[i].append(Why(f"{a} {say(x[a][i])} and {b} {say(x[b][i])} are both on this line, where every other line writes "
+                          f"one side only: which side is right?", a, b))
+    return out
 
 
 def trial_balance(df, column_types, skip):
@@ -2483,12 +2504,12 @@ def _need(column_types):
     return HOMEWORK_RECORDS if ledger_pair(column_types) else RECORDS
 
 
-def _records(df, column_types, skip):
+def _records(df, column_types, skip, need=None):
     """Text or id columns that split a record over lines (a journal entry, an order's items): each value's rows one run
-    down the sheet, `_need` values on 2+ rows, at most 10 rows each in the middle, half the rows in such a run. -> {column:
+    down the sheet, `_need` values on 2+ rows (or need), at most 10 rows each in the middle, half the rows in such a run. -> {column:
     run number per row, -1 where none}. The first 64 such columns in sheet order: a crafted wide sheet stays fast."""
     out = {}
-    need, pair = _need(column_types), ledger_pair(column_types) or ()
+    need, pair = need or _need(column_types), ledger_pair(column_types) or ()
     for c in [c for c, t in column_types.items() if t in ("text", "id") or t == "number" and pair and c not in pair][:64]:
         if len(out) == 3:  # a sheet has one record column, two at most (an order and its invoice): 3 bounds the work
             break
@@ -2508,15 +2529,35 @@ def _records(df, column_types, skip):
 def _books(df, column_types, skip, records, computed):
     """AH-386: `_balanced` of the records, and of a journal's entries (`_entries`), which need only ENTRY_MIN of them,
     and may be off in ENTRY_OFF of them: an entry is a unit that must balance, whatever the other entries do."""
+    entries = {g: run for g, run in _entries(df, column_types, skip).items() if g not in records}
     return (_balanced(df, column_types, skip, records, computed)
-            + _balanced(df, column_types, skip, _entries(df, column_types, skip), computed, ENTRY_MIN, ENTRY_OFF))
+            + _balanced(df, column_types, skip, entries, computed, ENTRY_MIN, ENTRY_OFF))
+
+
+ENTRY_HEAD = re.compile(r"(?i)(?<![a-z])(je|jv|entry|journal|voucher|(txn|transaction)[\W_]*(id|no|num|number))(?![a-z])")
+ENTRY_ID = re.compile(r"[A-Za-z]{1,4}[-_ #./]?\d+")
+
+
+def _entry_ids(df, column_types, skip):
+    """AH-403: in a sheet with a Debit/Credit pair, the first column whose header names an entry (je_number, Entry No,
+    Voucher) or whose every value is an entry number (JE-101), each value one run of lines as `_records` reads them,
+    ENTRY_MIN of them on 2+ lines. -> {column: run number per row, -1 where none}, or {}."""
+    pair = ledger_pair(column_types)
+    for c in [c for c, t in column_types.items() if t in ("text", "id", "number") and c not in (pair or ())][:64] if pair else ():
+        v = df[c][~skip & ~_blank(df[c])].astype(str).str.strip()
+        if (ENTRY_HEAD.search(str(c)) or len(v) and v.str.fullmatch(ENTRY_ID).all()) and (run := _records(df, {c: "text"}, skip, ENTRY_MIN)):
+            return run
+    return {}
 
 
 def _entries(df, column_types, skip):
     """AH-386: a journal's entries where only the first line of each carries a date or number of its own (a textbook's
     Date, filled on the entry's first line and empty on the lines under it): the first column, left of the pair, filled on
-    ENTRY_MIN or more lines but not all, whose first line is filled. -> {column: run number per row,
+    ENTRY_MIN or more lines but not all, whose first line is filled. AH-403: the entries `_entry_ids` names come first: a
+    posted journal of 4 entries had its memo, filled on some lines, read as the entries. -> {column: run number per row,
     -1 on a skipped row}, like `_records`, or {}."""
+    if ids := _entry_ids(df, column_types, skip):
+        return ids
     pair = ledger_pair(column_types)
     live = ~skip
     for c in [c for c in df.columns if c != "source_file" and c not in (pair or ())][:64] if pair else ():
@@ -2908,6 +2949,7 @@ def _balanced(df, column_types, skip, records, computed, need=None, off=BALANCE_
     """Two number columns whose sums agree in every record of 2+ lines but max(1, BALANCE_OFF) (an entry's debits and
     credits): RECORDS+ records with amounts, the two seldom filled on one line (never a pair, `pairs`), neither column
     mostly formulas (a journal's VAT and payable lines are formulas, its total rows SUMs: their values still add).
+    Of a Debit/Credit pair a 0 is the empty side (AH-403: a posted journal writes 0 there, so every line held both).
     -> [(record column, run per row, a, b, x, the records' sums of a and b)]."""
     need = need or _need(column_types)
     cols = [c for c in numbers(column_types) if 2 * computed.get(c, np.zeros(1)).sum() <= len(df)][:BALANCE_COLS]
@@ -2919,7 +2961,7 @@ def _balanced(df, column_types, skip, records, computed, need=None, off=BALANCE_
         for a, b in [ledger_pair(column_types)] if need < RECORDS else itertools.combinations(cols, 2):
             if a not in x or b not in x:
                 continue
-            both = (x[a].notna() & x[b].notna())[keep]
+            both = ((x[a].fillna(0) != 0) & (x[b].fillna(0) != 0) if need < RECORDS else x[a].notna() & x[b].notna())[keep]
             if both.mean() > 0.5 or len(total[a]) < need or (total[a] != 0).sum() < need:  # never all 0
                 continue
             diff = (total[a] - total[b]).round(6)
@@ -4083,6 +4125,18 @@ def _optional(df, skip, col):
     return len(df) - len(v) - int(skip.sum()) >= OPTIONAL or len(v) > 0 and v.astype(str).nunique() >= FREE * len(v)
 
 
+def free_text(df, column_types, skip):
+    """AH-402: a ledger's free-text columns: named for a description (memo, narration, details), or not named for an
+    account and FREE of their filled cells distinct. What a person wrote there is no accounting mistake: a posted journal's
+    memo "amortize prepaid" was rewritten "Amortize prepaid", a wrong fix. An account's name is still spelt as the others."""
+    out = set()
+    for c, t in column_types.items():
+        h, v = str(c).lower(), df[c][~skip & ~_blank(df[c])].astype(str)
+        if t == "text" and (WORDS["description"].search(h) or not WORDS["account"].search(h) and len(v) and v.nunique() >= FREE * len(v)):
+            out.add(c)
+    return out
+
+
 def _about(reason):
     """The column a reason is about: the first it names (the cell the pane colours first), or None."""
     return (getattr(reason, "cols", ()) or (None,))[0]
@@ -4278,6 +4332,9 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
     forms, many_forms = date_forms(df, column_types, skip)
     code, coded_top = codes(df, column_types, skip)
     spell, spell_fix, missed, spell_maybe, spell_exact = spellings(df, column_types, skip)
+    if written := free_text(df, column_types, skip) if accounting or pair else set():
+        spell, missed = ([[r for r in said if _about(r) not in written] for said in x] for x in (spell, missed))
+        spell_fix, spell_maybe, spell_exact = ([{c: w for c, w in f.items() if c not in written} for f in x] for x in (spell_fix, spell_maybe, spell_exact))
     spell, spell_fix, spell_exact, missed = ([[] for _ in range(n)], [{} for _ in range(n)], [{} for _ in range(n)], [m + s for m, s in zip(missed, spell, strict=True)]) if ledger_sheet else (spell, spell_fix, spell_exact, missed)
     proven = coded_spellings(df, column_types, skip, spell_maybe)  # AH-198: "Acounts Payable" on Account 2000
     if ledger_sheet:
@@ -4298,7 +4355,7 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
            ("spelling", proven), ("spelling", look), ("key", keyed), ("own_scale", own), ("blank", gaps), ("subtotal", tot),
            ("validation", outside_list(df, skip, errors_log, invalid)), ("group", wrong_group(df, column_types, skip)),
            ("series", jumps), ("type", text_numbers(df, column_types, skip)),
-           ("ledger", accounts(df, column_types, skip)), ("ledger", sided), ("total", sums_typed),
+           ("ledger", accounts(df, column_types, skip)), ("ledger", sided), ("ledger", both_sides(df, column_types, skip)), ("total", sums_typed),
            ("repeated_column", posting_slips(df, column_types, skip, computed)), ("balance", [[w for w in d if not any(w.cols[0] == k.cols[0] for k in said) and not {c for r in gone for c in r.cols} & set(w.cols)] for d, said, gone in zip(drift, carry, dep, strict=True)]),
            ("depreciation", dep)] + (
               [("rule", ruled)] if ruled else [])
