@@ -19247,5 +19247,324 @@
   "tests": [
    "backend/tests/test_double_entry.py::test_a_balance_one_unit_off_in_a_schedule_of_rounded_values_is_rounding_and_no_flag"
   ]
+ },
+ {
+  "id": "ah387-maybe-loosen",
+  "guard": "A ledger's size guess names no \"maybe\", whatever its column's spread (AH-387)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "owing, (\"maybe\",))",
+  "new": "owing, ())",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_questions_not_guesses.py::test_a_ledger_with_few_rows_is_never_given_a_maybe_for_an_odd_price"
+  ]
+ },
+ {
+  "id": "ah387-maybe-sheet-tighten",
+  "guard": "...and only a ledger's (AH-387)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "numbers(measured) if ledger_sheet else (), owing",
+  "new": "numbers(measured), owing",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_likely_guesses.py::test_a_value_too_small_is_offered_as_a_guess_never_as_likely"
+  ]
+ },
+ {
+  "id": "ah387-no-guess-loosen",
+  "guard": "A value on a sheet whose headers say ledger, in a column whose usual amounts span 100 times or more, that is unusual only in size is at most Low and names no guess: each row is the size of its own account (AH-387)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "broad(df, measured) if ledger_sheet else []",
+  "new": "[]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_questions_not_guesses.py::test_a_ledger_value_unusual_only_in_size_is_a_low_question_with_no_guess"
+  ]
+ },
+ {
+  "id": "ah387-no-guess-tighten",
+  "guard": "A value on a sheet whose headers say ledger, in a column whose usual amounts span 100 times or more, that is unusual only in size is at most Low and names no guess: each row is the size of its own account (AH-387)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "broad(df, measured) if ledger_sheet else []",
+  "new": "broad(df, measured)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_questions_not_guesses.py::test_the_same_slip_in_a_table_that_is_no_ledger_is_still_a_sure_flag_with_its_guess"
+  ]
+ },
+ {
+  "id": "ah387-spread-loosen",
+  "guard": "A value on a sheet whose headers say ledger, in a column whose usual amounts span 100 times or more, that is unusual only in size is at most Low and names no guess: each row is the size of its own account (AH-387)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "SPREAD = 100",
+  "new": "SPREAD = 1000000",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_questions_not_guesses.py::test_a_ledger_value_unusual_only_in_size_is_a_low_question_with_no_guess"
+  ]
+ },
+ {
+  "id": "ah387-spread-tighten",
+  "guard": "A value on a sheet whose headers say ledger, in a column whose usual amounts span 100 times or more, that is unusual only in size is at most Low and names no guess: each row is the size of its own account (AH-387)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "SPREAD = 100",
+  "new": "SPREAD = 1",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_questions_not_guesses.py::test_a_ledger_whose_amounts_are_all_alike_still_calls_a_tenfold_one_a_sure_slip_with_its_card"
+  ]
+ },
+ {
+  "id": "ah387-low-loosen",
+  "guard": "A value on a sheet whose headers say ledger, in a column whose usual amounts span 100 times or more, that is unusual only in size is at most Low and names no guess: each row is the size of its own account (AH-387)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if v == 1 and all(c in wide and c not in sided for r in lim[\"reasons\"][i] for c in r.cols):",
+  "new": "if False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_questions_not_guesses.py::test_a_ledger_value_unusual_only_in_size_is_a_low_question_with_no_guess"
+  ]
+ },
+ {
+  "id": "ah387-low-wide-tighten",
+  "guard": "A value on a sheet whose headers say ledger, in a column whose usual amounts span 100 times or more, that is unusual only in size is at most Low and names no guess: each row is the size of its own account (AH-387)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if v == 1 and all(c in wide and c not in sided for r in lim[\"reasons\"][i] for c in r.cols):",
+  "new": "if v == 1 and all(c not in sided for r in lim[\"reasons\"][i] for c in r.cols):",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_questions_not_guesses.py::test_a_ledger_whose_amounts_are_all_alike_still_calls_a_tenfold_one_a_sure_slip_with_its_card"
+  ]
+ },
+ {
+  "id": "ah387-low-sided-tighten",
+  "guard": "A Debit or Credit amount stays a sure flag with no guess (AH-386, AH-387)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if v == 1 and all(c in wide and c not in sided for r in lim[\"reasons\"][i] for c in r.cols):",
+  "new": "if v == 1 and all(c in wide for r in lim[\"reasons\"][i] for c in r.cols):",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_questions_not_guesses.py::test_a_wide_debit_column_still_calls_a_big_amount_a_sure_flag_with_no_guess"
+  ]
+ },
+ {
+  "id": "ah387-proven-tighten",
+  "guard": "A guess the running balance of the row proves stays on a ledger (AH-387)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "for col in () if i in proven else cols:",
+  "new": "for col in cols:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_questions_not_guesses.py::test_a_lone_minus_the_balance_proves_in_a_wide_ledger_still_gets_its_card"
+  ]
+ },
+ {
+  "id": "ah387-reads-long-loosen",
+  "guard": "Headers of up to HEADER_LONG words with a date (or year) and another ledger word, one a money word, make a sheet a ledger; the row count never does (AH-387)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "HEADER_LONG = 6",
+  "new": "HEADER_LONG = 2",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_questions_not_guesses.py::test_line_numbers_quarters_and_years_on_a_ledger_are_no_money"
+  ]
+ },
+ {
+  "id": "ah387-reads-date-loosen",
+  "guard": "...and a ledger has a date (AH-387)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "return bool(money) and \"date\" in said and not",
+  "new": "return bool(money) and not",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_blindspots.py::test_a_case_variant_is_flagged_even_when_nearly_as_common"
+  ]
+ },
+ {
+  "id": "ah387-reads-rows-tighten",
+  "guard": "...the row count never does (AH-387)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "and not said.isdisjoint(MONEY) and len(said) >= 2",
+  "new": "and not said.isdisjoint(MONEY) and len(said) >= 2 or len(df) >= LEDGER_ROWS",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_schema_agnostic.py::test_any_schema_its_planted_mistakes_are_found_with_no_code_change"
+  ]
+ },
+ {
+  "id": "ah387-labels-name-loosen",
+  "guard": "On a ledger a whole-number column named for a line number, id, year, quarter, month or code is a label, no money (AH-387)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "NOT_MONEY.search(str(c))",
+  "new": "False",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_questions_not_guesses.py::test_line_numbers_quarters_and_years_on_a_ledger_are_no_money"
+  ]
+ },
+ {
+  "id": "ah387-labels-money-tighten",
+  "guard": "...unless the name also says money (AH-387)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "and not MONEY_WORD.search(str(c))",
+  "new": "",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_questions_not_guesses.py::test_a_money_column_whose_header_has_a_year_in_it_keeps_its_running_balance"
+  ]
+ },
+ {
+  "id": "ah387-labels-whole-tighten",
+  "guard": "...and only when every value is whole (AH-387)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": ".eq(v.round()).all()",
+  "new": ".eq(v).all()",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_questions_not_guesses.py::test_a_column_of_decimals_named_for_a_month_is_money_not_a_label"
+  ]
+ },
+ {
+  "id": "ah387-labels-sheet-loosen",
+  "guard": "...only on a sheet whose headers say ledger (AH-387)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "labels(df, column_types) if ledger_sheet else column_types",
+  "new": "labels(df, column_types) if False else column_types",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_questions_not_guesses.py::test_line_numbers_quarters_and_years_on_a_ledger_are_no_money"
+  ]
+ },
+ {
+  "id": "ah387-labels-sheet-tighten",
+  "guard": "...only on a sheet whose headers say ledger (AH-387)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "labels(df, column_types) if ledger_sheet else column_types",
+  "new": "labels(df, column_types)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_questions_not_guesses.py::test_a_plain_table_keeps_its_running_count_and_its_year_column_judged"
+  ]
+ },
+ {
+  "id": "ah387-layout-heading-loosen",
+  "guard": "A ledger row with one text cell is an account heading, the export's own layout (AH-387)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "(filled.sum(axis=1) == 1)",
+  "new": "(filled.sum(axis=1) == 99)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_questions_not_guesses.py::test_a_quickbooks_headings_and_beginning_balances_are_layout_not_blanks_or_bad_dates"
+  ]
+ },
+ {
+  "id": "ah387-layout-heading-tighten",
+  "guard": "A ledger row with one text cell is an account heading, the export's own layout (AH-387)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "(filled.sum(axis=1) == 1)",
+  "new": "(filled.sum(axis=1) >= 1)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_questions_not_guesses.py::test_a_blank_in_an_optional_text_column_of_a_ledger_is_low_and_a_blank_amount_is_still_sure"
+  ]
+ },
+ {
+  "id": "ah387-layout-number-tighten",
+  "guard": "...a row whose one cell is an amount is no heading (AH-387)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": " in (\"number\", \"id\")]].any(axis=1)",
+  "new": " in (\"nothing\",)]].any(axis=1)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_questions_not_guesses.py::test_a_blank_in_an_optional_text_column_of_a_ledger_is_low_and_a_blank_amount_is_still_sure"
+  ]
+ },
+ {
+  "id": "ah387-layout-opening-loosen",
+  "guard": "A Beginning Balance written where a date goes is the export's layout (AH-387)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "OPENING.match(str(t))",
+  "new": "False",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_questions_not_guesses.py::test_a_quickbooks_headings_and_beginning_balances_are_layout_not_blanks_or_bad_dates"
+  ]
+ },
+ {
+  "id": "ah387-layout-sheet-loosen",
+  "guard": "Layout rows are read on a sheet whose headers say ledger only (AH-387)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "layout_rows(df, column_types, errors_log) if ledger_sheet else np.zeros(n, bool)",
+  "new": "layout_rows(df, column_types, errors_log) if False else np.zeros(n, bool)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_questions_not_guesses.py::test_a_quickbooks_headings_and_beginning_balances_are_layout_not_blanks_or_bad_dates"
+  ]
+ },
+ {
+  "id": "ah387-layout-sheet-tighten",
+  "guard": "Layout rows are read on a sheet whose headers say ledger only (AH-387)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "layout_rows(df, column_types, errors_log) if ledger_sheet else np.zeros(n, bool)",
+  "new": "layout_rows(df, column_types, errors_log) if True else np.zeros(n, bool)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_questions_not_guesses.py::test_a_plain_tables_one_cell_row_and_blank_text_cell_are_still_flagged"
+  ]
+ },
+ {
+  "id": "ah387-soft-blank-loosen",
+  "guard": "A blank in a ledger's optional text column is a Low note, a blank amount stays sure (AH-387)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "ledger_sheet and column_types.get(_about(r)) in (\"text\", \"id\")",
+  "new": "False and column_types.get(_about(r)) in (\"text\", \"id\")",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_questions_not_guesses.py::test_a_blank_in_an_optional_text_column_of_a_ledger_is_low_and_a_blank_amount_is_still_sure"
+  ]
+ },
+ {
+  "id": "ah387-soft-blank-tighten",
+  "guard": "A blank in a ledger's optional text column is a Low note, a blank amount stays sure (AH-387)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "ledger_sheet and column_types.get(_about(r)) in (\"text\", \"id\")",
+  "new": "True and column_types.get(_about(r)) in (\"text\", \"id\")",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_questions_not_guesses.py::test_a_plain_tables_one_cell_row_and_blank_text_cell_are_still_flagged"
+  ]
+ },
+ {
+  "id": "ah387-soft-number-tighten",
+  "guard": "...and only a text column's (AH-387)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "ledger_sheet and column_types.get(_about(r)) in (\"text\", \"id\")",
+  "new": "ledger_sheet and column_types.get(_about(r)) in (\"text\", \"id\", \"number\")",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_questions_not_guesses.py::test_a_blank_in_an_optional_text_column_of_a_ledger_is_low_and_a_blank_amount_is_still_sure"
+  ]
+ },
+ {
+  "id": "ah387-spelling-loosen",
+  "guard": "A capitals or spaces variant of a label on a ledger is a Low note with no card, a list that is no ledger still gets its rewrite (AH-387)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": ") if ledger_sheet else (spell, spell_fix, spell_exact, missed)",
+  "new": ") if False else (spell, spell_fix, spell_exact, missed)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_questions_not_guesses.py::test_a_variant_of_a_vendor_in_capitals_or_spaces_on_a_ledger_is_a_low_note_with_no_card"
+  ]
+ },
+ {
+  "id": "ah387-spelling-tighten",
+  "guard": "A capitals or spaces variant of a label on a ledger is a Low note with no card, a list that is no ledger still gets its rewrite (AH-387)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": ") if ledger_sheet else (spell, spell_fix, spell_exact, missed)",
+  "new": ") if True else (spell, spell_fix, spell_exact, missed)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_questions_not_guesses.py::test_the_same_variant_in_a_list_that_is_no_ledger_is_still_rewritten"
+  ]
  }
 ]

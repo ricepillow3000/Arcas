@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from anomaly_hunter.engine.detectors import Why, say
+from anomaly_hunter.engine.detectors import OPENING, Why, say
 from anomaly_hunter.engine.load import EXCEL_ERROR, _blank, numbers
 
 RULES = [(re.compile(rf"\b{re.escape(phrase)}\b"), side) for phrase, side in json.loads(Path(__file__).with_name("account_sides.json").read_text())["rules"]]
@@ -27,6 +27,9 @@ WORDS = {
     "account": (r"accounts?|acct|gl|ledger|compte|konto|cuenta", "科目|账户")}
 WORDS = {k: re.compile(rf"(?<![^\W\d_])(?:{latin})(?![^\W\d_])|{cjk}") for k, (latin, cjk) in WORDS.items()}
 HEADER_WORDS = 2
+HEADER_LONG = 6
+SPREAD = 100
+YEAR = re.compile(r"(?<![^\W\d_])years?(?![^\W\d_])")
 MONEY_ROWS = 0.2
 LEDGER_ROWS = 100
 FORM_HEADINGS = 0.05
@@ -44,6 +47,52 @@ def is_ledger(df, column_types):
     money = [c for c in numbers(column_types) if (~_blank(df[c])).mean() >= MONEY_ROWS] if len(df) else []
     said = {k for k, rx in WORDS.items() if any(rx.search(h) for h in heads)}
     return bool(money) and (len(said) >= 2 and not said.isdisjoint(MONEY) or len(df) >= LEDGER_ROWS)
+
+
+def reads_as_ledger(df, column_types):
+    """AH-387: the headers say it is a ledger: a date (or year) and another ledger word, one of them a money word, in headers of up to HEADER_LONG
+    words (a Treasury export's record_date and transaction_today_amt count), and never the row count: 100 rows of a sensor
+    log or a claims table ask for the fixes a ledger never gets."""
+    heads = [str(c).lower() for c in df.columns if len(re.findall(r"[^\W\d_]+", str(c))) <= HEADER_LONG]
+    money = [c for c in numbers(column_types) if (~_blank(df[c])).mean() >= MONEY_ROWS] if len(df) else []
+    said = {k for k, rx in WORDS.items() if any(rx.search(h) for h in heads)} | ({"date"} if any(YEAR.search(h) for h in heads) else set())
+    return bool(money) and "date" in said and not said.isdisjoint(MONEY) and len(said) >= 2
+
+
+def broad(df, column_types):
+    """AH-387: the number columns of a ledger whose usual amounts span SPREAD times or more (the 95th percentile of the sizes over
+    the 5th: a general ledger's Amount 15 to 26,419): each row is the size of its own account, so a limit built from the
+    other rows is no limit for it. A bench's amounts span 2 to 4 times; the columns it keeps are judged as before."""
+    out = []
+    for c in numbers(column_types):
+        v = pd.to_numeric(df[c], errors="coerce").abs()
+        v = v[v > 0]
+        if len(v) >= 5 and np.percentile(v, 95) >= SPREAD * np.percentile(v, 5):
+            out.append(c)
+    return out
+
+
+NOT_MONEY = re.compile(r"(^|[^a-z])(year|yr|fy|quarter|qtr|month|day|id|nbr|no|num|number|cd|code|seq|sequence|period)([^a-z]|$)", re.I)
+MONEY_WORD = re.compile(r"amount|amt|bal|debit|credit|total|price|cost|sum|rate", re.I)
+
+
+def labels(df, column_types):
+    """AH-387: on a ledger (the caller asks `reads_as_ledger`), the whole-number columns named for a line number, an id, a year, a quarter, a month or a code
+    label rows and are no money (src_line_nbr 77 + record_fiscal_quarter = 78 was "a running balance", record_fiscal_year
+    1 a "sign slip"): read as ids, they take no part in a balance, a row's arithmetic or a limit. Never a column named for money."""
+    return {c: "id" if t == "number" and NOT_MONEY.search(str(c)) and not MONEY_WORD.search(str(c))
+            and (v := pd.to_numeric(df[c], errors="coerce").dropna()).eq(v.round()).all() else t for c, t in column_types.items()}
+
+
+def layout_rows(df, column_types, errors_log):
+    """AH-387: the rows a QuickBooks-style export lays out itself, on a ledger: an account's heading (one text cell, the
+    others blank) and a "Beginning Balance" written where a date goes. Their blanks and that text are the layout, never a
+    value left out or a date mistyped. -> bool per row."""
+    cols = [c for c in df.columns if c != "source_file"]
+    filled = ~df[cols].apply(_blank)
+    heading = (filled.sum(axis=1) == 1).to_numpy() & ~filled[[c for c in cols if column_types.get(c) in ("number", "id")]].any(axis=1).to_numpy()
+    opening = [i for i, _, t in errors_log if OPENING.match(str(t))]
+    return heading | np.isin(np.arange(len(df)), opening)
 
 
 def is_report(df, column_types, skip=None, errors=()):

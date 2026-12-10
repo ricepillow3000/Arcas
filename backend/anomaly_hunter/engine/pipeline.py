@@ -13,7 +13,7 @@ import pandas as pd
 
 from anomaly_hunter.engine import fairness
 from anomaly_hunter.engine.depreciation import check as depreciation
-from anomaly_hunter.engine.ledger import UNNAMED, account_amounts, accounts, is_report, trial_balance_amounts
+from anomaly_hunter.engine.ledger import UNNAMED, account_amounts, accounts, broad, is_report, labels, layout_rows, reads_as_ledger, trial_balance_amounts
 from anomaly_hunter.engine.detectors import SIBLINGS as ENTRY_ROWS, Why, _result, ecod_detector, far_off, limits_detector, opens_books, say, sequence_detector, unexplained
 from anomaly_hunter.engine.load import EXCEL_ERROR, NO_VALUE_WORD, PLACEHOLDER, _blank, _dates, _in_sequence, _orders, numbers
 from anomaly_hunter.powerbi import FORMULA_START
@@ -4002,13 +4002,13 @@ def report_rows(df, skip, texted, typed):
     return rows
 
 
-def _no_guess(lim, cols):
+def _no_guess(lim, cols, proven=(), kinds=("likely", "maybe")):
     """AH-386: a Debit or Credit amount is the size of its account, so a limit built from the other accounts' amounts names
     no value the cell was meant to have (a textbook's 36,500 was "maybe 3650"): the cell may stay flagged, with no card
     and no guess in the sentence. A slip the entry's balance proves reaches the card by `balances`."""
-    for kind in ("likely", "maybe"):
+    for kind in kinds:
         for i, said in enumerate(lim[kind]):
-            for col in cols:
+            for col in () if i in proven else cols:
                 if (fix := said.pop(col, None)) is not None:
                     lim["reasons"][i] = [Why(r.replace(f" ({kind} {say(fix)})", ""), *r.cols) if r.startswith(f"{col} weird limit is") else r
                                          for r in lim["reasons"][i]]
@@ -4025,6 +4025,8 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
     start_row (AH-222): the header's 0-based sheet row, so a row the formulas read by its fixed number is found.
     shown (AH-295): each column's number formats as [format, rows] runs, for mixed_formats. borders (AH-296): see underlines."""
     n, skip = len(df), summary_rows(df)
+    ledger_sheet = reads_as_ledger(df, column_types)
+    measured, column_types = column_types, labels(df, column_types) if ledger_sheet else column_types
     empty = df[[c for c in df.columns if c != "source_file"]].apply(_blank).all(axis=1).to_numpy()  # before totals are blanked
     under = underlines(df, skip, grid, borders)  # before the totals are blanked
     line_swaps = ([[] for _ in range(n)], [{} for _ in range(n)])
@@ -4076,15 +4078,17 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
     # saved: the columns whose limits the user set - their limits win, so nothing is listed past the data's own band
     protected = fairness.protected(column_types)
     amounts = trial_balance_amounts(df, column_types, skip) + account_amounts(df, column_types)
-    pooled = {c: t for c, t in column_types.items() if c not in amounts}
+    pooled = {c: t for c, t in measured.items() if c not in amounts}
     sides = {c for c in amounts if any(rx.search(str(c)) for rx in LEDGER_SIDES)}
-    lim = limits_detector(df, {c: t for c, t in column_types.items() if c in pooled or c in sides}, limits, typos_only=s < 1,
+    lim = limits_detector(df, {c: t for c, t in measured.items() if c in pooled or c in sides}, limits, typos_only=s < 1,
                           listing=s >= ALONE, quiet=set(protected) | set(saved), held=held, computed=computed, amounts=sides)
     pair = ledger_pair(column_types) or ()
     named = {c for c in numbers(column_types) if any(rx.search(str(c)) for rx in LEDGER_SIDES)}
     if not all(any(rx.search(str(c)) for c in column_types) for rx in LEDGER_SIDES):
         named = set()
     _no_guess(lim, {*pair, *amounts, *named})
+    sided = {*pair, *amounts, *named}
+    wide = broad(df, measured) if ledger_sheet else []
     # protected columns (Age, Gender, Location...) are checked for slips like any column (limits, blanks, spellings), but
     # never used to judge whether a person is unusual: a 74-year-old is not an anomaly for being 74 (fairness blueprint)
     judged = {c: t for c, t in pooled.items() if c not in protected
@@ -4110,7 +4114,12 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
     # DBSCAN cut 2026-10-07: 90s/100k rows, 81% false alarms, bench same without it
     ran = [d for d in dets.values() if d["ran"]]
     (dup, repeats), (typ, typ_coded), (blank, spread) = duplicates(df, errors_log, column_types, skip), type_errors(df, errors_log, column_types), blanks(df, column_types, skip, errors_log, computed=computed, agreeing=agreeing)
+    plain = layout_rows(df, column_types, errors_log) if ledger_sheet else np.zeros(n, bool)
+    soft = lambda r: ledger_sheet and column_types.get(_about(r)) in ("text", "id")
+    typ = [[] if plain[i] else t for i, t in enumerate(typ)]
+    spread = [[] if plain[i] else s + [r for r in b if soft(r)] for i, (s, b) in enumerate(zip(spread, blank, strict=True))]
     dup = [[r for r in d if not (agreeing[i] and agreeing[int(re.match(r'Duplicate of row (\d+)', r)[1]) - 2])] for i, d in enumerate(dup)]
+    blank = [[r for r in b if not soft(r) and not plain[i]] for i, b in enumerate(blank)]
     (hole, coded), far = placeholders(df, column_types, skip), far_dates(df, column_types, skip, computed)
     zeros = lost_zeros(df, column_types, skip)
     above = order(df, column_types, skip)  # AH-178: a 10th percentile above its 90th, a Low above its High
@@ -4118,14 +4127,17 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
     slipped, slipped_maybe = date_swaps(df, column_types, skip, before_maybe, records, computed)
     same = same_in_record(df, column_types, skip, records, computed)
     owed, owed_fix = balances(df, column_types, skip, records, computed)
-    (carry, carry_fix), twice = carried(df, column_types, skip, computed), reused_ids(df, column_types, skip)  # AH-292: a balance that does not carry, a number used twice
+    (carry, carry_fix), twice = carried(df, column_types, skip, computed), reused_ids(df, measured, skip)  # AH-292: a balance that does not carry, a number used twice
     grouped, grouped_fix = carried_by_group(df, column_types, skip, computed)  # AH-375: ...kept per group in one list
     carry_fix = [f if c else g for c, f, g in zip(carry, carry_fix, grouped_fix, strict=True)]
     carry = [c or g for c, g in zip(carry, grouped, strict=True)]
     carry = [c or f for c, f in zip(carry, flipped_balance(df, column_types, skip, computed), strict=True)]
     carry = [[r for r in c if not set(r.cols) <= set(ledger_pair(column_types) or ())] for c in carry]
     owed = [o + t + c for o, t, c in zip(owed, ledger, carry, strict=True)]
-    dup = [d or n for d, n in zip(dup, document_numbers(df, column_types, skip), strict=True)]  # AH-287
+    owing = {i for i, o in enumerate(owed) if o}
+    _no_guess(lim, wide, owing)
+    _no_guess(lim, numbers(measured) if ledger_sheet else (), owing, ("maybe",))
+    dup = [d or n for d, n in zip(dup, document_numbers(df, measured, skip), strict=True)]  # AH-287
     twice = [[r for r in t if not set(r.cols) <= {c for x in d for c in getattr(x, "cols", ())}] for d, t in zip(dup, twice, strict=True)]  # one number used twice, one flag
     # ...never a cell the limits named, nor one its row's arithmetic or its record's balance confirms (`held`): a real
     # entry 100x its account's usual size, its debits equal to its credits, was "a slip of zeros" (AH-223)
@@ -4167,6 +4179,7 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
     forms, many_forms = date_forms(df, column_types, skip)
     code, coded_top = codes(df, column_types, skip)
     spell, spell_fix, missed, spell_maybe, spell_exact = spellings(df, column_types, skip)
+    spell, spell_fix, spell_exact, missed = ([[] for _ in range(n)], [{} for _ in range(n)], [{} for _ in range(n)], [m + s for m, s in zip(missed, spell, strict=True)]) if ledger_sheet else (spell, spell_fix, spell_exact, missed)
     proven = coded_spellings(df, column_types, skip, spell_maybe)  # AH-198: "Acounts Payable" on Account 2000
     look, look_maybe = lookalikes(df, column_types, skip)  # AH-252: a code with a Cyrillic or dotted letter
     for fix, found in zip(spell_maybe, look_maybe, strict=True):
@@ -4249,6 +4262,8 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
         the row and no slip that reads it back inside its usual limits (`unexplained`): a trial's fever of 39.2 C among
         35.8-37.6 was Medium, "probably wrong". Worth a check (Low): one real extreme looks the same. On both benches
         no planted mistake and no clean row moved: each planted slip has a decimal point, a sign or a unit behind it."""
+        if v == 1 and all(c in wide and c not in sided for r in lim["reasons"][i] for c in r.cols):
+            return True
         if v != 1 or len(lim["reasons"][i]) != 1 or lim["likely"][i] or lim["maybe"][i] or solved[i] or missed[i]:
             return False
         col = lim["reasons"][i][0].cols[0]
