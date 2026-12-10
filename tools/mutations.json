@@ -19538,6 +19538,61 @@
   ]
  },
  {
+  "id": "ah397-section-loosen",
+  "guard": "A ledger row whose every amount is blank, whose parent id is blank and whose id other rows name as their parent is a section heading, the export's own layout (AH-397)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "    return heading | section | np.isin",
+  "new": "    return heading | np.isin",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_questions_not_guesses.py::test_a_cash_books_section_headings_that_its_rows_name_as_parent_are_layout_not_blanks"
+  ]
+ },
+ {
+  "id": "ah397-section-parent-tighten",
+  "guard": "A ledger row whose every amount is blank, whose parent id is blank and whose id other rows name as their parent is a section heading, the export's own layout (AH-397)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "parent |= _blank(df[p]).to_numpy() & pd.to_numeric",
+  "new": "parent |= True & pd.to_numeric",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_questions_not_guesses.py::test_a_cash_book_row_with_its_amounts_wiped_or_one_left_out_is_still_flagged"
+  ]
+ },
+ {
+  "id": "ah397-section-named-tighten",
+  "guard": "A ledger row whose every amount is blank, whose parent id is blank and whose id other rows name as their parent is a section heading, the export's own layout (AH-397)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "_blank(df[p]).to_numpy() & pd.to_numeric(df[c], errors=\"coerce\").isin(named).to_numpy()",
+  "new": "_blank(df[p]).to_numpy()",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_questions_not_guesses.py::test_a_cash_book_row_with_its_amounts_wiped_or_one_left_out_is_still_flagged"
+  ]
+ },
+ {
+  "id": "ah397-section-amounts-tighten",
+  "guard": "A ledger row whose every amount is blank, whose parent id is blank and whose id other rows name as their parent is a section heading, the export's own layout (AH-397)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "section = parent & bool(money) & ~filled[",
+  "new": "section = parent | bool(money) & ~filled[",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_questions_not_guesses.py::test_a_cash_book_row_with_its_amounts_wiped_or_one_left_out_is_still_flagged"
+  ]
+ },
+ {
+  "id": "ah397-section-money-loosen",
+  "guard": "...its amounts are the number columns not named for a code: a sequence_number_cd 1.1 filled on the heading is no amount (AH-397)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "(MONEY_WORD.search(str(c)) or not NOT_MONEY.search(str(c)))",
+  "new": "True",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_questions_not_guesses.py::test_a_cash_books_section_headings_that_its_rows_name_as_parent_are_layout_not_blanks"
+  ]
+ },
+ {
   "id": "ah392-date-form-loosen",
   "guard": "A date the pane rewrites is only one a day past 12 makes certain, day-first or month-first as the engine named it (AH-383, AH-392)",
   "file": "frontend/features/fix.js",
