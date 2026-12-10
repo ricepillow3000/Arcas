@@ -32,7 +32,7 @@ def guessed(row):
 
 
 def test_a_ledger_value_unusual_only_in_size_is_a_low_question_with_no_guess():
-    for v in (36500, 410000, 31000):
+    for v in (36500, 410000, 31000, 640000):
         out = scan(*ledger({20: v}))
         assert out[20]["severity"] == "Low" and "weird limit" in out[20]["reason"] and not guessed(out[20]), (v, out[20])
 
@@ -208,11 +208,11 @@ def test_a_wide_ledger_price_the_rows_arithmetic_solves_is_still_a_sure_flag_wit
     assert out[20]["severity"] in SURE and (out[20].get("likely") or out[20].get("choices")), out[20]
 
 
-def test_a_wide_debit_column_still_calls_a_big_amount_a_sure_flag_with_no_guess():
+def test_a_big_debit_with_no_card_is_a_low_question_with_no_guess():
     debits = [5, 8, 12, 15, 18, 22, 25, 30, 34, 40, 48, 60, 75, 90, 3000]
     rows = [[f"2026-03-{k + 1:02d}", f"Payee {k}", d, None] for k, d in enumerate(debits)] + [["2026-03-20", "Payee 15", None, 1700]]
     out = scan(["Date", "Payee", "Debit", "Credit"], rows)
-    assert out[14]["severity"] in SURE and not guessed(out[14]), out[14]
+    assert out[14]["severity"] == "Low" and "Debit weird limit" in out[14]["reason"] and not guessed(out[14]), out[14]
 
 
 def test_a_lone_minus_the_balance_proves_in_a_wide_ledger_still_gets_its_card():
@@ -224,3 +224,49 @@ def test_a_lone_minus_the_balance_proves_in_a_wide_ledger_still_gets_its_card():
     rows[20][2] = -rows[20][2]
     out = scan(["Date", "Memo", "Amount", "Balance"], rows)
     assert out[20]["severity"] in SURE and out[20].get("likely") == {"Amount": -rows[20][2]}, out[20]
+
+
+NARROW = [180, 215.5, 240, 265.25, 290, 310, 335.75, 360, 385, 410.5, 205, 255, 300, 345, 395]
+ACCOUNTS = ["Cash", "Receivables", "Inventory", "Prepaid rent", "Equipment", "Payables", "Accrued wages", "Loan", "Capital", "Retained earnings",
+            "Sales", "Cost of sales", "Wages", "Rent", "Utilities", "Insurance", "Depreciation", "Interest", "Supplies", "Travel"]
+
+
+def narrow_ledger(v):
+    rows = [[f"2026-03-{k % 28 + 1:02d}", f"Account {k % 6}", f"Memo {k}", NARROW[k % 15]] for k in range(40)]
+    rows[20][3] = v
+    return ["Date", "Account", "Memo", "Amount"], rows
+
+
+def trial_balance(v, cols=("Account", "Account Name", "Tax Code", "Beginning Balance", "Ending Balance"), names=ACCOUNTS):
+    rows = [[1000 + 10 * k, n, ["GST", "N/A"][k % 2], NARROW[k % 15] * 1000, NARROW[(k + 3) % 15] * 1000] for k, n in enumerate(names)]
+    rows[10][4] = v
+    return list(cols), rows
+
+
+def test_a_ledger_value_unusual_only_in_size_with_no_typo_pattern_is_a_low_question_even_in_a_narrow_column():
+    for v in (4.99, 2352.65):
+        out = scan(*narrow_ledger(v))
+        assert out[20]["severity"] == "Low" and "weird limit" in out[20]["reason"] and not guessed(out[20]), (v, out[20])
+
+
+def test_a_narrow_ledger_value_with_a_typo_pattern_card_is_still_a_sure_flag():
+    out = scan(*narrow_ledger(1950))
+    assert out[20]["severity"] in SURE and out[20].get("likely") == {"Amount": 195}, out[20]
+
+
+def test_a_trial_balance_with_no_date_is_an_accounting_sheet_whose_value_unusual_only_in_size_is_a_low_question():
+    out = scan(*trial_balance(9876543))
+    assert out[10]["severity"] == "Low" and "Ending Balance weird limit" in out[10]["reason"] and not guessed(out[10]), out[10]
+
+
+def test_the_same_list_with_no_account_or_no_money_header_stays_a_sure_flag():
+    for cols in (("Code", "Item", "Group", "Start Balance", "End Balance"), ("Account", "Account Name", "Tax Code", "Start Weight", "End Weight")):
+        out = scan(*trial_balance(9876543, cols))
+        assert out[10]["severity"] in SURE, (cols, out[10])
+
+
+def test_a_customer_list_whose_account_column_repeats_a_few_types_is_no_trial_balance_and_stays_a_sure_flag():
+    rows = [[f"C{k:03d}", ["Savings", "Checking", "Loan"][k % 3], k % 9 + 18, NARROW[k % 15] * 10] for k in range(40)]
+    rows[20][3] = 98765.43
+    out = scan(["Customer", "Account Type", "Age", "Balance"], rows)
+    assert out[20]["severity"] in SURE and "Balance weird limit" in out[20]["reason"], out[20]

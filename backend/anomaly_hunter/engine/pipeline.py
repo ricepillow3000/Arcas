@@ -13,7 +13,7 @@ import pandas as pd
 
 from anomaly_hunter.engine import fairness
 from anomaly_hunter.engine.depreciation import check as depreciation
-from anomaly_hunter.engine.ledger import UNNAMED, account_amounts, accounts, broad, is_report, labels, layout_rows, reads_as_ledger, trial_balance_amounts
+from anomaly_hunter.engine.ledger import UNNAMED, account_amounts, accounts, broad, is_report, labels, layout_rows, lists_accounts, reads_as_ledger, trial_balance_amounts
 from anomaly_hunter.engine.detectors import SIBLINGS as ENTRY_ROWS, Why, _result, ecod_detector, far_off, limits_detector, opens_books, say, sequence_detector, unexplained
 from anomaly_hunter.engine.load import EXCEL_ERROR, NO_VALUE_WORD, PLACEHOLDER, _blank, _dates, _in_sequence, _orders, numbers
 from anomaly_hunter.powerbi import FORMULA_START
@@ -4157,8 +4157,8 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
     if not all(any(rx.search(str(c)) for c in column_types) for rx in LEDGER_SIDES):
         named = set()
     _no_guess(lim, {*pair, *amounts, *named})
-    sided = {*pair, *amounts, *named}
     wide = broad(df, measured) if ledger_sheet else []
+    accounting = ledger_sheet or lists_accounts(df, measured)
     # protected columns (Age, Gender, Location...) are checked for slips like any column (limits, blanks, spellings), but
     # never used to judge whether a person is unusual: a 74-year-old is not an anomaly for being 74 (fairness blueprint)
     judged = {c: t for c, t in pooled.items() if c not in protected
@@ -4334,10 +4334,15 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
         """AH-198 fix round 2, weak evidence: the limits' one vote, one cell past its weird limit with no other reason on
         the row and no slip that reads it back inside its usual limits (`unexplained`): a trial's fever of 39.2 C among
         35.8-37.6 was Medium, "probably wrong". Worth a check (Low): one real extreme looks the same. On both benches
-        no planted mistake and no clean row moved: each planted slip has a decimal point, a sign or a unit behind it."""
-        if v == 1 and all(c in wide and c not in sided for r in lim["reasons"][i] for c in r.cols):
+        no planted mistake and no clean row moved: each planted slip has a decimal point, a sign or a unit behind it.
+        AH-396: on an accounting sheet (a ledger or a trial balance) a size alone, with no card, is always that question,
+        whatever the column's spread and a Debit's or Credit's too: a QuickBooks ledger's Balance 4.99, a trial balance's
+        Ending Balance 4,000,000 and a car traded for its 16,000 Credit were Medium on as-posted sheets."""
+        if v != 1 or lim["likely"][i] or lim["maybe"][i] or solved[i]:
+            return False
+        if accounting:
             return True
-        if v != 1 or len(lim["reasons"][i]) != 1 or lim["likely"][i] or lim["maybe"][i] or solved[i] or missed[i]:
+        if len(lim["reasons"][i]) != 1 or missed[i]:
             return False
         col = lim["reasons"][i][0].cols[0]
         return bool(limits.get(col)) and unexplained(float(df[col].iat[i]), *limits[col][:4],

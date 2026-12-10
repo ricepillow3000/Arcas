@@ -271,4 +271,11 @@ def test_a_ledger_whose_debit_column_holds_a_stray_word_still_offers_no_guess_fo
             ["Jan. 1", "Balance brought forward", None, None, 12000], ["July 1", "One-half year's depreciation", None, 2000, 14000],
             [None, "Auto traded", 14000, None, None], ["Dec. 31", "One-half year's depreciation", None, 4000, 4000]]
     out = pane(["Date", "Automobile", "Debit", "Credit", "Balance"], rows)["res"]["rows"]
-    assert out[1]["severity"] in SURE and not out[1].get("maybe") and not out[1].get("likely") and "(maybe" not in out[1]["reason"]
+    assert out[1]["severity"] == "Low" and not out[1].get("maybe") and not out[1].get("likely") and "(maybe" not in out[1]["reason"]
+
+
+def test_a_tenfold_credit_beside_a_debit_column_holding_a_stray_word_is_a_low_question_with_no_guess():
+    rows = [[f"2026-03-{k + 1:02d}", f"Entry {k}", None, 100 + 3 * (k % 10)] for k in range(24)]
+    rows[5][2], rows[12][3] = "Automobile", 1300
+    out = pane(["Date", "Memo", "Debit", "Credit"], rows)["res"]["rows"]
+    assert out[12]["severity"] == "Low" and not out[12].get("likely") and "(likely" not in out[12]["reason"], out[12]

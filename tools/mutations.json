@@ -18793,7 +18793,8 @@
   "new": "_no_guess(lim, {*pair, *amounts})",
   "kind": "loosen",
   "tests": [
-   "backend/tests/test_double_entry.py::test_a_ledger_whose_debit_column_holds_a_stray_word_still_offers_no_guess_for_an_honest_credit"
+   "backend/tests/test_double_entry.py::test_a_ledger_whose_debit_column_holds_a_stray_word_still_offers_no_guess_for_an_honest_credit",
+   "backend/tests/test_double_entry.py::test_a_tenfold_credit_beside_a_debit_column_holding_a_stray_word_is_a_low_question_with_no_guess"
   ]
  },
  {
@@ -19312,39 +19313,6 @@
   "kind": "tighten",
   "tests": [
    "backend/tests/test_questions_not_guesses.py::test_a_ledger_whose_amounts_are_all_alike_still_calls_a_tenfold_one_a_sure_slip_with_its_card"
-  ]
- },
- {
-  "id": "ah387-low-loosen",
-  "guard": "A value on a sheet whose headers say ledger, in a column whose usual amounts span 100 times or more, that is unusual only in size is at most Low and names no guess: each row is the size of its own account (AH-387)",
-  "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "if v == 1 and all(c in wide and c not in sided for r in lim[\"reasons\"][i] for c in r.cols):",
-  "new": "if False:",
-  "kind": "loosen",
-  "tests": [
-   "backend/tests/test_questions_not_guesses.py::test_a_ledger_value_unusual_only_in_size_is_a_low_question_with_no_guess"
-  ]
- },
- {
-  "id": "ah387-low-wide-tighten",
-  "guard": "A value on a sheet whose headers say ledger, in a column whose usual amounts span 100 times or more, that is unusual only in size is at most Low and names no guess: each row is the size of its own account (AH-387)",
-  "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "if v == 1 and all(c in wide and c not in sided for r in lim[\"reasons\"][i] for c in r.cols):",
-  "new": "if v == 1 and all(c not in sided for r in lim[\"reasons\"][i] for c in r.cols):",
-  "kind": "tighten",
-  "tests": [
-   "backend/tests/test_questions_not_guesses.py::test_a_ledger_whose_amounts_are_all_alike_still_calls_a_tenfold_one_a_sure_slip_with_its_card"
-  ]
- },
- {
-  "id": "ah387-low-sided-tighten",
-  "guard": "A Debit or Credit amount stays a sure flag with no guess (AH-386, AH-387)",
-  "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "if v == 1 and all(c in wide and c not in sided for r in lim[\"reasons\"][i] for c in r.cols):",
-  "new": "if v == 1 and all(c in wide for r in lim[\"reasons\"][i] for c in r.cols):",
-  "kind": "tighten",
-  "tests": [
-   "backend/tests/test_questions_not_guesses.py::test_a_wide_debit_column_still_calls_a_big_amount_a_sure_flag_with_no_guess"
   ]
  },
  {
@@ -19897,6 +19865,84 @@
   "kind": "loosen",
   "tests": [
    "backend/tests/test_ledger_or_not.py::test_letters_for_only_some_of_the_columns_are_still_blank_headers_of_a_form"
+  ]
+ },
+ {
+  "id": "ah396-low-loosen",
+  "guard": "On an accounting sheet (a ledger, or a trial balance: no date, an account column of different labels and a number column named for debit, credit, amount or balance) a value flagged only for its size, with no card, is a Low question, a Debit's or Credit's too; a typo-pattern card keeps its sure flag, and a table that is no accounting sheet is judged as before (AH-396)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "        if accounting:\n            return True",
+  "new": "        if False:\n            return True",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_questions_not_guesses.py::test_a_ledger_value_unusual_only_in_size_with_no_typo_pattern_is_a_low_question_even_in_a_narrow_column",
+   "backend/tests/test_questions_not_guesses.py::test_a_big_debit_with_no_card_is_a_low_question_with_no_guess"
+  ]
+ },
+ {
+  "id": "ah396-low-sheet-tighten",
+  "guard": "On an accounting sheet (a ledger, or a trial balance: no date, an account column of different labels and a number column named for debit, credit, amount or balance) a value flagged only for its size, with no card, is a Low question, a Debit's or Credit's too; a typo-pattern card keeps its sure flag, and a table that is no accounting sheet is judged as before (AH-396)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "        if accounting:\n            return True",
+  "new": "        if True:\n            return True",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_questions_not_guesses.py::test_the_same_list_with_no_account_or_no_money_header_stays_a_sure_flag"
+  ]
+ },
+ {
+  "id": "ah396-low-card-tighten",
+  "guard": "On an accounting sheet (a ledger, or a trial balance: no date, an account column of different labels and a number column named for debit, credit, amount or balance) a value flagged only for its size, with no card, is a Low question, a Debit's or Credit's too; a typo-pattern card keeps its sure flag, and a table that is no accounting sheet is judged as before (AH-396)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "        if v != 1 or lim[\"likely\"][i] or lim[\"maybe\"][i] or solved[i]:",
+  "new": "        if v != 1:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_questions_not_guesses.py::test_a_narrow_ledger_value_with_a_typo_pattern_card_is_still_a_sure_flag"
+  ]
+ },
+ {
+  "id": "ah396-trial-loosen",
+  "guard": "On an accounting sheet (a ledger, or a trial balance: no date, an account column of different labels and a number column named for debit, credit, amount or balance) a value flagged only for its size, with no card, is a Low question, a Debit's or Credit's too; a typo-pattern card keeps its sure flag, and a table that is no accounting sheet is judged as before (AH-396)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "accounting = ledger_sheet or lists_accounts(df, measured)",
+  "new": "accounting = ledger_sheet",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_questions_not_guesses.py::test_a_trial_balance_with_no_date_is_an_accounting_sheet_whose_value_unusual_only_in_size_is_a_low_question"
+  ]
+ },
+ {
+  "id": "ah396-trial-account-tighten",
+  "guard": "On an accounting sheet (a ledger, or a trial balance: no date, an account column of different labels and a number column named for debit, credit, amount or balance) a value flagged only for its size, with no card, is a Low question, a Debit's or Credit's too; a typo-pattern card keeps its sure flag, and a table that is no accounting sheet is judged as before (AH-396)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "    return bool(named) and any(WORDS[k]",
+  "new": "    return any(WORDS[k]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_questions_not_guesses.py::test_the_same_list_with_no_account_or_no_money_header_stays_a_sure_flag"
+  ]
+ },
+ {
+  "id": "ah396-trial-money-tighten",
+  "guard": "On an accounting sheet (a ledger, or a trial balance: no date, an account column of different labels and a number column named for debit, credit, amount or balance) a value flagged only for its size, with no card, is a Low question, a Debit's or Credit's too; a typo-pattern card keeps its sure flag, and a table that is no accounting sheet is judged as before (AH-396)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "    return bool(named) and any(WORDS[k].search(str(c).lower()) for c in numbers(column_types) for k in MONEY)",
+  "new": "    return bool(named)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_questions_not_guesses.py::test_the_same_list_with_no_account_or_no_money_header_stays_a_sure_flag"
+  ]
+ },
+ {
+  "id": "ah396-trial-labels-tighten",
+  "guard": "On an accounting sheet (a ledger, or a trial balance: no date, an account column of different labels and a number column named for debit, credit, amount or balance) a value flagged only for its size, with no card, is a Low question, a Debit's or Credit's too; a typo-pattern card keeps its sure flag, and a table that is no accounting sheet is judged as before (AH-396)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "and (f := ~_blank(df[c])).mean() >= LABELLED and df[c][f].nunique() >= LABELLED * f.sum()]",
+  "new": "]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_questions_not_guesses.py::test_a_customer_list_whose_account_column_repeats_a_few_types_is_no_trial_balance_and_stays_a_sure_flag"
   ]
  }
 ]

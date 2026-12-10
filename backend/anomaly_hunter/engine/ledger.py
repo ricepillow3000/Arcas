@@ -60,6 +60,18 @@ def reads_as_ledger(df, column_types):
     return bool(money) and "date" in said and not said.isdisjoint(MONEY) and len(said) >= 2
 
 
+def lists_accounts(df, column_types):
+    """AH-396: the headers say a trial balance: no date, an account column whose labels are each different (8 in 10 filled,
+    as `account_amounts` reads them) and a number column named for debit, credit, amount or balance (a QuickBooks trial
+    balance's Beginning and Ending Balance). A sheet with no date never `reads_as_ledger`, so its honest 4,000,000 among
+    accounts of 3,000,000 was Medium."""
+    if "date" in column_types.values():
+        return False
+    named = [c for c, t in column_types.items() if t in ("text", "id") and WORDS["account"].search(str(c).lower())
+             and (f := ~_blank(df[c])).mean() >= LABELLED and df[c][f].nunique() >= LABELLED * f.sum()]
+    return bool(named) and any(WORDS[k].search(str(c).lower()) for c in numbers(column_types) for k in MONEY)
+
+
 def broad(df, column_types):
     """AH-387: the number columns of a ledger whose usual amounts span SPREAD times or more (the 95th percentile of the sizes over
     the 5th: a general ledger's Amount 15 to 26,419): each row is the size of its own account, so a limit built from the
