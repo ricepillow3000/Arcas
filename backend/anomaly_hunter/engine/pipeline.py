@@ -588,6 +588,8 @@ SHARE = 0.01  # ...and at least 1% of its rows: 20 values gone from a 20,000-row
 # a blank or a placeholder from 0.5%: 1% made a ZIP's 280 unknowns in 28,156 rows (0.99%) and a coo_name's 459 "Unknown"
 # in 50,000 each a Medium row (AH-142); 20 in 20,000 (0.1%) are still each a slip
 NO_VALUE_SHARE = 0.005
+OPTIONAL = 2
+FREE = 0.5
 EITHER = 2  # fills of a number column, all on rows another number column leaves blank: the two are one-or-the-other (AH-292)
 EMPTY = 0.2  # a column a fifth empty already: another word for no value in it is one more of them (AH-177)
 
@@ -963,6 +965,7 @@ def blanks(df, column_types, skip, errors_log, threshold=0.80, computed=None, ag
             f"{cols[run[0]]} to {cols[run[-1]]} are blank in {k} of their {n * len(run)} cells, spread through the sheet: "
             "how this grid is filled in", *[cols[j] for j in run]))
         blank[np.ix_(rows, run)] = False
+        bare[np.ix_(rows, run)] &= layout[np.ix_(rows, run)]
     # blanks per label per column, counted for every column at once: grouping each label column against each column
     # took 168 s on a crafted 64 x 1,500-column sheet (AH-16 build, 2026-10-22)
     groups = {}
@@ -3985,6 +3988,14 @@ DETECTOR_KINDS = {"limits": "limits", "sequence": "series", "ecod": "combination
 GROUP_NORMAL = frozenset(("limits", "combination"))  # the whole column's judgments a group's own normal answers (AH-223)
 
 
+def _optional(df, skip, col):
+    """AH-393: a ledger's text column a blank is no slip in: it is blank on OPTIONAL rows or more (a reference, a tracking
+    department), or it is free text, FREE of its filled cells distinct (a memo, a payee, a reference: each row's own).
+    A category the column repeats (a Dept "Ops" on every other row) with one blank is a value left out."""
+    v = df[col][~skip & ~_blank(df[col])]
+    return len(df) - len(v) - int(skip.sum()) >= OPTIONAL or len(v) > 0 and v.astype(str).nunique() >= FREE * len(v)
+
+
 def _about(reason):
     """The column a reason is about: the first it names (the cell the pane colours first), or None."""
     return (getattr(reason, "cols", ()) or (None,))[0]
@@ -4115,7 +4126,8 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
     ran = [d for d in dets.values() if d["ran"]]
     (dup, repeats), (typ, typ_coded), (blank, spread) = duplicates(df, errors_log, column_types, skip), type_errors(df, errors_log, column_types), blanks(df, column_types, skip, errors_log, computed=computed, agreeing=agreeing)
     plain = layout_rows(df, column_types, errors_log) if ledger_sheet else np.zeros(n, bool)
-    soft = lambda r: ledger_sheet and column_types.get(_about(r)) in ("text", "id")
+    optional = functools.cache(lambda c: _optional(df, skip, c))
+    soft = lambda r: ledger_sheet and column_types.get(_about(r)) in ("text", "id") and optional(_about(r))
     typ = [[] if plain[i] else t for i, t in enumerate(typ)]
     spread = [[] if plain[i] else s + [r for r in b if soft(r)] for i, (s, b) in enumerate(zip(spread, blank, strict=True))]
     dup = [[r for r in d if not (agreeing[i] and agreeing[int(re.match(r'Duplicate of row (\d+)', r)[1]) - 2])] for i, d in enumerate(dup)]

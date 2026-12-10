@@ -155,6 +155,27 @@ def test_a_plain_tables_one_cell_row_and_blank_text_cell_are_still_flagged():
     assert out[12]["severity"] and out[25]["severity"] in SURE, (out[12], out[25])
 
 
+def test_a_lone_blank_in_a_free_text_column_and_two_in_a_repeated_category_of_a_ledger_are_low_but_a_lone_category_blank_is_sure():
+    cols = ["Date", "Account", "Reference", "Dept", "Amount"]
+    rows = [[f"2026-03-{k % 28 + 1:02d}", f"Account {k % 6}", f"REF-{k}", ["Ops", "Sales"][k % 2], AMOUNTS[k % 20]] for k in range(40)]
+    rows[9][2], rows[14][3], rows[22][3] = None, None, None
+    out = scan(cols, rows)
+    assert out[9]["severity"] == "Low" and out[14]["severity"] == "Low" and out[22]["severity"] == "Low", (out[9], out[14], out[22])
+    rows[14][3] = "Ops"
+    assert scan(cols, rows)[22]["severity"] in SURE
+
+
+def test_two_blank_text_cells_in_a_plain_table_and_two_blank_amounts_in_a_ledger_are_each_still_flagged():
+    rows = [[["Red", "Green", "Blue", "Amber"][k % 4], k % 9, f"note {k}"] for k in range(40)]
+    rows[12][2], rows[25][2] = None, None
+    out = scan(["Colour", "Level", "Notes"], rows)
+    assert out[12]["severity"] in SURE and out[25]["severity"] in SURE, (out[12], out[25])
+    cols, rows = ["Date", "Account", "Reference", "Amount"], [[f"2026-03-{k % 28 + 1:02d}", f"Account {k % 6}", f"REF-{k}", AMOUNTS[k % 20]] for k in range(40)]
+    rows[9][3], rows[21][3] = None, None
+    out = scan(cols, rows)
+    assert out[9]["severity"] in SURE and out[21]["severity"] in SURE, (out[9], out[21])
+
+
 def test_a_ledger_whose_amounts_are_all_alike_still_calls_a_tenfold_one_a_sure_slip_with_its_card():
     rows = [[f"2026-03-{k % 28 + 1:02d}", f"Account {k % 6}", f"Memo {k}", 100 + 3 * (k % 10)] for k in range(40)]
     rows[20][3] = 1300
