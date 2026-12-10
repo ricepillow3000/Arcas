@@ -19566,5 +19566,27 @@
   "tests": [
    "backend/tests/test_questions_not_guesses.py::test_the_same_variant_in_a_list_that_is_no_ledger_is_still_rewritten"
   ]
+ },
+ {
+  "id": "ah392-date-form-loosen",
+  "guard": "A date the pane rewrites is only one a day past 12 makes certain, day-first or month-first as the engine named it (AH-383, AH-392)",
+  "file": "frontend/features/fix.js",
+  "old": "/^(day|month)-first where the column writes YYYY-MM-DD",
+  "new": "/^(.+?)(?:-first)? where the column writes YYYY-MM-DD",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ah392-date-form-tighten",
+  "guard": "A date the pane rewrites is only one a day past 12 makes certain, day-first or month-first as the engine named it (AH-383, AH-392)",
+  "file": "frontend/features/fix.js",
+  "old": "/^(day|month)-first where the column writes YYYY-MM-DD",
+  "new": "/^(day)-first where the column writes YYYY-MM-DD",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
  }
 ]

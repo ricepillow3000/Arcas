@@ -963,9 +963,15 @@ assert.ok(tx.explanation.includes("where a date belongs. Retype it as a date"));
 // AH-75: a code that lost its leading zeros is explained, never padded (a card never writes into an ID column)
 const lz = recommendFix(["PostalCode"], [["2134"], ["02134"]], 0, {}, 'PostalCode "2134" is 4 digits where the column writes 5: did it lose its leading zero?', 0, 0, null, null);
 assert.ok(!lz.changes.length && lz.explanation.includes("format the column as Text and retype the code"), lz.explanation);
-// AH-76: a date in another form, and a serial in a date column, are explained, never retyped for the user
+// AH-76, AH-383: a date with a day past 12 can be only one date, so the card writes it; one that could be two is explained, never retyped
 const df = recommendFix(["HireDate"], [["31/12/2023"]], 0, {}, 'HireDate "31/12/2023" is written day-first where the column writes YYYY-MM-DD (read as 2023-12-31)', 0, 0, null, null);
-assert.ok(!df.changes.length && df.explanation.includes("check which day it is against the source"), df.explanation);
+assert.ok(df.changes.length === 1 && df.changes[0].new === "2023-12-31" && df.explanation.includes("written day-first"), df.explanation);
+const mf = recommendFix(["HireDate"], [["12/31/2023"]], 0, {}, 'HireDate "12/31/2023" is written month-first where the column writes YYYY-MM-DD (read as 2023-12-31)', 0, 0, null, null);
+assert.ok(mf.changes[0]?.new === "2023-12-31" && mf.explanation.includes("written month-first") && !mf.explanation.includes("day-first"), mf.explanation);
+const amb = recommendFix(["HireDate"], [["03/04/2024"]], 0, {}, 'HireDate "03/04/2024" is written with the year last where the column writes YYYY-MM-DD: it could be 2024-04-03 or 2024-03-04', 0, 0, null, null);
+assert.ok(!amb.changes.length, amb.explanation);
+const other = recommendFix(["HireDate"], [["5 Jan 24"]], 0, {}, 'HireDate "5 Jan 24" is written in another form where the column writes YYYY-MM-DD (read as 2024-01-05)', 0, 0, null, null);
+assert.ok(!other.changes.length, other.explanation);
 const sr = recommendFix(["HireDate"], [[45292]], 0, {}, "HireDate 45292 is a number in a column of dates (an Excel date serial for 2024-01-01?)", 0, 0, null, null);
 assert.ok(!sr.changes.length && sr.explanation.includes("if 2024-01-01 is the right day, format the cell as a date"), sr.explanation);
 const money = recommendFix(["Price"], [["$1,000,000.00"], ["$1,200.00"]], 0, { Price: [900, 1500, 500, 2000] },

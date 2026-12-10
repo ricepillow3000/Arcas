@@ -24,8 +24,8 @@ export function issuesOf(reason) {
 
 // AH-383: "Date "31.08.2024" is written day-first where the column writes YYYY-MM-DD (read as 2024-08-31)": a day past 12 can be
 // no month, so the engine's reading is the one date it can be
-const dayFirstDate = (text, c, v) => /^(?:day|month)-first where the column writes YYYY-MM-DD \(read as (\d{4}-\d\d-\d\d)\)$/.exec(
-  text.startsWith(`${c} "${v}" is written `) ? text.slice(`${c} "${v}" is written `.length) : "")?.[1];
+const dayFirstDate = (text, c, v) => /^(day|month)-first where the column writes YYYY-MM-DD \(read as (\d{4}-\d\d-\d\d)\)$/.exec(
+  text.startsWith(`${c} "${v}" is written `) ? text.slice(`${c} "${v}" is written `.length) : "")?.slice(1);
 
 // Pure: how a typo turned `fix` into `v`, in words: "extra zeros", "missing zeros", "sign flipped"
 export function typoKind(v, fix) {
@@ -163,8 +163,8 @@ export function recommendFix(columns, rows, i, limits, reason, startRow, startCo
       return void typos.push(`${c} is ${v}, but the row's own numbers start from ${typo}, where the row above left off`);
     }
     if (dated) {
-      changes.push({ cell, new: dated });
-      return void typos.push(`${c} "${v}" is the date ${dated}, written day-first with a day past 12 where the column writes YYYY-MM-DD`);
+      changes.push({ cell, new: dated[1] });
+      return void typos.push(`${c} "${v}" is the date ${dated[1]}, written ${dated[0]}-first with a day past 12 where the column writes YYYY-MM-DD`);
     }
     if (entry) {
       changes.push({ cell, new: String(typo) });
