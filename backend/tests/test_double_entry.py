@@ -315,3 +315,10 @@ def test_a_minus_sign_in_a_sheet_without_both_sides_is_not_read_as_a_side_slip()
     rows = [[a, d if d is not None else c] for a, d, c in SIDED]
     out = scan(["Account", "Amount"], rows)
     assert not any("writes every other amount as a positive number" in r["reason"] for r in out)
+
+
+def test_a_minus_sign_whose_twin_in_the_other_column_sits_more_than_three_rows_away_is_still_a_side_slip():
+    rows = [r[:] for r in SIDED]
+    rows[8][1] = -6100
+    row, card = sided_card(rows)
+    assert SIDE_SAYS in row["reason"] and card == ["6100"]

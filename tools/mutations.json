@@ -14214,8 +14214,8 @@
   "id": "site-caps-exact-loosen",
   "guard": "AH-347: every website page's size cap sits exactly 100 bytes over its real gzipped size",
   "file": "tools/test_site.mjs",
-  "old": "\"terms.html\": 76714",
-  "new": "\"terms.html\": 76814",
+  "old": "\"terms.html\": 76703",
+  "new": "\"terms.html\": 76803",
   "kind": "loosen",
   "tests": [
    "node tools/test_site.mjs"
@@ -19926,8 +19926,8 @@
   "id": "ah396-low-loosen",
   "guard": "On an accounting sheet (a ledger, or a trial balance: no date, an account column of different labels and a number column named for debit, credit, amount or balance) a value flagged only for its size, with no card, is a Low question, a Debit's or Credit's too; a typo-pattern card keeps its sure flag, and a table that is no accounting sheet is judged as before (AH-396)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "        if accounting:\n            return True",
-  "new": "        if False:\n            return True",
+  "old": "        if accounting:\n            return not any(",
+  "new": "        if False:\n            return not any(",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_questions_not_guesses.py::test_a_ledger_value_unusual_only_in_size_with_no_typo_pattern_is_a_low_question_even_in_a_narrow_column",
@@ -19938,8 +19938,8 @@
   "id": "ah396-low-sheet-tighten",
   "guard": "On an accounting sheet (a ledger, or a trial balance: no date, an account column of different labels and a number column named for debit, credit, amount or balance) a value flagged only for its size, with no card, is a Low question, a Debit's or Credit's too; a typo-pattern card keeps its sure flag, and a table that is no accounting sheet is judged as before (AH-396)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "        if accounting:\n            return True",
-  "new": "        if True:\n            return True",
+  "old": "        if accounting:\n            return not any(",
+  "new": "        if True:\n            return not any(",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_questions_not_guesses.py::test_the_same_list_with_no_account_or_no_money_header_stays_a_sure_flag"
@@ -20037,8 +20037,8 @@
   "id": "ah400-side-many-loosen",
   "guard": "A Debit or Credit column with 2+ negative amounts writes contra amounts that way: no slip (AH-400)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "if len(neg) == 1 and (x > 0).sum() >= SIDE_OTHERS:",
-  "new": "if len(neg) >= 1 and (x > 0).sum() >= SIDE_OTHERS:",
+  "old": "if len(neg) == 1 and (x > 0)",
+  "new": "if len(neg) >= 1 and (x > 0)",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_double_entry.py::test_a_credit_column_that_writes_two_amounts_negative_is_its_own_way_and_no_slip"
@@ -20053,6 +20053,187 @@
   "kind": "tighten",
   "tests": [
    "backend/tests/test_double_entry.py::test_a_minus_sign_in_a_credit_column_that_writes_every_other_amount_positive_is_flagged_with_its_card"
+  ]
+ },
+ {
+  "id": "ah405-low-sign-loosen",
+  "guard": "On an accounting sheet a minus sign below its column's usual floor of 0 is a slip of its own, never a Low question of size, except in a ledger column whose amounts span 100 times or more (`wide`: a debt rollforward's -4,857 accrued interest); a big minus in a column that writes its own minus signs is still that question (AH-405)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "            return not any(float(df[c].iat[i]) < 0 and c not in wide and limits.get(c)",
+  "new": "            return not any(False and limits.get(c)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_questions_not_guesses.py::test_a_minus_sign_under_a_ledger_columns_floor_of_zero_is_still_a_sure_flag_not_a_question_of_size",
+   "backend/tests/test_blind_round_2.py::test_a_few_minus_signs_under_a_header_that_can_go_below_zero_still_stand_alone"
+  ]
+ },
+ {
+  "id": "ah405-low-sign-tighten",
+  "guard": "On an accounting sheet a minus sign below its column's usual floor of 0 is a slip of its own, never a Low question of size, except in a ledger column whose amounts span 100 times or more (`wide`: a debt rollforward's -4,857 accrued interest); a big minus in a column that writes its own minus signs is still that question (AH-405)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "and limits.get(c) and limits[c][0] is not None and limits[c][0] >= 0\n",
+  "new": "\n",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_questions_not_guesses.py::test_a_big_minus_in_a_ledger_column_that_writes_its_own_minus_signs_is_still_a_low_question"
+  ]
+ },
+ {
+  "id": "ah405-low-sign-wide-tighten",
+  "guard": "On an accounting sheet a minus sign below its column's usual floor of 0 is a slip of its own, never a Low question of size, except in a ledger column whose amounts span 100 times or more (`wide`: a debt rollforward's -4,857 accrued interest); a big minus in a column that writes its own minus signs is still that question (AH-405)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "< 0 and c not in wide and limits.get(c)",
+  "new": "< 0 and limits.get(c)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_questions_not_guesses.py::test_a_minus_sign_in_a_ledger_column_whose_amounts_span_a_hundredfold_is_still_a_low_question"
+  ]
+ },
+ {
+  "id": "ah405-side-mirror-loosen",
+  "guard": "A Debit's or Credit's lone minus whose same value sits in the other column within 3 rows (ENTRY_ROWS) is a counter entry, no side slip; a twin further away proves nothing (AH-405)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "SIDE_OTHERS and not np.isin(",
+  "new": "SIDE_OTHERS and not 0 * np.isin(",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_counter_entries.py::test_a_value_mirrored_by_the_other_column_a_few_rows_away_is_no_slip"
+  ]
+ },
+ {
+  "id": "ah405-side-mirror-tighten",
+  "guard": "A Debit's or Credit's lone minus whose same value sits in the other column within 3 rows (ENTRY_ROWS) is a counter entry, no side slip; a twin further away proves nothing (AH-405)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "twin[max(0, neg[0] - ENTRY_ROWS):neg[0] + ENTRY_ROWS + 1]",
+  "new": "twin",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_a_minus_sign_whose_twin_in_the_other_column_sits_more_than_three_rows_away_is_still_a_side_slip"
+  ]
+ },
+ {
+  "id": "ah405-side-balance-loosen",
+  "guard": "A side column's lone minus gets no card where a running balance breaks on its row and names that cell without proving it: un-signing it and another cell's slip both close the break (AH-405)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if not any(c in r.cols for r in d)}",
+  "new": "}",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_transposed_digits.py::test_a_balance_break_that_un_signing_a_credit_and_swapping_the_digits_of_a_debit_both_close_gets_no_fix"
+  ]
+ },
+ {
+  "id": "ah405-side-balance-tighten",
+  "guard": "A side column's lone minus gets no card where a running balance breaks on its row and names that cell without proving it: un-signing it and another cell's slip both close the break (AH-405)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if not any(c in r.cols for r in d)}",
+  "new": "if False}",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_a_minus_sign_in_a_credit_column_that_writes_every_other_amount_positive_is_flagged_with_its_card"
+  ]
+ },
+ {
+  "id": "ah405-label-loosen",
+  "guard": "On an accounting sheet a lone breach stays sure where its label's 2+ other rows hold one steady amount (largest at most SAME_LABEL 1.5 times the smallest) and it lies that far outside them (AH-405)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "        if hi <= SAME_LABEL * lo and not",
+  "new": "        if False and hi <= SAME_LABEL * lo and not",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_real_x10_slip_in_a_normal_row_of_that_ledger_is_still_caught",
+   "backend/tests/test_questions_not_guesses.py::test_a_big_debit_under_a_label_whose_two_other_rows_hold_one_steady_amount_is_a_sure_flag"
+  ]
+ },
+ {
+  "id": "ah405-label-steady-tighten",
+  "guard": "On an accounting sheet a lone breach stays sure where its label's 2+ other rows hold one steady amount (largest at most SAME_LABEL 1.5 times the smallest) and it lies that far outside them (AH-405)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "SAME_LABEL = 1.5\n",
+  "new": "SAME_LABEL = 2\n",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_questions_not_guesses.py::test_a_big_debit_under_a_label_with_one_other_row_or_two_far_apart_is_still_a_low_question"
+  ]
+ },
+ {
+  "id": "ah405-label-rows-tighten",
+  "guard": "On an accounting sheet a lone breach stays sure where its label's 2+ other rows hold one steady amount (largest at most SAME_LABEL 1.5 times the smallest) and it lies that far outside them (AH-405)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if len(same) >= 2 else (0, np.inf)",
+  "new": "if len(same) >= 1 else (0, np.inf)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_questions_not_guesses.py::test_a_big_debit_under_a_label_with_one_other_row_or_two_far_apart_is_still_a_low_question"
+  ]
+ },
+ {
+  "id": "ah405-partner-loosen",
+  "guard": "On a Debit/Credit sheet a lone breach stays sure where the line beside it, on the same date, holds only the other side and that is the breach over 10, 100 or 1000 (AH-405)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "<= 0.005 for k in SLIP_SCALES)",
+  "new": "<= 0.005 for k in ())",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_a_tiny_journals_opening_capital_and_its_cash_side_are_no_slips_but_a_later_x100_is",
+   "backend/tests/test_questions_not_guesses.py::test_a_big_debit_whose_credit_line_beside_it_on_the_same_date_is_a_hundredth_of_it_is_a_sure_flag"
+  ]
+ },
+ {
+  "id": "ah405-partner-date-tighten",
+  "guard": "On a Debit/Credit sheet a lone breach stays sure where the line beside it, on the same date, holds only the other side and that is the breach over 10, 100 or 1000 (AH-405)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "all(df[d].iat[j] == df[d].iat[i] for d in dates)",
+  "new": "all(True for d in dates)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_questions_not_guesses.py::test_the_same_credit_line_on_another_date_proves_nothing_and_the_debit_is_a_low_question"
+  ]
+ },
+ {
+  "id": "ah405-late-opening-loosen",
+  "guard": "On an accounting sheet a lone breach stays sure where its own words open the books (opening, beginning, initial, capital, brought forward, b/f) after the first OPENING_ROWS rows; the word must start the label (AH-405)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "    return i >= OPENING_ROWS and any(LATE_OPENING.match(",
+  "new": "    return i < 0 and any(LATE_OPENING.match(",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_small_student_sheets.py::test_an_opening_label_counts_on_the_first_two_rows_and_not_on_the_third",
+   "backend/tests/test_questions_not_guesses.py::test_an_opening_label_late_in_the_sheet_makes_a_big_debit_a_sure_flag_but_a_label_that_only_names_capital_does_not"
+  ]
+ },
+ {
+  "id": "ah405-late-opening-start-tighten",
+  "guard": "On an accounting sheet a lone breach stays sure where its own words open the books (opening, beginning, initial, capital, brought forward, b/f) after the first OPENING_ROWS rows; the word must start the label (AH-405)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "any(LATE_OPENING.match(",
+  "new": "any(LATE_OPENING.search(",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_questions_not_guesses.py::test_an_opening_label_late_in_the_sheet_makes_a_big_debit_a_sure_flag_but_a_label_that_only_names_capital_does_not"
+  ]
+ },
+ {
+  "id": "ah405-repeat-minus-loosen",
+  "guard": "A minus sign the column writes 2+ times with the same value is no lone sign slip: a typo changes one cell (AH-405)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "and (df[c] == df[c].iat[i]).sum() < 2 or",
+  "new": "and (df[c] == df[c].iat[i]).sum() < 99 or",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_questions_not_guesses.py::test_the_same_minus_written_twice_in_a_ledger_column_is_no_lone_sign_slip"
+  ]
+ },
+ {
+  "id": "ah405-repeat-minus-tighten",
+  "guard": "A minus sign the column writes 2+ times with the same value is no lone sign slip: a typo changes one cell (AH-405)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "and (df[c] == df[c].iat[i]).sum() < 2 or",
+  "new": "and (df[c] == df[c].iat[i]).sum() < 1 or",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_questions_not_guesses.py::test_a_minus_sign_under_a_ledger_columns_floor_of_zero_is_still_a_sure_flag_not_a_question_of_size",
+   "backend/tests/test_blind_round_2.py::test_a_few_minus_signs_under_a_header_that_can_go_below_zero_still_stand_alone"
   ]
  },
  {
