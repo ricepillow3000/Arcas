@@ -322,3 +322,53 @@ def test_a_minus_sign_whose_twin_in_the_other_column_sits_more_than_three_rows_a
     rows[8][1] = -6100
     row, card = sided_card(rows)
     assert SIDE_SAYS in row["reason"] and card == ["6100"]
+
+
+# AH-413: a minus sign the sheet's own arithmetic carries as typed is a correction written that way, never a slip to undo
+RUN_COLS = ["Date", "Description", "Debit", "Credit", "Balance"]
+RUN = [(1000, None), (None, 200), (350, None), (-100, None), (500, None), (None, 75), (220, None), (None, 310), (140, None),
+       (None, 60), (410, None), (None, 90)]
+ENTRY_COLS = ["Entry", "Account", "Debit", "Credit"]
+DISCOUNT = [["JE-1", "Cash", 500, None], ["JE-1", "Discount", -100, None], ["JE-1", "AR", None, 400],
+            ["JE-2", "Rent", 900, None], ["JE-2", "Cash", None, 900], ["JE-3", "Supplies", 250, None], ["JE-3", "Cash", None, 250],
+            ["JE-4", "Cash", 700, None], ["JE-4", "Sales", None, 700]]
+DEBIT_SAYS = "Debit -100 has a minus sign, but this Debit column writes every other amount as a positive number"
+
+
+def running(amounts, typed=None):
+    rows, bal = [], 0
+    for k, (d, c) in enumerate(amounts):
+        bal += (d or 0) - (c or 0)
+        rows.append([f"2024-01-{k + 1:02d}", f"item {k}", d, c, bal])
+    for k, (d, c) in (typed or {}).items():
+        rows[k][2:4] = [d, c]
+    return rows
+
+
+def row_and_card(columns, rows, i):
+    out = pane(columns, rows)
+    rec = dict(zip(out["recs"]["rows"], out["recs"]["recs"])).get(out["table"]["startRow"] + 1 + i)
+    return out["res"]["rows"][i], [c["new"] for c in rec["changes"]] if rec else []
+
+
+def test_a_minus_debit_the_running_balance_takes_off_as_typed_is_a_correction_with_no_flag_and_no_card():
+    row, card = row_and_card(RUN_COLS, running(RUN), 3)
+    assert DEBIT_SAYS not in row["reason"] and not row.get("likely") and card == []
+
+
+def test_a_minus_debit_that_breaks_the_running_balance_is_still_flagged_with_the_amount_without_it():
+    honest = [(100, None) if k == 3 else a for k, a in enumerate(RUN)]
+    row, card = row_and_card(RUN_COLS, running(honest, {3: (-100, None)}), 3)
+    assert row["severity"] == "Medium" and DEBIT_SAYS in row["reason"] and card == ["100"]
+
+
+def test_a_minus_debit_its_entry_balances_only_with_is_a_contra_line_with_no_flag_and_no_card():
+    row, card = row_and_card(ENTRY_COLS, DISCOUNT, 1)
+    assert DEBIT_SAYS not in row["reason"] and not row.get("likely") and card == []
+
+
+def test_a_minus_debit_that_leaves_its_entry_off_is_still_flagged_with_the_amount_without_it():
+    rows = [r[:] for r in DISCOUNT]
+    rows[0][2] = 300
+    row, card = row_and_card(ENTRY_COLS, rows, 1)
+    assert row["severity"] == "Medium" and DEBIT_SAYS in row["reason"] and card == ["100"]

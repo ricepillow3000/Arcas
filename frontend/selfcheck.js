@@ -1581,6 +1581,16 @@ for (const [f, src] of paneSrc) assert.ok(!src.includes("setStartupBehavior"), `
     const flat = tablesFromGrid([["Item", "Owner", "Qty"], ["a", "Ann", 1], ["b", "", "x"]], null, 0, 0, null).tables[0];
     assert.equal(flat.startRow, 0, "AH-212: a first data row of words is no second header row when it fills under every header");
   }
+  // AH-415: a blank spacer column inside one table is no edge (an IRS table: Year, blank, Basis, Percentage, blank, Deduction);
+  // two tables of 2+ columns side by side stay two, and a column alone on fewer rows than the table beside it is not taken in
+  {
+    const G = [["Year", "", "Basis", "Percentage", "", "Deduction"], [2027, "", 10000, 8.93, "", 893], [2028, "", 10000, 8.92, "", 892], [2029, "", 10000, 8.93, "", 893]];
+    assert.deepEqual(tablesFromGrid(G, null, 0, 0, null).tables.map((t) => [t.startCol, t.columns.length]), [[0, 6]], "AH-415: the Year beyond a spacer column is the table's");
+    const S = [["Item", "Qty", "", "Code", "Price"], ["a", 1, "", "x", 5], ["b", 2, "", "y", 6]];
+    assert.deepEqual(tablesFromGrid(S, null, 0, 0, null).tables.map((t) => t.startCol), [0, 3], "AH-415: two tables side by side stay two");
+    const L = [["Item", "Qty", "", "Rate"], ["a", 1, "", 5], ["b", 2, "", ""], ["c", 3, "", ""]];
+    assert.deepEqual(tablesFromGrid(L, null, 0, 0, null).tables.map((t) => t.columns), [["Item", "Qty"]], "AH-415: a column on fewer rows is not the table's");
+  }
   // blank rows inside one table: the rows below, as full as its own, are more of it; a header there starts a new table
   {
     const G = [["Item", "Qty", "Total"], ["a", 5, 10], ["b", 6, 12], ["", "", ""], ["c", 7, 14], ["d", 8, 16]];

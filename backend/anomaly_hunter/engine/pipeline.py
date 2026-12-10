@@ -3227,7 +3227,9 @@ def carried_by_group(df, column_types, skip, computed):
     `_moves`, held in 2+ groups on GROUP_HOLD+ steps that move it, and broken by no step but the slips: a cell the group's own
     next row carries on from (it starts from the value the row above makes, the card), or the group's last row after a
     step that held. One slip alone, or 4 held steps for each, and no step broken that is neither (a real movement
-    nobody can prove). A total that starts again from the amount alone is no break. -> (reasons per row, likely per row)."""
+    nobody can prove). A total that starts again from the amount alone is no break. AH-414: the last row breaks one step
+    only, so its balance or its amount could be the slip (Amount 52 typed for 25 under a right Balance 425 got a card of
+    452): flagged with no card, as `carried` flags a single break. -> (reasons per row, likely per row)."""
     n = len(df)
     out, fix = [[] for _ in range(n)], [{} for _ in range(n)]
     cols = [c for c in numbers(column_types) if not computed.get(c, np.zeros(n, bool)).any()][:CARRY_COLS]
@@ -3273,10 +3275,12 @@ def carried_by_group(df, column_types, skip, computed):
                 said = "".join(f" {'+' if sign > 0 else '-'} {c}" for c, sign in moves)
                 for r, (value, kind) in slips.items():
                     k = int(np.flatnonzero(cur == r)[0])
-                    ending = f"the row below it in the group starts from {say(value)} too" if kind == "below" else "it is the last row of the group"
+                    ending = (f"the row below it in the group starts from {say(value)} too" if kind == "below"
+                              else "no row below it in the group shows whether it or its amount is wrong")
                     out[r].append(Why(f"{t} {say(x[t][r])} does not follow the row above in its group: {t} {say(x[t][prev[k]])}{said} = {say(value)} "
                                       f"({g} {_shown(df[g].iat[r])}), and {ending} ({t} follows its group's row above on {steps} of {ok.sum()} rows)", t))
-                    fix[r][t] = value
+                    if kind == "below":
+                        fix[r][t] = value
                 return out, fix
     return out, fix
 
@@ -4382,7 +4386,11 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
     blank = [[r for r in said if _about(r) not in explained[i]] for i, said in enumerate(blank)]
     own = own_scale(df, column_types, skip, records, computed)  # ...a x10 in one entity
     sided, sided_fix = side_minus(df, column_types, skip)
-    sided_fix = [{c: w for c, w in f.items() if not any(c in r.cols for r in d)} for f, d in zip(sided_fix, drift, strict=True)]
+    # AH-413: ...never a minus sign the row's own arithmetic carries as typed (`held`): a Debit -100 the running balance takes
+    # off, or a Discount Dr -100 its entry balances only with, is a correction written that way, and its card broke the sheet
+    carries = lambda i, c: any(m[i] for m, _ in held.get(c, ()))
+    sided = [[r for r in said if not carries(i, r.cols[0])] for i, said in enumerate(sided)]
+    sided_fix = [{c: w for c, w in f.items() if not carries(i, c) and not any(c in r.cols for r in d)} for i, (f, d) in enumerate(zip(sided_fix, drift, strict=True))]
     # each list of reasons with its kind (AH-205), in the order the row's sentence says them
     hyg = [("duplicate", dup), ("type", typ), ("blank", blank), ("placeholder", hole), ("code", code), ("far_date", far),
            ("sum", add), ("spelling", spell), ("lost_zero", zeros), ("date_form", forms), ("formula", calc), ("order", above),

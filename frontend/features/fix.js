@@ -106,8 +106,9 @@ export function recommendFix(columns, rows, i, limits, reason, startRow, startCo
     const carried = typeof v === "number" && likely && typeof likely[c] === "number"
       && issuesOf(reason).some(({ text }) => text.startsWith(`${c} `) && (text.includes(" does not follow the row above: ") && text.includes(", and the row below starts from ")
         || text.includes(" does not follow the row below: ") && text.includes(", and the row above starts from ")
-        || text.includes(" does not follow the row above in its group: ") && (text.includes(", and the row below it in the group starts from ") || text.includes(", and it is the last row of the group"))
-        || text.includes(" does not follow the row below in its group: ") && (text.includes(", and the row above it in the group starts from ") || text.includes(", and it is the first row of the group"))));
+        // AH-414: never a group's end, where one step breaks and its amount could be the slip: only the next row in the group proves it
+        || text.includes(" does not follow the row above in its group: ") && text.includes(", and the row below it in the group starts from ")
+        || text.includes(" does not follow the row below in its group: ") && text.includes(", and the row above it in the group starts from ")));
     // AH-365: the engine's own proof that two digits swapped in this cell make its row's arithmetic hold: written as it says
     const swapped = typeof v === "number" && likely && typeof likely[c] === "number"
       && issuesOf(reason).some(({ text }) => text.startsWith(`${c} ${v} looks like ${likely[c]} with two digits swapped: `));

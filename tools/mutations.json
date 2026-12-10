@@ -18286,7 +18286,7 @@
   "new": "elif not below:",
   "kind": "loosen",
   "tests": [
-   "backend/tests/test_group_balance.py::test_a_tiny_list_where_the_row_above_in_the_group_started_again_is_never_given_a_card"
+   "backend/tests/test_group_balance.py::test_a_tiny_list_where_the_row_above_in_the_group_started_again_is_neither_flagged_nor_given_a_card"
   ]
  },
  {
@@ -18297,29 +18297,53 @@
   "new": "elif False:",
   "kind": "tighten",
   "tests": [
-   "backend/tests/test_group_balance.py::test_the_last_row_of_an_account_is_flagged_with_the_value_its_row_above_carries_on_to"
+   "backend/tests/test_group_balance.py::test_the_last_row_of_an_account_is_flagged_with_no_card_since_its_amount_could_be_the_slip"
   ]
  },
  {
   "id": "group-balance-card-loosen",
-  "guard": "The pane writes a group's balance only where its own next row or its last row proves it (AH-375)",
+  "guard": "The pane writes a group's balance only where its own next row proves it, never on a group's last row (AH-375, AH-414)",
   "file": "frontend/features/fix.js",
-  "old": " && (text.includes(\", and the row below it in the group starts from \") || text.includes(\", and it is the last row of the group\"))",
-  "new": "",
+  "old": "text.includes(\" does not follow the row above in its group: \") && text.includes(\", and the row below it in the group starts from \")",
+  "new": "text.includes(\" does not follow the row above in its group: \")",
   "kind": "loosen",
   "tests": [
+   "backend/tests/test_group_balance.py::test_the_pane_writes_nothing_for_a_groups_last_row_even_beside_a_value",
    "backend/tests/test_group_balance.py::test_the_pane_writes_nothing_for_a_group_balance_where_the_group_does_not_prove_it"
   ]
  },
  {
   "id": "group-balance-card-tighten",
-  "guard": "The pane writes a group's balance where it is its last row (AH-375)",
+  "guard": "The pane writes a group's balance where the group's next row carries on from it (AH-375)",
   "file": "frontend/features/fix.js",
-  "old": " || text.includes(\", and it is the last row of the group\")",
-  "new": "",
+  "old": " && text.includes(\", and the row below it in the group starts from \")",
+  "new": " && false",
   "kind": "tighten",
   "tests": [
-   "backend/tests/test_group_balance.py::test_the_last_row_of_an_account_is_flagged_with_the_value_its_row_above_carries_on_to"
+   "backend/tests/test_group_balance.py::test_a_balance_typed_wrong_inside_an_account_block_is_flagged_with_the_value_its_account_carries"
+  ]
+ },
+ {
+  "id": "group-balance-last-fix-loosen",
+  "guard": "A group's last row breaks one step only, so its balance or its amount could be the slip: flagged with no card (AH-414)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "                    if kind == \"below\":\n                        fix[r][t] = value\n",
+  "new": "                    if True:\n                        fix[r][t] = value\n",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_group_balance.py::test_an_amount_typed_wrong_on_a_groups_last_row_is_flagged_but_its_right_balance_is_never_rewritten",
+   "backend/tests/test_group_balance.py::test_the_last_row_of_an_account_is_flagged_with_no_card_since_its_amount_could_be_the_slip"
+  ]
+ },
+ {
+  "id": "group-balance-last-fix-tighten",
+  "guard": "A group's balance the group's next row carries on from keeps its card (AH-414)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "                    if kind == \"below\":\n                        fix[r][t] = value\n",
+  "new": "                    if False:\n                        fix[r][t] = value\n",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_group_balance.py::test_a_balance_typed_wrong_inside_an_account_block_is_flagged_with_the_value_its_account_carries"
   ]
  },
  {
@@ -20056,6 +20080,30 @@
   ]
  },
  {
+  "id": "ah413-side-carried-loosen",
+  "guard": "A minus sign in a side column that the row's own arithmetic carries as typed (the running balance, its entry's debits = credits, any rule of `held`) is a correction: no flag, no card (AH-413)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "    carries = lambda i, c: any(m[i] for m, _ in held.get(c, ()))\n",
+  "new": "    carries = lambda i, c: False\n",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_a_minus_debit_the_running_balance_takes_off_as_typed_is_a_correction_with_no_flag_and_no_card",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_its_entry_balances_only_with_is_a_contra_line_with_no_flag_and_no_card"
+  ]
+ },
+ {
+  "id": "ah413-side-carried-tighten",
+  "guard": "A minus sign is excused only on its own row's arithmetic: a column the balance pins on other rows still has its slip said (AH-413)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "    carries = lambda i, c: any(m[i] for m, _ in held.get(c, ()))\n",
+  "new": "    carries = lambda i, c: any(m.any() for m, _ in held.get(c, ()))\n",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_a_minus_debit_that_breaks_the_running_balance_is_still_flagged_with_the_amount_without_it",
+   "backend/tests/test_double_entry.py::test_a_minus_debit_that_leaves_its_entry_off_is_still_flagged_with_the_amount_without_it"
+  ]
+ },
+ {
   "id": "ah405-low-sign-loosen",
   "guard": "On an accounting sheet a minus sign below its column's usual floor of 0 is a slip of its own, never a Low question of size, except in a ledger column whose amounts span 100 times or more (`wide`: a debt rollforward's -4,857 accrued interest); a big minus in a column that writes its own minus signs is still that question (AH-405)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
@@ -20115,7 +20163,7 @@
   "id": "ah405-side-balance-loosen",
   "guard": "A side column's lone minus gets no card where a running balance breaks on its row and names that cell without proving it: un-signing it and another cell's slip both close the break (AH-405)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "if not any(c in r.cols for r in d)}",
+  "old": " and not any(c in r.cols for r in d)}",
   "new": "}",
   "kind": "loosen",
   "tests": [
@@ -20126,7 +20174,7 @@
   "id": "ah405-side-balance-tighten",
   "guard": "A side column's lone minus gets no card where a running balance breaks on its row and names that cell without proving it: un-signing it and another cell's slip both close the break (AH-405)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "if not any(c in r.cols for r in d)}",
+  "old": "if not carries(i, c) and not any(c in r.cols for r in d)}",
   "new": "if False}",
   "kind": "tighten",
   "tests": [
@@ -21062,6 +21110,62 @@
   "kind": "tighten",
   "tests": [
    "backend/tests/test_schedules.py::test_a_roll_forward_ending_that_the_next_beginning_does_not_carry_is_written_back"
+  ]
+ },
+ {
+  "id": "ah415-spacer-wide-loosen",
+  "guard": "The pane joins a column alone across a blank spacer column to the table beside it, never two tables of 2+ columns (AH-415)",
+  "file": "frontend/utils/layout.js",
+  "old": "if ((l[0] === l[1] || r[0] === r[1]) && span(l) === span(r)) cols.splice",
+  "new": "if (span(l) === span(r)) cols.splice",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ah415-spacer-rows-loosen",
+  "guard": "The pane joins a column alone across a blank spacer column only when it fills exactly the rows the table beside it fills (AH-415)",
+  "file": "frontend/utils/layout.js",
+  "old": "if ((l[0] === l[1] || r[0] === r[1]) && span(l) === span(r)) cols.splice",
+  "new": "if ((l[0] === l[1] || r[0] === r[1])) cols.splice",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ah415-spacer-tighten",
+  "guard": "A blank spacer column inside one table is no edge: the Year beyond it is the table's (AH-415)",
+  "file": "frontend/utils/layout.js",
+  "old": "if ((l[0] === l[1] || r[0] === r[1]) && span(l) === span(r)) cols.splice",
+  "new": "if (false) cols.splice",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js",
+   "backend/tests/test_many_duplicates.py::test_two_years_that_share_one_rate_in_a_table_with_spacer_columns_are_no_duplicate"
+  ]
+ },
+ {
+  "id": "ah415-report-spacer-loosen",
+  "guard": "Only a column blank top to bottom is a spacer left out of the report test; a blank header over filled cells still counts (AH-415)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "    cols = [c for c in cols if filled[c].any() or not UNNAMED.fullmatch(str(c).strip().lower())]\n",
+  "new": "    cols = [c for c in cols if not UNNAMED.fullmatch(str(c).strip().lower())]\n",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_or_not.py::test_two_blank_headers_in_eight_are_a_form_and_in_ten_are_not_and_one_alone_never_is"
+  ]
+ },
+ {
+  "id": "ah415-report-spacer-tighten",
+  "guard": "A column blank top to bottom under no header is a spacer, no sign of a report (AH-415)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "    cols = [c for c in cols if filled[c].any() or not UNNAMED.fullmatch(str(c).strip().lower())]\n",
+  "new": "    cols = list(cols)\n",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_many_duplicates.py::test_a_year_typed_twice_in_that_table_is_still_a_duplicate"
   ]
  }
 ]

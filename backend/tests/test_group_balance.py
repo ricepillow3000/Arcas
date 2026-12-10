@@ -1,7 +1,8 @@
 """AH-375: a balance kept per group in one list (a running balance per account, per customer, an on-hand per pipe) carries
 from the group's own row above, never the row above it in the sheet. One cell typed wrong is flagged, with the right value
-as the card when the group's own arithmetic proves it: the next row of the group starts from it, or it is the group's last row
-and the group's row before it carried. Synthetic sheets only (shapes of real posted ledgers)."""
+as the card when the group's own arithmetic proves it: the next row of the group starts from it. A group's last row breaks one
+step only, so its balance or its amount could be the slip: flagged with no card (AH-414). Synthetic sheets only (shapes of
+real posted ledgers)."""
 from test_balance_fix_card import card, scanned
 
 HEAD = ["Account", "Txn", "Date", "Balance"]
@@ -47,11 +48,34 @@ def test_a_balance_typed_wrong_among_interleaved_accounts_is_flagged_with_the_va
     assert [c["new"] for c in card(t, rows, 4)["changes"]] == ["150"]
 
 
-def test_the_last_row_of_an_account_is_flagged_with_the_value_its_row_above_carries_on_to():
+def test_the_last_row_of_an_account_is_flagged_with_no_card_since_its_amount_could_be_the_slip():
     t, rows = scanned(mixed(("C", 4, 99)))
     assert list(flagged(rows)) == [14]
-    assert rows[14]["likely"] == {"Balance": 25}
-    assert [c["new"] for c in card(t, rows, 14)["changes"]] == ["25"]
+    assert not rows[14].get("likely") and card(t, rows, 14)["changes"] == []
+    assert "no row below it in the group shows whether it or its amount is wrong" in rows[14]["reason"]
+
+
+def amount_typo_on_the_last_row():
+    """AH-414: accounts A and B in turn; B's last Amount typed 52 for 25 under its right Balance 425."""
+    grid, bal = [["Account", "Date", "Amount", "Balance"]], {"A": 0, "B": 0}
+    for k, (a, m) in enumerate([("A", 100), ("B", 200), ("A", 50), ("B", 70), ("A", 30), ("B", 40), ("A", 20), ("B", 90), ("A", 60), ("B", 25)]):
+        bal[a] += m
+        grid.append([a, f"2024-03-{k + 1:02d}", 52 if k == 9 else m, bal[a]])
+    return grid
+
+
+def test_an_amount_typed_wrong_on_a_groups_last_row_is_flagged_but_its_right_balance_is_never_rewritten():
+    t, rows = scanned(amount_typo_on_the_last_row())
+    assert list(flagged(rows)) == [9]
+    assert not rows[9].get("likely") and card(t, rows, 9)["changes"] == []
+    said = card(t, rows, 9)["explanation"]
+    assert "the row below" not in said and "the row below" not in rows[9]["reason"].split(", and ")[-1]
+
+
+def test_the_pane_writes_nothing_for_a_groups_last_row_even_beside_a_value():
+    t, rows = scanned(mixed(("C", 4, 99)))
+    rows = [*rows[:14], {**rows[14], "likely": {"Balance": 25}}]
+    assert card(t, rows, 14)["changes"] == []
 
 
 def test_a_clean_list_of_accounts_flags_nothing():
@@ -71,8 +95,7 @@ PIPES = [["Day", "Pipe", "In", "Out", "On hand"], [1, "Pipe A", 100, 0, 100], [1
 def test_two_pipes_in_one_five_row_list_catch_the_one_on_hand_that_is_not_the_pipes_own_stock():
     t, rows = scanned(PIPES)
     assert list(flagged(rows)) == [3]
-    assert rows[3]["likely"] == {"On hand": 5}
-    assert [c["new"] for c in card(t, rows, 3)["changes"]] == ["5"]
+    assert not rows[3].get("likely") and card(t, rows, 3)["changes"] == []  # Pipe A's last row: Out 20 could be the slip (AH-414)
 
 
 def test_a_list_where_only_one_group_shows_the_rule_is_left_to_the_balance_check_of_the_whole_list():
@@ -81,10 +104,11 @@ def test_a_list_where_only_one_group_shows_the_rule_is_left_to_the_balance_check
     assert not flagged(scanned(grid)[1])
 
 
-def test_a_tiny_list_where_the_row_above_in_the_group_started_again_is_never_given_a_card():
+def test_a_tiny_list_where_the_row_above_in_the_group_started_again_is_neither_flagged_nor_given_a_card():
     grid = [["Day", "Pipe", "In", "Out", "On hand"], [1, "Pipe A", 100, 0, 100], [2, "Pipe A", 30, 0, 30], [3, "Pipe A", 0, 20, 15],
             [1, "Pipe B", 100, 0, 100], [2, "Pipe B", 0, 20, 80], [3, "Pipe B", 0, 20, 60], [1, "Pipe C", 10, 0, 10], [2, "Pipe C", 5, 0, 15]]
-    assert not any(r.get("likely") for r in scanned(grid)[1])
+    rows = scanned(grid)[1]
+    assert not flagged(rows) and not any(r.get("likely") for r in rows)
 
 
 def poster(flip=(2,), rows=8, extra=0):
