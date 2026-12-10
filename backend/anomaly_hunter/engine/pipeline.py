@@ -14,7 +14,7 @@ import pandas as pd
 from anomaly_hunter.engine import fairness
 from anomaly_hunter.engine.depreciation import check as depreciation
 from anomaly_hunter.engine.schedules import check as schedules
-from anomaly_hunter.engine.ledger import side as account_side, UNNAMED, WORDS, account_amounts, accounts, broad, is_report, labels, layout_rows, lists_accounts, reads_as_ledger, trial_balance_amounts
+from anomaly_hunter.engine.ledger import UNNAMED, WORDS, account_amounts, accounts, broad, is_report, labels, layout_rows, lists_accounts, reads_as_ledger, trial_balance_amounts
 from anomaly_hunter.engine.detectors import SIBLINGS as ENTRY_ROWS, Why, _result, ecod_detector, far_off, limits_detector, OPENING_ROWS, opens_books, say, sequence_detector, unexplained
 from anomaly_hunter.engine.load import EXCEL_ERROR, NO_VALUE_WORD, PLACEHOLDER, TEXT_FEW, _blank, _dates, _in_sequence, _orders, numbers
 from anomaly_hunter.powerbi import FORMULA_START
@@ -309,28 +309,28 @@ def side_minus(df, column_types, skip):
 
 
 SIDE_HOLD = 2  # other steps that move a balance it carries on before it speaks of a side column's minus sign
-ENTRY_FIRST = 0.7  # ...and a journal's entries start where a column left of its pair is filled, on at most this share of rows
+ENTRY_FIRST = 0.7  # ...and a journal's entries start where a column headed Entry is filled, on at most this share of rows
 
 
 def minus_proof(df, column_types, skip, i, c, computed, errors=()):
-    """AH-413 fix round 2: what the sheet's own equations say of side column c's minus sign on row i, read with the sign as
-    typed and dropped: "typed" where one holds with it as typed (nothing to say), "fix" where one breaks as typed and holds
-    with it dropped (the card), None where none speaks (a question). The equations: a balance column, never a formula (it repeats the slip, AH-224), that carries from its line before, above or below, in the
-    sheet or in its group (a text column of 2 to GROUPS labels), plus or minus Debit - Credit, on SIDE_HOLD+ other steps that
-    move it and 4 for each that breaks (CARRY_MOST); a journal's entry, rows from one filled cell of a column beside the pair to
-    the next (a date on its first line only: 3+ of them, on at most ENTRY_FIRST of the rows, the first on row 1); where
-    neither speaks, all the lines' Debits = Credits (a trial balance). A minus sign a 6-row cash book's balance carried, or a Cash account's
-    among Bank lines, got a sure card that broke the sheet: the old guard trusted only the balance check's 8-row rule.
-    AH-417: a balance carries over every line since the last one it is typed on (a sale whose Balance was left blank, then
-    its refund -100: the refund alone read as the step got a sure card), and speaks not at all over a line whose Debit or
-    Credit is no number (`errors`, the errors log: a #VALUE! or NA reads as blank). An entry is read only from an entry number (`_entry_ids`, ENTRY_HEAD) or a date on its first line (a
-    date column, or one headed Date: May 4)
-    (a cheque Ref column made entries of a cash book), and all the lines only on a sheet meant to balance: a trial balance
-    (`ledger.account_amounts`) or a journal of such entries (a cash book's receipts and payments net to -2 x a refund by
-    chance). An entry or a trial balance is one sum of lines no other equation pins, so the minus is its proof only as the one
-    slip that closes it: never on an account whose normal side is the other column's (Accumulated depreciation's Debit
-    -2000 is how a contra is written: Capital 23000 typed for 19000 closed the same gap), nor where another line's slip
-    (`_slips`) closes the gap too."""
+    """AH-413: what the sheet's own equations say of side column c's minus sign on row i: "typed" where one holds with it
+    as typed (nothing to say), "fix" where the running balance proves it (the card), None where none does (a question).
+    AH-419: a sign is proven only from both sides, as `_swapped_balance` proves a swap: a balance column, never a formula
+    (it repeats the slip, AH-224), that carries from its line before, above or below, in the sheet or in its group (a
+    text column of 2 to GROUPS labels), plus or minus Debit - Credit, on SIDE_HOLD+ other steps that move it and 4 for
+    each that breaks (CARRY_MOST), breaks on row i as typed and holds with the sign dropped, where the line before it in
+    reading order has a typed balance (no blank balance between) that carries on from the line before it as typed (a
+    balance typed 200 short above a right refund -100 got the card), the line after it has one too that carries on from
+    row i's as typed (so both balances are right and the slip is row i's amount), and the minus is row i's only amount. One
+    equation off by one amount that many cells could explain proves nothing (four reviews found a wrong sure card each
+    time): an entry's debits = credits (a cash book's day that nets to 0 without a correct refund's minus), a trial
+    balance's (a contra "Accum. Depr." Dr -2000 where Capital 23000 was typed for 19000), a balance over a line whose
+    balance was left blank (a swapped sale in the same span closes the gap), a sheet's last line. A balance over such a
+    span carries over every line since it was last typed, never over a line whose Debit or Credit is no number (`errors`:
+    a #VALUE! or NA, AH-417). An entry read from an entry number (`_entry_ids`, or a column headed Entry filled on its first
+    line only: 3+ of them, on at most ENTRY_FIRST of the rows, the first on row 1; a cheque Ref never) that holds with the
+    minus as typed is a correction or a contra written that way, even where most entries are off; an entry dated on its first
+    line and a trial balance that hold are `held`'s."""
     pair = ledger_pair(column_types)
     n, lines = len(df), ~np.asarray(skip) & ~df.index.isin(df.attrs.get("total_rows", ()))
     raw = {k: pd.to_numeric(df[k], errors="coerce").where(lines) for k in pair}
@@ -341,6 +341,7 @@ def minus_proof(df, column_types, skip, i, c, computed, errors=()):
                               for k in pair], axis=0)
     step = x[pair[0]] - x[pair[1]]
     dropped = step[i] - 2 * x[c][i] * (1 if c == pair[0] else -1)
+    alone = not x[pair[c == pair[0]]][i]  # both sides filled: which one is the slip is unknown
     said = set()
     groups = [None] + [g for g, t in column_types.items() if t == "text" and 2 <= df[g][lines].nunique() <= GROUPS]
     for t in numbers(column_types):
@@ -351,19 +352,20 @@ def minus_proof(df, column_types, skip, i, c, computed, errors=()):
         for g in groups:
             lab = np.zeros(n, object) if g is None else df[g].astype(str).str.strip().to_numpy(object)
             for order in (range(n), range(n - 1, -1, -1)):
-                before, moved, cover = np.full(n, -1), np.zeros(n), np.full(n, -1)
+                before, moved, cover, one = np.full(n, -1), np.zeros(n), np.full(n, -1), np.zeros(n, bool)
                 last, run = {}, collections.defaultdict(list)
                 for k in (k for k in order if lines[k]):
                     run[lab[k]].append(k)
                     if np.isfinite(bal[k]):
                         span = run.pop(lab[k])
                         if lab[k] in last and not unknown[span].any():
-                            before[k], moved[k], cover[span] = last[lab[k]], step[span].sum(), k
+                            before[k], moved[k], cover[span], one[k] = last[lab[k]], step[span].sum(), k, len(span) == 1
                         last[lab[k]] = k
                 k = cover[i]
                 if k < 0:
                     continue
                 ok = before >= 0
+                after = np.flatnonzero(before == i)  # the line after row i in reading order, where row i's balance is typed
                 for sign in (1, -1):
                     gap = np.full(n, np.inf)
                     gap[ok] = np.abs(bal[ok] - bal[before[ok]] - sign * moved[ok])
@@ -373,30 +375,18 @@ def minus_proof(df, column_types, skip, i, c, computed, errors=()):
                         continue
                     if gap[k] <= tol[k]:
                         said.add("typed")
-                    elif abs(bal[k] - bal[before[k]] - sign * (moved[k] - step[i] + dropped)) <= tol[k]:
+                    elif abs(bal[k] - bal[before[k]] - sign * (moved[k] - step[i] + dropped)) <= tol[k] \
+                            and one[i] and one[before[i]] and gap[before[i]] <= tol[before[i]] \
+                            and alone and len(after) and one[after[0]] and gap[after[0]] <= tol[after[0]]:
                         said.add("fix")
-    other = "C" if c == pair[0] else "D"
-    contra = {account_side(df[t].iat[i]) for t, k in column_types.items() if k == "text"} - {""} == {other}
-
-    def closes(rows):  # one sum of lines: "typed", "fix" where the minus is the one slip that closes it, else ""
-        total = step[rows].sum()
-        if abs(total) <= 0.005:
-            return "typed"
-        if abs(total - step[i] + dropped) > 0.005 or contra:
-            return ""
-        return "" if any(abs(total + s * (w - x[k][j])) <= 0.005 for j in rows if j != i for k, s in zip(pair, (1, -1)) if x[k][j]
-                         for w, _ in _slips(x[k][j])) else "fix"
-
     entry = next(iter(_entry_ids(df, column_types, skip).values()), None)
-    for g in [g for g in df.columns if g not in pair and (column_types.get(g) == "date" or WORDS["date"].search(str(g).lower()) or ENTRY_HEAD.search(str(g)))] if entry is None else ():
+    for g in [g for g in df.columns if g not in pair and ENTRY_HEAD.search(str(g))] if entry is None else ():  # numbered on its first line only
         starts = np.flatnonzero(~df[g].map(lambda v: pd.isna(v) or str(v).strip() in ("", "0")).to_numpy())
         if 3 <= len(starts) <= ENTRY_FIRST * n and starts[0] == 0:
             entry = np.cumsum(np.isin(np.arange(n), starts))
             break
-    if entry is not None and entry[i] >= 0:
-        said.add(closes(np.flatnonzero(entry == entry[i])))
-    elif not said and (entry is not None or account_amounts(df, column_types)):  # a journal's or trial balance's lines, all of them
-        said.add(closes(np.flatnonzero(lines)))
+    if entry is not None and entry[i] >= 0 and abs(step[entry == entry[i]].sum()) <= 0.005:
+        said.add("typed")
     return "typed" if "typed" in said else "fix" if "fix" in said else None
 
 
@@ -3037,10 +3027,15 @@ def _swaps(v):
             if t[k].isdigit() and t[k + 1].isdigit() and t[k] != t[k + 1]}
 
 
+MINUS_TYPED = "a minus sign typed"
+
+
 def _slips(v):
     """AH-386: (value, how) for each value one slip of v could have been: two neighbouring digits swapped (`_swaps`), the
-    minus sign typed (a negative amount in a column of positive ones), a zero too many (a whole number ending in 0, 27500 for 2750)."""
-    return [(w, "two digits swapped") for w in _swaps(v)] + ([(-v, "a minus sign typed")] if v < 0 else []) + (
+    minus sign typed (a negative amount in a column of positive ones), a zero too many (a whole number ending in 0, 27500 for 2750).
+    AH-419: an entry off by a minus sign is no proof of it (another line's amount typed wrong closes the same gap): the minus
+    is kept only so that a swap it ties with is no proof either."""
+    return [(w, "two digits swapped") for w in _swaps(v)] + ([(-v, MINUS_TYPED)] if v < 0 else []) + (
         [(v / 10, "a zero too many")] if v == round(v) and v % 10 == 0 and v else [])
 
 
@@ -3082,6 +3077,8 @@ def _swapped_balance(gap, t, r, parts, bal, prev, below, above, plain=()):
     if len(found) + len(signed) != 1:
         return None
     if signed:
+        if sum(bool(np.nan_to_num(v)) for _, v, _ in parts) > 1:  # AH-419: Debit -100 beside a Credit 40: which is the slip is unknown
+            return None
         c, row, v, w = signed[0]
         return row, c, w, _minus_said(c, v, f"the {t} carries on from the row above with {say(w)}")
     c, row, v, w = found[0]
@@ -3137,7 +3134,7 @@ def balances(df, column_types, skip, records, computed=None):
                 mine = np.concatenate([rows + k * len(df) for k in range(len(x))])
                 elsewhere = lambda v: np.isclose(np.delete(allx, mine), v, rtol=0, atol=0.005).any()
                 found = [f for f in found if not elsewhere(x[f[1]].iat[f[0]])]
-            if len(found) == 1:
+            if len(found) == 1 and found[0][3] != MINUS_TYPED:  # AH-419: a sign is proven only by a running balance, from both sides
                 i, c, w, how = found[0]
                 out[i].append(Why(f"{c} {say(x[c].iat[i])} leaves {g} {_shown(df[g].iat[rows[0]])} off by {abs(d):.10g} ({a} "
                                   f"{ta[r]:.10g}, {b} {tb[r]:.10g}), where every other {g} agrees: {how} "
@@ -4504,7 +4501,7 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
               for c in f} for i, f in enumerate(sided_fix)]
     asked = [[r for r in said if proof[i][r.cols[0]] is None] for i, said in enumerate(sided)]
     sided = [[r for r in said if proof[i][r.cols[0]] == "fix"] for i, said in enumerate(sided)]
-    sided_fix = [{c: w for c, w in f.items() if proof[i][c] == "fix" and not any(c in r.cols for r in d)} for i, (f, d) in enumerate(zip(sided_fix, drift, strict=True))]
+    sided_fix = [{c: w for c, w in f.items() if proof[i][c] == "fix"} for i, f in enumerate(sided_fix)]  # AH-419: its line's only amount, so no other slip on it
     # each list of reasons with its kind (AH-205), in the order the row's sentence says them
     hyg = [("duplicate", dup), ("type", typ), ("blank", blank), ("placeholder", hole), ("code", code), ("far_date", far),
            ("sum", add), ("spelling", spell), ("lost_zero", zeros), ("date_form", forms), ("formula", calc), ("order", above),

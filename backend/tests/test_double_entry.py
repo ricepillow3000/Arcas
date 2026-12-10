@@ -123,8 +123,10 @@ def test_two_digits_swapped_in_the_one_cell_that_can_balance_an_entry_get_a_card
     assert guesses(scan(COLS, journal(change={(20, 3): 1400}))).get(20) == {"Credit": 4100.0}
 
 
-def test_a_minus_sign_typed_where_one_cell_balances_the_entry_gets_a_card_for_that_cell():
-    assert guesses(scan(COLS, journal(change={(21, 3): -5000}))).get(21) == {"Credit": 5000.0}
+def test_a_minus_sign_typed_where_one_cell_balances_the_entry_is_flagged_with_no_card():
+    out = scan(COLS, journal(change={(21, 3): -5000}))  # AH-419: another line typed wrong could close the same gap
+    assert "Credit -5000 has a minus sign" in out[21]["reason"] and 21 not in guesses(out)
+    assert not card_at(journal(change={(21, 3): -5000}), 21)
 
 
 def test_a_zero_too_many_where_one_cell_balances_the_entry_gets_a_card_for_that_cell():
@@ -156,9 +158,15 @@ def test_a_journal_whose_entries_mostly_do_not_balance_is_no_journal_to_read():
     assert guesses(out) == {}
 
 
-def test_a_minus_sign_is_the_slip_of_the_negative_cell_not_of_the_positive_one_beside_it():
+def test_an_entry_a_minus_sign_balances_gets_no_card_on_the_negative_cell_nor_the_positive_one_beside_it():
     out = scan(COLS, journal() + [["Mar 13", "Utilities", 190, None], [None, "Cash", None, -190]])
-    assert guesses(out).get(27) == {"Credit": 190.0}
+    assert {26, 27}.isdisjoint(guesses(out)) and "Credit -190 has a minus sign" in out[27]["reason"]
+
+
+def test_a_swap_that_a_minus_sign_closes_the_same_entry_as_gets_no_card():
+    # AH-419: Wages 4500 typed 5400, or a Credit 450 typed -450: either closes it, so neither is proven
+    out = scan(COLS, journal() + [["Mar 13", "Wages", 5400, None], [None, "Cash", None, 4950], [None, "Refund", None, -450]])
+    assert {26, 27, 28}.isdisjoint(guesses(out))
 
 
 def test_a_zero_too_many_is_read_on_any_amount_ending_in_zero():
@@ -226,7 +234,6 @@ def pane_sure(columns, rows):
 
 def test_the_pane_writes_the_value_the_entrys_balance_proves_into_the_cell_it_names():
     assert card_at(journal(change={(20, 3): 1400}), 20) == ["4100"]
-    assert card_at(journal(change={(21, 3): -5000}), 21) == ["5000"]
     assert card_at(journal(change={(12, 3): 27500}), 12) == ["2750"]
 
 
@@ -296,9 +303,9 @@ def sided_card(rows, columns=("", "Debit", "Credit")):
 BALANCED = SIDED + [["Owner capital", None, 47810]]  # debits 91010 = credits 91010 only with the Credit 6100 unsigned
 
 
-def test_a_minus_sign_in_a_credit_column_that_the_trial_balance_proves_is_flagged_with_its_card():
-    row, card = sided_card(BALANCED)
-    assert row["severity"] == "Medium" and SIDE_SAYS in row["reason"] and card == ["6100"]
+def test_a_minus_sign_in_a_credit_column_that_the_trial_balance_closes_is_a_low_question_with_no_card():
+    row, card = sided_card(BALANCED)  # AH-419: one sum of lines, which another line typed wrong could close as well
+    assert row["severity"] == "Low" and SIDE_SAYS in row["reason"] and not row.get("likely") and not card
 
 
 def test_a_minus_sign_no_equation_of_the_sheet_proves_is_a_low_question_with_no_card():
@@ -375,11 +382,11 @@ def test_a_minus_debit_its_entry_balances_only_with_is_a_contra_line_with_no_fla
     assert DEBIT_SAYS not in row["reason"] and not row.get("likely") and card == []
 
 
-def test_a_minus_debit_that_leaves_its_entry_off_is_still_flagged_with_the_amount_without_it():
+def test_a_minus_debit_that_leaves_its_entry_off_is_flagged_with_no_card():
     rows = [r[:] for r in DISCOUNT]
-    rows[0][2] = 300
+    rows[0][2] = 300  # AH-419: AR typed 400 for 200 closes JE-1 just as well
     row, card = row_and_card(ENTRY_COLS, rows, 1)
-    assert row["severity"] == "Medium" and DEBIT_SAYS in row["reason"] and card == ["100"]
+    assert row["severity"] in ("Low", "Medium") and DEBIT_SAYS in row["reason"] and not row.get("likely") and card == []
 
 
 # AH-413 fix round 2: a balance proves the sign only where it is read: a short cash book's, and each account's in one list
@@ -389,7 +396,7 @@ def test_a_minus_debit_a_six_or_eight_row_cash_book_carries_as_typed_has_no_flag
         assert DEBIT_SAYS not in row["reason"] and not row.get("likely") and card == [], n
 
 
-def test_a_minus_debit_that_breaks_a_six_row_cash_book_is_still_flagged_with_the_amount_without_it():
+def test_a_minus_debit_that_breaks_a_six_row_cash_book_between_two_balances_that_hold_is_flagged_with_the_amount_without_it():
     honest = [(100, None) if k == 3 else a for k, a in enumerate(RUN[:6])]
     row, card = row_and_card(RUN_COLS, running(honest, {3: (-100, None)}), 3)
     assert row["severity"] == "Medium" and card == ["100"]
@@ -419,11 +426,11 @@ def test_a_minus_debit_that_breaks_its_own_accounts_balance_is_flagged_with_the_
 
 
 
-def test_a_minus_debit_its_own_entry_proves_keeps_its_card_where_another_entry_is_off_too():
+def test_a_minus_debit_its_own_entry_closes_is_asked_with_no_card_where_another_entry_is_off_too():
     rows = [r[:] for r in DISCOUNT]
-    rows[0][2], rows[8][3] = 300, 650  # the sheet's debits = credits proves nothing now; JE-1 still does
+    rows[0][2], rows[8][3] = 300, 650  # AH-419: JE-1 is one sum of lines, which proves no one of them
     row, card = row_and_card(ENTRY_COLS, rows, 1)
-    assert row["severity"] == "Medium" and DEBIT_SAYS in row["reason"] and card == ["100"]
+    assert row["severity"] == "Low" and DEBIT_SAYS in row["reason"] and card == []
 
 
 def test_a_minus_debit_its_own_entry_balances_with_as_typed_is_not_asked_where_another_entry_is_off():
@@ -440,12 +447,12 @@ DATED = [["May 4", "Accounts Receivable", -30000, None], [None, "Sales Revenue",
          ["May 21", "Cost of goods sold", 15000, None], [None, "Merchandise Inventory", None, 15000], [None, "To record its cost", None, None]]
 
 
-def test_a_minus_debit_its_dated_entry_proves_gets_its_card_where_another_entry_is_off_too():
+def test_a_minus_debit_its_dated_entry_closes_is_asked_with_no_card_where_another_entry_is_off_too():
     rows = [r[:] for r in DATED]
     rows[4][3] = 81000  # 18000 typed 81000, and a line typed twice: neither the sheet's debits = credits nor every
     rows.insert(9, rows[9][:])  # other date's proves anything now; the first entry's own lines still do
     row, card = row_and_card(["Date", "Account", "Debit", "Credit"], rows, 0)
-    assert row["severity"] == "Medium" and "Debit -30000 has a minus sign" in row["reason"] and card == ["30000"]
+    assert row["severity"] in ("Low", "Medium") and "Debit -30000 has a minus sign" in row["reason"] and not row.get("likely") and card == []
 
 
 def test_a_minus_debit_its_dated_entry_balances_with_as_typed_is_neither_flagged_nor_asked():
@@ -473,9 +480,9 @@ def test_a_minus_debit_the_balance_takes_off_after_a_line_whose_balance_was_left
     assert DEBIT_SAYS not in row["reason"] and not row.get("likely") and card == []
 
 
-def test_a_minus_debit_that_breaks_the_balance_after_a_line_whose_balance_was_left_blank_keeps_its_card():
-    row, card = row_and_card(RUN_COLS, blank_balance_above(minus=True), 4)
-    assert row["severity"] == "Medium" and DEBIT_SAYS in row["reason"] and card == ["100"]
+def test_a_minus_debit_that_breaks_the_balance_after_a_line_whose_balance_was_left_blank_is_asked_with_no_card():
+    row, card = row_and_card(RUN_COLS, blank_balance_above(minus=True), 4)  # AH-419: the blank line's amount could be the slip
+    assert row["severity"] == "Low" and DEBIT_SAYS in row["reason"] and card == []
 
 
 # AH-417: an entry or a trial balance is one sum no other equation pins: the minus proves it only as the one slip that closes it
@@ -499,9 +506,9 @@ def test_a_minus_debit_in_a_trial_balance_where_another_lines_swap_closes_the_sa
     assert "Debit -1350 has a minus sign" in row["reason"] and card == []
 
 
-def test_a_minus_debit_in_a_trial_balance_that_only_its_sign_closes_keeps_its_card():
-    row, card = row_and_card(["Account", "Debit", "Credit"], swap_tb(6200), 2)
-    assert row["severity"] == "Medium" and "Debit -1350 has a minus sign" in row["reason"] and card == ["1350"]
+def test_a_minus_debit_in_a_trial_balance_that_only_its_sign_closes_as_one_slip_is_asked_with_no_card():
+    row, card = row_and_card(["Account", "Debit", "Credit"], swap_tb(6200), 2)  # AH-419: an amount typed wrong closes it too
+    assert row["severity"] in ("Low", "Medium") and "Debit -1350 has a minus sign" in row["reason"] and not row.get("likely") and card == []
 
 
 # AH-417: a cash book's receipts and payments have no reason to balance, and a cheque Ref column is no entry
@@ -523,12 +530,12 @@ def test_a_minus_debit_where_a_cheque_ref_column_would_cut_entries_has_no_card()
     assert "Debit -150 has a minus sign" in row["reason"] and card == []
 
 
-def test_a_minus_debit_its_entry_numbered_on_the_first_line_proves_keeps_its_card():
+def test_a_minus_debit_its_entry_numbered_on_the_first_line_closes_is_asked_with_no_card():
     rows = [["1", "Cash", 500, None], ["", "Sales", None, 500], ["2", "Rent", 900, None], ["", "Cash", None, 900],
             ["3", "Supplies", -250, None], ["", "Cash", None, 250], ["4", "Cash", 700, None], ["", "Sales", None, 700],
             ["5", "Wages", 300, None], ["", "Cash", None, 300]]
     row, card = row_and_card(["Entry", "Account", "Debit", "Credit"], rows, 4)
-    assert row["severity"] == "Medium" and "Debit -250 has a minus sign" in row["reason"] and card == ["250"]
+    assert row["severity"] in ("Low", "Medium") and "Debit -250 has a minus sign" in row["reason"] and not row.get("likely") and card == []
 
 
 def test_a_minus_debit_after_a_line_with_no_balance_and_an_error_or_na_for_its_debit_has_no_card():
@@ -544,3 +551,139 @@ def test_a_minus_debit_its_entry_numbered_on_the_first_line_balances_with_is_not
             ["", "Cash", None, 950], ["3", "Supplies", 250, None], ["", "Cash", None, 260], ["4", "Cash", 700, None], ["", "Sales", None, 720]]
     row, card = row_and_card(["Entry", "Account", "Debit", "Credit"], rows, 1)  # entry 1 balances with the -100: a contra written so
     assert "Debit -100 has a minus sign" not in row["reason"] and card == []
+
+
+# AH-419: a sign is proven only from both sides of a running balance: the balance before row i typed on the line before it,
+# the one after typed on the line after and carrying on from row i's as typed, and the minus row i's only amount
+HONEST = [(100, None) if k == 3 else a for k, a in enumerate(RUN)]
+SHORT = 8  # an 8-row cash book: the balance check's own 8-step rule says nothing there, so only the sign's proof speaks
+
+
+def debit_card(rows, i):
+    row, _ = row_and_card(RUN_COLS, rows, i)
+    return row, row.get("likely", {}).get("Debit")
+
+
+def test_a_minus_debit_that_breaks_a_newest_first_running_balance_between_two_that_hold_is_flagged_with_the_amount_without_it():
+    for n in (SHORT, len(HONEST)):
+        rows = running(HONEST[:n], {3: (-100, None)})[::-1]
+        row, card = row_and_card(RUN_COLS, rows, n - 4)
+        assert row["severity"] == "Medium" and DEBIT_SAYS in row["reason"] and card == ["100"], n
+
+
+def test_a_minus_debit_that_breaks_an_eight_row_cash_book_between_two_balances_that_hold_is_flagged_with_the_amount_without_it():
+    row, card = row_and_card(RUN_COLS, running(HONEST[:SHORT], {3: (-100, None)}), 3)
+    assert row["severity"] == "Medium" and DEBIT_SAYS in row["reason"] and card == ["100"]
+
+
+def test_a_contra_accounts_minus_debit_in_a_trial_balance_that_balances_with_it_is_neither_flagged_nor_asked():
+    rows = [r[:] for r in CONTRA_TB]
+    rows[7][2] = 19000
+    row, card = row_and_card(["Account", "Debit", "Credit"], rows, 3)
+    assert "Debit -2000 has a minus sign" not in row.get("reason", "") and card == []
+
+
+def test_a_minus_debit_on_the_last_line_of_a_running_balance_is_asked_with_no_card():
+    amounts = HONEST[:SHORT - 1] + [(220, None)]
+    row, fix = debit_card(running(amounts, {SHORT - 1: (-220, None)}), SHORT - 1)  # no line after it to show its balance is right
+    assert "Debit -220 has a minus sign" in row["reason"] and fix is None
+
+
+def test_a_minus_debit_whose_next_line_has_no_balance_is_asked_with_no_card():
+    rows = running(HONEST[:SHORT], {3: (-100, None)})
+    rows[4][4] = None
+    row, fix = debit_card(rows, 3)
+    assert DEBIT_SAYS in row["reason"] and fix is None
+
+
+def test_a_right_minus_debit_whose_own_balance_is_typed_off_by_twice_it_gets_no_card_for_its_sign():
+    rows = running(RUN[:SHORT])
+    rows[3][4] += 200  # the balance is the slip: the line after does not carry on from it
+    row, fix = debit_card(rows, 3)
+    assert fix is None
+
+
+def test_a_minus_debit_on_a_line_that_also_has_a_credit_gets_no_card_for_its_sign_in_a_short_book_or_a_long_one():
+    amounts = [(100, 40) if k == 3 else a for k, a in enumerate(RUN)]
+    assert debit_card(running(amounts, {3: (-100, 40)}), 3)[1] is None  # the long book's balance check names it, no card
+    amounts = [(100, 40) if k == 3 else a for k, a in enumerate(RUN[:SHORT])]
+    row, fix = debit_card(running(amounts, {3: (-100, 40)}), 3)  # which side is the slip is unknown
+    assert fix is None
+
+
+def test_a_right_refund_on_a_cash_book_day_that_nets_to_zero_without_its_minus_gets_no_card():
+    rows = [["2024-03-01", "Cash sales", 600, None], ["", "Rent", None, 450], ["", "Postage", None, 20],
+            ["2024-03-02", "Cash sales", 400, None], ["", "Customer refund", -150, None], ["", "Supplies", None, 550],
+            ["2024-03-03", "Cash sales", 720, None], ["", "Wages", None, 300], ["2024-03-04", "Cash sales", 380, None],
+            ["", "Fuel", None, 65], ["", "Phone", None, 48], ["2024-03-05", "Cash sales", 510, None], ["", "Bank deposit", None, 900]]
+    row, card = row_and_card(["Date", "Description", "Debit", "Credit"], rows, 4)
+    assert "Debit -150 has a minus sign" in row["reason"] and card == []
+
+
+def test_a_contra_written_negative_in_a_trial_balance_another_line_leaves_off_gets_no_card_whatever_its_name():
+    for name in ("Accum. Depr.", "Acc. depreciation - equipment", "Accum depn", "Provision for doubtful debts"):
+        rows = [r[:] for r in CONTRA_TB]
+        rows[3][0] = name  # Capital 23000 typed for 19000 leaves the same gap
+        row, card = row_and_card(["Account", "Debit", "Credit"], rows, 3)
+        assert "Debit -2000 has a minus sign" in row["reason"] and card == [], name
+
+
+def blank_span(amounts, typed, blank):
+    rows = running(amounts, typed)
+    rows[blank][4] = None
+    return rows
+
+
+SPAN = [(1000, None), (None, 200), (350, None), (315, None), (-90, None), (500, None), (None, 75), (220, None), (None, 310),
+        (140, None), (None, 60), (410, None), (None, 90)]
+
+
+def test_a_right_refund_after_a_line_with_no_balance_whose_sale_was_swapped_gets_no_card():
+    row, card = row_and_card(RUN_COLS, blank_span(SPAN, {3: (135, None)}, 3), 4)  # 135 for 315 closes the same gap
+    assert "Debit -90 has a minus sign" in row["reason"] and card == []
+
+
+def test_a_right_refund_with_no_balance_before_a_swapped_sale_gets_no_card():
+    amounts = SPAN[:3] + [(-90, None), (315, None)] + SPAN[5:]
+    row, card = row_and_card(RUN_COLS, blank_span(amounts, {4: (135, None)}, 3), 3)
+    assert "Debit -90 has a minus sign" in row["reason"] and card == []
+
+
+def test_a_minus_debit_whose_balance_its_sign_alone_does_not_mend_gets_no_card():
+    amounts = [(150, None) if k == 3 else a for k, a in enumerate(RUN[:SHORT])]
+    row, fix = debit_card(running(amounts, {3: (-100, None)}), 3)  # 150 typed -100: no sign slip puts it right
+    assert fix is None
+
+
+def test_a_swap_that_closes_an_entry_beside_a_debit_half_its_gap_still_gets_its_card():
+    # Wages 4500 typed 5400; Postage 450 is a positive amount, so no minus sign of it could be the slip
+    out = scan(COLS, journal() + [["Mar 13", "Wages", 5400, None], [None, "Postage", 450, None], [None, "Cash", None, 4950]])
+    assert guesses(out).get(26) == {"Debit": 4500.0}
+
+
+def test_a_right_refund_under_a_balance_typed_short_by_twice_it_gets_no_card_for_its_sign():
+    for n in (SHORT, len(RUN)):
+        rows = running(RUN[:n])
+        rows[2][4] -= 200  # the balance above is the slip: it does not carry on from the line before it
+        assert debit_card(rows, 3)[1] is None, n
+
+
+def test_a_minus_debit_whose_cheque_ref_run_nets_to_zero_as_typed_is_still_asked():
+    rows = [r[:3] + [r[3], ref] for r, ref in zip(RECEIPTS[:10], ["101", "", "", "102", "", "103", "", "104", "", ""])]
+    rows[1][2] = 550  # Rent 400, Sales 550, refund -150 from cheque 101 net to 0: a cheque run is no entry, so it carries nothing
+    row, card = row_and_card(["Date", "Description", "Debit", "Credit", "Ref"], rows, 2)
+    assert "Debit -150 has a minus sign" in row["reason"] and card == []
+
+
+def test_a_minus_debit_after_a_line_whose_amount_is_an_error_is_asked_even_where_the_balance_carries_it_with_that_line_at_zero():
+    for unknown in ("#VALUE!", "NA"):  # what that line moved is unknown, never 0
+        rows = running([(0, None) if k == 3 else a for k, a in enumerate(RUN[:3] + [(0, None)] + RUN[3:])])
+        rows[3][2], rows[3][4] = unknown, None
+        row, card = row_and_card(RUN_COLS, rows, 4)
+        assert DEBIT_SAYS in row["reason"] and card == [], unknown
+
+
+def test_a_balance_break_that_a_swap_of_either_amount_on_its_line_closes_gets_no_card():
+    amounts = [(130, 130) if k == 5 else a for k, a in enumerate(RUN)]  # 310 for 130, or 130 for 310: either closes it
+    row, _ = row_and_card(RUN_COLS, running(amounts, {5: (310, 130)}), 5)
+    assert not row.get("likely")
