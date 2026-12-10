@@ -307,8 +307,10 @@ def test_a_balanced_six_entry_homework_journal_says_nothing_about_its_entries():
 
 
 def test_five_entries_are_enough_to_read_a_debit_and_credit_journal_and_four_are_not():
-    assert len(said(scan(HOMEWORK, homework(5, lambda k: 1001 + k, short=2)), "off by")) == 1
-    assert said(scan(HOMEWORK, homework(4, lambda k: 1001 + k, short=2)), "off by") == {}
+    unnamed = ["Ref"] + HOMEWORK[1:]
+    assert len(said(scan(unnamed, homework(5, lambda k: 1001 + k, short=2)), "off by")) == 1
+    assert said(scan(unnamed, homework(4, lambda k: 1001 + k, short=2)), "off by") == {}
+    assert len(said(scan(HOMEWORK, homework(4, lambda k: 1001 + k, short=2)), "off by")) == 1
 
 
 def test_two_entries_off_in_six_are_how_the_journal_is_and_say_nothing():

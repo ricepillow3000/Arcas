@@ -950,7 +950,7 @@
   "guard": "a card still offers an ordinary spelling (AH-160)",
   "file": "frontend/features/fix.js",
   "old": "typeof v === \"string\" && !typedAsFormula(likely[c]);",
-  "new": "typeof v === \"string\" && !/^[-+=@＝＋－＠]/.test(likely[c]);",
+  "new": "typeof v === \"string\" && !/^[-+=@\uff1d\uff0b\uff0d\uff20]/.test(likely[c]);",
   "kind": "tighten",
   "tests": [
    "node frontend/selfcheck.js"
@@ -7944,8 +7944,8 @@
   "id": "trailing-minus-groups-loosen",
   "guard": "A minus after the number (\"830-\", \"1,234.50-\") is one exact shape, read as the negative number a card may type, in a number column only (AH-252)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "TRAILING_MINUS = re.compile(r\"[$€£]?((?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d+)?)-\")",
-  "new": "TRAILING_MINUS = re.compile(r\"[$€£]?((?:\\d{1,3}(?:,\\d+)+|\\d+)(?:\\.\\d+)?)-\")",
+  "old": "TRAILING_MINUS = re.compile(r\"[$\u20ac\u00a3]?((?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d+)?)-\")",
+  "new": "TRAILING_MINUS = re.compile(r\"[$\u20ac\u00a3]?((?:\\d{1,3}(?:,\\d+)+|\\d+)(?:\\.\\d+)?)-\")",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_trailing_minus.py::test_a_trailing_minus_that_is_no_exact_number_stays_the_old_text_in_a_number_column"
@@ -7955,7 +7955,7 @@
   "id": "trailing-minus-money-tighten",
   "guard": "A minus after the number (\"830-\", \"1,234.50-\") is one exact shape, read as the negative number a card may type, in a number column only (AH-252)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "TRAILING_MINUS = re.compile(r\"[$€£]?((?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d+)?)-\")",
+  "old": "TRAILING_MINUS = re.compile(r\"[$\u20ac\u00a3]?((?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d+)?)-\")",
   "new": "TRAILING_MINUS = re.compile(r\"((?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d+)?)-\")",
   "kind": "tighten",
   "tests": [
@@ -7977,8 +7977,8 @@
   "id": "trailing-minus-pane-groups-loosen",
   "guard": "A minus after the number (\"830-\", \"1,234.50-\") is one exact shape, read as the negative number a card may type, in a number column only (AH-252)",
   "file": "frontend/features/fix.js",
-  "old": "const TRAILING_MINUS = /^[$€£]?((?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d+)?)-$/;",
-  "new": "const TRAILING_MINUS = /^[$€£]?((?:\\d{1,3}(?:,\\d+)+|\\d+)(?:\\.\\d+)?)-$/;",
+  "old": "const TRAILING_MINUS = /^[$\u20ac\u00a3]?((?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d+)?)-$/;",
+  "new": "const TRAILING_MINUS = /^[$\u20ac\u00a3]?((?:\\d{1,3}(?:,\\d+)+|\\d+)(?:\\.\\d+)?)-$/;",
   "kind": "loosen",
   "tests": [
    "node frontend/selfcheck.js"
@@ -7988,7 +7988,7 @@
   "id": "trailing-minus-pane-money-tighten",
   "guard": "A minus after the number (\"830-\", \"1,234.50-\") is one exact shape, read as the negative number a card may type, in a number column only (AH-252)",
   "file": "frontend/features/fix.js",
-  "old": "const TRAILING_MINUS = /^[$€£]?((?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d+)?)-$/;",
+  "old": "const TRAILING_MINUS = /^[$\u20ac\u00a3]?((?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d+)?)-$/;",
   "new": "const TRAILING_MINUS = /^((?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d+)?)-$/;",
   "kind": "tighten",
   "tests": [
@@ -15177,7 +15177,7 @@
   "id": "borders-money-sign-loosen",
   "guard": "The pane reads the bottom borders of each money column that holds a total (a currency sign or accounting padding on its last total's format) and sends each Double one as [row, column] of the table, at most INVALID, with every /scan (AH-296)",
   "file": "frontend/utils/layout.js",
-  "old": "const MONEY = /[$€£¥]|_\\(/;",
+  "old": "const MONEY = /[$\u20ac\u00a3\u00a5]|_\\(/;",
   "new": "const MONEY = /./;",
   "kind": "loosen",
   "tests": [
@@ -15188,8 +15188,8 @@
   "id": "borders-money-pad-tighten",
   "guard": "The pane reads the bottom borders of each money column that holds a total (a currency sign or accounting padding on its last total's format) and sends each Double one as [row, column] of the table, at most INVALID, with every /scan (AH-296)",
   "file": "frontend/utils/layout.js",
-  "old": "const MONEY = /[$€£¥]|_\\(/;",
-  "new": "const MONEY = /[$€£¥]/;",
+  "old": "const MONEY = /[$\u20ac\u00a3\u00a5]|_\\(/;",
+  "new": "const MONEY = /[$\u20ac\u00a3\u00a5]/;",
   "kind": "tighten",
   "tests": [
    "node frontend/selfcheck.js"
@@ -16300,8 +16300,8 @@
   "id": "card-dash-header-tighten",
   "guard": "A header with ' - ' in it is one column to the card: a sum's proof is kept (AH-337 review)",
   "file": "frontend/features/fix.js",
-  "old": "((.+?) [×+] (.+)) = \\S+$/.exec(s);",
-  "new": "((.+?) [×+-] (.+)) = \\S+$/.exec(s);",
+  "old": "((.+?) [\u00d7+] (.+)) = \\S+$/.exec(s);",
+  "new": "((.+?) [\u00d7+-] (.+)) = \\S+$/.exec(s);",
   "kind": "tighten",
   "tests": [
    "node frontend/selfcheck.js"
@@ -16311,8 +16311,8 @@
   "id": "powerbi-dash-header-tighten",
   "guard": "A header with ' - ' in it is one column to Power BI: a sum's fix is kept (AH-337 review)",
   "file": "backend/anomaly_hunter/powerbi.py",
-  "old": "((.+?) [×+] (.+)) = \\S+$\")",
-  "new": "((.+?) [×+-] (.+)) = \\S+$\")",
+  "old": "((.+?) [\u00d7+] (.+)) = \\S+$\")",
+  "new": "((.+?) [\u00d7+-] (.+)) = \\S+$\")",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_debit_credit_sums.py::test_headers_with_a_dash_keep_their_sum_and_its_fix_in_the_pane_and_power_bi"
@@ -20053,6 +20053,182 @@
   "kind": "tighten",
   "tests": [
    "backend/tests/test_double_entry.py::test_a_minus_sign_in_a_credit_column_that_writes_every_other_amount_positive_is_flagged_with_its_card"
+  ]
+ },
+ {
+  "id": "ah403-entry-head-loosen",
+  "guard": "A Debit/Credit journal's entries are read by a column whose header names an entry or whose every value is an entry number, 3+ (`ENTRY_MIN`) on 2+ lines; plain numbers under another header need 5 (AH-403)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if (ENTRY_HEAD.search(str(c)) or len(v)",
+  "new": "if (True or len(v)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_journal_entries.py::test_plain_numbers_under_a_header_that_names_no_entry_are_not_four_entries"
+  ]
+ },
+ {
+  "id": "ah403-entry-head-tighten",
+  "guard": "A Debit/Credit journal's entries are read by a column whose header names an entry or whose every value is an entry number, 3+ (`ENTRY_MIN`) on 2+ lines; plain numbers under another header need 5 (AH-403)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if (ENTRY_HEAD.search(str(c)) or len(v)",
+  "new": "if (False or len(v)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_five_entries_are_enough_to_read_a_debit_and_credit_journal_and_four_are_not"
+  ]
+ },
+ {
+  "id": "ah403-entry-id-loosen",
+  "guard": "A Debit/Credit journal's entries are read by a column whose header names an entry or whose every value is an entry number, 3+ (`ENTRY_MIN`) on 2+ lines; plain numbers under another header need 5 (AH-403)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "ENTRY_ID = re.compile(r\"[A-Za-z]{1,4}",
+  "new": "ENTRY_ID = re.compile(r\"[A-Za-z0-9]{1,4}",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_journal_entries.py::test_plain_numbers_under_a_header_that_names_no_entry_are_not_four_entries"
+  ]
+ },
+ {
+  "id": "ah403-entry-id-tighten",
+  "guard": "A Debit/Credit journal's entries are read by a column whose header names an entry or whose every value is an entry number, 3+ (`ENTRY_MIN`) on 2+ lines; plain numbers under another header need 5 (AH-403)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "v.str.fullmatch(ENTRY_ID).all()",
+  "new": "v.str.fullmatch(ENTRY_ID).all() and False",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_journal_entries.py::test_entry_numbers_under_a_header_that_names_no_entry_are_read_by_their_shape"
+  ]
+ },
+ {
+  "id": "ah403-entry-min-tighten",
+  "guard": "A Debit/Credit journal's entries are read by a column whose header names an entry or whose every value is an entry number, 3+ (`ENTRY_MIN`) on 2+ lines; plain numbers under another header need 5 (AH-403)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "_records(df, {c: \"text\"}, skip, ENTRY_MIN)",
+  "new": "_records(df, {c: \"text\"}, skip, HOMEWORK_RECORDS)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_journal_entries.py::test_an_entry_whose_debit_and_credit_are_two_digits_swapped_is_said_on_its_first_line_with_no_card"
+  ]
+ },
+ {
+  "id": "ah403-zero-side-loosen",
+  "guard": "Of a Debit/Credit pair a 0 is the empty side, so a posted journal's entries are read; a sheet that writes both sides on most lines is no journal (AH-403)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "both = ((x[a].fillna(0) != 0) & (x[b].fillna(0) != 0) if need < RECORDS",
+  "new": "both = ((x[a] != x[a]) if need < RECORDS",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_journal_entries.py::test_a_sheet_whose_every_line_has_both_sides_is_how_it_is_written"
+  ]
+ },
+ {
+  "id": "ah403-zero-side-tighten",
+  "guard": "Of a Debit/Credit pair a 0 is the empty side, so a posted journal's entries are read; a sheet that writes both sides on most lines is no journal (AH-403)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "both = ((x[a].fillna(0) != 0) & (x[b].fillna(0) != 0) if need < RECORDS",
+  "new": "both = ((x[a].notna() & x[b].notna()) if need < RECORDS",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_journal_entries.py::test_an_entry_whose_debit_and_credit_are_two_digits_swapped_is_said_on_its_first_line_with_no_card"
+  ]
+ },
+ {
+  "id": "ah403-both-one-loosen",
+  "guard": "The one line with an amount on both Debit and Credit, where 4+ (`ONE_SIDED`) other lines hold one side only, is asked about with no card; 2+ such lines are how the sheet is written (AH-403)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if on.sum() == 1 and",
+  "new": "if on.sum() >= 1 and",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_journal_entries.py::test_two_lines_with_both_sides_are_how_the_journal_is_written"
+  ]
+ },
+ {
+  "id": "ah403-both-sided-loosen",
+  "guard": "The one line with an amount on both Debit and Credit, where 4+ (`ONE_SIDED`) other lines hold one side only, is asked about with no card; 2+ such lines are how the sheet is written (AH-403)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "ONE_SIDED = 4\n",
+  "new": "ONE_SIDED = 3\n",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_journal_entries.py::test_four_one_sided_lines_are_enough_to_ask_about_a_line_with_both_sides_and_three_are_not"
+  ]
+ },
+ {
+  "id": "ah403-both-sided-tighten",
+  "guard": "The one line with an amount on both Debit and Credit, where 4+ (`ONE_SIDED`) other lines hold one side only, is asked about with no card; 2+ such lines are how the sheet is written (AH-403)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "ONE_SIDED = 4\n",
+  "new": "ONE_SIDED = 5\n",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_journal_entries.py::test_four_one_sided_lines_are_enough_to_ask_about_a_line_with_both_sides_and_three_are_not"
+  ]
+ },
+ {
+  "id": "ah402-free-loosen",
+  "guard": "On a ledger a free-text column (named memo, description, details..., or not named for an account and half its values distinct) gets no capitals or spelling card; an account column, a repeated label and any column off a ledger keep theirs (AH-402)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if written := free_text(df, column_types, skip) if accounting or pair else set():",
+  "new": "if written := set():",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_journal_entries.py::test_a_journals_memo_in_lowercase_gets_no_capitals_card"
+  ]
+ },
+ {
+  "id": "ah402-free-tighten",
+  "guard": "On a ledger a free-text column (named memo, description, details..., or not named for an account and half its values distinct) gets no capitals or spelling card; an account column, a repeated label and any column off a ledger keep theirs (AH-402)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if written := free_text(df, column_types, skip) if accounting or pair else set():",
+  "new": "if written := free_text(df, column_types, skip):",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_journal_entries.py::test_a_description_column_outside_a_journal_keeps_its_capitals_card"
+  ]
+ },
+ {
+  "id": "ah402-free-named-loosen",
+  "guard": "On a ledger a free-text column (named memo, description, details..., or not named for an account and half its values distinct) gets no capitals or spelling card; an account column, a repeated label and any column off a ledger keep theirs (AH-402)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if t == \"text\" and (WORDS[\"description\"].search(h) or",
+  "new": "if t == \"text\" and (",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_journal_entries.py::test_a_journals_memo_that_repeats_its_words_gets_no_capitals_card_either"
+  ]
+ },
+ {
+  "id": "ah402-free-account-tighten",
+  "guard": "On a ledger a free-text column (named memo, description, details..., or not named for an account and half its values distinct) gets no capitals or spelling card; an account column, a repeated label and any column off a ledger keep theirs (AH-402)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "or not WORDS[\"account\"].search(h) and len(v)",
+  "new": "or len(v)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_journal_entries.py::test_a_journals_account_names_keep_their_capitals_card"
+  ]
+ },
+ {
+  "id": "ah402-free-share-loosen",
+  "guard": "On a ledger a free-text column (named memo, description, details..., or not named for an account and half its values distinct) gets no capitals or spelling card; an account column, a repeated label and any column off a ledger keep theirs (AH-402)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "v.nunique() >= FREE * len(v)):",
+  "new": "v.nunique() > len(v)):",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_journal_entries.py::test_a_journals_unnamed_column_of_free_text_gets_no_capitals_card"
+  ]
+ },
+ {
+  "id": "ah402-free-share-tighten",
+  "guard": "On a ledger a free-text column (named memo, description, details..., or not named for an account and half its values distinct) gets no capitals or spelling card; an account column, a repeated label and any column off a ledger keep theirs (AH-402)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "v.nunique() >= FREE * len(v)):",
+  "new": "v.nunique() >= 0):",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_journal_entries.py::test_a_journals_repeated_label_column_keeps_its_capitals_card"
   ]
  }
 ]
