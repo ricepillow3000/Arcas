@@ -428,7 +428,7 @@ def test_a_total_typed_over_a_sum_is_not_a_swapped_salary_where_the_sum_check_al
     assert "Salary" not in (rows[40].get("likely") or {})
 
 
-def test_a_paid_with_a_minus_sign_that_the_amount_rule_holds_without_is_flagged_for_that_cell_and_is_never_swapped_with_another_column():
+def test_a_paid_with_a_minus_sign_that_the_amount_rule_holds_without_gets_its_own_sign_back_and_is_never_swapped_with_another_column():
     # AH-389: Amount = Paid + Balance Due also holds with Amount and Balance Due in each other's column, and that card
     # wrote 448.5 over the Amount of a 897 invoice: the one-cell slip (a minus sign) is what the row says
     grid = invoices({})
@@ -439,7 +439,8 @@ def test_a_paid_with_a_minus_sign_that_the_amount_rule_holds_without_is_flagged_
     row = rows[2]
     assert row["severity"] == "Medium" and row["cells"] == ["Paid"]
     assert "Paid -637.43 has a minus sign: Amount = Paid + Balance Due on" in row["reason"]
-    assert not row.get("likely") and card(t, rows, 2)["changes"] == []
+    assert row["likely"] == {"Paid": paid}
+    assert [c["new"] for c in card(t, rows, 2)["changes"]] == [str(paid)]
 
 
 def test_a_negative_paid_that_the_rule_does_not_hold_without_gets_no_minus_sign_reason():
@@ -447,3 +448,112 @@ def test_a_negative_paid_that_the_rule_does_not_hold_without_gets_no_minus_sign_
     grid[3][2] = -100.0
     _, rows = scanned(grid)
     assert "has a minus sign" not in rows[2]["reason"]
+
+
+def blank_sided(n=30, start=5000):
+    grid, balance = [HEAD], start
+    for k in range(n):
+        debit, credit = (300 + 20 * k, "") if k % 3 else ("", 150 + 10 * k)
+        balance += (debit or 0) - (credit or 0)
+        grid.append([f"2026-09-{k + 1:02d}", "Cash", f"Entry {k + 1}", debit, credit, balance])
+    return grid
+
+
+def test_a_credit_typed_with_a_minus_sign_that_its_balance_carries_on_without_gets_the_amount_without_the_sign_as_its_likely_fix():
+    grid = ledger()
+    assert grid[10][4] == 240
+    grid[10][4] = -240
+    t, rows = scanned(grid)
+    row = rows[9]
+    assert row["severity"] == "Medium"
+    assert "Credit -240 has a minus sign: " in row["reason"]
+    assert row["likely"] == {"Credit": 240}
+    assert [(c["cell"], c["new"]) for c in card(t, rows, 9)["changes"]] == [("E11", "240")]
+
+
+def test_a_credit_column_that_has_other_negative_amounts_gets_no_minus_sign_fix():
+    grid, balance = [HEAD], 5000
+    for k in range(30):
+        debit, credit = (300 + 20 * k, 0) if k % 3 else (0, 150 + 10 * k)
+        if k == 3:
+            credit = -credit
+        typed = credit
+        if k == 9:
+            typed = -credit
+        balance += debit - credit
+        grid.append([f"2026-09-{k + 1:02d}", "Cash", f"Entry {k + 1}", debit, typed, balance])
+    _, rows = scanned(grid)
+    assert not any(r.get("likely") for r in rows)
+
+
+def test_a_balance_typed_20_too_high_among_blank_sided_lines_is_the_slip_when_the_row_below_carries_on_from_the_right_value():
+    grid = blank_sided()
+    true = grid[13][5]
+    grid[13][5] = true + 20
+    t, rows = scanned(grid)
+    row = rows[12]
+    assert row["severity"] == "Medium"
+    assert row["likely"] == {"Balance": true}
+    assert [(c["cell"], c["new"]) for c in card(t, rows, 12)["changes"]] == [("F14", str(true))]
+    assert not rows[13]["reason"]
+
+
+def test_a_typed_total_that_is_the_sum_of_all_but_the_last_rows_gets_the_full_sum_as_its_likely_fix():
+    grid = listing()
+    grid[-1][2] = round(sum(r[2] for r in grid[1:-3]), 2)
+    full = round(sum(r[2] for r in grid[1:-1]), 2)
+    t, rows = scanned(grid)
+    row = rows[-1]
+    assert row["severity"] == "Medium"
+    assert row["likely"] == {"Amount": full}
+    assert [c["new"] for c in card(t, rows, len(rows) - 1)["changes"]] == [str(full)]
+
+
+def test_a_typed_total_off_by_an_amount_no_trailing_rows_explain_gets_no_fix():
+    t, rows = scanned(listing(total_off=77.7))
+    assert not any(r.get("likely") for r in rows)
+
+
+def test_a_typed_total_that_stops_short_of_one_row_only_gets_no_fix():
+    grid = listing()
+    grid[-1][2] = round(sum(r[2] for r in grid[1:-2]), 2)
+    _, rows = scanned(grid)
+    assert not any(r.get("likely") for r in rows)
+
+
+def test_a_unit_of_rounding_in_a_blank_sided_ledger_of_whole_numbers_is_no_slip():
+    grid = blank_sided()
+    for r in grid[14:]:
+        r[5] += 1
+    _, rows = scanned(grid)
+    assert not any(r["reason"] and "Balance" in r["reason"] for r in rows)
+
+
+def test_a_cent_of_drift_in_a_blank_sided_ledger_kept_in_cents_is_still_flagged():
+    grid, balance = [HEAD], 5000.1
+    for k in range(30):
+        debit, credit = (round(300.1 + 20.2 * k, 2), "") if k % 3 else ("", round(150.3 + 10.7 * k, 2))
+        balance = round(balance + (debit or 0) - (credit or 0), 2)
+        grid.append([f"2026-09-{k + 1:02d}", "Cash", f"Entry {k + 1}", debit, credit, round(balance + (0.01 if k == 12 else 0), 2)])
+    _, rows = scanned(grid)
+    assert "Balance" in rows[12]["reason"] and rows[12]["severity"] == "Medium"
+
+
+def test_a_typed_total_a_nickel_off_the_sum_of_all_but_the_last_rows_gets_no_fix():
+    grid = listing()
+    grid[-1][2] = round(sum(r[2] for r in grid[1:-3]) + 0.05, 2)
+    _, rows = scanned(grid)
+    assert not any(r.get("likely") for r in rows)
+
+
+def test_a_balance_break_that_un_signing_a_credit_and_swapping_the_digits_of_a_debit_both_close_gets_no_fix():
+    grid, balance = [HEAD], 5000
+    for k in range(30):
+        debit, credit = (300 + 20 * k, 0) if k % 3 else (0, 150 + 10 * k)
+        if k == 10:
+            debit, credit = 91, 36
+        balance += debit - credit
+        grid.append([f"2026-09-{k + 1:02d}", "Cash", f"Entry {k + 1}", debit, -credit if k == 10 else credit, balance])
+    t, rows = scanned(grid)
+    assert rows[10]["severity"] == "Medium"
+    assert not rows[10].get("likely") and card(t, rows, 10)["changes"] == []
