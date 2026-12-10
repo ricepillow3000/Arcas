@@ -1026,6 +1026,10 @@ html[data-moving] #field { z-index: 2; }
   .notice-bar p a { padding-block: 12px; margin-block: -12px; }
   .foot nav a, .in-sample .to-row { padding-block: 11.5px; margin-block: -11.5px; }
   #home .section { padding-block: var(--s3); line-height: 1.45; }
+  /* AH-412: the hero's foot and the web box's line keep that same 24 px (the hero had kept the phone's 64 px, the web box
+     32 px each side of its line), so the page stays under AH-304's 5,900 px with room to spare */
+  #home .hero { padding-bottom: var(--s3); }
+  #home .web-install { padding-bottom: var(--s3); margin-bottom: var(--s3); }
   #home .sec-title { font-size: var(--fs-2); }
   .faq summary { padding-block: 12px; }
   #home .check-list li { align-content: start; padding-top: var(--s1); }
