@@ -99,12 +99,13 @@ export function recommendFix(columns, rows, i, limits, reason, startRow, startCo
     // AH-365: the engine's own proof that two digits swapped in this cell make its row's arithmetic hold: written as it says
     const swapped = typeof v === "number" && likely && typeof likely[c] === "number"
       && issuesOf(reason).some(({ text }) => text.startsWith(`${c} ${v} looks like ${likely[c]} with two digits swapped: `));
-    // AH-383: the engine's proof that this cell and another of the row, in each other's column, make the row's rule hold; or that the row's own numbers start from the row above's value
     const exchanged = typeof v === "number" && likely && typeof likely[c] === "number"
       && issuesOf(reason).some(({ text }) => text.includes(" are in each other's column: ") && (text.startsWith(`${c} ${v} and `) || text.includes(` and ${c} ${v} are in each other's column: `)));
     const owned = typeof v === "number" && likely && typeof likely[c] === "number"
       && issuesOf(reason).some(({ text }) => text.startsWith(`${c} ${v} does not follow the row above (`) && text.includes(", so it starts from "));
     const dated = typeof v === "string" && issuesOf(reason).map(({ text }) => dayFirstDate(text, c, v)).find(Boolean);
+    const entry = typeof v === "number" && likely && typeof likely[c] === "number"
+      && issuesOf(reason).some(({ text }) => text.startsWith(`${c} ${v} leaves `) && text.endsWith(` (likely ${likely[c]})`));
     const blank = !!lim && (v === "" || v === null) && reason.includes(`Blank cell in column ${c},`);
     // only a value the engine flagged: it never votes on a regular repeated value (a 5.76 toll), so neither do we
     // or past the usual limit with the engine's exact typo behind it: a lone x10 in a skewed column (wide weird limit)
@@ -113,7 +114,7 @@ export function recommendFix(columns, rows, i, limits, reason, startRow, startCo
     // is the engine's typo, kept over the arithmetic where the rule holds with it within its rounding: "the row's own
     // numbers say 3314.28" was untrue beside Clicks × CPC = 3314.7 (AH-128)
     const sum = typeof v === "number" && likely && likely[c] != null && likely[c] !== -v ? sums.find((s) => s.cols.includes(c)) : null;
-    if (!(variant || miss || weak || blank || outside || sum || text || carried || swapped || exchanged || owned || dated)) return;
+    if (!(variant || miss || weak || blank || outside || sum || text || carried || swapped || exchanged || owned || dated || entry)) return;
     seen.add(c);
     if (calc && String(calc[j]).startsWith("=")) return void calcCells.push(cell); // never type over a formula
     if (text) {
@@ -164,6 +165,10 @@ export function recommendFix(columns, rows, i, limits, reason, startRow, startCo
     if (dated) {
       changes.push({ cell, new: dated });
       return void typos.push(`${c} "${v}" is the date ${dated}, written day-first with a day past 12 where the column writes YYYY-MM-DD`);
+    }
+    if (entry) {
+      changes.push({ cell, new: String(typo) });
+      return void typos.push(`${c} is ${v}, but only with ${typo} do the lines of its entry add up (debits equal credits)`);
     }
     if (sum) {
       changes.push({ cell, new: String(typo) });

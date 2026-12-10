@@ -1,0 +1,274 @@
+"""AH-386: in double entry the debits equal the credits, per entry and in total, and that proves an amount honest. On real
+textbook ledgers a limit built from ten amounts called an honest 36,500 "weird (maybe 3,650)", an honest repeat of an account
+and amount in another entry a "Duplicate", and a Debit/Credit layout's empty side a "Blank cell". A slip the balance
+points to (two digits swapped, a minus sign, a zero too many) in exactly one cell is proven and gets a card."""
+import os
+import sys
+
+from anomaly_hunter.server import create_app
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "bench"))
+import blind_ledgers
+
+APP = create_app().test_client()
+SURE = ("High", "Medium")
+COLS = ["Date", "Account", "Debit", "Credit"]
+ENTRIES = [
+    [("Cash", 21000000, None), ("Sales revenue", None, 20930000), ("Unearned revenue", None, 70000)],
+    [("Cash", 5200, None), ("Fees earned", None, 5200)],
+    [("Rent expense", 1200, None), ("Cash", None, 1200)],
+    [("Supplies", 340, None), ("Accounts payable", None, 340)],
+    [("Receivable", 500, None), ("Revenue", None, 500)],
+    [("Wages expense", 2750, None), ("Cash", None, 2750)],
+    [("Receivable", 500, None), ("Revenue", None, 500)],
+    [("Insurance expense", 610, None), ("Prepaid insurance", None, 610)],
+    [("Utilities expense", 180, None), ("Cash", None, 180)],
+    [("Equipment", 9100, None), ("Cash", None, 4100), ("Notes payable", None, 5000)],
+    [("Interest expense", 95, None), ("Cash", None, 95)],
+    [("Cash", 7300, None), ("Fees earned", None, 7300)],
+]
+
+
+def journal(entries=ENTRIES, change=None):
+    rows = []
+    for k, lines in enumerate(entries):
+        for n, (account, debit, credit) in enumerate(lines):
+            rows.append([f"Mar {k + 1}" if n == 0 else None, account, debit, credit])
+    for (i, c), v in (change or {}).items():
+        rows[i][c] = v
+    return rows
+
+
+def scan(columns, rows):
+    r = APP.post("/scan", json={"columns": columns, "rows": rows, "strength": 5})
+    assert r.status_code == 200, r.get_json()
+    return r.get_json()["rows"]
+
+
+def sure(out):
+    return {i: r["reason"] for i, r in enumerate(out) if r["severity"] in SURE}
+
+
+def guesses(out):
+    return {i: {**r.get("likely", {}), **r.get("maybe", {})} for i, r in enumerate(out) if r.get("likely") or r.get("maybe")}
+
+
+def test_a_balanced_journal_with_one_entry_a_hundred_times_the_rest_has_no_sure_flag_and_no_guess():
+    out = scan(COLS, journal())
+    assert sure(out) == {} and guesses(out) == {}
+
+
+def test_a_trial_balance_fragment_under_an_unnamed_account_column_judges_no_amount_by_its_neighbours():
+    rows = [["Service revenue", None, 36500], ["Interest revenue", None, 600], ["Retained earnings", None, 6100],
+            ["Salaries expense", 18360, None], ["Rent expense", 1200, None], ["Utilities expense", 500, None],
+            ["Insurance expense", 200, None], ["Supplies expense", 7000, None], ["Depreciation expense", 750, None]]
+    out = scan(["", "Debit", "Credit"], rows)
+    assert sure(out) == {} and guesses(out) == {}
+
+
+def test_an_account_and_amount_that_repeat_in_two_balanced_entries_are_no_duplicate():
+    assert not any("Duplicate" in r["reason"] for r in scan(COLS, journal()))
+
+
+def test_a_line_typed_twice_inside_an_entry_still_says_duplicate_because_it_breaks_the_entry():
+    rows = journal()
+    rows.insert(7, list(rows[6]))
+    assert "Duplicate of row 8" in scan(COLS, rows)[7]["reason"]
+
+
+def test_a_one_sided_layout_balanced_overall_leaves_no_blank_cell_flag():
+    rows = [["Income summary", 268050, None]] + [[a, None, v] for a, v in (
+        ("Sales discounts", 2000), ("Cost of goods sold", 159000), ("Commissions", 10000), ("Advertising", 7000),
+        ("Salaries", 20000), ("Rent sales", 12000), ("Rent office", 12000), ("Office salaries", 40000), ("Utilities", 5000),
+        ("Interest", 50), ("Sales returns", 1000))] + [["To close contra-revenue and expense accounts.", None, None]]
+    assert not any("Blank" in r["reason"] for r in scan(["Account", "Debit", "Credit"], rows))
+
+
+def test_a_column_that_is_blank_on_every_row_is_not_called_otherwise_filled_where_an_account_repeats():
+    rows = [[None, a, d, c, None] for a, d, c in
+            [("Construction in progress", 20000000, None), ("Materials, payables, cash", None, 20000000), ("To record construction costs.", None, None),
+             ("Accounts receivable", 18000000, None), ("Billings on construction", None, 18000000), ("To record billings.", None, None),
+             ("Cash", 17000000, None), ("Accounts receivable", None, 17000000), ("To record collections.", None, None),
+             ("Construction in progress", 3333333, None), ("Construction expenses", 20000000, None), ("Revenue", None, 23333333),
+             ("To recognize revenue.", None, None)]]
+    out = scan(["Date", "Account/Explanation", "Debit", "Credit", "F"], rows)
+    assert not any("otherwise filled" in r["reason"] for r in out)
+
+
+def test_a_blank_under_a_column_with_no_header_is_the_layout_and_no_slip():
+    rows = [["Jan 1 Purchase", 300, 10], ["Jan 2 Purchase", 200, 15], ["Jan 11 Purchase", 100, 17], ["Jan 18 Purchase", 300, 20],
+            ["Jan 20 Purchase", 50, 12], ["Jan 21 Purchase", 60, 11], [None, 70, 13], ["Jan 24 Purchase", 80, 14]]
+    assert not any("Blank" in r["reason"] for r in scan(["", "Units", "Cost"], rows))
+
+
+def amortization(balance=154759):
+    left = balance - 121114
+    return [[2021, None, None, None, 864000], [2021, 131947, None, None, 732053], [2022, 131947, 51244, 80703, 651350],
+            [2023, 131947, 45594, 86353, 564997], [2024, 131947, 39550, 92397, 472600], [2025, 131947, 33082, 98865, 373735],
+            [2026, 131947, 26161, 105786, 267949], [2027, 131947, 18756, 113191, balance], [2028, 131947, 10833, 121114, left],
+            [2029, left + 2355, 2355, left, 0]]
+
+
+def test_a_balance_one_unit_off_in_a_schedule_of_rounded_values_is_rounding_and_no_flag():
+    out = scan(["Year", "Payment", "Interest", "Principal", "Balance"], amortization(154759))
+    assert not any("Balance" in r["reason"] for r in out if r["severity"] in SURE)
+
+
+def test_a_balance_ten_units_off_in_the_same_schedule_is_still_flagged():
+    out = scan(["Year", "Payment", "Interest", "Principal", "Balance"], amortization(154768))
+    assert any("Balance" in r["reason"] for r in out if r["severity"] in SURE)
+
+
+def test_two_digits_swapped_in_the_one_cell_that_can_balance_an_entry_get_a_card_for_that_cell():
+    assert guesses(scan(COLS, journal(change={(20, 3): 1400}))).get(20) == {"Credit": 4100.0}
+
+
+def test_a_minus_sign_typed_where_one_cell_balances_the_entry_gets_a_card_for_that_cell():
+    assert guesses(scan(COLS, journal(change={(21, 3): -5000}))).get(21) == {"Credit": 5000.0}
+
+
+def test_a_zero_too_many_where_one_cell_balances_the_entry_gets_a_card_for_that_cell():
+    assert guesses(scan(COLS, journal(change={(12, 3): 27500}))).get(12) == {"Credit": 2750.0}
+
+
+def test_an_entry_off_by_a_swap_two_cells_could_make_is_flagged_and_no_card_is_offered():
+    out = scan(COLS, journal() + [["Mar 13", "Cash", 3280, None], [None, "Revenue", None, 3820]])
+    assert set(sure(out)) & {26, 27} and guesses(out) == {}
+
+
+SMALL = [[("Cash", 4100, None), ("Rent", 900, None), ("Revenue", None, 5000)], [("Supplies", 340, None), ("Payable", None, 340)],
+         [("Cash", 700, None), ("Fees", None, 700)]]
+
+
+def test_three_entries_are_enough_to_read_a_journal_and_two_are_not():
+    assert guesses(scan(COLS, journal(SMALL, {(0, 2): 1400}))).get(0) == {"Debit": 4100.0}
+    assert guesses(scan(COLS, journal(SMALL[:2], {(0, 2): 1400}))) == {}
+
+
+def test_an_entry_that_does_not_balance_is_still_read_when_one_other_of_four_is_off_too():
+    four = SMALL + [[("Cash", 200, None), ("Fees", None, 200)]]
+    out = scan(COLS, journal(four, {(0, 2): 1400, (4, 3): 360}))
+    assert guesses(out).get(0) == {"Debit": 4100.0}
+
+
+def test_a_journal_whose_entries_mostly_do_not_balance_is_no_journal_to_read():
+    out = scan(COLS, journal(SMALL, {(0, 2): 1400, (3, 2): 430, (5, 2): 770}))
+    assert guesses(out) == {}
+
+
+def test_a_minus_sign_is_the_slip_of_the_negative_cell_not_of_the_positive_one_beside_it():
+    out = scan(COLS, journal() + [["Mar 13", "Utilities", 190, None], [None, "Cash", None, -190]])
+    assert guesses(out).get(27) == {"Credit": 190.0}
+
+
+def test_a_zero_too_many_is_read_on_any_amount_ending_in_zero():
+    out = scan(COLS, journal() + [["Mar 13", "Stamp duty", 61, None], [None, "Cash", None, 610]])
+    assert guesses(out).get(27) == {"Credit": 61.0}
+
+
+def test_a_doubled_first_line_of_an_entry_is_still_a_duplicate_because_its_source_entry_lost_its_credit():
+    rows = journal()
+    rows.insert(6, list(rows[5]))
+    assert "Duplicate of row 7" in scan(COLS, rows)[6]["reason"]
+
+
+def test_an_honest_repeat_in_a_trial_balance_that_balances_is_no_duplicate():
+    rows = [["Cash", 100, None], ["Fees", None, 50], ["Fees", None, 50]]
+    assert not any("Duplicate" in r["reason"] for r in scan(["Account", "Debit", "Credit"], rows))
+
+
+def test_a_trial_balance_half_a_cent_off_cannot_prove_a_repeat_honest():
+    rows = [["Cash", 100.4, None], ["Fees", None, 50], ["Fees", None, 50]]
+    assert any("Duplicate" in r["reason"] for r in scan(["Account", "Debit", "Credit"], rows))
+
+
+def test_a_blank_in_a_column_both_sides_fill_is_still_flagged_when_the_sheet_does_not_balance():
+    rows = [[f"A{i}", 10 * i + 5, 7 * i + 3] for i in range(1, 13)]
+    rows[5][2] = None
+    out = scan(["Account", "Debit", "Credit"], rows)
+    assert "Blank cell in column Credit" in out[5]["reason"]
+
+
+def test_a_minus_sign_in_a_trial_balance_with_no_account_header_is_still_flagged():
+    rows = [["Service revenue", None, 36500], ["Interest revenue", None, 600], ["Retained earnings", None, 6100],
+            ["Salaries expense", 18360, None], ["Rent expense", -9000, None], ["Utilities expense", 500, None],
+            ["Insurance expense", 200, None], ["Supplies expense", 7000, None], ["Depreciation expense", 750, None],
+            ["Advertising", 900, None], ["Wages", 2500, None], ["Travel", 640, None], ["Repairs", 820, None]]
+    assert 4 in pane_sure(["", "Debit", "Credit"], rows)
+
+
+def test_a_trial_balance_fragment_with_one_repeated_account_still_judges_no_amount_by_its_neighbours():
+    rows = [["Service revenue", None, 36500], ["Interest revenue", None, 600], ["Retained earnings", None, 6100],
+            ["Salaries expense", 18360, None], ["Rent expense", 1200, None], ["Utilities expense", 500, None],
+            ["Insurance expense", 200, None], ["Supplies expense", 7000, None], ["Supplies expense", 7000, None]]
+    out = scan(["", "Debit", "Credit"], rows)
+    assert guesses(out) == {} and not [i for i in sure(out) if i != 8]
+
+
+def test_the_same_label_on_every_row_is_no_row_for_each_account_and_the_big_amount_is_still_judged():
+    rows = [["Cash", 100 + 3 * i, None] for i in range(12)] + [["Cash", 1000, None], ["Cash", None, 1700], ["Cash", None, 5]]
+    assert 12 in pane_sure(["", "Debit", "Credit"], rows)
+
+
+def pane(columns, rows):
+    return blind_ledgers.scan([{"name": "x", "grid": [columns] + [["" if v is None else v for v in r] for r in rows]}])[0]
+
+
+def card_at(rows, i):
+    out = pane(COLS, rows)
+    rec = dict(zip(out["recs"]["rows"], out["recs"]["recs"])).get(out["table"]["startRow"] + 1 + i)
+    return [c["new"] for c in rec["changes"]] if rec else None
+
+
+def pane_sure(columns, rows):
+    return {i for i, r in enumerate(pane(columns, rows)["res"]["rows"]) if r["severity"] in SURE}
+
+
+def test_the_pane_writes_the_value_the_entrys_balance_proves_into_the_cell_it_names():
+    assert card_at(journal(change={(20, 3): 1400}), 20) == ["4100"]
+    assert card_at(journal(change={(21, 3): -5000}), 21) == ["5000"]
+    assert card_at(journal(change={(12, 3): 27500}), 12) == ["2750"]
+
+
+def test_the_pane_writes_nothing_where_two_cells_could_each_mend_the_entry():
+    rows = journal() + [["Mar 13", "Cash", 3280, None], [None, "Revenue", None, 3820]]
+    assert not card_at(rows, 26) and not card_at(rows, 27)
+
+
+def test_a_decimal_point_slip_is_no_zero_too_many_and_gets_no_card():
+    out = scan(COLS, journal() + [["Mar 13", "Stamp duty", 2755, None], [None, "Cash", None, 275.5]])
+    assert guesses(out) == {} and set(sure(out)) & {26, 27}
+
+
+def test_a_list_of_payees_with_a_debit_and_a_credit_still_judges_how_big_an_amount_is():
+    rows = [[f"Payee {i}", 100 + 3 * i, None] for i in range(12)] + [["Payee 12", 1000, None], ["Payee 13", None, 1700], ["Payee 14", None, 5]]
+    assert 12 in pane_sure(["Payee", "Debit", "Credit"], rows)
+
+
+def test_a_running_balance_that_breaks_under_a_debit_and_a_credit_is_still_flagged():
+    rows, left = [], 1000
+    for i in range(12):
+        d, c = (None, 30 + i) if i % 2 else (50 + i, None)
+        left += (d or 0) - (c or 0)
+        rows.append([f"2026-03-{i + 1:02d}", d, c, left + (400 if i == 7 else 0) if i < 8 else left + 400])
+    out = pane_sure(["Date", "Debit", "Credit", "Balance"], rows)
+    assert 7 in out
+
+
+def test_a_big_amount_in_an_entry_that_does_not_balance_is_flagged_but_never_guessed():
+    entries = [[("Cash", 21000000, None), ("Sales revenue", None, 20900000), ("Unearned revenue", None, 70000)],
+               [("Unearned revenue", 23333, None), ("Sales revenue", None, 23333)], [("Warranty expense", 12000, None), ("Cash", None, 12000)],
+               [("Unearned revenue", 23333, None), ("Sales revenue", None, 23333)], [("Warranty expense", 30000, None), ("Cash", None, 30000)],
+               [("Unearned revenue", 23333, None), ("Sales revenue", None, 23333)], [("Warranty expense", 35000, None), ("Cash", None, 35000)]]
+    out = pane(COLS, journal(entries))["res"]["rows"]
+    assert out[0]["severity"] in SURE and "weird limit" in out[0]["reason"]
+    assert not out[0].get("maybe") and not out[0].get("likely") and "(maybe" not in out[0]["reason"] and "(likely" not in out[0]["reason"]
+
+
+def test_a_ledger_whose_debit_column_holds_a_stray_word_still_offers_no_guess_for_an_honest_credit():
+    rows = [["Jan. 1", "Balance brought forward", None, None, 61000], ["July 1", "Traded for new auto", None, 16000, None],
+            [None, "New auto", 31000, None, None], [None, "Accumulated depreciation", "Automobile", None, None],
+            ["Jan. 1", "Balance brought forward", None, None, 12000], ["July 1", "One-half year's depreciation", None, 2000, 14000],
+            [None, "Auto traded", 14000, None, None], ["Dec. 31", "One-half year's depreciation", None, 4000, 4000]]
+    out = pane(["Date", "Automobile", "Debit", "Credit", "Balance"], rows)["res"]["rows"]
+    assert out[1]["severity"] in SURE and not out[1].get("maybe") and not out[1].get("likely") and "(maybe" not in out[1]["reason"]
