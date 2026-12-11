@@ -3214,6 +3214,22 @@ def _exchanged(gap, parts, tol):
     return (a, b) if np.isfinite([v, w]).all() and v != 0 and w != 0 and v != w and abs(gap + 2 * sign * (v - w)) <= tol else None
 
 
+def _rows_swapped(x, moves, r, s, holds):
+    """AH-444: two neighbouring rows r and s whose amounts are typed in each other's rows (a receipt of 465 on the 85 row
+    and 85 on the 465 row, or a Debit and a Credit) break both steps while every balance is right, which is also how a
+    balance typed wrong between two right ones looks. Every exchange of one column's amounts between rows r and s, and of
+    the rows' whole moves (a Debit row and a Credit row): `holds(move of r, move of s)` -> the first that makes both steps
+    hold, said ("Debit 85 and 465"), or None."""
+    def move(vals):
+        parts = [sign * vals[c] for c, sign in moves]
+        return parts[0] if len(parts) < 2 else (np.nan if np.isnan(parts).all() else np.nansum(parts))
+    a, b = {c: x[c][r] for c, _ in moves}, {c: x[c][s] for c, _ in moves}
+    tries = [({**a, c: b[c]}, {**b, c: a[c]}, f"{c} {say(a[c])} and {say(b[c])}") for c, _ in moves
+             if np.isfinite(a[c]) and np.isfinite(b[c]) and a[c] != b[c]]
+    tries.append((b, a, "the amounts of this row and the row below"))
+    return next((said for p, q, said in tries if holds(move(p), move(q))), None)
+
+
 def _moves(others):
     """What a row may add to the balance above it: one column either way, or two as a difference or a sum."""
     yield from (((c, sign),) for c in others for sign in (1, -1))
@@ -3301,9 +3317,14 @@ def carried(df, column_types, skip, computed):
                         r = run[0]
                         want = x[src][r - 1] + step[r - 1]
                         if r + 1 < n and abs(x[t][r + 1] - step[r] - want) <= tol[r] and not out[r]:
+                            other = _rows_swapped(x, moves, r, r + 1, lambda p, q: abs(x[t][r] - x[src][r - 1] - p) <= tol[r - 1]
+                                                  and abs(x[t][r + 1] - x[src][r] - q) <= tol[r])
                             out[r].append(Why(f"{t} {say(x[t][r])} does not follow the row above: {src} {say(x[src][r - 1])}{said} = {say(want)}, "
-                                              f"and the row below starts from {say(want)} too ({t} follows the row above on {held.sum()} of {ok.sum()} rows)", t))
-                            fix[r][t] = float(want)
+                                              f"and the row below starts from {say(want)} too ({t} follows the row above on {held.sum()} of {ok.sum()} rows)"
+                                              + (f"; or {other} are typed in each other's rows, and then every {t} holds as typed: which is it?" if other else ""),
+                                              t, *([c for c, _ in moves] if other else [])))
+                            if not other:  # AH-444: a balance typed wrong is a card only where no two rows' amounts exchanged explain it as well
+                                fix[r][t] = float(want)
                 rows = [] if blank_zero else singles
             for r in (r for r in rows if not out[r]):  # one problem, one flag: the row has said it already
                 if moves and (swap := _swapped_balance(gap[r - 1], t, r, [(c, x[c][r], sign) for c, sign in moves], x[t][r], x[t][r - 1],
@@ -3392,9 +3413,14 @@ def carried_by_group(df, column_types, skip, computed):
                     k = int(np.flatnonzero(cur == r)[0])
                     ending = (f"the row below it in the group starts from {say(value)} too" if kind == "below"
                               else "no row below it in the group shows whether it or its amount is wrong")
+                    s_ = int(cur[k + 1]) if kind == "below" else None
+                    other = kind == "below" and _rows_swapped(x, moves, r, s_, lambda p, q: abs(x[t][r] - x[t][prev[k]] - p) <= tol[r]
+                                                               and abs(x[t][s_] - x[t][r] - q) <= tol[s_])
                     out[r].append(Why(f"{t} {say(x[t][r])} does not follow the row above in its group: {t} {say(x[t][prev[k]])}{said} = {say(value)} "
-                                      f"({g} {_shown(df[g].iat[r])}), and {ending} ({t} follows its group's row above on {steps} of {ok.sum()} rows)", t))
-                    if kind == "below":
+                                      f"({g} {_shown(df[g].iat[r])}), and {ending} ({t} follows its group's row above on {steps} of {ok.sum()} rows)"
+                                      + (f"; or {other} are typed in each other's rows of the group, and then every {t} holds as typed: which is it?" if other else ""),
+                                      t, *([c for c, _ in moves] if other else [])))
+                    if kind == "below" and not other:  # AH-444: as `carried`
                         fix[r][t] = value
                 return out, fix
     return out, fix

@@ -77,3 +77,33 @@ def test_the_pane_writes_nothing_for_a_likely_value_when_the_row_below_does_not_
     rows[i] = {**rows[i], "likely": {"Balance": 1}}
     said = "Balance 10200 does not follow the row above: Balance 9900 + Debit - Credit = 10000, where it does on 27 of 29 rows"
     assert card(t, rows, i, said)["changes"] == []
+
+
+RS1 = [["Date", "Description", "Debit", "Credit", "Balance"], ["2024-04-01", "Balance b/d", "", "", 4200], ["2024-04-02", "Receipt 0", 85, "", 4665],
+       ["2024-04-03", "Receipt 1", 465, "", 4750], ["2024-04-04", "Receipt 2", 210, "", 4960], ["2024-04-05", "Payment 3", "", 126, 4834],
+       ["2024-04-06", "Payment 4", "", 426, 4408], ["2024-04-07", "Payment 5", "", 508, 3900], ["2024-04-08", "Payment 6", "", 290, 3610],
+       ["2024-04-09", "Receipt 7", 85, "", 3695], ["2024-04-10", "Payment 8", "", 294, 3401], ["2024-04-11", "Receipt 9", 876, "", 4277]]
+
+
+def test_two_neighbouring_amounts_typed_in_each_others_rows_under_right_balances_get_no_balance_card_but_both_readings():
+    # AH-444: receipts 465 and 85 typed in each other's rows broke two steps as a Balance 4665 typed for 4285 would
+    for grid in (RS1, [RS1[0]] + RS1[1:][::-1]):  # newest first too
+        t, rows = scanned(grid)
+        said = " ".join(r["reason"] for r in rows)
+        assert "Debit 85 and 465 are typed in each other's rows" in said or "Debit 465 and 85 are typed in each other's rows" in said, said
+        assert not any(r.get("likely") for r in rows)
+        assert all(card(t, rows, k)["changes"] == [] for k, r in enumerate(rows) if r["severity"] in ("Medium", "High"))
+
+
+def test_a_payment_and_a_receipt_typed_in_each_others_rows_are_named_too_and_a_lone_balance_typo_keeps_its_card():
+    grid = [r[:] for r in RS1]
+    grid[2][2], grid[3][2] = 465, 85  # the sheet as it should be, then:
+    grid[4][2:4], grid[5][2:4] = grid[5][2:4], grid[4][2:4]  # Receipt 2 and Payment 3 trade their Debit and Credit cells
+    _, rows = scanned(grid)
+    assert "the amounts of this row and the row below are typed in each other's rows" in " ".join(r["reason"] for r in rows)
+    assert not any(r.get("likely") for r in rows)
+    grid = [r[:] for r in RS1]
+    grid[2][2], grid[3][2] = 465, 85
+    grid[5][4] += 100  # Balance 4934 typed for 4834: no two rows' amounts exchanged explain it
+    t, rows = scanned(grid)
+    assert rows[4]["likely"] == {"Balance": 4834} and [c["new"] for c in card(t, rows, 4)["changes"]] == ["4834"]

@@ -80,11 +80,14 @@ function scaleOf(rows, i, j, columns) {
 // keep on 3+ other rows (Net = Sale - Discount, Deduction = Basis x Percentage / 100) that gives this cell another value
 // than the card's leaves no card: "10%" was written 0.1 where Sale 300 - Net 270 proves 30.
 const RULES = [(a, b) => a + b, (a, b) => a - b, (a, b) => a * b, (a, b) => b / a, (a, b) => 100 * b / a];
-const rowSays = (rows, i, j, n) => rows[i].some((x, a) => a !== j && typeof x === "number" && rows[i].some((y, b) => b !== a && b !== j
-  && typeof y === "number" && RULES.some((f) => {
+// AH-444: the values those rules give this cell, so a reading can be checked against each
+const ruleValues = (rows, i, j) => rows[i].flatMap((x, a) => (a === j || typeof x !== "number" ? [] : rows[i].flatMap((y, b) => (
+  b === a || b === j || typeof y !== "number" ? [] : RULES.filter((f) => {
     const held = rows.filter((r, k) => k !== i && [r[a], r[b], r[j]].every((z) => typeof z === "number"));
-    return held.length >= 3 && held.every((r) => Math.abs(f(r[a], r[b]) - r[j]) <= 0.005) && !(Math.abs(f(x, y) - n) <= 0.005);
-  })));
+    return held.length >= 3 && held.every((r) => Math.abs(f(r[a], r[b]) - r[j]) <= 0.005);
+  }).map((f) => f(x, y))))));
+const rowSays = (rows, i, j, n) => ruleValues(rows, i, j).some((w) => !(Math.abs(w - n) <= 0.005));
+const rowGives = (rows, i, j, n) => ruleValues(rows, i, j).some((w) => Math.abs(w - n) <= 0.005);
 export function percentScale(rows, i, j, columns = []) {
   const scale = scaleOf(rows, i, j, columns), typed = numberOf(rows[i][j]);
   return scale && !rowSays(rows, i, j, scale === "points" ? +(typed * 100).toPrecision(15) : typed) ? scale : null;
@@ -148,11 +151,25 @@ export function recommendFix(columns, rows, i, limits, reason, startRow, startCo
     const typed = typeof v === "string" && Number.isFinite(numberOf(v)) && v.trim() !== ""
       && issuesOf(reason).some(({ text: t }) => t.startsWith(`${c} "`) && TYPED_AS_TEXT.test(t));
     const dotted = typed && otherReading(v) !== null && twoWays(rows, i, j, v);
-    const text = typed && !dotted && (!/%\s*$/.test(v) || percentScale(rows, i, j, columns) !== null);
-    if (dotted)
+    // AH-444: "0.12" among rates written as points (10, 12, 15: a Rate header, or Gross x Rate / 100 = Tax on 3+ rows) reads
+    // 0.12 or 12: 12 only where the row's own rule gives 12 and not 0.12, two proofs agreeing; and text its own row's rule
+    // breaks (Amount "63" where Qty x Price = 36) is asked, never typed in as it stands
+    const plain = typed && !dotted && !/%\s*$/.test(v), n0 = typed ? numberOf(v) : NaN;
+    const decimal = plain && n0 !== 0 && Math.abs(n0) < 1 && scaleOf(rows, i, j, columns) === "points";
+    const pts = decimal ? +(n0 * 100).toPrecision(15) : null;
+    const proven = decimal && rowGives(rows, i, j, pts) && rowSays(rows, i, j, n0);
+    const broken = plain && !decimal && rowSays(rows, i, j, n0);
+    const text = typed && !dotted && !broken && (decimal ? proven : !plain ? percentScale(rows, i, j, columns) !== null : true);
+    if (decimal && !proven)
+      asked.push(`${c} "${v.trim()}" is text, so Excel's SUM and AVERAGE skip it, and it reads two ways: ${n0} or ${pts}? ` +
+        "Retype it as the one your source says.");
+    else if (broken)
+      asked.push(`${c} "${v.trim()}" is text, so Excel's SUM and AVERAGE skip it, and the row's own numbers give it another value ` +
+        `(${[...new Set(ruleValues(rows, i, j).filter((w) => !(Math.abs(w - n0) <= 0.005)).map((w) => +w.toPrecision(15)))].join(" or ")}): which is it? Retype it as the one your source says.`);
+    else if (dotted)
       asked.push(`${c} "${v.trim()}" is text, so Excel's SUM and AVERAGE skip it, and it reads two ways: ${numberOf(v)} or ` +
         `${otherReading(v)}? Retype it as the one your source says.`);
-    else if (typed && !text && scaleOf(rows, i, j, columns) === null) // AH-425: which number it means is the person's to say
+    else if (typed && !text && !plain && scaleOf(rows, i, j, columns) === null) // AH-425: which number it means is the person's to say
       asked.push(`${c} "${v.trim()}" is text, so Excel's SUM and AVERAGE skip it, and nothing on the sheet says which number ` +
         `it means: ${+(numberOf(v) * 100).toPrecision(15)} or ${numberOf(v)}? Retype it as the one your source says.`);
     const past = (a, b) => typeof v === "number" && ((a != null && v < a) || (b != null && v > b));
@@ -197,7 +214,7 @@ export function recommendFix(columns, rows, i, limits, reason, startRow, startCo
     seen.add(c);
     if (calc && String(calc[j]).startsWith("=")) return void calcCells.push(cell); // never type over a formula
     if (text) {
-      const points = /%\s*$/.test(v) && percentScale(rows, i, j, columns) === "points";
+      const points = proven || /%\s*$/.test(v) && percentScale(rows, i, j, columns) === "points";
       const n = points ? +(numberOf(v) * 100).toPrecision(15) : numberOf(v), f = points ? "General" : formatOf(v);
       changes.push({ cell, new: String(n), format: f });
       words++;

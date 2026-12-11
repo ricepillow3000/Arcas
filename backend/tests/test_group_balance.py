@@ -167,3 +167,13 @@ def test_the_pane_writes_nothing_for_a_group_balance_where_the_group_does_not_pr
     t, rows = scanned(mixed(("B", 1, 880)))
     said = "Balance 880 does not follow the row above in its group: Balance 50 + Txn = 150 (Account Account B), where it does on 9 of 12 rows"
     assert card(t, rows, 4, said)["changes"] == []
+
+
+def test_two_amounts_of_one_account_typed_in_each_others_rows_get_no_balance_card_but_both_readings():
+    # AH-444: the group's two-witness card, like `carried`'s, is a question where two of its rows' amounts exchanged explain it
+    grid = mixed()
+    grid[7][1], grid[10][1] = grid[10][1], grid[7][1]  # Account A's Txn 300 and -400 (its 3rd and 4th rows) trade rows
+    t, rows = scanned(grid)
+    said = " ".join(r["reason"] for r in rows)
+    assert "Txn -400 and 300 are typed in each other's rows of the group" in said, said
+    assert not any(r.get("likely") for r in rows) and all(card(t, rows, k)["changes"] == [] for k in flagged(rows))

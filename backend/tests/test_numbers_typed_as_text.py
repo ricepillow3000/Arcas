@@ -148,3 +148,43 @@ def test_amounts_typed_as_text_the_usual_ways_among_thousands_keep_their_cards()
     for typed, number in (("1,500", "1500"), ("$1,500.00", "1500"), ("(500)", "-500"), ("200.00", "200"), ("150.41", "150.41")):
         _, written = pane_cards(SALES, typed)
         assert written == {"C5": number}, (typed, written)
+
+
+def grid_cards(grid):
+    recs = blind_ledgers.scan([{"name": "x", "grid": grid}])[0]["recs"]["recs"]
+    return " ".join(r["explanation"] for r in recs), {c["cell"]: c["new"] for r in recs for c in r["changes"]}
+
+
+TAX = [(2400, 10), (3100, 12), (1800, 10), (4200, 15), (2900, 12), (3600, 12), (5100, 15), (2200, 10), (2750, 12), (3900, 15)]
+
+
+def tax_sheet(rate, tax=None):
+    grid = [["Employee", "Gross", "Tax rate", "Tax"]] + [[f"E{k}", g, r, g * r / 100] for k, (g, r) in enumerate(TAX)]
+    grid[5][2] = rate
+    if tax is not None:
+        grid[5][3] = tax
+    return grid
+
+
+def test_a_decimal_rate_among_points_is_a_card_only_where_the_rows_own_rule_gives_the_points_and_not_the_decimal():
+    # AH-444: "0.12" among 10, 12, 15 under Gross x Rate / 100 = Tax: the header and the rule agree on 12
+    words, written = grid_cards(tax_sheet("0.12"))
+    assert written == {"C6": "12"}, (written, words)
+
+
+def test_a_decimal_rate_among_points_that_no_rule_settles_is_asked_naming_both_readings():
+    for grid in (tax_sheet("0.12", tax=""), tax_sheet("0.12", tax=3.48)):  # no Tax, or a Tax of 0.12 x 2900 / 100 too
+        words, written = grid_cards(grid)
+        assert "C6" not in written, (written, words)
+        assert 'Tax rate "0.12" is text' in words and ": 0.12 or 12?" in words, words
+
+
+def test_text_that_breaks_its_own_rows_rule_is_asked_with_the_value_the_rule_gives_and_text_that_keeps_it_gets_its_card():
+    def sheet(amount):
+        grid = [["Item", "Qty", "Price", "Amount"]] + [[f"P{k}", q, p, q * p] for k, (q, p) in enumerate([(3, 12), (5, 8), (2, 40), (4, 9), (6, 11), (7, 5)])]
+        grid[4][3] = amount  # Qty 4 x Price 9 = 36
+        return grid
+    words, written = grid_cards(sheet("63"))
+    assert "D5" not in written and 'Amount "63" is text' in words and "(36)" in words, (written, words)
+    words, written = grid_cards(sheet("36"))
+    assert written.get("D5") == "36", (written, words)

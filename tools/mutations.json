@@ -18314,8 +18314,8 @@
   "id": "group-balance-last-fix-loosen",
   "guard": "A group's last row breaks one step only, so its balance or its amount could be the slip: flagged with no card (AH-414)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "                    if kind == \"below\":\n                        fix[r][t] = value\n",
-  "new": "                    if True:\n                        fix[r][t] = value\n",
+  "old": "                    if kind == \"below\" and not other:  # AH-444: as `carried`\n                        fix[r][t] = value\n",
+  "new": "                    if not other:  # AH-444: as `carried`\n                        fix[r][t] = value\n",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_group_balance.py::test_an_amount_typed_wrong_on_a_groups_last_row_is_flagged_but_its_right_balance_is_never_rewritten",
@@ -18326,8 +18326,8 @@
   "id": "group-balance-last-fix-tighten",
   "guard": "A group's balance the group's next row carries on from keeps its card (AH-414)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "                    if kind == \"below\":\n                        fix[r][t] = value\n",
-  "new": "                    if False:\n                        fix[r][t] = value\n",
+  "old": "                    if kind == \"below\" and not other:  # AH-444: as `carried`\n                        fix[r][t] = value\n",
+  "new": "                    if False:  # AH-444: as `carried`\n                        fix[r][t] = value\n",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_group_balance.py::test_a_balance_typed_wrong_inside_an_account_block_is_flagged_with_the_value_its_account_carries"
@@ -21856,8 +21856,8 @@
   "id": "ah423-row-says-agree-tighten",
   "guard": "A percent typed as text gets no card where a rule two other columns keep on 3+ other rows (a sum, difference, product or ratio, x100 too) gives the cell another value than the card's: Net = Sale - Discount proves 30, not 0.1 (AH-423, Orchestrator rule)",
   "file": "frontend/features/fix.js",
-  "old": " && !(Math.abs(f(x, y) - n) <= 0.005)",
-  "new": "",
+  "old": "ruleValues(rows, i, j).some((w) => !(Math.abs(w - n) <= 0.005));",
+  "new": "ruleValues(rows, i, j).some((w) => true);",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_schedule_percents_and_month_headers.py::test_a_percent_typed_as_text_in_a_column_the_rows_use_as_a_rate_is_written_as_points_whatever_its_header",
@@ -21902,7 +21902,7 @@
   "id": "ah425-scale-question-tighten",
   "guard": "A percent typed as text with no rate header gets a card only where the rows use its column as a rate (Basis x it / 100 = Deduction on 3+ other rows) and its other numbers are mostly points; otherwise no card and the card asks which it is (81 or 0.81?): Excel's own reading is no proof (AH-425)",
   "file": "frontend/features/fix.js",
-  "old": "if (typed && !text && scaleOf(rows, i, j, columns) === null)",
+  "old": "if (typed && !text && !plain && scaleOf(rows, i, j, columns) === null)",
   "new": "if (false)",
   "kind": "tighten",
   "tests": [
@@ -22171,6 +22171,95 @@
   "kind": "tighten",
   "tests": [
    "backend/tests/test_schedules.py::test_a_balance_brought_down_row_starts_the_balance_again_and_a_plain_row_does_not"
+  ]
+ },
+ {
+  "id": "ah444-rows-swapped-loosen",
+  "guard": "A balance two witnesses prove (the row above with its amounts, and the row below starting from it, in the sheet or in its group) is a card only where no exchange of two neighbouring rows' amounts (one column's, or the rows' whole moves) makes every balance hold as typed; otherwise both readings are named as a question (AH-363, AH-375, AH-444)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "                            if not other:  # AH-444",
+  "new": "                            if True:  # AH-444",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_balance_fix_card.py::test_two_neighbouring_amounts_typed_in_each_others_rows_under_right_balances_get_no_balance_card_but_both_readings"
+  ]
+ },
+ {
+  "id": "ah444-rows-swapped-whole-loosen",
+  "guard": "A balance two witnesses prove (the row above with its amounts, and the row below starting from it, in the sheet or in its group) is a card only where no exchange of two neighbouring rows' amounts (one column's, or the rows' whole moves) makes every balance hold as typed; otherwise both readings are named as a question (AH-363, AH-375, AH-444)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "    tries.append((b, a, \"the amounts of this row and the row below\"))\n",
+  "new": "",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_balance_fix_card.py::test_a_payment_and_a_receipt_typed_in_each_others_rows_are_named_too_and_a_lone_balance_typo_keeps_its_card"
+  ]
+ },
+ {
+  "id": "ah444-rows-swapped-tighten",
+  "guard": "A balance two witnesses prove (the row above with its amounts, and the row below starting from it, in the sheet or in its group) is a card only where no exchange of two neighbouring rows' amounts (one column's, or the rows' whole moves) makes every balance hold as typed; otherwise both readings are named as a question (AH-363, AH-375, AH-444)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "    return next((said for p, q, said in tries if holds(move(p), move(q))), None)",
+  "new": "    return \"x\"",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_balance_fix_card.py::test_a_payment_and_a_receipt_typed_in_each_others_rows_are_named_too_and_a_lone_balance_typo_keeps_its_card",
+   "backend/tests/test_balance_fix_card.py::test_the_pane_offers_the_change_on_that_balance_cell"
+  ]
+ },
+ {
+  "id": "ah444-group-rows-swapped-loosen",
+  "guard": "A balance two witnesses prove (the row above with its amounts, and the row below starting from it, in the sheet or in its group) is a card only where no exchange of two neighbouring rows' amounts (one column's, or the rows' whole moves) makes every balance hold as typed; otherwise both readings are named as a question (AH-363, AH-375, AH-444)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if kind == \"below\" and not other:",
+  "new": "if kind == \"below\":",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_group_balance.py::test_two_amounts_of_one_account_typed_in_each_others_rows_get_no_balance_card_but_both_readings"
+  ]
+ },
+ {
+  "id": "ah444-decimal-points-loosen",
+  "guard": "Text a number column holds is typed in as a card only where nothing on its row says otherwise: a decimal (\"0.12\") among rates written as points is 12 only where the row's own rule gives 12 and not 0.12, else \"0.12 or 12?\"; text its row's rule breaks (Amount \"63\" where Qty x Price = 36) is asked naming the value the rule gives (AH-444)",
+  "file": "frontend/features/fix.js",
+  "old": "const proven = decimal && rowGives(rows, i, j, pts) && rowSays(rows, i, j, n0);",
+  "new": "const proven = decimal;",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_a_decimal_rate_among_points_that_no_rule_settles_is_asked_naming_both_readings"
+  ]
+ },
+ {
+  "id": "ah444-decimal-points-tighten",
+  "guard": "Text a number column holds is typed in as a card only where nothing on its row says otherwise: a decimal (\"0.12\") among rates written as points is 12 only where the row's own rule gives 12 and not 0.12, else \"0.12 or 12?\"; text its row's rule breaks (Amount \"63\" where Qty x Price = 36) is asked naming the value the rule gives (AH-444)",
+  "file": "frontend/features/fix.js",
+  "old": "const proven = decimal && rowGives(rows, i, j, pts) && rowSays(rows, i, j, n0);",
+  "new": "const proven = false && rowGives(rows, i, j, pts) && rowSays(rows, i, j, n0);",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_a_decimal_rate_among_points_is_a_card_only_where_the_rows_own_rule_gives_the_points_and_not_the_decimal"
+  ]
+ },
+ {
+  "id": "ah444-text-rule-loosen",
+  "guard": "Text a number column holds is typed in as a card only where nothing on its row says otherwise: a decimal (\"0.12\") among rates written as points is 12 only where the row's own rule gives 12 and not 0.12, else \"0.12 or 12?\"; text its row's rule breaks (Amount \"63\" where Qty x Price = 36) is asked naming the value the rule gives (AH-444)",
+  "file": "frontend/features/fix.js",
+  "old": "const broken = plain && !decimal && rowSays(rows, i, j, n0);",
+  "new": "const broken = false;",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_text_that_breaks_its_own_rows_rule_is_asked_with_the_value_the_rule_gives_and_text_that_keeps_it_gets_its_card"
+  ]
+ },
+ {
+  "id": "ah444-text-rule-tighten",
+  "guard": "Text a number column holds is typed in as a card only where nothing on its row says otherwise: a decimal (\"0.12\") among rates written as points is 12 only where the row's own rule gives 12 and not 0.12, else \"0.12 or 12?\"; text its row's rule breaks (Amount \"63\" where Qty x Price = 36) is asked naming the value the rule gives (AH-444)",
+  "file": "frontend/features/fix.js",
+  "old": "const broken = plain && !decimal && rowSays(rows, i, j, n0);",
+  "new": "const broken = plain && !decimal && ruleValues(rows, i, j).length > 0;",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_text_that_breaks_its_own_rows_rule_is_asked_with_the_value_the_rule_gives_and_text_that_keeps_it_gets_its_card"
   ]
  }
 ]
