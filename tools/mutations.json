@@ -16851,5 +16851,49 @@
   "tests": [
    "node relay/test.mjs"
   ]
+ },
+ {
+  "id": "install-full-path-loosen",
+  "guard": "install.bat runs Windows tools by full path (AH-465)",
+  "file": "install.bat",
+  "old": "\"%S%\\tasklist.exe\" /fi",
+  "new": "tasklist /fi",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_tester_install.py::test_install_bat_calls_no_windows_tool_by_bare_name"
+  ]
+ },
+ {
+  "id": "install-run-amp-loosen",
+  "guard": "The Run value keeps a & in the install path (AH-465)",
+  "file": "install.bat",
+  "old": "/d \"\\\"!PYW!\\\" -m anomaly_hunter.server\"",
+  "new": "/d \"\\\"%PYW%\\\" -m anomaly_hunter.server\"",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_tester_install.py::test_the_run_value_keeps_an_ampersand_or_bang_in_the_install_path"
+  ]
+ },
+ {
+  "id": "install-ping-loosen",
+  "guard": "install.bat waits with ping by its full path (AH-465)",
+  "file": "install.bat",
+  "old": "\"%S%\\ping.exe\" -n 2",
+  "new": "ping -n 2",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_tester_install.py::test_install_bat_calls_no_windows_tool_by_bare_name"
+  ]
+ },
+ {
+  "id": "install-excel-loosen",
+  "guard": "install.bat starts Excel by its App Paths path, never a bare name (AH-465)",
+  "file": "install.bat",
+  "old": "if defined XL start \"\" \"%XL%\"",
+  "new": "if defined XL start excel",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_tester_install.py::test_install_bat_calls_no_windows_tool_by_bare_name"
+  ]
  }
 ]
