@@ -3119,24 +3119,20 @@ def _balanced(df, column_types, skip, records, computed, need=None, off=BALANCE_
 def balances(df, column_types, skip, records, computed=None):
     """AH-198: two number columns whose sums agree in every record but a few (`_balanced`: an entry's debits and
     credits): a record off is one slip, and where swapping two neighbouring digits of one of its typed cells makes it
-    agree, that cell is the slip ("likely" the swapped value: the record's own sums prove it). Where two cells could be
-    swapped (a receipt's 12,952.36 debit against its 12,592.36 credit), the one whose value the sheet writes again outside
-    the record (the invoice's 12,592.36) is corroborated, and the other is the slip (AH-198 fix round 2). A record off
+    agree, that cell is the slip ("likely" the swapped value: the record's own sums prove it). Where two cells could each
+    close it (a receipt's 12,952.36 debit against its 12,592.36 credit), the record is flagged with no value: AH-198 fix
+    round 2 took the one whose value the sheet writes again outside the record as the real amount, and a journal's
+    Supplies 640 typed 460, a value another entry holds, made the honest Credit 640 "likely 460" (AH-425). A record off
     with no one such cell says nothing: which line is wrong is unknown. -> (reasons, likely)."""
     out, likely = [[] for _ in range(len(df))], [{} for _ in range(len(df))]
     computed = computed or {}
     typed = lambda c, i: not computed.get(c, np.zeros(len(df), bool))[i]
     for g, run, a, b, x, ta, tb in _books(df, column_types, skip, records, computed):
         diff = (ta - tb).round(6)
-        allx = np.concatenate([x[c].to_numpy(dtype=float) for c in x])
         for r in diff.index[diff.abs() >= 0.005]:
             d, rows = diff[r], np.flatnonzero(run == r)
             found = [(i, c, w, how) for c, sign in ((a, -1), (b, 1)) for i in rows if pd.notna(x[c].iat[i]) and typed(c, i)
                      for w, how in _slips(x[c].iat[i]) if abs(x[c].iat[i] + sign * d - w) < 0.005]
-            if len(found) > 1:  # written again outside the record: the other side's real amount
-                mine = np.concatenate([rows + k * len(df) for k in range(len(x))])
-                elsewhere = lambda v: np.isclose(np.delete(allx, mine), v, rtol=0, atol=0.005).any()
-                found = [f for f in found if not elsewhere(x[f[1]].iat[f[0]])]
             if len(found) == 1 and found[0][3] != MINUS_TYPED:  # AH-419: a sign is proven only by a running balance, from both sides
                 i, c, w, how = found[0]
                 out[i].append(Why(f"{c} {say(x[c].iat[i])} leaves {g} {_shown(df[g].iat[rows[0]])} off by {abs(d):.10g} ({a} "
@@ -4516,10 +4512,9 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
            ("repeated_column", posting_slips(df, column_types, skip, computed)), ("balance", [[w for w in d if not any(w.cols[0] == k.cols[0] for k in said) and not {c for r in gone for c in r.cols} & set(w.cols)] for d, said, gone in zip(drift, carry, dep, strict=True)]),
            ("depreciation", dep)] + (
               [("rule", ruled)] if ruled else [])
-    sched, sched_fix = schedules(df, column_types, skip)
+    sched = schedules(df, column_types, skip)  # AH-425: flags only, never a value
     told = [{c for _, lists in hyg for r in lists[i] for c in getattr(r, "cols", ())} for i in range(n)]
     sched = [[r for r in said if not set(r.cols) & told[i]] for i, said in enumerate(sched)]
-    sched_fix = [{c: x for c, x in f.items() if any(c in r.cols for r in said)} for f, said in zip(sched_fix, sched, strict=True)]
     hyg.append(("schedule", sched))
     # all "worth a check" (Low): a lone top value (AH-29), one its row's arithmetic confirms (AH-74), a placeholder code
     # (AH-45), many repeats (AH-48), a date column of many forms (AH-76), a column pasted twice (AH-182)
@@ -4630,7 +4625,7 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
             "reason": (f"Flagged by {v} of {len(ran)}: " if v else "") + "; ".join(said),
             "cells": cells(said),
             "magnitude": float(max((d["magnitude"][i] for d in voted), default=0.0)),
-            "likely": only({**lim["likely"][i], **sided_fix[i], **solved[i], **spell_fix[i], **owed_fix[i], **carry_fix[i], **drift_fix[i], **swap_fix[i], **sched_fix[i]}),  # the row's own arithmetic beats a typo pattern
+            "likely": only({**lim["likely"][i], **sided_fix[i], **solved[i], **spell_fix[i], **owed_fix[i], **carry_fix[i], **drift_fix[i], **swap_fix[i]}),  # the row's own arithmetic beats a typo pattern
             "maybe": only({**lim["maybe"][i], **spell_maybe[i], **before_maybe[i], **slipped_maybe[i]}),  # misspelling, or a typo the numbers cannot prove: a guess the user confirms
             "choices": only(picked[i]),  # AH-238: two or three cells that could each be the slip, every answer for the user to pick from
             "exact": only(spell_exact[i]),  # capitals/spaces where the usual spelling is 5x as common: safe to auto-fix

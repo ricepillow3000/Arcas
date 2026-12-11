@@ -46,8 +46,10 @@ export const formatOf = (raw) => (/%\s*$/.test(raw) ? `0${/\.(\d+)\s*%/.test(raw
 const TYPED_AS_TEXT = /" is (?:typed as text, so Excel's SUM and AVERAGE skip it|a number typed as text, a space beside it)/;
 // AH-407: "24.49%" typed among percent points (17.49, 32.0) is 24.49 there, not 0.2449; a column of both is no proof
 // AH-423: but numbers up to 100 are no rate by themselves: "10%" in a Discount column of dollars (25, 40, 30) was written 10
-// where Net = Sale - Discount proves 30. Points need a header that says so or a rate the row's own numbers use
-// (Basis x Percentage / 100 = Deduction); otherwise "10%" is written as Excel reads it, 0.1.
+// where Net = Sale - Discount proves 30. AH-425: nor is Excel's own reading a proof: "81%" among exam scores of 75 and 88
+// was written 0.81. A scale is proven by a header that says rate or percent (points where its other values are mostly
+// over 1, a fraction where they are mostly 1 or less) or by a rate the row's own numbers use on 3+ other rows (Basis x
+// Percentage / 100 = Deduction); otherwise no card, and the card asks which of the two it is.
 const RATE_HEADER = /%|\bpct\b|percent|\brates?\b/i;
 const usedAsRate = (rows, i, j) => rows[0].some((_, a) => a !== j && rows[0].some((_, b) => {
   const held = rows.filter((r, k) => k !== i && [r[a], r[b], r[j]].every((x) => typeof x === "number" && x !== 0));
@@ -55,9 +57,9 @@ const usedAsRate = (rows, i, j) => rows[0].some((_, a) => a !== j && rows[0].som
 }));
 function scaleOf(rows, i, j, columns) {
   const n = rows.flatMap((r, k) => (k !== i && typeof r[j] === "number" && r[j] !== 0 ? [Math.abs(r[j])] : []));
-  const points = n.filter((v) => v > 1 && v <= 100).length;
-  if (2 * points > n.length) return RATE_HEADER.test(String(columns[j] ?? "")) || usedAsRate(rows, i, j) ? "points" : "fraction";
-  return points === 0 || 2 * n.filter((v) => v <= 1).length > n.length ? "fraction" : null;
+  const points = n.filter((v) => v > 1 && v <= 100).length, fractions = n.filter((v) => v <= 1).length;
+  if (RATE_HEADER.test(String(columns[j] ?? ""))) return 2 * points > n.length ? "points" : 2 * fractions > n.length ? "fraction" : null;
+  return 2 * points > n.length && usedAsRate(rows, i, j) ? "points" : null;
 }
 // AH-423 (Orchestrator rule): a card is sure only where nothing on the sheet says otherwise. A rule two other columns
 // keep on 3+ other rows (Net = Sale - Discount, Deduction = Basis x Percentage / 100) that gives this cell another value
@@ -102,6 +104,7 @@ export function recommendFix(columns, rows, i, limits, reason, startRow, startCo
   let words = 0; // AH-228 P-39: the capitals/spaces fixes: the column's own word, no receipt to check it against
   let guessed = false; // a misspelling's fix is a guess too
   const unsure = []; // the cells whose value is a guess
+  const asked = []; // AH-425: a percent typed as text in a column whose scale nothing proves
   reason = reason || "";
   if (likely) likely = Object.fromEntries(Object.entries(likely).filter(([c]) => !amountHeader(c)));
   if (maybe) maybe = Object.fromEntries(Object.entries(maybe).filter(([c]) => !amountHeader(c)));
@@ -113,9 +116,12 @@ export function recommendFix(columns, rows, i, limits, reason, startRow, startCo
       return void changes.push({ cell, new: r1c1ToA1(formula[c], row, startCol + j), r1c1: formula[c] });
     }
     const lim = limits && limits[c], lo = lim && lim[2], hi = lim && lim[3];
-    const text = typeof v === "string" && Number.isFinite(numberOf(v)) && v.trim() !== ""
-      && issuesOf(reason).some(({ text: t }) => t.startsWith(`${c} "`) && TYPED_AS_TEXT.test(t))
-      && (!/%\s*$/.test(v) || percentScale(rows, i, j, columns) !== null);
+    const typed = typeof v === "string" && Number.isFinite(numberOf(v)) && v.trim() !== ""
+      && issuesOf(reason).some(({ text: t }) => t.startsWith(`${c} "`) && TYPED_AS_TEXT.test(t));
+    const text = typed && (!/%\s*$/.test(v) || percentScale(rows, i, j, columns) !== null);
+    if (typed && !text && scaleOf(rows, i, j, columns) === null) // AH-425: which number it means is the person's to say
+      asked.push(`${c} "${v.trim()}" is text, so Excel's SUM and AVERAGE skip it, and nothing on the sheet says which number ` +
+        `it means: ${+(numberOf(v) * 100).toPrecision(15)} or ${numberOf(v)}? Retype it as the one your source says.`);
     const past = (a, b) => typeof v === "number" && ((a != null && v < a) || (b != null && v > b));
     // AH-160: never a spelling Excel would read as a formula (a full-width ＝ is =): the engine once offered one
     const variant = likely && typeof likely[c] === "string" && typeof v === "string" && !typedAsFormula(likely[c]); // "sales" where the column says "Sales"
@@ -143,8 +149,6 @@ export function recommendFix(columns, rows, i, limits, reason, startRow, startCo
       && issuesOf(reason).some(({ text }) => text.includes(" are in each other's column: ") && (text.startsWith(`${c} ${v} and `) || text.includes(` and ${c} ${v} are in each other's column: `)));
     const owned = typeof v === "number" && likely && typeof likely[c] === "number"
       && issuesOf(reason).some(({ text }) => text.startsWith(`${c} ${v} does not follow the row above (`) && text.includes(", so it starts from "));
-    const scheduled = typeof v === "number" && likely && typeof likely[c] === "number"
-      && issuesOf(reason).some(({ text }) => text.startsWith(`${c} ${v} should be ${likely[c]}: `));
     const dated = typeof v === "string" && issuesOf(reason).map(({ text }) => dayFirstDate(text, c, v)).find(Boolean);
     const entry = typeof v === "number" && likely && typeof likely[c] === "number"
       && issuesOf(reason).some(({ text }) => text.startsWith(`${c} ${v} leaves `) && text.endsWith(` (likely ${likely[c]})`));
@@ -156,7 +160,7 @@ export function recommendFix(columns, rows, i, limits, reason, startRow, startCo
     // is the engine's typo, kept over the arithmetic where the rule holds with it within its rounding: "the row's own
     // numbers say 3314.28" was untrue beside Clicks × CPC = 3314.7 (AH-128)
     const sum = typeof v === "number" && likely && likely[c] != null && likely[c] !== -v ? sums.find((s) => s.cols.includes(c)) : null;
-    if (!(variant || miss || weak || blank || outside || sum || text || carried || swapped || signed || sided || stretched || exchanged || owned || scheduled || dated || entry)) return;
+    if (!(variant || miss || weak || blank || outside || sum || text || carried || swapped || signed || sided || stretched || exchanged || owned || dated || entry)) return;
     seen.add(c);
     if (calc && String(calc[j]).startsWith("=")) return void calcCells.push(cell); // never type over a formula
     if (text) {
@@ -183,10 +187,6 @@ export function recommendFix(columns, rows, i, limits, reason, startRow, startCo
         : reason.includes(`"${v}" is lowercase where`) ? `lowercase where the column's other labels are capitalised ("${maybe[c]}")`
           : `probably a misspelling of "${maybe[c]}", one letter off`;
       return void typos.push(`${c} says "${v}", ${said}`);
-    }
-    if (scheduled) {
-      changes.push({ cell, new: String(likely[c]) });
-      return void typos.push(`${c} is ${v}, but the schedule's own arithmetic says ${likely[c]}`);
     }
     if (weak) {
       changes.push({ cell, new: String(maybe[c]) });
@@ -252,7 +252,7 @@ export function recommendFix(columns, rows, i, limits, reason, startRow, startCo
     typos.push(`${same.map((s) => s.c).join(", ")} are all off by the same step (${kind}). One typing slip changes one cell, ` +
       "so this row is probably real or entered in other units");
   }
-  const notes = [];
+  const notes = [...asked];
   if (calcCells.length) notes.push(`${calcCells.join(", ")} ${calcCells.length > 1 ? "are" : "is"} calculated by a formula. ` +
     "Fix the cells it uses rather than typing over it.");
   // P-39, fix round 1: a capitals/spaces fix says "same word, different capitals/spaces" already: nothing after it
@@ -315,6 +315,9 @@ const HINTS = [
   [/ is above .+, where .+ is at most .+ on \d+ of \d+ rows$/, "two values typed in each other's place (a Low and its High, " +
     "a 10th and a 90th percentile) or one mistyped value is the usual cause; check both cells against the source"],
   [/ is all 9s: often a stand-in for no value/, 'a code like 99999 often stands for "missing": put the real value or leave the cell empty'],
+  // AH-425: a schedule's equation that breaks on this row: which of its cells is the slip is unknown, so no value is written
+  [/ does not match .+, which is \S+$/, "one of the cells it names was mistyped, here or on the row it reads from, and the " +
+    "sheet cannot tell which, so nothing is written"],
   [/ is above 100%: /, "it may be a whole percent typed where a fraction belongs (85 for 0.85)"],
   [/ looks like an? .+ value$/, "it may have been typed into the wrong column"],
   [/ is not a whole number: /, "check the decimal point"],

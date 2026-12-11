@@ -10,6 +10,11 @@ import blind_ledgers
 node = blind_ledgers.card.node
 
 
+def explained(grid):
+    """-> every card's words, joined."""
+    return " ".join(rec["explanation"] for rec in blind_ledgers.scan([{"name": "x", "grid": grid}])[0]["recs"]["recs"])
+
+
 def cards(grid):
     """-> (the table the pane read, the scan's rows, {cell: new value} each card writes)."""
     done = blind_ledgers.scan([{"name": "x", "grid": grid}])[0]
@@ -82,11 +87,13 @@ SALES = [["Date", "Customer", "Sale", "Discount", "Net"], ["2024-01-02", "A", 50
          ["2024-01-07", "F", 900, 45, 855], ["2024-01-08", "G", 350, 17.5, 332.5], ["2024-01-09", "H", 700, 35, 665]]
 
 
-def test_a_percent_typed_as_text_in_a_column_of_dollar_amounts_is_written_as_excel_reads_it_never_as_points():
+def test_a_percent_typed_as_text_in_a_column_of_dollar_amounts_gets_no_card_but_a_question_naming_both_readings():
+    # AH-425: Excel's own reading (0.1) is no proof either: nothing on the sheet says which number "10%" means
     for grid in ([r[:4] for r in SALES], [r[:4] + [u] for r, u in zip(SALES, ["Units", 3, 7, 2, 5, 4, 9, 6, 8])]):
         table, rows, written = cards(grid)
         assert "typed as text" in rows[2]["reason"], rows[2]
-        assert written.get("D4") == "0.1", written
+        assert "D4" not in written, written
+        assert 'Discount "10%" is text' in explained(grid) and ": 10 or 0.1?" in explained(grid)
 
 
 def test_a_percent_typed_as_text_where_the_rows_own_rule_gives_another_value_is_flagged_with_no_card():
@@ -96,11 +103,20 @@ def test_a_percent_typed_as_text_where_the_rows_own_rule_gives_another_value_is_
     assert "D4" not in written, written
 
 
-def test_a_rule_kept_on_only_two_other_rows_proves_nothing_and_the_card_stays():
+def test_a_rule_kept_on_only_two_other_rows_proves_no_scale_so_there_is_no_card():
     grid = [list(r) for r in SALES]
     for k in range(4, 9):
         grid[k][4] = ""
-    assert cards(grid)[2].get("D4") == "0.1"
+    assert "D4" not in cards(grid)[2]
+
+
+def test_a_rule_kept_on_only_two_other_rows_proves_nothing_so_a_proven_scale_keeps_its_card():
+    grid = [list(r) for r in SALES]
+    grid[0][3] = "Discount %"
+    assert "D4" not in cards(grid)[2]  # Net = Sale - Discount on 3+ other rows gives 30, not 10
+    for k in range(4, 9):
+        grid[k][4] = ""
+    assert cards(grid)[2].get("D4") == "10"
 
 
 def test_a_percent_typed_as_text_in_a_column_the_rows_use_as_a_rate_is_written_as_points_whatever_its_header():
@@ -109,4 +125,21 @@ def test_a_percent_typed_as_text_in_a_column_the_rows_use_as_a_rate_is_written_a
     table, rows, written = cards(grid)
     assert written.get("D2") == "24.49", written
     grid[2][5] = grid[3][5] = grid[4][5] = 700
-    assert cards(grid)[2].get("D2") == "0.2449"
+    assert "D2" not in cards(grid)[2]  # AH-425: no rule and a header that is no rate: which scale is unknown
+
+
+# AH-425: a percent typed as text gets a card only where its column's scale is proven
+def test_exam_scores_with_one_typed_as_a_percent_are_never_written_as_a_fraction():
+    grid = [["Student", "Exam 1", "Exam 2", "Final"], ["Ann", 88, 92, 90], ["Bob", 75, "81%", 78], ["Cy", 93, 89, 91],
+            ["Di", 67, 72, 70], ["Ed", 85, 80, 83], ["Fay", 79, 84, 81]]
+    table, rows, written = cards(grid)
+    assert "typed as text" in rows[1]["reason"] and "C3" not in written, written
+    assert ": 81 or 0.81?" in explained(grid)
+
+
+def test_a_growth_column_of_points_with_no_rate_header_gets_no_card_and_a_rate_header_proves_points():
+    grid = [["Year", "Revenue", "Growth"], [2015, 1000, ""], [2016, 1051, 5.1], [2017, 1181, 12.4], [2018, 1143, -3.2],
+            [2019, 1195, "4.5%"], [2020, 1290, 8.0], [2021, 1316, 2.0], [2022, 1408, 7.0], [2023, 1450, 3.0]]
+    assert "C6" not in cards(grid)[2] and ": 4.5 or 0.045?" in explained(grid)
+    grid[0][2] = "Growth %"
+    assert cards(grid)[2].get("C6") == "4.5"

@@ -1,7 +1,8 @@
 """AH-408: a schedule's own arithmetic, read from its numbers: a loan's Principal = Payment - Interest and Balance = the
 row above's less this Principal, a sinking fund's Balance = the row above's + Payment + Interest, a roll-forward's
-Ending = Beginning + Additions - Deductions with the next Beginning this Ending. A row that breaks one is flagged; a value
-is offered only where one cell, changed to one value, closes every equation it sits in. Synthetic sheets only."""
+Ending = Beginning + Additions - Deductions with the next Beginning this Ending. A row that breaks one is flagged, naming
+the equation's cells; no value is ever offered (AH-425: one cell that closes a break is no proof it is the slip). Synthetic
+sheets only."""
 import json
 import os
 import subprocess
@@ -77,50 +78,50 @@ def test_a_clean_loan_sinking_fund_and_roll_forward_raise_no_flag():
         assert flagged(scanned(grid)[1]) == []
 
 
-def test_a_transposed_interest_is_proved_by_the_payment_and_principal_beside_it():
+def test_a_transposed_interest_is_flagged_by_the_schedule_with_no_value():
     grid = loan()
     assert grid[7][2] == 71.73
     grid[7][2] = 17.73
-    assert checked(grid) == {6: (["Interest 17.73 should be 71.73: Payment 1066.19 minus Principal 994.46 is 71.73"], {"Interest": 71.73})}
+    assert checked(grid) == {6: ["Principal 994.46 does not match Payment 1066.19 minus Interest 17.73, which is 1048.46"]}
     t, rows = scanned(grid)
     assert flagged(rows) == [6]
-    assert [c["new"] for c in card(t, rows, 6)["changes"]] == ["71.73"]
+    # the card there is the running balance's own digit swap (AH-365), which the schedule's sentence leaves to it
+    assert "schedule" not in {k for k, _ in rows[6]["kinds"]} and "two digits swapped" in rows[6]["reason"]
 
 
-def test_a_wrong_balance_is_named_on_its_own_row_only_with_the_balance_it_should_carry():
+def test_a_wrong_balance_is_flagged_on_its_own_row_only_naming_the_balance_its_arithmetic_gives():
     grid = loan()
     true = grid[8][4]
     grid[8][4] = round(true + 396, 2)
-    got = checked(grid)
-    assert list(got) == [7] and got[7][1] == {"Balance": true}
-    assert "the row above's Balance 6179.02 minus Principal 1004.4 is" in got[7][0][0]
+    assert checked(grid) == {7: [f"Balance 5570.62 does not match the row above's Balance 6179.02 minus Principal 1004.4, which is {true}"]}
 
 
-def test_a_wrong_last_balance_is_still_proved_by_its_own_row():
+def test_a_wrong_last_balance_is_still_flagged_on_its_own_row():
     grid = loan()
-    true = grid[-1][4]
     grid[-1][4] = 45.0
-    assert checked(grid)[len(grid) - 2][1] == {"Balance": true}
+    assert checked(grid) == {len(grid) - 2: ["Balance 45 does not match the row above's Balance 1055.58 minus Principal 1055.63, which is -0.05"]}
 
-def test_a_sinking_fund_interest_slip_is_proved_by_its_balance():
+def test_a_sinking_fund_interest_slip_is_flagged_by_its_balance():
     grid = sinking()
-    true = grid[5][2]
-    grid[5][2] = round(true + 90, 2)
-    assert checked(grid) == {4: ([f"Interest Earned {grid[5][2]} should be {true}: Fund Balance {grid[5][3]} minus the row above's Fund Balance {grid[4][3]} minus Deposit 5000 is {true}".replace(".0 ", " ")], {"Interest Earned": true})}
+    grid[5][2] = round(grid[5][2] + 90, 2)
+    assert checked(grid) == {4: ["Fund Balance 27081.61 does not match the row above's Fund Balance 21232.32 plus Deposit 5000 plus Interest Earned 939.29, which is 27171.61"]}
 
 
-def test_a_roll_forward_ending_that_the_next_beginning_does_not_carry_is_written_back():
+def test_a_roll_forward_ending_that_the_next_beginning_does_not_carry_is_flagged_with_no_card():
     grid = rollforward()
     true = grid[3][4]
     grid[3][4] = true + 555
     t, rows = scanned(grid)
-    assert flagged(rows) == [2]
-    assert [float(c["new"]) for c in card(t, rows, 2)["changes"]] == [true]
+    assert flagged(rows) == [2] and f"which is {true}" in rows[2]["reason"], rows[2]["reason"]
+    assert card(t, rows, 2)["changes"] == []
 
 
 def test_where_two_cells_could_each_close_the_gap_the_row_is_flagged_and_nothing_is_written():
     grid = [["Payment", "Interest", "Principal", "Balance"]] + [[300 + 7 * k, 40 + 3 * k, 260 + 4 * k, 9000 - sum(260 + 4 * j for j in range(k + 1))] for k in range(8)]
     grid[4][0] = 999
+    assert said(grid[0], [[float(x) for x in r] for r in grid[1:]]) == {3: [
+        "Principal 272 does not match Payment 999 minus Interest 49, which is 950",
+        "Balance 7936 does not match the row above's Balance 8208 plus Interest 49 minus Payment 999, which is 7258"]}
     t, rows = scanned(grid)
     assert 3 in flagged(rows)
     assert card(t, rows, 3)["changes"] == []
@@ -144,10 +145,10 @@ def test_a_last_payment_rounded_up_to_close_the_loan_is_no_slip():
 
 
 def said(columns, rows):
-    """The schedule check alone: {row: (reasons, fixes)} where it says anything."""
+    """The schedule check alone: {row: reasons} where it says anything (AH-425: it never offers a value)."""
     df = pd.DataFrame(rows, columns=columns, dtype=float)
-    out, fixes = check(df, {c: "number" for c in columns}, np.zeros(len(df), bool))
-    return {i: (o, fixes[i]) for i, o in enumerate(out) if o}
+    out = check(df, {c: "number" for c in columns}, np.zeros(len(df), bool))
+    return {i: o for i, o in enumerate(out) if o}
 
 
 def chain(rows):
@@ -193,7 +194,7 @@ def test_a_slip_of_five_cents_is_a_slip():
     grid = loan()
     true = grid[6][3]
     grid[6][3] = round(true + 0.05, 2)
-    assert checked(grid)[5][1] == {"Principal": true}
+    assert checked(grid) == {5: [f"Principal 984.66 does not match Payment 1066.19 minus Interest 81.58, which is {true}"]}
 
 
 def test_a_gap_that_is_exactly_another_cell_of_its_row_is_a_part_the_row_adds_not_a_slip():
@@ -219,16 +220,16 @@ def test_a_last_balance_of_zero_still_witnesses_the_chain_of_a_short_loan():
     rows = [[np.nan, np.nan, np.nan, 1200.0]] + [[260.0 - 10 * k, 60.0 - 10 * k, 200.0, 1000.0 - 200 * k] for k in range(6)]
     rows[3][3] = 690.0
     got = said(["Payment", "Interest", "Principal", "Balance"], rows)
-    assert list(got) == [3] and got[3][1] == {"Balance": 600.0}
+    assert got == {3: ["Balance 690 does not match the row above's Balance 800 minus Principal 200, which is 600"]}
 
 
-def test_a_sinking_fund_balance_slip_is_written_back_not_the_interest_beside_it():
+def test_a_sinking_fund_balance_slip_is_flagged_on_its_row_with_no_card():
     grid = sinking()
     true = grid[6][3]
     grid[6][3] = round(true + 900, 2)
     t, rows = scanned(grid)
-    assert flagged(rows) == [5]
-    assert [(c["cell"][0], float(c["new"])) for c in card(t, rows, 5)["changes"]] == [("D", true)]
+    assert flagged(rows) == [5] and f"which is {true}" in rows[5]["reason"], rows[5]["reason"]
+    assert card(t, rows, 5)["changes"] == []
 
 
 def test_a_steady_column_with_one_other_value_gets_no_value_from_the_schedule():
@@ -279,11 +280,10 @@ def test_a_break_the_row_above_could_have_made_is_not_said_of_the_row_below():
     assert 13 not in said(["Debit", "Credit", "Balance"], rows)
 
 
-def test_a_roll_forward_beginning_that_is_not_the_last_ending_is_written_back_from_it():
+def test_a_roll_forward_beginning_that_is_not_the_last_ending_is_flagged_with_no_value():
     grid = rollforward()
-    true = grid[4][1]
-    grid[4][1] = true + 90
-    assert checked(grid) == {3: ([f"Beginning {true + 90} should be {true}: Deductions 420 plus Ending 5190 minus Additions 910 is {true}"], {"Beginning": true})}
+    grid[4][1] += 90
+    assert checked(grid) == {3: ["Ending 5190 does not match Beginning 4790 plus Additions 910 minus Deductions 420, which is 5280"]}
 
 
 def test_two_cells_that_cancel_on_a_line_witness_nothing_for_an_equation_read_across_it():
@@ -306,7 +306,7 @@ def test_a_plain_table_of_one_row_sums_is_left_to_the_relation_check_and_a_short
     grid = loan(n=5)
     true = grid[4][2]
     grid[4][2] = round(true + 9, 2)
-    assert checked(grid)[3][1] == {"Interest": true}
+    assert checked(grid) == {3: [f"Principal 2399.76 does not match Payment 2472.48 minus Interest {round(true + 9, 2)}, which is 2390.76"]}
 
 
 def test_an_honest_last_payment_is_no_slip_of_a_payment_read_on_the_row_above():
@@ -340,7 +340,7 @@ def test_a_term_a_cent_past_the_rounding_is_read_and_proves_a_slip():
     true = rows[5][2]
     rows[5][2] = round(true + 5, 2)
     got = said(["Deposit", "Interest", "Balance"], rows)
-    assert list(got) == [5] and got[5][1] == {"Balance": true}
+    assert list(got) == [5] and got[5][0].endswith(f", which is {true}"), got
 
 
 def test_rows_of_zeros_do_not_lift_three_honest_rows_to_an_equation():
@@ -351,7 +351,7 @@ def test_rows_of_zeros_do_not_lift_three_honest_rows_to_an_equation():
     assert said(["a", "b", "c", "d", "e", "t"], rows) == {}
 
 
-# AH-423: a cell its own column's rule holds on as typed is no slip, so the schedule writes nothing into it
+# AH-423: a cell its own column's rule holds on as typed is no slip; AH-425: the schedule writes no value at all
 DEP = ["Year", "Beginning book value", "Rate", "Depreciation", "Accumulated depreciation", "Ending book value"]
 
 
@@ -367,17 +367,18 @@ def declining(slip=None, delta=0, cost=40000, rate=0.4, n=6, cut=None):
     return grid
 
 
-def test_an_accumulated_typed_short_and_carried_is_flagged_but_its_rows_depreciation_that_rate_x_book_value_proves_gets_no_value():
+def test_an_accumulated_typed_short_and_carried_is_flagged_with_no_card():
     t, rows = scanned(declining(slip=3, delta=-1000))
-    assert flagged(rows) == [2] and "Accumulated depreciation 30360 does not match" in rows[2]["reason"], rows[2]
+    assert flagged(rows) == [2] and "Ending book value 9640 does not match" in rows[2]["reason"], rows[2]
     assert "should be" not in rows[2]["reason"] and not card(t, rows, 2)["changes"]
 
 
-def test_a_depreciation_typed_wrong_that_breaks_rate_x_book_value_is_still_written_back():
+def test_a_depreciation_typed_wrong_that_breaks_rate_x_book_value_is_flagged_with_no_card():
     t, rows = scanned(declining(cut=3, delta=-1000))
     assert "Depreciation 5760" not in rows[2]["reason"]
     t, rows = scanned([r if k != 3 else [r[0], r[1], r[2], r[3] - 1000, r[4], r[5]] for k, r in enumerate(declining())])
-    assert "Depreciation 4760 should be 5760" in rows[2]["reason"], rows[2]["reason"]
+    assert flagged(rows) == [2] and "minus Depreciation 4760, which is 9640" in rows[2]["reason"], rows[2]["reason"]
+    assert not card(t, rows, 2)["changes"]
 
 
 def sum_of_years(slip=None, delta=0, cost=50000):
@@ -426,24 +427,79 @@ def test_an_accumulated_mis_added_and_carried_down_where_depreciation_has_no_rul
     # AH-423 (Orchestrator rule): Depreciation 4800 "should be 4700" is as good a story as Accumulated 100 short and carried
     t, rows = scanned(units_of_production(4, -100))
     assert flagged(rows) == [3] and "should be" not in rows[3]["reason"] and not card(t, rows, 3)["changes"], rows[3]["reason"]
-    assert "Accumulated 23400 does not match" in rows[3]["reason"] and "Book value 26600 does not match" in rows[3]["reason"]
+    assert "Accumulated 23400 does not match the row above's Accumulated 18700 plus Depreciation 4800" in rows[3]["reason"]
 
 
-def test_an_accumulated_typed_wrong_on_its_own_row_only_is_still_written_back_where_depreciation_has_no_rule():
+def test_an_accumulated_typed_wrong_on_its_own_row_only_is_flagged_with_no_card():
     grid = units_of_production()
     grid[4][3] += 100
     t, rows = scanned(grid)
-    assert "Accumulated 23600 should be 23500" in rows[3]["reason"], rows[3]["reason"]
-    assert [float(c["new"]) for c in card(t, rows, 3)["changes"]] == [23500]
+    assert flagged(rows) == [3] and "Book value 26500 does not match Cost 50000 minus Accumulated 23600" in rows[3]["reason"], rows[3]["reason"]
+    assert card(t, rows, 3)["changes"] == []
 
 
-def test_a_declining_balance_depreciation_typed_wrong_is_written_back_since_its_rate_proves_the_new_value():
-    # the break also reads as Accumulated and Book value mis-added and carried, but 0.4 x the last Book value proves 4320
+def test_a_declining_balance_depreciation_typed_wrong_is_flagged_with_no_card():
+    # AH-425: 0.4 x the last Book value gives 4320, but the break also reads as Accumulated and Book value mis-added and carried
     grid, acc, bv = [["Year", "Cost", "Depreciation", "Accumulated", "Book value"]], 0, 50000
     for k in range(1, 9):
         d = round(bv * 0.4)
         acc, bv = acc + d, 50000 - acc - d
         grid.append([2020 + k, 50000, d - (1000 if k == 4 else 0), acc, bv])
     t, rows = scanned(grid)
-    assert "Depreciation 3320 should be 4320" in rows[3]["reason"], rows[3]["reason"]
-    assert [float(c["new"]) for c in card(t, rows, 3)["changes"]] == [4320]
+    assert flagged(rows) == [3] and "plus Depreciation 3320, which is 42520" in rows[3]["reason"], rows[3]["reason"]
+    assert card(t, rows, 3)["changes"] == []
+
+
+# AH-425: one cell that closes a break is no proof it is the slip, so a schedule's break is flagged with no card
+def amortized(slip=None, delta=0.0, amount=8000.0, rate=0.005, n=12):
+    pmt, grid, bal = round(amount * rate / (1 - (1 + rate) ** -n), 2), [["Period", "Payment", "Interest", "Principal", "Balance"]], amount
+    for k in range(1, n + 1):
+        i = round(bal * rate, 2)
+        p = round(pmt - i, 2) if k < n else round(bal, 2)
+        bal = round(bal - p, 2)
+        grid.append([k, round(i + p, 2), i, p, round(bal + (delta if slip is not None and k > slip else 0), 2)])
+    return grid
+
+
+def no_card_anywhere(grid):
+    t, rows = scanned(grid)
+    cards = [card(t, rows, i) for i in flagged(rows)]
+    return t, rows, [c for k in cards if not k["guess"] for c in k["changes"]]  # a sure card; a "maybe" guess is asked
+
+
+def test_a_loan_balance_mis_subtracted_and_carried_down_is_flagged_on_its_own_row_and_never_written_from_the_row_above():
+    for delta in (9, -100):
+        t, rows, written = no_card_anywhere(amortized(slip=1, delta=delta))
+        assert 1 in flagged(rows) and "Balance" in rows[1]["reason"], rows[1]
+        assert 0 not in flagged(rows) and written == [], (rows[0]["reason"], written)
+    # the schedule alone: the one closing cell is the row above's Balance, but its flag goes on the break's own row, and an
+    # honest last payment stays unflagged
+    assert checked(amortized(slip=1, delta=9)) == {1: ["Balance 6708.7 does not match the row above's Balance 7351.47 minus Principal 651.77, which is 6699.7"]}
+
+
+def test_a_book_value_typed_wrong_on_its_own_row_is_flagged_with_no_card():
+    for typed in (13343, 13353):
+        grid = [["Year", "Depreciation", "Accumulated", "Book value"], [2021, 10000, 10000, 20000], [2022, 6667, 16667, typed],
+                [2023, 4444, 21111, 8889], [2024, 2963, 24074, 5926], [2025, 1975, 26049, 3951], [2026, 1317, 27366, 2634]]
+        t, rows = scanned(grid)
+        assert flagged(rows) == [1] and f"Book value {typed} does not match" in rows[1]["reason"], rows[1]
+        assert card(t, rows, 1)["changes"] == []
+
+
+def test_a_straight_line_book_value_mis_subtracted_and_carried_is_flagged_on_its_row_not_the_row_above():
+    grid = [["Year", "Depreciation", "Accumulated", "Book value"]] + [[2021 + k, 5000, 5000 * (k + 1), 35000 - 5000 * k + (1000 if k else 0)] for k in range(8)]
+    t, rows = scanned(grid)
+    assert flagged(rows) == [1] and "Book value 31000 does not match" in rows[1]["reason"], rows[1]
+    assert card(t, rows, 1)["changes"] == []
+
+
+def test_a_last_payment_with_two_digits_swapped_is_flagged_with_no_card():
+    grid = [["Period", "Payment", "Interest", "Principal", "Balance"], [1, 1045.52, 80.0, 965.52, 7034.48], [2, 1045.52, 70.34, 975.18, 6059.3],
+            [3, 1045.52, 60.59, 984.93, 5074.37], [4, 1045.52, 50.74, 994.78, 4079.59], [5, 1045.52, 40.8, 1004.72, 3074.87],
+            [6, 1045.52, 30.75, 1014.77, 2060.1], [7, 1045.52, 20.6, 1024.92, 1035.18], [8, 1045.53, 10.35, 1035.18, 0.0]]
+    assert flagged(scanned(grid)[1]) == []
+    for typed in (1045.35, 1054.53):
+        grid[8][1] = typed
+        t, rows = scanned(grid)
+        assert flagged(rows) == [7] and f"Payment {typed}" in rows[7]["reason"] and "does not match" in rows[7]["reason"], rows[7]
+        assert card(t, rows, 7)["changes"] == []

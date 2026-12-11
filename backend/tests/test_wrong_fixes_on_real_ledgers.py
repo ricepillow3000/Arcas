@@ -87,10 +87,16 @@ def test_a_rate_typed_as_text_in_a_row_of_numbers_still_gets_its_card():
     assert written.get("B6") == "45501", (rows, written)
 
 
-def test_one_word_over_a_column_of_numbers_is_not_yet_a_second_header_line():
-    grid = amortization(["Date", "7%", "@ 8%", "", ""])
+def asked_of_seven_percent(grid):
+    """AH-425: "7%" over a column of payments is read as a row of values when it is flagged as text; its card is a
+    question (7 or 0.07?), since nothing proves the column's scale."""
     rows, written = cards(grid)
-    assert written.get("B2") == "0.07", written
+    assert "B2" not in written, written
+    return any('Payment "7%" is typed as text' in r["reason"] for r in rows)
+
+
+def test_one_word_over_a_column_of_numbers_is_not_yet_a_second_header_line():
+    assert asked_of_seven_percent(amortization(["Date", "7%", "@ 8%", "", ""]))
 
 
 def test_a_row_with_a_real_number_in_it_is_a_value_row_even_with_words_over_numbers():
@@ -99,11 +105,11 @@ def test_a_row_with_a_real_number_in_it_is_a_value_row_even_with_words_over_numb
 
 
 def test_a_second_header_line_over_two_rows_of_numbers_is_read_and_over_one_is_not():
-    for numbers, card in ((2, None), (1, "0.07")):
+    for numbers, values in ((2, False), (1, True)):
         grid = amortization(["Date", "7%", "@ 8%", "Carrying Amount", "Balance"])
         for row in grid[2 + numbers:]:
             row[2:] = ["", "", ""]
-        assert cards(grid)[1].get("B2") == card, numbers
+        assert asked_of_seven_percent(grid) == values, numbers
 
 
 def test_a_second_header_line_over_columns_of_numbers_with_one_stray_word_is_still_read():
@@ -116,7 +122,7 @@ def test_words_over_columns_that_are_mostly_text_are_no_second_header_line():
     grid = amortization(["Date", "7%", "@ 8%", "Carrying Amount", "Balance"], rows=10)
     for r in range(3, 8):
         grid[r][2], grid[r][3] = f"memo {r}", f"note {r}"
-    assert cards(grid)[1].get("B2") == "0.07"
+    assert asked_of_seven_percent(grid)
 
 
 def test_a_misspelt_name_the_rows_own_account_code_proves_still_gets_its_card_on_a_ledger():

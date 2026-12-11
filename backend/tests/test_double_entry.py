@@ -699,3 +699,33 @@ def test_a_balance_break_that_a_swap_of_either_amount_on_its_line_closes_gets_no
     amounts = [(130, 130) if k == 5 else a for k, a in enumerate(RUN)]  # 310 for 130, or 130 for 310: either closes it
     row, _ = row_and_card(RUN_COLS, running(amounts, {5: (310, 130)}), 5)
     assert not row.get("likely")
+
+
+# AH-425: where a cell on either side could close an entry, neither is proven, whichever amount the sheet writes elsewhere
+def sure_cards(columns, rows):
+    done = blind_ledgers.scan([{"name": "x", "grid": [columns] + [["" if v is None else v for v in r] for r in rows]}])[0]
+    return done["res"]["rows"], [c for rec in done["recs"]["recs"] if not rec.get("guess") for c in rec["changes"]]
+
+
+def test_an_entry_two_swaps_could_close_is_flagged_with_no_card_though_one_amount_is_written_elsewhere():
+    entries = [("Cash", 20000, None, "Capital"), ("Rent expense", 500, None, "Cash"), ("Equipment", 5000, None, "Cash"),
+               ("Supplies", 640, None, "Cash"), ("Accounts receivable", 1200, None, "Service revenue"), ("Utilities expense", 180, None, "Cash"),
+               ("Cash", 900, None, "Accounts receivable"), ("Wages expense", 1500, None, "Cash"), ("Advertising", 460, None, "Cash"),
+               ("Cash", 2300, None, "Service revenue")]
+    rows = []
+    for n, (debit, amount, _, credit) in enumerate(entries, 1):
+        rows += [[n, f"2024-01-{n + 1:02}", debit, 460 if debit == "Supplies" else amount, None], ["", "", credit, None, amount]]
+    found, written = sure_cards(["Entry", "Date", "Account", "Debit", "Credit"], rows)
+    assert written == [], written
+    assert any("The lines of Entry 4 add to Debit 460 and Credit 640" in r["reason"] for r in found), [r["reason"] for r in found]
+
+
+def test_a_date_first_line_journal_whose_debit_matches_another_entrys_amount_gets_no_card():
+    entries = [("Cash", 20000, "Capital", 20000), ("Rent expense", 2150, "Cash", 1250), ("Equipment", 5400, "Cash", 5400),
+               ("Supplies", 350, "Accounts payable", 350), ("Accounts receivable", 2150, "Service revenue", 2150),
+               ("Utilities expense", 180, "Cash", 180), ("Cash", 900, "Accounts receivable", 900), ("Wages expense", 1500, "Cash", 1500),
+               ("Rent expense", 1200, "Cash", 1200)]
+    rows = [r for k, (a, dr, b, cr) in enumerate(entries) for r in ([f"2024-01-{k + 2:02}", a, dr, None], [None, b, None, cr])]
+    found, written = sure_cards(COLS, rows)
+    assert written == [], written
+    assert any("add to Debit 2150 and Credit 1250" in r["reason"] for r in found), [r["reason"] for r in found]
