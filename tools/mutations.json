@@ -22935,8 +22935,8 @@
   "id": "ah449-journal-misspelling-tighten",
   "guard": "A real misspelling on such a journal keeps its question (AH-449)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "spell_maybe = [{c: w for c, w in m.items() if not any(r.cols == (c,) and \"is lowercase where\" in r for r in said)}",
-  "new": "spell_maybe = [{}",
+  "old": "spell_maybe = [m if numbered else {c: w for c, w in m.items() if not any(",
+  "new": "spell_maybe = [{} if True else {c: w for c, w in m.items() if not any(",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_questions_not_guesses.py::test_a_real_misspelling_in_a_debit_credit_journal_with_no_date_keeps_its_question"
@@ -22995,6 +22995,51 @@
   "kind": "tighten",
   "tests": [
    "backend/tests/test_questions_not_guesses.py::test_a_value_odd_only_in_size_in_a_column_of_5_numbers_keeps_its_guess"
+  ]
+ },
+ {
+  "id": "ah449-first-letter-loosen",
+  "guard": "A journal numbered by entry keeps a capitals card only where the first letter is the difference; a capital inside a name (Bank account, Bank Account) is a note (AH-449, round 1)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "return numbered and v[:1] != w[:1] and v[:1].lower() == w[:1].lower()",
+  "new": "return numbered",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_questions_not_guesses.py::test_a_capital_in_the_middle_of_a_name_only_is_no_card_even_in_a_journal_numbered_by_entry"
+  ]
+ },
+ {
+  "id": "ah449-numbered-tighten",
+  "guard": "A journal numbered by entry keeps its capitals card for a lowercase first letter (AH-449, round 1)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "numbered = any(ENTRY_HEAD.search(str(c)) for c in df.columns if c not in pair)",
+  "new": "numbered = False and any(ENTRY_HEAD.search(str(c)) for c in df.columns if c not in pair)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_questions_not_guesses.py::test_a_lowercase_first_letter_in_a_journal_numbered_by_entry_keeps_its_capitals_card_where_a_bare_list_does_not"
+  ]
+ },
+ {
+  "id": "ah449-numbered-loosen",
+  "guard": "A bare Account/Debit/Credit list with no entry column gets no capitals card (AH-449, round 1)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "numbered = any(ENTRY_HEAD.search(str(c)) for c in df.columns if c not in pair)",
+  "new": "numbered = True or any(ENTRY_HEAD.search(str(c)) for c in df.columns if c not in pair)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_questions_not_guesses.py::test_a_lowercase_first_letter_in_a_journal_numbered_by_entry_keeps_its_capitals_card_where_a_bare_list_does_not"
+  ]
+ },
+ {
+  "id": "ah451-slip-proof-flag-loosen",
+  "guard": "A slip the entry's other line proves is a sure flag even in a column of under SIZE_ROWS numbers (AH-451, round 1)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "return not any(slip_evidence(df, column_types, i, c) for r in lim[\"reasons\"][i] for c in r.cols)  # ...unless",
+  "new": "return True  # ...unless",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_questions_not_guesses.py::test_a_slip_the_entrys_own_balance_proves_stays_a_sure_flag_in_a_column_of_4_numbers_where_a_bare_size_does_not",
+   "backend/tests/test_small_student_sheets.py::test_a_tiny_journals_opening_capital_and_its_cash_side_are_no_slips_but_a_later_x100_is"
   ]
  }
 ]

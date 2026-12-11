@@ -4535,9 +4535,18 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
         spell, missed = ([[r for r in said if _about(r) not in written] for said in x] for x in (spell, missed))
         spell_fix, spell_maybe, spell_exact = ([{c: w for c, w in f.items() if c not in written} for f in x] for x in (spell_fix, spell_maybe, spell_exact))
     spell, spell_fix, spell_exact, missed = ([[] for _ in range(n)], [{} for _ in range(n)], [{} for _ in range(n)], [m + s for m, s in zip(missed, spell, strict=True)]) if ledger_sheet else (spell, spell_fix, spell_exact, missed)
-    if pair and not ledger_sheet:  # AH-449: a journal with a Debit and a Credit column but no date: capitals are a note, never a card
-        spell, spell_fix, spell_exact, missed = ([[] for _ in range(n)], [{} for _ in range(n)], [{} for _ in range(n)], [m + s for m, s in zip(missed, spell, strict=True)])
-        spell_maybe = [{c: w for c, w in m.items() if not any(r.cols == (c,) and "is lowercase where" in r for r in said)} for m, said in zip(spell_maybe, missed, strict=True)]
+    if pair and not ledger_sheet:  # AH-449: a journal with a Debit and a Credit column but no date: capitals are a note, never a card...
+        numbered = any(ENTRY_HEAD.search(str(c)) for c in df.columns if c not in pair)  # ...unless its entries are numbered and the first letter alone is the slip
+
+        def first_letter(i, c, w):
+            v = str(df[c].iat[i])
+            return numbered and v[:1] != w[:1] and v[:1].lower() == w[:1].lower()  # "cash" for "Cash"; "Bank account" and "Bank Account" are two house styles
+        kept = [{c: w for c, w in f.items() if first_letter(i, c, w)} for i, f in enumerate(spell_fix)]
+        spell_exact = [{c: w for c, w in f.items() if first_letter(i, c, w)} for i, f in enumerate(spell_exact)]
+        missed = [m + [r for r in said if r.cols and not all(c in k for c in r.cols)] for m, said, k in zip(missed, spell, kept, strict=True)]
+        spell = [[r for r in said if r.cols and all(c in k for c in r.cols)] for said, k in zip(spell, kept, strict=True)]
+        spell_fix = kept
+        spell_maybe = [m if numbered else {c: w for c, w in m.items() if not any(r.cols == (c,) and "is lowercase where" in r for r in said)} for m, said in zip(spell_maybe, missed, strict=True)]
     proven = coded_spellings(df, column_types, skip, spell_maybe)  # AH-198: "Acounts Payable" on Account 2000
     if ledger_sheet:
         spell_maybe = [{c: w for c, w in m.items() if any(c in r.cols for r in p)} for m, p in zip(spell_maybe, proven, strict=True)]
@@ -4640,8 +4649,8 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
         Ending Balance 4,000,000 and a car traded for its 16,000 Credit were Medium on as-posted sheets."""
         if v != 1 or lim["likely"][i] or lim["maybe"][i] or solved[i]:
             return False
-        if any(df[c].notna().sum() < SIZE_ROWS for r in lim["reasons"][i] for c in r.cols):  # AH-451: 3 or 4 numbers prove no usual size
-            return True
+        if any(df[c].notna().sum() < SIZE_ROWS for r in lim["reasons"][i] for c in r.cols):  # AH-451: 3 or 4 numbers prove no usual size...
+            return not any(slip_evidence(df, column_types, i, c) for r in lim["reasons"][i] for c in r.cols)  # ...unless the entry's other line is this amount over 10, 100 or 1000
         if accounting:
             return not any(float(df[c].iat[i]) < 0 and c not in wide and limits.get(c) and limits[c][0] is not None and limits[c][0] >= 0
                            and (df[c] == df[c].iat[i]).sum() < 2 or slip_evidence(df, column_types, i, c) for r in lim["reasons"][i] for c in r.cols)

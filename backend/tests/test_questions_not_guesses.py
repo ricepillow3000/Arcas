@@ -453,3 +453,41 @@ def test_a_value_odd_only_in_size_in_a_column_of_5_numbers_keeps_its_guess():
     rows = [["Plant", 243000], ["Fittings", 18000], ["Tools", 9500], ["Van", 12000], ["Desk", 7000]]
     out = scan(["Item", "Cost"], rows)
     assert out[0]["severity"] in SURE and written(out[0]), out[0]
+
+
+def entry_journal(accounts, header=("Entry", "Account", "Dr", "Cr")):
+    """AH-449 round 1: a journal numbered by entry, no date: the accounts go down the Account column in order, two lines an entry."""
+    rows = []
+    for k in range(0, len(accounts), 2):
+        rows += [[k // 2 + 1, accounts[k], 100 + 10 * k, None], [k // 2 + 1, accounts[k + 1], None, 100 + 10 * k]]
+    return list(header), rows
+
+
+def test_a_capital_in_the_middle_of_a_name_only_is_no_card_even_in_a_journal_numbered_by_entry():
+    names = ["Inventory", "Bank Loan", "Office Expenses", "Bank Account", "Salaries", "Accounts Payable", "Donations", "Bank account", "Fundraising", "Accounts payable"]
+    out = scan(*entry_journal(names))
+    assert not written(out[7]) and not written(out[9]) and out[7]["severity"] not in SURE and out[9]["severity"] not in SURE, (out[7], out[9])
+
+
+def test_a_lowercase_first_letter_in_a_journal_numbered_by_entry_keeps_its_capitals_card_where_a_bare_list_does_not():
+    names = ["Cash", "Sales", "Rent", "Cash", "Wages", "Sales", "Cash", "Rent"]
+    names[6] = "cash"
+    out = scan(*entry_journal(names))
+    assert written(out[6]) == {"Account": "Cash"}, out[6]
+    out = scan(*journal(names))
+    assert not written(out[6]), out[6]
+
+
+TINY = ["Date", "Account", "Debit", "Credit"]
+
+
+def test_a_slip_the_entrys_own_balance_proves_stays_a_sure_flag_in_a_column_of_4_numbers_where_a_bare_size_does_not():
+    base = [["2024-05-01", "Cash", 4000.0, None], ["2024-05-01", "Capital", None, 4000.0], ["2024-05-03", "Rent expense", 800.0, None],
+            ["2024-05-03", "Cash", None, 800.0], ["2024-05-09", "Supplies", 120.0, None], ["2024-05-09", "Cash", None, 120.0],
+            ["2024-05-12", "Phone expense", 95.0, None], ["2024-05-12", "Cash", None, 95.0]]
+    slip = [list(r) for r in base]
+    slip[2][2] = 80000.0
+    assert scan(TINY, slip)[2]["severity"] in SURE
+    alone = [list(r) for r in slip]
+    alone[3][3] = 80000.0
+    assert all(r["severity"] not in SURE for r in scan(TINY, alone))
