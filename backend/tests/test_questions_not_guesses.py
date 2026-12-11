@@ -371,3 +371,23 @@ def test_an_opening_label_late_in_the_sheet_makes_a_big_debit_a_sure_flag_but_a_
         rows[5][1] = memo
         out = scan(cols, rows)
         assert (out[5]["severity"] in SURE) is sure_flag and out[5]["severity"] in SURE + ("Low",), (memo, out[5])
+
+
+def test_a_big_debit_under_a_steady_label_is_sure_only_where_it_is_that_amount_times_10_100_or_1000():
+    # AH-423: a yearly Rent 3720 among monthly 310s is twelve of them, no slip; 3100 is a zero too many
+    for v, sure_flag in ((3720, False), (3100, True), (31000, True)):
+        cols, rows = two_sided({5: v})
+        for k in (5, 17, 29):
+            rows[k][1] = "Office rent"
+        rows[17][2] = rows[29][2] = 310
+        out = scan(cols, rows)
+        assert (out[5]["severity"] in SURE) is sure_flag and out[5]["severity"] in SURE + ("Low",), (v, out[5])
+
+
+def test_a_capital_contribution_late_in_the_sheet_is_a_low_question_but_a_late_opening_is_sure():
+    for memo, sure_flag in (("Owner capital", False), ("Capital contribution", False), ("Interest on the opening loan", False),
+                            ("Opening deposit", True)):
+        cols, rows = two_sided({25: 3100})
+        rows[25][1] = memo
+        out = scan(cols, rows)
+        assert (out[25]["severity"] in SURE) is sure_flag and out[25]["severity"] in SURE + ("Low",), (memo, out[25])

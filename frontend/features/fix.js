@@ -45,11 +45,32 @@ export function numberOf(raw) {
 export const formatOf = (raw) => (/%\s*$/.test(raw) ? `0${/\.(\d+)\s*%/.test(raw) ? "." + "0".repeat(/\.(\d+)\s*%/.exec(raw)[1].length) : ""}%` : "General");
 const TYPED_AS_TEXT = /" is (?:typed as text, so Excel's SUM and AVERAGE skip it|a number typed as text, a space beside it)/;
 // AH-407: "24.49%" typed among percent points (17.49, 32.0) is 24.49 there, not 0.2449; a column of both is no proof
-export function percentScale(rows, i, j) {
+// AH-423: but numbers up to 100 are no rate by themselves: "10%" in a Discount column of dollars (25, 40, 30) was written 10
+// where Net = Sale - Discount proves 30. Points need a header that says so or a rate the row's own numbers use
+// (Basis x Percentage / 100 = Deduction); otherwise "10%" is written as Excel reads it, 0.1.
+const RATE_HEADER = /%|\bpct\b|percent|\brates?\b/i;
+const usedAsRate = (rows, i, j) => rows[0].some((_, a) => a !== j && rows[0].some((_, b) => {
+  const held = rows.filter((r, k) => k !== i && [r[a], r[b], r[j]].every((x) => typeof x === "number" && x !== 0));
+  return b !== a && b !== j && held.length >= 3 && held.every((r) => Math.abs(r[a] * r[j] / 100 - r[b]) <= 0.5);
+}));
+function scaleOf(rows, i, j, columns) {
   const n = rows.flatMap((r, k) => (k !== i && typeof r[j] === "number" && r[j] !== 0 ? [Math.abs(r[j])] : []));
   const points = n.filter((v) => v > 1 && v <= 100).length;
-  if (2 * points > n.length) return "points";
+  if (2 * points > n.length) return RATE_HEADER.test(String(columns[j] ?? "")) || usedAsRate(rows, i, j) ? "points" : "fraction";
   return points === 0 || 2 * n.filter((v) => v <= 1).length > n.length ? "fraction" : null;
+}
+// AH-423 (Orchestrator rule): a card is sure only where nothing on the sheet says otherwise. A rule two other columns
+// keep on 3+ other rows (Net = Sale - Discount, Deduction = Basis x Percentage / 100) that gives this cell another value
+// than the card's leaves no card: "10%" was written 0.1 where Sale 300 - Net 270 proves 30.
+const RULES = [(a, b) => a + b, (a, b) => a - b, (a, b) => a * b, (a, b) => b / a, (a, b) => 100 * b / a];
+const rowSays = (rows, i, j, n) => rows[i].some((x, a) => a !== j && typeof x === "number" && rows[i].some((y, b) => b !== a && b !== j
+  && typeof y === "number" && RULES.some((f) => {
+    const held = rows.filter((r, k) => k !== i && [r[a], r[b], r[j]].every((z) => typeof z === "number"));
+    return held.length >= 3 && held.every((r) => Math.abs(f(r[a], r[b]) - r[j]) <= 0.005) && !(Math.abs(f(x, y) - n) <= 0.005);
+  })));
+export function percentScale(rows, i, j, columns = []) {
+  const scale = scaleOf(rows, i, j, columns), typed = numberOf(rows[i][j]);
+  return scale && !rowSays(rows, i, j, scale === "points" ? +(typed * 100).toPrecision(15) : typed) ? scale : null;
 }
 // AH-407: a header that is itself an amount (10200 over a cash budget's months) means the table's top was misread
 export const amountHeader = (c) => /^-?\d[\d,]*(?:\.\d+)?$/.test(String(c).trim()) && !/^(?:19|20)\d\d$/.test(String(c).trim());
@@ -94,7 +115,7 @@ export function recommendFix(columns, rows, i, limits, reason, startRow, startCo
     const lim = limits && limits[c], lo = lim && lim[2], hi = lim && lim[3];
     const text = typeof v === "string" && Number.isFinite(numberOf(v)) && v.trim() !== ""
       && issuesOf(reason).some(({ text: t }) => t.startsWith(`${c} "`) && TYPED_AS_TEXT.test(t))
-      && (!/%\s*$/.test(v) || percentScale(rows, i, j) !== null);
+      && (!/%\s*$/.test(v) || percentScale(rows, i, j, columns) !== null);
     const past = (a, b) => typeof v === "number" && ((a != null && v < a) || (b != null && v > b));
     // AH-160: never a spelling Excel would read as a formula (a full-width ＝ is =): the engine once offered one
     const variant = likely && typeof likely[c] === "string" && typeof v === "string" && !typedAsFormula(likely[c]); // "sales" where the column says "Sales"
@@ -139,7 +160,7 @@ export function recommendFix(columns, rows, i, limits, reason, startRow, startCo
     seen.add(c);
     if (calc && String(calc[j]).startsWith("=")) return void calcCells.push(cell); // never type over a formula
     if (text) {
-      const points = /%\s*$/.test(v) && percentScale(rows, i, j) === "points";
+      const points = /%\s*$/.test(v) && percentScale(rows, i, j, columns) === "points";
       const n = points ? +(numberOf(v) * 100).toPrecision(15) : numberOf(v), f = points ? "General" : formatOf(v);
       changes.push({ cell, new: String(n), format: f });
       words++;

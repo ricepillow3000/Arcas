@@ -129,8 +129,20 @@ def test_a_minus_sign_typed_where_one_cell_balances_the_entry_is_flagged_with_no
     assert not card_at(journal(change={(21, 3): -5000}), 21)
 
 
+def test_a_zero_too_many_on_one_side_of_a_two_line_entry_is_flagged_with_no_card_as_a_dropped_zero_closes_it_too():
+    # AH-423: Debit 2750 / Credit 27500 is a zero too many on the Credit or a zero dropped from the Debit, so neither is proven
+    out = scan(COLS, journal(change={(12, 3): 27500}))
+    assert "off by 24750" in out[11]["reason"] and out[11]["severity"] in SURE
+    assert guesses(out) == {} and not card_at(journal(change={(12, 3): 27500}), 12)
+
+
 def test_a_zero_too_many_where_one_cell_balances_the_entry_gets_a_card_for_that_cell():
-    assert guesses(scan(COLS, journal(change={(12, 3): 27500}))).get(12) == {"Credit": 2750.0}
+    assert guesses(scan(COLS, journal(change={(20, 3): 41000}))).get(20) == {"Credit": 4100.0}
+
+
+def test_a_zero_dropped_where_one_cell_balances_the_entry_gets_a_card_for_that_cell():
+    out = scan(COLS, journal(change={(20, 3): 410}))
+    assert guesses(out).get(20) == {"Credit": 4100.0} and "a zero dropped" in out[20]["reason"]
 
 
 def test_an_entry_off_by_a_swap_two_cells_could_make_is_flagged_and_no_card_is_offered():
@@ -170,8 +182,8 @@ def test_a_swap_that_a_minus_sign_closes_the_same_entry_as_gets_no_card():
 
 
 def test_a_zero_too_many_is_read_on_any_amount_ending_in_zero():
-    out = scan(COLS, journal() + [["Mar 13", "Stamp duty", 61, None], [None, "Cash", None, 610]])
-    assert guesses(out).get(27) == {"Credit": 61.0}
+    out = scan(COLS, journal() + [["Mar 13", "Stamp duty", 51, None], [None, "Postage", 10, None], [None, "Cash", None, 610]])
+    assert guesses(out).get(28) == {"Credit": 61.0}
 
 
 def test_a_doubled_first_line_of_an_entry_is_still_a_duplicate_because_its_source_entry_lost_its_credit():
@@ -234,7 +246,7 @@ def pane_sure(columns, rows):
 
 def test_the_pane_writes_the_value_the_entrys_balance_proves_into_the_cell_it_names():
     assert card_at(journal(change={(20, 3): 1400}), 20) == ["4100"]
-    assert card_at(journal(change={(12, 3): 27500}), 12) == ["2750"]
+    assert card_at(journal(change={(20, 3): 41000}), 20) == ["4100"]
 
 
 def test_the_pane_writes_nothing_where_two_cells_could_each_mend_the_entry():

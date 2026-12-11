@@ -20240,7 +20240,7 @@
  },
  {
   "id": "ah405-late-opening-loosen",
-  "guard": "On an accounting sheet a lone breach stays sure where its own words open the books (opening, beginning, initial, capital, brought forward, b/f) after the first OPENING_ROWS rows; the word must start the label (AH-405)",
+  "guard": "On an accounting sheet a lone breach stays sure where its own words open the books (opening, beginning, initial, brought forward, b/f; not capital since AH-423) after the first OPENING_ROWS rows; the word must start the label (AH-405)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
   "old": "    return i >= OPENING_ROWS and any(LATE_OPENING.match(",
   "new": "    return i < 0 and any(LATE_OPENING.match(",
@@ -20252,13 +20252,14 @@
  },
  {
   "id": "ah405-late-opening-start-tighten",
-  "guard": "On an accounting sheet a lone breach stays sure where its own words open the books (opening, beginning, initial, capital, brought forward, b/f) after the first OPENING_ROWS rows; the word must start the label (AH-405)",
+  "guard": "On an accounting sheet a lone breach stays sure where its own words open the books (opening, beginning, initial, brought forward, b/f; not capital since AH-423) after the first OPENING_ROWS rows; the word must start the label (AH-405)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
   "old": "any(LATE_OPENING.match(",
   "new": "any(LATE_OPENING.search(",
   "kind": "tighten",
   "tests": [
-   "backend/tests/test_questions_not_guesses.py::test_an_opening_label_late_in_the_sheet_makes_a_big_debit_a_sure_flag_but_a_label_that_only_names_capital_does_not"
+   "backend/tests/test_questions_not_guesses.py::test_an_opening_label_late_in_the_sheet_makes_a_big_debit_a_sure_flag_but_a_label_that_only_names_capital_does_not",
+   "backend/tests/test_questions_not_guesses.py::test_a_capital_contribution_late_in_the_sheet_is_a_low_question_but_a_late_opening_is_sure"
   ]
  },
  {
@@ -20561,10 +20562,10 @@
  },
  {
   "id": "ah407-points-loosen",
-  "guard": "A percent typed as text is written in the scale its column writes: percent points (24.49) where most of its other numbers are over 1 and up to 100, a fraction (0.2449) where none are or most are 1 or less, and no card where neither holds (AH-407)",
+  "guard": "A percent typed as text is written in the scale its column writes: percent points (24.49) where most of its other numbers are over 1 and up to 100 and (AH-423) its header or its rows say it is a rate, a fraction (0.2449) where none are or most are 1 or less, and no card where neither holds (AH-407)",
   "file": "frontend/features/fix.js",
-  "old": "if (2 * points > n.length) return \"points\";",
-  "new": "if (2 * points >= 0) return \"points\";",
+  "old": "if (2 * points > n.length) return RATE_HEADER",
+  "new": "if (2 * points >= 0) return RATE_HEADER",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_schedule_percents_and_month_headers.py::test_a_percent_typed_as_text_among_fractions_is_written_as_a_fraction"
@@ -20572,10 +20573,10 @@
  },
  {
   "id": "ah407-points-tighten",
-  "guard": "A percent typed as text is written in the scale its column writes: percent points (24.49) where most of its other numbers are over 1 and up to 100, a fraction (0.2449) where none are or most are 1 or less, and no card where neither holds (AH-407)",
+  "guard": "A percent typed as text is written in the scale its column writes: percent points (24.49) where most of its other numbers are over 1 and up to 100 and (AH-423) its header or its rows say it is a rate, a fraction (0.2449) where none are or most are 1 or less, and no card where neither holds (AH-407)",
   "file": "frontend/features/fix.js",
-  "old": "if (2 * points > n.length) return \"points\";",
-  "new": "if (2 * points > 2 * n.length) return \"points\";",
+  "old": "if (2 * points > n.length) return RATE_HEADER",
+  "new": "if (2 * points > 2 * n.length) return RATE_HEADER",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_schedule_percents_and_month_headers.py::test_a_percent_typed_as_text_among_percent_points_is_written_as_points"
@@ -20583,7 +20584,7 @@
  },
  {
   "id": "ah407-unclear-loosen",
-  "guard": "A percent typed as text is written in the scale its column writes: percent points (24.49) where most of its other numbers are over 1 and up to 100, a fraction (0.2449) where none are or most are 1 or less, and no card where neither holds (AH-407)",
+  "guard": "A percent typed as text is written in the scale its column writes: percent points (24.49) where most of its other numbers are over 1 and up to 100 and (AH-423) its header or its rows say it is a rate, a fraction (0.2449) where none are or most are 1 or less, and no card where neither holds (AH-407)",
   "file": "frontend/features/fix.js",
   "old": "return points === 0 || 2 *",
   "new": "return true || 2 *",
@@ -20594,7 +20595,7 @@
  },
  {
   "id": "ah407-unclear-tighten",
-  "guard": "A percent typed as text is written in the scale its column writes: percent points (24.49) where most of its other numbers are over 1 and up to 100, a fraction (0.2449) where none are or most are 1 or less, and no card where neither holds (AH-407)",
+  "guard": "A percent typed as text is written in the scale its column writes: percent points (24.49) where most of its other numbers are over 1 and up to 100 and (AH-423) its header or its rows say it is a rate, a fraction (0.2449) where none are or most are 1 or less, and no card where neither holds (AH-407)",
   "file": "frontend/features/fix.js",
   "old": "return points === 0 || 2 *",
   "new": "return points < 0 || 2 *",
@@ -21779,6 +21780,238 @@
    "backend/tests/test_double_entry.py::test_a_minus_debit_that_breaks_its_own_accounts_balance_is_flagged_with_the_amount_without_it",
    "backend/tests/test_double_entry.py::test_a_minus_debit_that_breaks_an_eight_row_cash_book_between_two_balances_that_hold_is_flagged_with_the_amount_without_it",
    "backend/tests/test_double_entry.py::test_a_right_refund_under_a_balance_typed_short_by_twice_it_gets_no_card_for_its_sign"
+  ]
+ },
+ {
+  "id": "ah423-pinned-loosen",
+  "guard": "A schedule writes the one cell that closes a break only where that cell's own column rule does not hold on it as typed (a steady rate of a cell of its row or the row above, a product of two of its row's cells, a steady step from the row above, on 4+ rows and 80% of those it is read on) and its value has a sign its column has, or is smaller than every other value of it (a last Balance of -0.05) (AH-423)",
+  "file": "backend/anomaly_hunter/engine/schedules.py",
+  "old": "    return _pinned(v, above, j, r, unit) or bool(",
+  "new": "    return False and _pinned(v, above, j, r, unit) or bool(",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_schedules.py::test_an_accumulated_typed_short_and_carried_is_flagged_but_its_rows_depreciation_that_rate_x_book_value_proves_gets_no_value"
+  ]
+ },
+ {
+  "id": "ah423-pinned-tighten",
+  "guard": "A schedule writes the one cell that closes a break only where that cell's own column rule does not hold on it as typed (a steady rate of a cell of its row or the row above, a product of two of its row's cells, a steady step from the row above, on 4+ rows and 80% of those it is read on) and its value has a sign its column has, or is smaller than every other value of it (a last Balance of -0.05) (AH-423)",
+  "file": "backend/anomaly_hunter/engine/schedules.py",
+  "old": "        return near[r] and ok.sum() >= MIN_ROWS",
+  "new": "        return ok.sum() >= MIN_ROWS",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_schedules.py::test_a_depreciation_typed_wrong_that_breaks_rate_x_book_value_is_still_written_back"
+  ]
+ },
+ {
+  "id": "ah423-sign-loosen",
+  "guard": "A schedule writes the one cell that closes a break only where that cell's own column rule does not hold on it as typed (a steady rate of a cell of its row or the row above, a product of two of its row's cells, a steady step from the row above, on 4+ rows and 80% of those it is read on) and its value has a sign its column has, or is smaller than every other value of it (a last Balance of -0.05) (AH-423)",
+  "file": "backend/anomaly_hunter/engine/schedules.py",
+  "old": "and abs(x) >= np.abs(rest).min())",
+  "new": "and abs(x) >= np.inf)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_schedules.py::test_a_value_of_the_wrong_sign_for_its_column_is_never_written"
+  ]
+ },
+ {
+  "id": "ah423-sign-tighten",
+  "guard": "A schedule writes the one cell that closes a break only where that cell's own column rule does not hold on it as typed (a steady rate of a cell of its row or the row above, a product of two of its row's cells, a steady step from the row above, on 4+ rows and 80% of those it is read on) and its value has a sign its column has, or is smaller than every other value of it (a last Balance of -0.05) (AH-423)",
+  "file": "backend/anomaly_hunter/engine/schedules.py",
+  "old": "and abs(x) >= np.abs(rest).min())",
+  "new": "and abs(x) >= 0)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_schedules.py::test_a_wrong_last_balance_is_still_proved_by_its_own_row"
+  ]
+ },
+ {
+  "id": "ah423-zero-dropped-loosen",
+  "guard": "An entry's zero dropped (2750 for 27500, a whole number) is a slip like a zero too many, so an entry of Debit 2750 and Credit 27500 has two cells that close it and gets no card; a decimal point moved (275.5) is neither (AH-423)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "+ ([(v * 10, \"a zero dropped\")] if v == round(v) and v else [])",
+  "new": "+ ([] if v == round(v) and v else [])",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_a_zero_too_many_on_one_side_of_a_two_line_entry_is_flagged_with_no_card_as_a_dropped_zero_closes_it_too"
+  ]
+ },
+ {
+  "id": "ah423-zero-dropped-whole-loosen",
+  "guard": "An entry's zero dropped (2750 for 27500, a whole number) is a slip like a zero too many, so an entry of Debit 2750 and Credit 27500 has two cells that close it and gets no card; a decimal point moved (275.5) is neither (AH-423)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "[(v * 10, \"a zero dropped\")] if v == round(v) and v else []",
+  "new": "[(v * 10, \"a zero dropped\")] if v else []",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_a_decimal_point_slip_is_no_zero_too_many_and_gets_no_card"
+  ]
+ },
+ {
+  "id": "ah423-zero-dropped-tighten",
+  "guard": "An entry's zero dropped (2750 for 27500, a whole number) is a slip like a zero too many, so an entry of Debit 2750 and Credit 27500 has two cells that close it and gets no card; a decimal point moved (275.5) is neither (AH-423)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "[(v * 10, \"a zero dropped\")] if v == round(v) and v else []",
+  "new": "[(v * 10, \"a zero dropped\")] if v == round(v) and v > 1e15 else []",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_a_zero_dropped_where_one_cell_balances_the_entry_gets_a_card_for_that_cell"
+  ]
+ },
+ {
+  "id": "ah423-rate-header-loosen",
+  "guard": "A percent typed as text is written as points (24.49) only where its column's header says rate, percent, pct or % or the row's own numbers use it as one (Basis x it / 100 = Deduction on 3+ other rows); a column of plain amounts up to 100 gets Excel's own reading, 0.1 (AH-423)",
+  "file": "frontend/features/fix.js",
+  "old": "RATE_HEADER.test(String(columns[j] ?? \"\")) || usedAsRate(rows, i, j) ?",
+  "new": "true ?",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_schedule_percents_and_month_headers.py::test_a_percent_typed_as_text_in_a_column_of_dollar_amounts_is_written_as_excel_reads_it_never_as_points"
+  ]
+ },
+ {
+  "id": "ah423-rate-header-tighten",
+  "guard": "A percent typed as text is written as points (24.49) only where its column's header says rate, percent, pct or % or the row's own numbers use it as one (Basis x it / 100 = Deduction on 3+ other rows); a column of plain amounts up to 100 gets Excel's own reading, 0.1 (AH-423)",
+  "file": "frontend/features/fix.js",
+  "old": "const RATE_HEADER = /%|\\bpct\\b|percent|\\brates?\\b/i;",
+  "new": "const RATE_HEADER = /(?!)/;",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_schedule_percents_and_month_headers.py::test_a_percent_typed_as_text_among_percent_points_is_written_as_points"
+  ]
+ },
+ {
+  "id": "ah423-used-as-rate-loosen",
+  "guard": "A percent typed as text is written as points (24.49) only where its column's header says rate, percent, pct or % or the row's own numbers use it as one (Basis x it / 100 = Deduction on 3+ other rows); a column of plain amounts up to 100 gets Excel's own reading, 0.1 (AH-423)",
+  "file": "frontend/features/fix.js",
+  "old": "held.every((r) => Math.abs(r[a] * r[j] / 100 - r[b]) <= 0.5)",
+  "new": "true",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_schedule_percents_and_month_headers.py::test_a_percent_typed_as_text_in_a_column_of_dollar_amounts_is_written_as_excel_reads_it_never_as_points"
+  ]
+ },
+ {
+  "id": "ah423-used-as-rate-tighten",
+  "guard": "A percent typed as text is written as points (24.49) only where its column's header says rate, percent, pct or % or the row's own numbers use it as one (Basis x it / 100 = Deduction on 3+ other rows); a column of plain amounts up to 100 gets Excel's own reading, 0.1 (AH-423)",
+  "file": "frontend/features/fix.js",
+  "old": "held.length >= 3 && held.every((r) => Math.abs(r[a] * r[j]",
+  "new": "held.length >= 99 && held.every((r) => Math.abs(r[a] * r[j]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_schedule_percents_and_month_headers.py::test_a_percent_typed_as_text_in_a_column_the_rows_use_as_a_rate_is_written_as_points_whatever_its_header"
+  ]
+ },
+ {
+  "id": "ah423-label-scale-loosen",
+  "guard": "A big amount under a steady label is slip evidence only where it is 10, 100 or 1000 times (or a tenth, hundredth, thousandth of) the label's steady amount, and a late label opens the books only with opening, beginning, initial, brought forward or b/f, never capital (AH-423)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "and any(lo - 0.005 <= abs(v) * f <= hi + 0.005 for k in SLIP_SCALES for f in (k, 1 / k)):",
+  "new": "and True:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_questions_not_guesses.py::test_a_big_debit_under_a_steady_label_is_sure_only_where_it_is_that_amount_times_10_100_or_1000"
+  ]
+ },
+ {
+  "id": "ah423-label-scale-tighten",
+  "guard": "A big amount under a steady label is slip evidence only where it is 10, 100 or 1000 times (or a tenth, hundredth, thousandth of) the label's steady amount, and a late label opens the books only with opening, beginning, initial, brought forward or b/f, never capital (AH-423)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "for k in SLIP_SCALES for f in (k, 1 / k)):",
+  "new": "for k in () for f in (k, 1 / k)):",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_questions_not_guesses.py::test_a_big_debit_under_a_steady_label_is_sure_only_where_it_is_that_amount_times_10_100_or_1000"
+  ]
+ },
+ {
+  "id": "ah423-late-capital-loosen",
+  "guard": "A big amount under a steady label is slip evidence only where it is 10, 100 or 1000 times (or a tenth, hundredth, thousandth of) the label's steady amount, and a late label opens the books only with opening, beginning, initial, brought forward or b/f, never capital (AH-423)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "LATE_OPENING = re.compile(r\"\\s*(?:opening|beginning|initial|brought forward|b/f)\\b\", re.I)",
+  "new": "LATE_OPENING = re.compile(r\"\\s*(?:opening|beginning|initial|(?:owner'?s?\\s+)?capital|brought forward|b/f)\\b\", re.I)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_questions_not_guesses.py::test_a_capital_contribution_late_in_the_sheet_is_a_low_question_but_a_late_opening_is_sure"
+  ]
+ },
+ {
+  "id": "ah423-late-capital-tighten",
+  "guard": "A big amount under a steady label is slip evidence only where it is 10, 100 or 1000 times (or a tenth, hundredth, thousandth of) the label's steady amount, and a late label opens the books only with opening, beginning, initial, brought forward or b/f, never capital (AH-423)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "LATE_OPENING = re.compile(r\"\\s*(?:opening|",
+  "new": "LATE_OPENING = re.compile(r\"\\s*(?:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_questions_not_guesses.py::test_a_capital_contribution_late_in_the_sheet_is_a_low_question_but_a_late_opening_is_sure"
+  ]
+ },
+ {
+  "id": "ah423-carried-loosen",
+  "guard": "A schedule's one closing cell gets a sure value only where its column's own rule (steady rate, product, steady step) holds with the new value, or where no mis-add carried down (the break's other columns moved by one amount from its row to the last, read by a later row) closes every equation as well: units-of-production Depreciation 4800 \"should be 4700\" was an Accumulated 100 short and carried (AH-423, Orchestrator rule)",
+  "file": "backend/anomaly_hunter/engine/schedules.py",
+  "old": "(len(sure) == 1 and _carried(",
+  "new": "(len(sure) == 1 and False and _carried(",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_schedules.py::test_an_accumulated_mis_added_and_carried_down_where_depreciation_has_no_rule_is_flagged_naming_both_with_no_card"
+  ]
+ },
+ {
+  "id": "ah423-carried-down-tighten",
+  "guard": "A schedule's one closing cell gets a sure value only where its column's own rule (steady rate, product, steady step) holds with the new value, or where no mis-add carried down (the break's other columns moved by one amount from its row to the last, read by a later row) closes every equation as well: units-of-production Depreciation 4800 \"should be 4700\" was an Accumulated 100 short and carried (AH-423, Orchestrator rule)",
+  "file": "backend/anomaly_hunter/engine/schedules.py",
+  "old": "if not len(at) or not present[r + 1:, reads].any():",
+  "new": "if not len(at):",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_schedules.py::test_a_wrong_last_balance_is_still_proved_by_its_own_row"
+  ]
+ },
+ {
+  "id": "ah423-carried-rule-tighten",
+  "guard": "A schedule's one closing cell gets a sure value only where its column's own rule (steady rate, product, steady step) holds with the new value, or where no mis-add carried down (the break's other columns moved by one amount from its row to the last, read by a later row) closes every equation as well: units-of-production Depreciation 4800 \"should be 4700\" was an Accumulated 100 short and carried (AH-423, Orchestrator rule)",
+  "file": "backend/anomaly_hunter/engine/schedules.py",
+  "old": "    if _pinned(w, np.vstack(",
+  "new": "    if False and _pinned(w, np.vstack(",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_schedules.py::test_a_declining_balance_depreciation_typed_wrong_is_written_back_since_its_rate_proves_the_new_value"
+  ]
+ },
+ {
+  "id": "ah423-row-says-loosen",
+  "guard": "A percent typed as text gets no card where a rule two other columns keep on 3+ other rows (a sum, difference, product or ratio, x100 too) gives the cell another value than the card's: Net = Sale - Discount proves 30, not 0.1 (AH-423, Orchestrator rule)",
+  "file": "frontend/features/fix.js",
+  "old": "const rowSays = (rows, i, j, n) => ",
+  "new": "const rowSays = (rows, i, j, n) => false && ",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_schedule_percents_and_month_headers.py::test_a_percent_typed_as_text_where_the_rows_own_rule_gives_another_value_is_flagged_with_no_card"
+  ]
+ },
+ {
+  "id": "ah423-row-says-rows-tighten",
+  "guard": "A percent typed as text gets no card where a rule two other columns keep on 3+ other rows (a sum, difference, product or ratio, x100 too) gives the cell another value than the card's: Net = Sale - Discount proves 30, not 0.1 (AH-423, Orchestrator rule)",
+  "file": "frontend/features/fix.js",
+  "old": "return held.length >= 3 && held.every((r) => Math.abs(f(",
+  "new": "return held.length >= 2 && held.every((r) => Math.abs(f(",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_schedule_percents_and_month_headers.py::test_a_rule_kept_on_only_two_other_rows_proves_nothing_and_the_card_stays"
+  ]
+ },
+ {
+  "id": "ah423-row-says-agree-tighten",
+  "guard": "A percent typed as text gets no card where a rule two other columns keep on 3+ other rows (a sum, difference, product or ratio, x100 too) gives the cell another value than the card's: Net = Sale - Discount proves 30, not 0.1 (AH-423, Orchestrator rule)",
+  "file": "frontend/features/fix.js",
+  "old": " && !(Math.abs(f(x, y) - n) <= 0.005)",
+  "new": "",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_schedule_percents_and_month_headers.py::test_a_percent_typed_as_text_in_a_column_the_rows_use_as_a_rate_is_written_as_points_whatever_its_header",
+   "backend/tests/test_many_duplicates.py::test_two_years_that_share_one_rate_in_a_table_with_spacer_columns_are_no_duplicate"
   ]
  }
 ]

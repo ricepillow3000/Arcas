@@ -74,3 +74,39 @@ def test_no_card_writes_into_a_column_whose_header_is_itself_an_amount():
 def test_a_column_headed_by_a_word_or_a_year_keeps_its_card():
     assert [c["new"] for c in swap("Feb")] == ["1740"]
     assert [c["new"] for c in swap("2026")] == ["1740"]
+
+
+# AH-423: numbers up to 100 are points only where the header or the row's own arithmetic says they are a rate
+SALES = [["Date", "Customer", "Sale", "Discount", "Net"], ["2024-01-02", "A", 500, 25, 475], ["2024-01-03", "B", 800, 40, 760],
+         ["2024-01-04", "C", 300, "10%", 270], ["2024-01-05", "D", 650, 30, 620], ["2024-01-06", "E", 420, 21, 399],
+         ["2024-01-07", "F", 900, 45, 855], ["2024-01-08", "G", 350, 17.5, 332.5], ["2024-01-09", "H", 700, 35, 665]]
+
+
+def test_a_percent_typed_as_text_in_a_column_of_dollar_amounts_is_written_as_excel_reads_it_never_as_points():
+    for grid in ([r[:4] for r in SALES], [r[:4] + [u] for r, u in zip(SALES, ["Units", 3, 7, 2, 5, 4, 9, 6, 8])]):
+        table, rows, written = cards(grid)
+        assert "typed as text" in rows[2]["reason"], rows[2]
+        assert written.get("D4") == "0.1", written
+
+
+def test_a_percent_typed_as_text_where_the_rows_own_rule_gives_another_value_is_flagged_with_no_card():
+    # AH-423: Net = Sale - Discount on every other row, and Sale 300 - Net 270 is 30, not 0.1
+    table, rows, written = cards(SALES)
+    assert "typed as text" in rows[2]["reason"] and rows[2]["severity"] in ("High", "Medium"), rows[2]
+    assert "D4" not in written, written
+
+
+def test_a_rule_kept_on_only_two_other_rows_proves_nothing_and_the_card_stays():
+    grid = [list(r) for r in SALES]
+    for k in range(4, 9):
+        grid[k][4] = ""
+    assert cards(grid)[2].get("D4") == "0.1"
+
+
+def test_a_percent_typed_as_text_in_a_column_the_rows_use_as_a_rate_is_written_as_points_whatever_its_header():
+    grid = [["Year", "", "Basis", "Factor", "", "Deduction"], [2024, "", 10000, "24.49%", "", 2449], [2025, "", 10000, 17.49, "", 1749],
+            [2026, "", 10000, 12.49, "", 1249], [2027, "", 10000, 8.93, "", 893], [2028, "", 10000, 8.92, "", 892]]
+    table, rows, written = cards(grid)
+    assert written.get("D2") == "24.49", written
+    grid[2][5] = grid[3][5] = grid[4][5] = 700
+    assert cards(grid)[2].get("D2") == "0.2449"

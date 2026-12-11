@@ -412,16 +412,17 @@ def both_sides(df, column_types, skip):
 
 
 SAME_LABEL = 1.5
-LATE_OPENING = re.compile(r"\s*(?:opening|beginning|initial|(?:owner'?s?\s+)?capital|brought forward|b/f)\b", re.I)
+LATE_OPENING = re.compile(r"\s*(?:opening|beginning|initial|brought forward|b/f)\b", re.I)
 
 
 def slip_evidence(df, column_types, i, c):
     """AH-405: an accounting sheet's own proof that row i's lone breach in column c is a slip, not an account's own size
     (AH-396 asks about the size alone): its label's 2+ other rows hold one steady amount, the largest at most SAME_LABEL
-    times the smallest, and this one is that far outside them (Office rent 12000 beside 1200 twice); the other line of its
+    times the smallest, and this one is that far outside them by 10, 100 or 1000 (Office rent 12000 beside 1200 twice;
+    AH-423: an honest yearly Rent 18000 among monthly 1500s is no such step); the other line of its
     entry, beside it on the same date with the other side only, is this amount over 10, 100 or 1000 (Rent expense 90000,
     Cash 900); or its words open the books after the first OPENING_ROWS rows, where no opening entry sits (a 5000 Opening
-    deposit on row 5)."""
+    deposit on row 5; AH-423: never a capital contribution, which an owner honestly makes mid-year)."""
     x = pd.to_numeric(df[c], errors="coerce").to_numpy(dtype=float)
     v, others = x[i], np.arange(len(df)) != i
     texts = [t for t, k in column_types.items() if k == "text"]
@@ -431,7 +432,8 @@ def slip_evidence(df, column_types, i, c):
             continue
         same = x[others & (df[t] == label).to_numpy() & np.isfinite(x) & (x != 0)]
         lo, hi = (np.abs(same).min(), np.abs(same).max()) if len(same) >= 2 else (0, np.inf)
-        if hi <= SAME_LABEL * lo and not lo / SAME_LABEL <= abs(v) <= hi * SAME_LABEL:
+        if hi <= SAME_LABEL * lo and not lo / SAME_LABEL <= abs(v) <= hi * SAME_LABEL \
+                and any(lo - 0.005 <= abs(v) * f <= hi + 0.005 for k in SLIP_SCALES for f in (k, 1 / k)):
             return True
     pair, dates = ledger_pair(column_types) or (), [d for d, k in column_types.items() if k == "date"]
     if c in pair and dates:
@@ -3034,9 +3036,10 @@ def _slips(v):
     """AH-386: (value, how) for each value one slip of v could have been: two neighbouring digits swapped (`_swaps`), the
     minus sign typed (a negative amount in a column of positive ones), a zero too many (a whole number ending in 0, 27500 for 2750).
     AH-419: an entry off by a minus sign is no proof of it (another line's amount typed wrong closes the same gap): the minus
-    is kept only so that a swap it ties with is no proof either."""
+    is kept only so that a swap it ties with is no proof either. AH-423: a zero dropped (2750 for 27500) is a slip too, so an
+    entry of Debit 2750 and Credit 27500 has two cells that close it and proves neither."""
     return [(w, "two digits swapped") for w in _swaps(v)] + ([(-v, MINUS_TYPED)] if v < 0 else []) + (
-        [(v / 10, "a zero too many")] if v == round(v) and v % 10 == 0 and v else [])
+        [(v / 10, "a zero too many")] if v == round(v) and v % 10 == 0 and v else []) + ([(v * 10, "a zero dropped")] if v == round(v) and v else [])
 
 
 def _swap_closes(gap, cells):

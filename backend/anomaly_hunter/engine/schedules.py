@@ -93,6 +93,90 @@ def _phrase(cells, at_cell, value, names):
     return out
 
 
+def _pinned(v, above, j, r, unit):
+    """AH-423: column j's cell on row r follows the column's own rule as typed: a steady rate of another cell of its row or
+    of the row above (Depreciation = Rate x Beginning book value, a declining balance's 40% of the last Book value), a
+    product of two cells of its row, or a steady step from the row above (sum-of-the-years' digits), on 4+ rows and 80%
+    of the rows it can be read on. Such a cell is not the slip: an Accumulated typed 1000 short and carried broke the two
+    equations its row shares only with Depreciation, and 5760 = 0.4 x 14400 was "fixed" to 4760."""
+    x, tol = v[:, j], unit[2 * j] + 1e-9 * np.nanmax(np.abs(v), initial=0)
+    if np.isnan(x[r]) or x[r] == 0:
+        return False
+
+    def steady(near, ok):
+        return near[r] and ok.sum() >= MIN_ROWS and near[ok].sum() >= SHARE * ok.sum()
+
+    cols = range(v.shape[1])
+    for y in [v[:, k] for k in cols if k != j] + [above[:, k] for k in cols]:
+        ok = ~np.isnan(x) & ~np.isnan(y) & (x != 0) & (y != 0)
+        if not ok[r] or ok.sum() < MIN_ROWS:
+            continue
+        q = np.where(ok, x / np.where(ok, y, 1), np.nan)
+        med = np.median(q[ok])
+        close = ok & (np.abs(q - med) <= 0.01 * abs(med))
+        if close.sum() < MIN_ROWS:
+            continue
+        k = q[np.flatnonzero(close)[np.argmax(np.abs(y[close]))]]
+        if steady(np.abs(x - k * y) <= tol, ok):
+            return True
+    for a, b in itertools.combinations([k for k in cols if k != j], 2):
+        ok = ~np.isnan(x) & ~np.isnan(v[:, a]) & ~np.isnan(v[:, b]) & (v[:, a] * v[:, b] != 0)
+        if steady(np.abs(x - v[:, a] * v[:, b]) <= tol, ok):
+            return True
+    d = x - above[:, j]
+    ok = ~np.isnan(d)
+    return bool(ok.sum()) and steady(np.abs(d - np.median(d[ok])) <= tol, ok)
+
+
+def _doubted(v, above, cols, unit, sure):
+    """AH-423: the one cell that closes a break is still no proof where its own column's rule holds on it as typed
+    (`_pinned`), or where its value has the sign no other cell of its column has (a Depreciation of -4680), unless it is
+    smaller than all of them: a loan's last Balance rounds to -0.05."""
+    if len(sure) != 1:
+        return False
+    ((col, r), x), = sure.items()
+    j = cols.index(col)
+    rest = np.delete(v[:, j], r)
+    rest = rest[~np.isnan(rest) & (rest != 0)]
+    return _pinned(v, above, j, r, unit) or bool(len(rest) and np.all(np.sign(rest) == -np.sign(x)) and abs(x) >= np.abs(rest).min())
+
+
+def _residuals(w, coef):
+    above = np.vstack([np.full((1, w.shape[1]), np.nan), w[:-1]])
+    return np.nan_to_num(np.column_stack([x for k in range(w.shape[1]) for x in (w[:, k], above[:, k])])) @ coef
+
+
+def _carried(v, above, cols, unit, sure, coef, tol, present, near):
+    """AH-423 (Orchestrator rule): the one cell that closes a break is proven only by its own column's rule (`_pinned`)
+    holding with the new value, or where no other story closes the break as well. One mis-add carried down is such a
+    story: the other columns of the break (`near`), all moved by one amount from this row to the last, close every
+    equation and keep every other: units-of-production Depreciation 4800 "should be 4700" was an Accumulated typed 100
+    short and carried into Book value and every later row."""
+    ((col, r), x), = sure.items()
+    j = cols.index(col)
+    w = v.copy()
+    w[r, j] = x
+    if _pinned(w, np.vstack([np.full((1, len(cols)), np.nan), w[:-1]]), j, r, unit):
+        return False
+    base = _residuals(v, coef)
+    ks = [cols.index(c) for c in near if c != col]
+    for signs in itertools.product((1, -1, 0), repeat=len(ks)):
+        if not any(signs):
+            continue
+        w = v.copy()
+        w[r:, ks] += signs
+        step = _residuals(w, coef) - base
+        at = np.flatnonzero(present[r] & (step[r] != 0) & (np.abs(base[r]) > tol))
+        reads = (coef[[2 * k for k in ks] + [2 * k + 1 for k in ks]] != 0).any(axis=0)
+        if not len(at) or not present[r + 1:, reads].any():  # carried down: a later row reads the moved cells
+            continue
+        w = v.copy()
+        w[r:, ks] -= base[r, at[0]] / step[r, at[0]] * np.array(signs)
+        if np.all(np.abs(_residuals(w, coef))[present] <= np.broadcast_to(tol, present.shape)[present]):
+            return True
+    return False
+
+
 def check(df, column_types, skip):
     """-> ([[Why] per row], [{column: value} per row])."""
     n = len(df)
@@ -176,6 +260,9 @@ def check(df, column_types, skip):
         done.add(id(cluster))
         cells = {c for d in cluster for c in terms(*d)}
         sure = {c: x for c in cells if set(where[c]) == cluster and (x := proved(c)) is not None}
+        if _doubted(v, above, cols, unit, sure) or (len(sure) == 1 and _carried(
+                v, above, cols, unit, sure, coef[:, idx], tol, present, {c[0] for c in cells if c[1] == next(iter(sure))[1]})):
+            sure = {}
         if len(sure) == 1 and any(len(eqs[e][0]) >= 3 for _, e in cluster):
             (c, x), = sure.items()
             i, e = next(d for d in sorted(cluster, key=lambda d: (len(eqs[d[1]][0]) < 3, d)))

@@ -349,3 +349,101 @@ def test_rows_of_zeros_do_not_lift_three_honest_rows_to_an_equation():
         rows[k][2:5] = [30.0 + k, 20.0, 10.0 + k]
     rows[3][2:5] = [55.0, 20.0, 10.0]
     assert said(["a", "b", "c", "d", "e", "t"], rows) == {}
+
+
+# AH-423: a cell its own column's rule holds on as typed is no slip, so the schedule writes nothing into it
+DEP = ["Year", "Beginning book value", "Rate", "Depreciation", "Accumulated depreciation", "Ending book value"]
+
+
+def declining(slip=None, delta=0, cost=40000, rate=0.4, n=6, cut=None):
+    grid, acc, bv = [DEP], 0, cost
+    for k in range(1, n + 1):
+        d = round(bv * rate)
+        if k == cut:
+            d += delta
+        a = acc + d + (delta if k == slip else 0)
+        grid.append([k, bv, rate, d, a, cost - a])
+        acc, bv = a, cost - a
+    return grid
+
+
+def test_an_accumulated_typed_short_and_carried_is_flagged_but_its_rows_depreciation_that_rate_x_book_value_proves_gets_no_value():
+    t, rows = scanned(declining(slip=3, delta=-1000))
+    assert flagged(rows) == [2] and "Accumulated depreciation 30360 does not match" in rows[2]["reason"], rows[2]
+    assert "should be" not in rows[2]["reason"] and not card(t, rows, 2)["changes"]
+
+
+def test_a_depreciation_typed_wrong_that_breaks_rate_x_book_value_is_still_written_back():
+    t, rows = scanned(declining(cut=3, delta=-1000))
+    assert "Depreciation 5760" not in rows[2]["reason"]
+    t, rows = scanned([r if k != 3 else [r[0], r[1], r[2], r[3] - 1000, r[4], r[5]] for k, r in enumerate(declining())])
+    assert "Depreciation 4760 should be 5760" in rows[2]["reason"], rows[2]["reason"]
+
+
+def sum_of_years(slip=None, delta=0, cost=50000):
+    grid, acc = [["Year", "Cost", "Depreciation", "Accumulated", "Book value"]], 0
+    for k, d in enumerate([11111, 9722, 8333, 6944, 5556, 4167, 2778, 1389], 1):
+        a = acc + d + (delta if k == slip else 0)
+        grid.append([2020 + k, cost, d, a, cost - a])
+        acc = a
+    return grid
+
+
+def test_a_depreciation_on_its_columns_steady_step_or_rate_of_the_last_book_value_is_pinned_and_gets_no_value():
+    t, rows = scanned(sum_of_years(4, -100))
+    assert flagged(rows) == [3] and "should be" not in rows[3]["reason"] and not card(t, rows, 3)["changes"], rows[3]["reason"]
+    grid, acc, bv = [["Year", "Cost", "Depreciation", "Accumulated", "Book value"]], 0, 50000
+    for k in range(1, 9):
+        d = round(bv * 0.4)
+        a = acc + d + (-100 if k == 4 else 0)
+        grid.append([2020 + k, 50000, d, a, 50000 - a])
+        acc, bv = a, 50000 - a
+    t, rows = scanned(grid)
+    assert flagged(rows) == [3] and "should be" not in rows[3]["reason"] and not card(t, rows, 3)["changes"], rows[3]["reason"]
+
+
+def test_a_value_of_the_wrong_sign_for_its_column_is_never_written():
+    grid, acc, bv = [["Year", "Cost", "Depreciation", "Accumulated", "Book value"]], 0, 50000
+    for k in range(1, 9):
+        d = [5200, 7100, 6400, 4800, 6900, 5300, 4100, 3700][k - 1]
+        a = acc + d + (-9000 if k == 8 else 0)
+        grid.append([2020 + k, 50000, d, a, 50000 - a])
+        acc = a
+    t, rows = scanned(grid)
+    assert flagged(rows) == [7] and "should be -" not in rows[7]["reason"] and not card(t, rows, 7)["changes"], rows[7]["reason"]
+
+
+def units_of_production(acc_slip=None, delta=0, carried=True, cost=50000):
+    grid, acc = [["Year", "Cost", "Depreciation", "Accumulated", "Book value"]], 0
+    for k, d in enumerate([5200, 7100, 6400, 4800, 6900, 5300, 4100, 3700], 1):
+        a = acc + d + (delta if k == acc_slip else 0)
+        grid.append([2020 + k, cost, d, a, cost - a])
+        acc = a if carried else acc + d
+    return grid
+
+
+def test_an_accumulated_mis_added_and_carried_down_where_depreciation_has_no_rule_is_flagged_naming_both_with_no_card():
+    # AH-423 (Orchestrator rule): Depreciation 4800 "should be 4700" is as good a story as Accumulated 100 short and carried
+    t, rows = scanned(units_of_production(4, -100))
+    assert flagged(rows) == [3] and "should be" not in rows[3]["reason"] and not card(t, rows, 3)["changes"], rows[3]["reason"]
+    assert "Accumulated 23400 does not match" in rows[3]["reason"] and "Book value 26600 does not match" in rows[3]["reason"]
+
+
+def test_an_accumulated_typed_wrong_on_its_own_row_only_is_still_written_back_where_depreciation_has_no_rule():
+    grid = units_of_production()
+    grid[4][3] += 100
+    t, rows = scanned(grid)
+    assert "Accumulated 23600 should be 23500" in rows[3]["reason"], rows[3]["reason"]
+    assert [float(c["new"]) for c in card(t, rows, 3)["changes"]] == [23500]
+
+
+def test_a_declining_balance_depreciation_typed_wrong_is_written_back_since_its_rate_proves_the_new_value():
+    # the break also reads as Accumulated and Book value mis-added and carried, but 0.4 x the last Book value proves 4320
+    grid, acc, bv = [["Year", "Cost", "Depreciation", "Accumulated", "Book value"]], 0, 50000
+    for k in range(1, 9):
+        d = round(bv * 0.4)
+        acc, bv = acc + d, 50000 - acc - d
+        grid.append([2020 + k, 50000, d - (1000 if k == 4 else 0), acc, bv])
+    t, rows = scanned(grid)
+    assert "Depreciation 3320 should be 4320" in rows[3]["reason"], rows[3]["reason"]
+    assert [float(c["new"]) for c in card(t, rows, 3)["changes"]] == [4320]
