@@ -22836,5 +22836,94 @@
   "tests": [
    "backend/tests/test_numbers_typed_as_text.py::test_30_cards_on_a_half_blank_20000_by_60_sheet_stay_fast"
   ]
+ },
+ {
+  "id": "ah449-journal-capitals-loosen",
+  "guard": "A sheet with a Debit and a Credit column but no date: a capitals-only difference between two labels is a note, never a card (AH-449)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if pair and not ledger_sheet:  # AH-449",
+  "new": "if False and not ledger_sheet:  # AH-449",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_questions_not_guesses.py::test_a_capitals_only_difference_in_a_debit_credit_journal_with_no_date_is_at_most_a_note_with_no_card",
+   "backend/tests/test_questions_not_guesses.py::test_a_label_written_only_in_lowercase_among_capitalised_ones_in_a_journal_with_no_date_gets_no_card"
+  ]
+ },
+ {
+  "id": "ah449-journal-lowercase-loosen",
+  "guard": "A label written only in lowercase among capitalised ones on such a journal gets no capitalised guess (AH-449)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if not any(r.cols == (c,) and \"is lowercase where\" in r for r in said)}",
+  "new": "if True}",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_questions_not_guesses.py::test_a_label_written_only_in_lowercase_among_capitalised_ones_in_a_journal_with_no_date_gets_no_card"
+  ]
+ },
+ {
+  "id": "ah449-journal-misspelling-tighten",
+  "guard": "A real misspelling on such a journal keeps its question (AH-449)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "spell_maybe = [{c: w for c, w in m.items() if not any(r.cols == (c,) and \"is lowercase where\" in r for r in said)}",
+  "new": "spell_maybe = [{}",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_questions_not_guesses.py::test_a_real_misspelling_in_a_debit_credit_journal_with_no_date_keeps_its_question"
+  ]
+ },
+ {
+  "id": "ah449-journal-pair-tighten",
+  "guard": "Only a sheet with a Debit and a Credit column gets capitals as a note: a plain list is still rewritten (AH-449)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if pair and not ledger_sheet:  # AH-449",
+  "new": "if not ledger_sheet:  # AH-449",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_questions_not_guesses.py::test_a_capitals_only_difference_in_a_list_with_no_debit_credit_pair_is_still_rewritten"
+  ]
+ },
+ {
+  "id": "ah451-short-column-loosen",
+  "guard": "In a column of under SIZE_ROWS numbers a size-only digit guess writes nothing (AH-451)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if df[col].notna().sum() >= SIZE_ROWS:\n            continue",
+  "new": "if True:\n            continue",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_questions_not_guesses.py::test_a_value_odd_only_in_size_writes_no_digit_drop_card_in_a_column_of_under_5_numbers"
+  ]
+ },
+ {
+  "id": "ah451-short-column-tighten",
+  "guard": "In a column of SIZE_ROWS numbers or more a size-only guess keeps its card (AH-451)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if df[col].notna().sum() >= SIZE_ROWS:\n            continue",
+  "new": "if df[col].notna().sum() >= 10**6:\n            continue",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_questions_not_guesses.py::test_the_same_slip_in_a_table_that_is_no_ledger_is_still_a_sure_flag_with_its_guess"
+  ]
+ },
+ {
+  "id": "ah451-few-numbers-loosen",
+  "guard": "A size alone in a column of under SIZE_ROWS numbers is a Low question, never Medium (AH-451)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if any(df[c].notna().sum() < SIZE_ROWS for r in lim",
+  "new": "if False and any(df[c].notna().sum() < SIZE_ROWS for r in lim",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_questions_not_guesses.py::test_the_biggest_correct_number_of_a_workings_sheet_with_3_or_4_numbers_is_no_medium_flag_and_writes_nothing"
+  ]
+ },
+ {
+  "id": "ah451-few-numbers-tighten",
+  "guard": "A size alone in a column of SIZE_ROWS numbers or more is judged as before (AH-451)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "SIZE_ROWS = 5  # numbers",
+  "new": "SIZE_ROWS = 50  # numbers",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_questions_not_guesses.py::test_a_value_odd_only_in_size_in_a_column_of_5_numbers_keeps_its_guess"
+  ]
  }
 ]
