@@ -1023,6 +1023,7 @@ if (mode === "flow") {
     ledger[41][3] = "12.5%";
     ledger[36][2] = "845.1 ";
     ledger[49][2] = "830-";
+    for (const k of [6, 14, 58]) ledger[k][2] = -ledger[k][2]; // AH-444: refunds, so a negative is usual here; among only positives "830-" is asked
     ledger[29][1] = "R\u0435nt";
     await tx.evaluate((rows) => { __load("Ledger", rows); __format("Ledger", "C22", "@"); __format("Ledger", "C37", "@"); __format("Ledger", "D42", "@"); __format("Ledger", "C50", "@"); }, ledger);
     await tx.click("#scan");
