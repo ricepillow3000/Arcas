@@ -4346,25 +4346,6 @@ def _no_guess(lim, cols, proven=(), kinds=("likely", "maybe")):
                                          for r in lim["reasons"][i]]
 
 
-SIZE_ROWS = 5  # numbers a column needs before a size alone is a Medium flag or a guess a card writes
-
-
-def _no_size_guess(lim, df, cols, proven=()):
-    """AH-451: in a column of fewer than SIZE_ROWS numbers a value that comes only from its size (a zero too many or dropped,
-    "(maybe 24300)" for 243000) is never a card: the limits compare a cell with the other rows, and a real 243,000 among 18,000
-    and 9,500 looks the same. The cell may stay flagged, with no value and no guess in the sentence; a sign flip is no size,
-    and a slip the row's own arithmetic proves reaches the card by `balances`, `solved` or a sum."""
-    for col in cols:
-        if df[col].notna().sum() >= SIZE_ROWS:
-            continue
-        for kind in ("likely", "maybe"):
-            for i, said in enumerate(lim[kind]):
-                if i not in proven and (fix := said.get(col)) is not None and fix != -float(df[col].iat[i]):
-                    del said[col]
-                    lim["reasons"][i] = [Why(r.replace(f" ({kind} {say(fix)})", ""), *r.cols) if r.startswith(f"{col} weird limit is") else r
-                                         for r in lim["reasons"][i]]
-
-
 def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), grid=None, learned=None, invalid=None, ruled=None,
           start_row=None, shown=None, borders=None):
     """-> (rows, status). Severity = votes: 1 Low, 2 Medium, 3+ High. Weird limit or hygiene hit = at least Medium.
@@ -4488,7 +4469,6 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
     owing = {i for i, o in enumerate(owed) if o}
     _no_guess(lim, wide, owing)
     _no_guess(lim, numbers(measured) if ledger_sheet else (), owing, ("maybe",))
-    _no_size_guess(lim, df, numbers(measured), owing)
     dup = [d or n for d, n in zip(dup, document_numbers(df, measured, skip), strict=True)]  # AH-287
     twice = [[r for r in t if not set(r.cols) <= {c for x in d for c in getattr(x, "cols", ())}] for d, t in zip(dup, twice, strict=True)]  # one number used twice, one flag
     # ...never a cell the limits named, nor one its row's arithmetic or its record's balance confirms (`held`): a real
@@ -4535,18 +4515,6 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
         spell, missed = ([[r for r in said if _about(r) not in written] for said in x] for x in (spell, missed))
         spell_fix, spell_maybe, spell_exact = ([{c: w for c, w in f.items() if c not in written} for f in x] for x in (spell_fix, spell_maybe, spell_exact))
     spell, spell_fix, spell_exact, missed = ([[] for _ in range(n)], [{} for _ in range(n)], [{} for _ in range(n)], [m + s for m, s in zip(missed, spell, strict=True)]) if ledger_sheet else (spell, spell_fix, spell_exact, missed)
-    if pair and not ledger_sheet:  # AH-449: a journal with a Debit and a Credit column but no date: capitals are a note, never a card...
-        numbered = any(ENTRY_HEAD.search(str(c)) for c in df.columns if c not in pair)  # ...unless its entries are numbered and the first letter alone is the slip
-
-        def first_letter(i, c, w):
-            v = str(df[c].iat[i])
-            return numbered and v[:1] != w[:1] and v[:1].lower() == w[:1].lower()  # "cash" for "Cash"; "Bank account" and "Bank Account" are two house styles
-        kept = [{c: w for c, w in f.items() if first_letter(i, c, w)} for i, f in enumerate(spell_fix)]
-        spell_exact = [{c: w for c, w in f.items() if first_letter(i, c, w)} for i, f in enumerate(spell_exact)]
-        missed = [m + [r for r in said if r.cols and not all(c in k for c in r.cols)] for m, said, k in zip(missed, spell, kept, strict=True)]
-        spell = [[r for r in said if r.cols and all(c in k for c in r.cols)] for said, k in zip(spell, kept, strict=True)]
-        spell_fix = kept
-        spell_maybe = [m if numbered else {c: w for c, w in m.items() if not any(r.cols == (c,) and "is lowercase where" in r for r in said)} for m, said in zip(spell_maybe, missed, strict=True)]
     proven = coded_spellings(df, column_types, skip, spell_maybe)  # AH-198: "Acounts Payable" on Account 2000
     if ledger_sheet:
         spell_maybe = [{c: w for c, w in m.items() if any(c in r.cols for r in p)} for m, p in zip(spell_maybe, proven, strict=True)]
@@ -4649,8 +4617,6 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
         Ending Balance 4,000,000 and a car traded for its 16,000 Credit were Medium on as-posted sheets."""
         if v != 1 or lim["likely"][i] or lim["maybe"][i] or solved[i]:
             return False
-        if any(df[c].notna().sum() < SIZE_ROWS for r in lim["reasons"][i] for c in r.cols):  # AH-451: 3 or 4 numbers prove no usual size...
-            return not any(slip_evidence(df, column_types, i, c) for r in lim["reasons"][i] for c in r.cols)  # ...unless the entry's other line is this amount over 10, 100 or 1000
         if accounting:
             return not any(float(df[c].iat[i]) < 0 and c not in wide and limits.get(c) and limits[c][0] is not None and limits[c][0] >= 0
                            and (df[c] == df[c].iat[i]).sum() < 2 or slip_evidence(df, column_types, i, c) for r in lim["reasons"][i] for c in r.cols)
