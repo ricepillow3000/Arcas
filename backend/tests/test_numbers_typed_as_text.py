@@ -1,12 +1,17 @@
 """AH-250: a number typed as text among real numbers ("1234.50", "845.10 ", "$12.50"): Excel's SUM and AVERAGE skip it, and
 the forum's commonest complaint is a SUM that comes out low. The pane sends each cell's typed value, so a JSON string
 is text and a JSON number is a number. A column that is text all through (a CSV, an export, a code) is how it is written."""
+import os
 import random
+import sys
 
 import pandas as pd
 from anomaly_hunter.engine.load import load_inputs
 from anomaly_hunter.engine.pipeline import score
 from anomaly_hunter.server import create_app
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "bench"))
+import blind_ledgers
 
 C = create_app().test_client()
 SAID = "is typed as text, so Excel's SUM and AVERAGE skip it"
@@ -85,3 +90,32 @@ def test_text_is_a_slip_while_under_half_of_the_numbers_and_the_columns_way_of_w
     cols, rows = orders()
     assert len(said(scan(cols, [[*r[:4], str(r[4]) if i < 49 else r[4]] for i, r in enumerate(rows)]))) == 49
     assert said(scan(cols, [[*r[:4], str(r[4]) if i < 50 else r[4]] for i, r in enumerate(rows)])) == {}
+
+
+SALES = [1200, 1500, 980, 2100, 1750, 1320, 1100, 1640]
+
+
+def pane_cards(amounts, typed, at=3):
+    """-> (the card's words, {cell: new value}) for a sales list whose row `at` holds the text `typed`."""
+    grid = [["Date", "Description", "Amount"]] + [[f"2024-01-0{k + 1}", f"Sale {k + 1}", typed if k == at else v] for k, v in enumerate(amounts)]
+    recs = blind_ledgers.scan([{"name": "x", "grid": grid}])[0]["recs"]["recs"]
+    return " ".join(r["explanation"] for r in recs), {c["cell"]: c["new"] for r in recs for c in r["changes"]}
+
+
+def test_a_dot_and_three_digits_among_amounts_in_the_thousands_gets_no_card_but_a_question_naming_both_readings():
+    # AH-429: "1.500" is 1.5, or 1500 with a dot between thousands as much of Europe writes it
+    for typed, one, other in (("1.500", "1.5", "1500"), ("2.100", "2.1", "2100")):
+        words, written = pane_cards(SALES, typed)
+        assert "C5" not in written, written
+        assert f'Amount "{typed}" is text' in words and f": {one} or {other}?" in words, words
+
+
+def test_a_dot_and_three_digits_among_small_amounts_keeps_its_card():
+    _, written = pane_cards([1.2, 1.5, 0.98, 2.1, 1.75, 1.32, 1.1, 1.64], "1.500")
+    assert written == {"C5": "1.5"}
+
+
+def test_amounts_typed_as_text_the_usual_ways_among_thousands_keep_their_cards():
+    for typed, number in (("1,500", "1500"), ("$1,500.00", "1500"), ("(500)", "-500"), ("200.00", "200"), ("150.41", "150.41")):
+        _, written = pane_cards(SALES, typed)
+        assert written == {"C5": number}, (typed, written)

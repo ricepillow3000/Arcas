@@ -74,6 +74,13 @@ export function percentScale(rows, i, j, columns = []) {
   const scale = scaleOf(rows, i, j, columns), typed = numberOf(rows[i][j]);
   return scale && !rowSays(rows, i, j, scale === "points" ? +(typed * 100).toPrecision(15) : typed) ? scale : null;
 }
+// AH-429: "1.500" (a dot, then exactly three digits) in a column of thousands reads two ways: 1.5, or 1500 written with a
+// dot between thousands as much of Europe writes it, so no card, and the card asks which it is
+const DOT_THOUSANDS = /^-?[$€£]?\d{1,3}\.\d{3}$/;
+const inThousands = (rows, i, j) => {
+  const n = rows.flatMap((r, k) => (k !== i && typeof r[j] === "number" && r[j] !== 0 ? [Math.abs(r[j])] : []));
+  return 2 * n.filter((v) => v >= 1000).length > n.length;
+};
 // AH-407: a header that is itself an amount (10200 over a cash budget's months) means the table's top was misread
 export const amountHeader = (c) => /^-?\d[\d,]*(?:\.\d+)?$/.test(String(c).trim()) && !/^(?:19|20)\d\d$/.test(String(c).trim());
 
@@ -118,8 +125,12 @@ export function recommendFix(columns, rows, i, limits, reason, startRow, startCo
     const lim = limits && limits[c], lo = lim && lim[2], hi = lim && lim[3];
     const typed = typeof v === "string" && Number.isFinite(numberOf(v)) && v.trim() !== ""
       && issuesOf(reason).some(({ text: t }) => t.startsWith(`${c} "`) && TYPED_AS_TEXT.test(t));
-    const text = typed && (!/%\s*$/.test(v) || percentScale(rows, i, j, columns) !== null);
-    if (typed && !text && scaleOf(rows, i, j, columns) === null) // AH-425: which number it means is the person's to say
+    const dotted = typed && DOT_THOUSANDS.test(v.trim()) && inThousands(rows, i, j);
+    const text = typed && !dotted && (!/%\s*$/.test(v) || percentScale(rows, i, j, columns) !== null);
+    if (dotted)
+      asked.push(`${c} "${v.trim()}" is text, so Excel's SUM and AVERAGE skip it, and it reads two ways: ${numberOf(v)} or ` +
+        `${numberOf(v.replace(".", ""))}? Retype it as the one your source says.`);
+    else if (typed && !text && scaleOf(rows, i, j, columns) === null) // AH-425: which number it means is the person's to say
       asked.push(`${c} "${v.trim()}" is text, so Excel's SUM and AVERAGE skip it, and nothing on the sheet says which number ` +
         `it means: ${+(numberOf(v) * 100).toPrecision(15)} or ${numberOf(v)}? Retype it as the one your source says.`);
     const past = (a, b) => typeof v === "number" && ((a != null && v < a) || (b != null && v > b));

@@ -1,7 +1,8 @@
 """AH-365: two digits swapped (12.00 typed 21.00, 4,520 typed 4,250) are a slip the row's own arithmetic proves where one
-swap of one cell closes the gap: a running balance that carries on from the right value, a typed total over the lines
-above it, a Due that is Amount - Paid. Where two cells or two swaps could close it, the row is flagged and nothing is
-written. Synthetic sheets only."""
+swap of one cell closes the gap: a running balance that carries on from the right value, a Due that is Amount - Paid.
+Where two cells or two swaps could close it, the row is flagged and nothing is written. AH-429: a typed total over the
+lines above it proves no line: the total may be the slip as well, and a line may be pinned by its own row (Gross pay 630
+= 35 x 18 was written 603), so the lines a swap would explain are named beside the total, with no value. Synthetic sheets only."""
 import json
 import os
 import subprocess
@@ -80,17 +81,21 @@ def test_a_debit_with_two_digits_swapped_in_a_running_balance_ledger_gets_the_sw
     assert [(c["cell"], c["new"]) for c in card(t, rows, 13)["changes"]] == [("D15", "560")]
 
 
-def test_a_line_with_two_digits_swapped_in_a_list_with_a_typed_total_gets_the_swap_as_its_likely_fix():
+def total(rows):
+    return rows[-1]["reason"]
+
+
+def test_a_line_with_two_digits_swapped_under_a_typed_total_is_named_beside_the_total_with_no_card():
     grid = listing()
     true = grid[8][2]
     assert true == 65.9
     grid[8][2] = 56.9
     t, rows = scanned(grid)
-    row = rows[7]
-    assert row["severity"] == "Medium"
-    assert "Amount 56.9 looks like 65.9 with two digits swapped" in row["reason"]
-    assert row["likely"] == {"Amount": 65.9}
-    assert [(c["cell"], c["new"]) for c in card(t, rows, 7)["changes"]] == [("C9", "65.9")]
+    assert rows[-1]["severity"] == "Medium"
+    assert "the total or Amount 56.9 may be the slip (a gap that divides by 9 is often two digits swapped)" in total(rows)
+    assert not any(r.get("likely") for r in rows)
+    assert all("looks like" not in r["reason"] for r in rows)
+    assert card(t, rows, 7)["changes"] == [] and card(t, rows, len(rows) - 1)["changes"] == []
 
 
 def test_a_gap_that_divides_by_nine_but_no_one_swap_explains_gets_no_fix():
@@ -141,18 +146,19 @@ def short_list(lines, total):
 def test_a_swap_that_puts_a_zero_first_is_not_two_digits_swapped():
     lines = [10.5, 77.7, 55.5, 33.3, 66.6, 44.4]
     t, rows = scanned(short_list(lines, sum(lines) - 9))
-    assert not any(r.get("likely") for r in rows)
-    assert all("looks like" not in r["reason"] for r in rows)
+    assert "the total or one of those rows may be the slip" in total(rows)
     lines = [12.5, 77.7, 55.5, 33.3, 66.6, 44.4]
     t, rows = scanned(short_list(lines, sum(lines) + 9))
-    assert rows[0]["likely"] == {"Amount": 21.5}
+    assert "the total or Amount 12.5 may be the slip" in total(rows)
+    assert not any(r.get("likely") for r in rows)
 
 
-def test_a_gap_a_cent_wider_than_the_swap_closes_gets_no_fix():
+def test_a_gap_a_cent_wider_than_the_swap_closes_names_no_line():
     typed, true = [56.9, 77.7, 55.5, 33.3, 22.2, 44.4], [65.9, 77.7, 55.5, 33.3, 22.2, 44.4]
     t, rows = scanned(short_list(typed, sum(true)))
-    assert rows[0]["likely"] == {"Amount": 65.9}
+    assert "the total or Amount 56.9 may be the slip" in total(rows)
     t, rows = scanned(short_list(typed, sum(true) + 0.01))
+    assert "the total or one of those rows may be the slip" in total(rows)
     assert not any(r.get("likely") for r in rows)
 
 
@@ -161,16 +167,17 @@ def test_a_typed_total_that_is_itself_the_swapped_number_gets_no_fix_for_any_lin
     grid[-1][2] = swap_first_two(grid[-1][2])
     t, rows = scanned(grid)
     assert not any(r.get("likely") for r in rows)
-    assert any(r["severity"] in ("Medium", "High") for r in rows)
+    assert "the total or one of those rows may be the slip" in total(rows)
 
 
-def test_two_lines_that_could_each_be_swapped_to_close_a_total_get_no_fix():
+def test_two_lines_that_could_each_be_swapped_to_close_a_total_are_both_named_and_get_no_fix():
     grid = listing(lines={3: 12.3})
     true = grid[8][2]
     assert true == 65.9
     grid[8][2] = 56.9
     t, rows = scanned(grid)
     assert not any(r.get("likely") for r in rows)
+    assert "the total, Amount 12.3 or Amount 56.9 may be the slip" in total(rows)
 
 
 def test_a_balance_the_row_below_carries_on_from_is_never_the_swapped_cell():
@@ -361,7 +368,7 @@ def test_the_running_balance_check_alone_writes_nothing_for_a_break_two_cells_co
     assert direct(grid) == {}
 
 
-def typed_total_swaps(grid, formula_at=None):
+def typed_total_said(grid, formula_at=None):
     import numpy as np
     import pandas as pd
     from anomaly_hunter.engine.pipeline import typed_totals
@@ -374,15 +381,16 @@ def typed_total_swaps(grid, formula_at=None):
     if formula_at is not None:
         cells[formula_at][2] = "=R[-1]C+1"
     swaps = ([[] for _ in range(len(df))], [{} for _ in range(len(df))])
-    typed_totals(df, {"Date": "date", "Category": "text", "Amount": "number"}, skip, cells, swaps)
-    return {i: f for i, f in enumerate(swaps[1]) if f}
+    said = typed_totals(df, {"Date": "date", "Category": "text", "Amount": "number"}, skip, cells, swaps)
+    assert not any(swaps[1])
+    return " ".join(said[-1])
 
 
-def test_a_line_a_formula_wrote_is_never_the_swapped_cell_of_a_typed_total():
+def test_a_line_a_formula_wrote_is_never_named_as_swapped_beside_a_typed_total():
     grid = listing()
     grid[8][2] = 56.9
-    assert typed_total_swaps(grid) == {7: {"Amount": 65.9}}
-    assert typed_total_swaps(grid, formula_at=7) == {}
+    assert "the total or Amount 56.9 may be the slip" in typed_total_said(grid)
+    assert "the total or one of those rows may be the slip" in typed_total_said(grid, formula_at=7)
 
 
 def carried_fixes(grid):
@@ -419,12 +427,13 @@ def test_the_carry_check_alone_names_the_one_cell_a_swap_puts_right():
     assert carried_fixes(grid) == {}
 
 
-def test_on_hundreds_of_millions_a_gap_a_cent_wider_than_the_swap_closes_gets_no_fix():
+def test_on_hundreds_of_millions_a_gap_a_cent_wider_than_the_swap_closes_names_no_line():
     rest = [700000000.7, 550000000.5, 330000000.3, 660000000.6, 440000000.4]
     typed, true = [214567890.1] + rest, [124567890.1] + rest
     t, rows = scanned(short_list(typed, sum(true)))
-    assert rows[0]["likely"] == {"Amount": 124567890.1}
+    assert "the total or Amount 214567890.1 may be the slip" in total(rows)
     t, rows = scanned(short_list(typed, sum(true) + 0.01))
+    assert "the total or one of those rows may be the slip" in total(rows)
     assert not any(r.get("likely") for r in rows)
 
 
@@ -518,6 +527,47 @@ def test_a_typed_total_that_is_the_sum_of_all_but_the_last_rows_gets_the_full_su
     assert row["severity"] == "Medium"
     assert row["likely"] == {"Amount": full}
     assert [c["new"] for c in card(t, rows, len(rows) - 1)["changes"]] == [str(full)]
+
+
+def test_a_typed_total_that_stops_short_of_its_last_rows_where_a_swapped_line_closes_the_gap_too_gets_no_fix():
+    t, rows = scanned(short_list([312.5, 55.5, 33.3, 44.4, 100, 80], 312.5 + 55.5 + 33.3 + 44.4))  # 312.5 for 132.5, or 100 + 80 left out
+    assert "the total or Amount 312.5 may be the slip" in total(rows)
+    assert not any(r.get("likely") for r in rows)
+    t, rows = scanned(short_list([300, 55.5, 33.3, 44.4, 100, 80], 300 + 55.5 + 33.3 + 44.4))
+    assert rows[-1]["likely"] == {"Amount": 613.2}
+
+
+PAYROLL = [["Employee", "Hours", "Rate", "Gross pay"], ["Adams", 40, 15, 600], ["Baker", 35, 18, 630], ["Chen", 38, 16, 608],
+           ["Diaz", 40, 20, 800], ["Evans", 25, 14, 350], ["Total", 178, "", 2988]]
+INVOICE = [["Item", "Qty", "Unit price", "Amount"], ["Pens", 10, 1.5, 15], ["Paper", 5, 4.2, 21], ["Ink", 2, 18, 36],
+           ["Folders", 12, 0.75, 9], ["Stapler", 1, 12.5, 12.5], ["Tape", 6, 1.1, 6.6], ["Total", "", "", 100.1]]
+
+
+def test_a_payroll_total_typed_27_under_names_the_gross_pay_a_swap_explains_and_writes_nothing():
+    # AH-429: 630 = 35 x 18 is pinned by its own row; the card wrote 603 there
+    grid = [r[:] for r in PAYROLL]
+    grid[-1][3] = 2961
+    t, rows = scanned(grid)
+    assert "the total or Gross pay 630 may be the slip" in total(rows) and rows[-1]["severity"] == "Medium"
+    assert not any(r.get("likely") for r in rows)
+    assert all(card(t, rows, k)["changes"] == [] for k in range(len(rows)))
+
+
+def test_an_invoice_total_typed_9_under_names_the_line_a_swap_explains_and_writes_nothing():
+    grid = [r[:] for r in INVOICE]
+    grid[-1][3] = 91.1
+    t, rows = scanned(grid)
+    assert "the total or Amount 21 may be the slip" in total(rows)
+    assert not any(r.get("likely") for r in rows)
+    assert all(card(t, rows, k)["changes"] == [] for k in range(len(rows)))
+
+
+def test_a_wrong_line_under_a_right_total_never_gets_another_lines_swap_as_a_card():
+    grid = [r[:] for r in INVOICE]
+    grid[3][3] = 45  # Ink 2 x 18 = 36 typed 45; Paper 21 swapped to 12 would close the gap as well
+    t, rows = scanned(grid)
+    assert not any((r.get("likely") or {}).get("Amount") == 12 for r in rows)
+    assert all(c["cell"] != "D3" for k in range(len(rows)) for c in card(t, rows, k)["changes"])
 
 
 def test_a_typed_total_off_by_an_amount_no_trailing_rows_explain_gets_no_fix():

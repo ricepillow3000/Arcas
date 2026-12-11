@@ -94,13 +94,20 @@ def _after_subtotals(col, rows, named):
     return float(sum(col[r] for r in at[start:]))
 
 
+def _one_of(names):
+    """["the total", "Amount 12.3", "Amount 56.9"] -> "the total, Amount 12.3 or Amount 56.9"."""
+    return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} or {names[-1]}"
+
+
 def typed_totals(df, column_types, skip, grid=None, swaps=None):
     """A Totals row's typed number that is not what the rows above it add up to (AH-292: a journal's 6680 over rows adding
     to 8680, a bank rec's 138 over -162, a "Total" with no date, which was skipped unread). Only the first labelled one
     (a later Total adds Subtotals as well); never a trial balance's Debit and Credit (`ledger.accounts` says it), a cell a formula wrote (`subtotals`), nor a cell
     that is no sum (`_reads_as_sum`); exact, float noise aside: no rounding allowance (John, 2026-12-04 and 2026-12-06). Neutral words, no fix: the total or one of the rows may be the slip. -> reasons per row.
-    AH-365: with `swaps` (reasons per row, likely per row), a gap that two digits swapped in exactly one typed line above (and in
-    no other line, nor the total) put right is also said of that line, with its value as the "likely" fix."""
+    AH-429: a gap that two digits swapped in a typed line above would close names that line beside the total, as a question
+    with no value: the total may be the slip as well, and the line may be pinned by its own row (Gross pay 630 = 35 x 18;
+    AH-365's card wrote 603 there). With `swaps` (reasons per row, likely per row), a total that stops short of its last rows,
+    where no swap closes the gap, gets the full sum as its "likely" fix."""
     out = [[] for _ in range(len(df))]
     said = sorted(df.attrs.get("total_rows", ()))
     cols = [c for c in numbers(column_types) if c not in trial_balance_amounts(df, column_types, skip)]
@@ -124,19 +131,16 @@ def typed_totals(df, column_types, skip, grid=None, swaps=None):
         if abs(t - above) > 1e-9 * (1 + abs(above)) and abs(t - _after_subtotals(a[:i, k], rows, named)) > 1e-9 * (1 + abs(t)):
             if any(abs(abs(t - above) - abs(g)) <= 1e-9 * (1 + abs(t)) for g in ((*texted, sum(texted)) if texted else ())):  # counted above, skipped by Excel's SUM: the text row says it
                 continue
-            if swaps is not None:
-                typed = [(cols[k], j, a[j, k], -1) for j in np.flatnonzero(rows) if not (grid and grid[j][list(df.columns).index(cols[k])] is not None)]
-                found = _swap_closes(t - above, typed + [(cols[k], i, t, 1)])
-                if len(found) == 1 and found[0][1] != i:
-                    c, j, v, w = found[0]
-                    swaps[0][j].append(_swap_said(c, v, w, f"{say(w)} makes the rows add up to the total {say(t)} on the totals row"))
-                    swaps[1][j][c] = float(w)
-                elif (left := _stops_short(a[:i, k], rows, t - above, grid, list(df.columns).index(cols[k]))) and not swaps[1][i]:
-                    swaps[0][i].append(Why(f"{cols[k]} {say(t)} on the totals row leaves out the last {left} rows above it: the first rows alone add up to "
-                                           f"{say(t)} and all of them to {say(above)} (likely {say(above)})", cols[k]))
-                    swaps[1][i][cols[k]] = float(say(above).replace(",", ""))
+            typed = [(cols[k], j, a[j, k], -1) for j in np.flatnonzero(rows) if not (grid and grid[j][list(df.columns).index(cols[k])] is not None)]
+            found = _swap_closes(t - above, typed + [(cols[k], i, t, 1)])
+            lines = list(dict.fromkeys(f"{c} {say(v)}" for c, j, v, w in found if j != i))
+            if swaps is not None and not found and (left := _stops_short(a[:i, k], rows, t - above, grid, list(df.columns).index(cols[k]))) and not swaps[1][i]:
+                swaps[0][i].append(Why(f"{cols[k]} {say(t)} on the totals row leaves out the last {left} rows above it: the first rows alone add up to "
+                                       f"{say(t)} and all of them to {say(above)} (likely {say(above)})", cols[k]))
+                swaps[1][i][cols[k]] = float(say(above).replace(",", ""))
             out[i].append(Why(f"{cols[k]} {say(t)} on the totals row, but the rows above add up to {say(above)} "
-                              f"(a difference of {say(round(abs(t - above), 9))}): the total or one of those rows may be the slip", cols[k]))
+                              f"(a difference of {say(round(abs(t - above), 9))}): "
+                              f"{_one_of(['the total', *lines]) + ' may be the slip' + SWAPPED if lines else 'the total or one of those rows may be the slip'}", cols[k]))
     return out
 
 

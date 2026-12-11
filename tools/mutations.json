@@ -16906,7 +16906,7 @@
   "kind": "tighten",
   "tests": [
    "backend/tests/test_transposed_digits.py::test_a_debit_with_two_digits_swapped_in_a_running_balance_ledger_gets_the_swap_as_its_likely_fix",
-   "backend/tests/test_transposed_digits.py::test_a_line_with_two_digits_swapped_in_a_list_with_a_typed_total_gets_the_swap_as_its_likely_fix"
+   "backend/tests/test_transposed_digits.py::test_a_line_with_two_digits_swapped_under_a_typed_total_is_named_beside_the_total_with_no_card"
   ]
  },
  {
@@ -17150,58 +17150,25 @@
   ]
  },
  {
-  "id": "swap-total-one-loosen",
-  "guard": "A typed total's gap that one swap of one typed line above puts right names that line, with the swapped value as its likely fix; the total itself, a line a formula wrote, or a second line with such a swap is no one slip (AH-365)",
-  "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "if len(found) == 1 and found[0][1] != i:",
-  "new": "if len(found) >= 1 and found[0][1] != i:",
-  "kind": "loosen",
-  "tests": [
-   "backend/tests/test_transposed_digits.py::test_two_lines_that_could_each_be_swapped_to_close_a_total_get_no_fix"
-  ]
- },
- {
-  "id": "swap-total-one-tighten",
-  "guard": "A typed total's gap that one swap of one typed line above puts right names that line, with the swapped value as its likely fix; the total itself, a line a formula wrote, or a second line with such a swap is no one slip (AH-365)",
-  "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "if len(found) == 1 and found[0][1] != i:",
-  "new": "if len(found) == 1 and found[0][1] != i and False:",
-  "kind": "tighten",
-  "tests": [
-   "backend/tests/test_transposed_digits.py::test_a_line_with_two_digits_swapped_in_a_list_with_a_typed_total_gets_the_swap_as_its_likely_fix"
-  ]
- },
- {
-  "id": "swap-total-itself-loosen",
-  "guard": "A typed total's gap that one swap of one typed line above puts right names that line, with the swapped value as its likely fix; the total itself, a line a formula wrote, or a second line with such a swap is no one slip (AH-365)",
-  "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "if len(found) == 1 and found[0][1] != i:",
-  "new": "if len(found) == 1:",
-  "kind": "loosen",
-  "tests": [
-   "backend/tests/test_transposed_digits.py::test_a_typed_total_that_is_itself_the_swapped_number_gets_no_fix_for_any_line"
-  ]
- },
- {
   "id": "swap-total-formula-loosen",
-  "guard": "A typed total's gap that one swap of one typed line above puts right names that line, with the swapped value as its likely fix; the total itself, a line a formula wrote, or a second line with such a swap is no one slip (AH-365)",
+  "guard": "A typed total's gap that two digits swapped in a typed line above would close names that line (each such line) beside the total, as a question with no value: the total may be the slip as well, and the line may be pinned by its own row; the total itself and a line a formula wrote are not named (AH-429; replaces AH-365's card)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
   "old": "for j in np.flatnonzero(rows) if not (grid and grid[j][list(df.columns).index(cols[k])] is not None)]",
   "new": "for j in np.flatnonzero(rows)]",
   "kind": "loosen",
   "tests": [
-   "backend/tests/test_transposed_digits.py::test_a_line_a_formula_wrote_is_never_the_swapped_cell_of_a_typed_total"
+   "backend/tests/test_transposed_digits.py::test_a_line_a_formula_wrote_is_never_named_as_swapped_beside_a_typed_total"
   ]
  },
  {
   "id": "swap-total-formula-tighten",
-  "guard": "A typed total's gap that one swap of one typed line above puts right names that line, with the swapped value as its likely fix; the total itself, a line a formula wrote, or a second line with such a swap is no one slip (AH-365)",
+  "guard": "A typed total's gap that two digits swapped in a typed line above would close names that line (each such line) beside the total, as a question with no value: the total may be the slip as well, and the line may be pinned by its own row; the total itself and a line a formula wrote are not named (AH-429; replaces AH-365's card)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
   "old": "for j in np.flatnonzero(rows) if not (grid and grid[j][list(df.columns).index(cols[k])] is not None)]",
   "new": "for j in np.flatnonzero(rows) if False]",
   "kind": "tighten",
   "tests": [
-   "backend/tests/test_transposed_digits.py::test_a_line_a_formula_wrote_is_never_the_swapped_cell_of_a_typed_total"
+   "backend/tests/test_transposed_digits.py::test_a_line_a_formula_wrote_is_never_named_as_swapped_beside_a_typed_total"
   ]
  },
  {
@@ -17377,7 +17344,7 @@
   "new": "<= 0.001 * max(abs(v), abs(w))]",
   "kind": "loosen",
   "tests": [
-   "backend/tests/test_transposed_digits.py::test_a_gap_a_cent_wider_than_the_swap_closes_gets_no_fix"
+   "backend/tests/test_transposed_digits.py::test_a_gap_a_cent_wider_than_the_swap_closes_names_no_line"
   ]
  },
  {
@@ -17388,7 +17355,7 @@
   "new": "<= 1e-9 * max(abs(v), abs(w))]",
   "kind": "loosen",
   "tests": [
-   "backend/tests/test_transposed_digits.py::test_on_hundreds_of_millions_a_gap_a_cent_wider_than_the_swap_closes_gets_no_fix"
+   "backend/tests/test_transposed_digits.py::test_on_hundreds_of_millions_a_gap_a_cent_wider_than_the_swap_closes_names_no_line"
   ]
  },
  {
@@ -18716,7 +18683,7 @@
   "new": "TOTAL = re.compile(r\"\\s*(?:(?:cy)\\s?\\d{2,4}\\s+)?(sub",
   "kind": "tighten",
   "tests": [
-   "backend/tests/test_treasury_fixes.py::test_a_typed_year_total_names_the_one_month_whose_two_digits_swapped_and_that_month_gets_its_value"
+   "backend/tests/test_treasury_fixes.py::test_a_typed_year_total_names_the_one_month_whose_two_digits_swapped_and_writes_nothing"
   ]
  },
  {
@@ -21962,6 +21929,96 @@
   "kind": "tighten",
   "tests": [
    "backend/tests/test_double_entry.py::test_two_digits_swapped_in_the_one_cell_that_can_balance_an_entry_get_a_card_for_that_cell"
+  ]
+ },
+ {
+  "id": "ah429-total-line-named-loosen",
+  "guard": "A typed total's gap that two digits swapped in a typed line above would close names that line (each such line) beside the total, as a question with no value: the total may be the slip as well, and the line may be pinned by its own row; the total itself and a line a formula wrote are not named (AH-429; replaces AH-365's card)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "for c, j, v, w in found if j != i))",
+  "new": "for c, j, v, w in found))",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_transposed_digits.py::test_a_typed_total_that_is_itself_the_swapped_number_gets_no_fix_for_any_line"
+  ]
+ },
+ {
+  "id": "ah429-total-line-named-tighten",
+  "guard": "A typed total's gap that two digits swapped in a typed line above would close names that line (each such line) beside the total, as a question with no value: the total may be the slip as well, and the line may be pinned by its own row; the total itself and a line a formula wrote are not named (AH-429; replaces AH-365's card)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "for c, j, v, w in found if j != i))",
+  "new": "for c, j, v, w in found if False))",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_transposed_digits.py::test_a_payroll_total_typed_27_under_names_the_gross_pay_a_swap_explains_and_writes_nothing",
+   "backend/tests/test_transposed_digits.py::test_a_line_with_two_digits_swapped_under_a_typed_total_is_named_beside_the_total_with_no_card"
+  ]
+ },
+ {
+  "id": "ah429-stops-short-swap-loosen",
+  "guard": "A typed total that stops short of its last rows gets the full sum as its likely fix only where no digit swap of a line or of the total closes the gap as well (AH-429)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if swaps is not None and not found and (left := _stops_short(",
+  "new": "if swaps is not None and (left := _stops_short(",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_transposed_digits.py::test_a_typed_total_that_stops_short_of_its_last_rows_where_a_swapped_line_closes_the_gap_too_gets_no_fix"
+  ]
+ },
+ {
+  "id": "ah429-stops-short-swap-tighten",
+  "guard": "A typed total that stops short of its last rows gets the full sum as its likely fix only where no digit swap of a line or of the total closes the gap as well (AH-429)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if swaps is not None and not found and (left := _stops_short(",
+  "new": "if swaps is not None and found and (left := _stops_short(",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_transposed_digits.py::test_a_typed_total_that_stops_short_of_its_last_rows_where_a_swapped_line_closes_the_gap_too_gets_no_fix",
+   "backend/tests/test_transposed_digits.py::test_a_typed_total_that_is_the_sum_of_all_but_the_last_rows_gets_the_full_sum_as_its_likely_fix"
+  ]
+ },
+ {
+  "id": "ah429-dot-thousands-loosen",
+  "guard": "Text with a dot and exactly three digits (\"1.500\") in a column whose other numbers are mostly 1000 or more reads two ways (1.5, or 1500 with a dot between thousands): no card, and the card asks which it is; among small numbers it keeps its card, as do \"1,500\", \"$1,500.00\", \"(500)\", \"200.00\" and \"150.41\" (AH-429)",
+  "file": "frontend/features/fix.js",
+  "old": "const dotted = typed && DOT_THOUSANDS.test(v.trim())",
+  "new": "const dotted = false && DOT_THOUSANDS.test(v.trim())",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_a_dot_and_three_digits_among_amounts_in_the_thousands_gets_no_card_but_a_question_naming_both_readings"
+  ]
+ },
+ {
+  "id": "ah429-dot-thousands-shape-tighten",
+  "guard": "Text with a dot and exactly three digits (\"1.500\") in a column whose other numbers are mostly 1000 or more reads two ways (1.5, or 1500 with a dot between thousands): no card, and the card asks which it is; among small numbers it keeps its card, as do \"1,500\", \"$1,500.00\", \"(500)\", \"200.00\" and \"150.41\" (AH-429)",
+  "file": "frontend/features/fix.js",
+  "old": "const DOT_THOUSANDS = /^-?[$€£]?\\d{1,3}\\.\\d{3}$/;",
+  "new": "const DOT_THOUSANDS = /^-?[$€£]?\\d{1,3}\\.\\d{2,3}$/;",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_amounts_typed_as_text_the_usual_ways_among_thousands_keep_their_cards"
+  ]
+ },
+ {
+  "id": "ah429-dot-thousands-share-loosen",
+  "guard": "Text with a dot and exactly three digits (\"1.500\") in a column whose other numbers are mostly 1000 or more reads two ways (1.5, or 1500 with a dot between thousands): no card, and the card asks which it is; among small numbers it keeps its card, as do \"1,500\", \"$1,500.00\", \"(500)\", \"200.00\" and \"150.41\" (AH-429)",
+  "file": "frontend/features/fix.js",
+  "old": "return 2 * n.filter((v) => v >= 1000).length > n.length;",
+  "new": "return 2 * n.filter((v) => v >= 1000).length > 2 * n.length;",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_a_dot_and_three_digits_among_amounts_in_the_thousands_gets_no_card_but_a_question_naming_both_readings"
+  ]
+ },
+ {
+  "id": "ah429-dot-thousands-share-tighten",
+  "guard": "Text with a dot and exactly three digits (\"1.500\") in a column whose other numbers are mostly 1000 or more reads two ways (1.5, or 1500 with a dot between thousands): no card, and the card asks which it is; among small numbers it keeps its card, as do \"1,500\", \"$1,500.00\", \"(500)\", \"200.00\" and \"150.41\" (AH-429)",
+  "file": "frontend/features/fix.js",
+  "old": "return 2 * n.filter((v) => v >= 1000).length > n.length;",
+  "new": "return 2 * n.filter((v) => v >= 1000).length >= 0;",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_a_dot_and_three_digits_among_small_amounts_keeps_its_card"
   ]
  }
 ]

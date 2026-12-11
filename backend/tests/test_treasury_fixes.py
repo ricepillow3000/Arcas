@@ -113,13 +113,16 @@ def test_a_surplus_one_off_the_swapped_cells_is_flagged_but_gets_no_fix():
     assert changes == {}
 
 
-def test_a_typed_year_total_names_the_one_month_whose_two_digits_swapped_and_that_month_gets_its_value():
+def test_a_typed_year_total_names_the_one_month_whose_two_digits_swapped_and_writes_nothing():
+    # AH-429: the total may be the slip as well, so the month is named beside it as a question, with no value
     true = year()[5][1]
     t = str(true)
     bad = float(t[1] + t[0] + t[2:])
     row, changes = written(year(slip=(5, bad)), 6)
-    assert row["severity"] == "Medium"
-    assert changes == {"B6": t}
+    assert changes == {}
+    total, changes = written(year(slip=(5, bad)), 14)
+    assert total["severity"] == "Medium" and changes == {}
+    assert "the total or Receipts 630116.4 may be the slip" in total["reason"], total["reason"]
 
 
 def test_a_year_total_two_months_could_close_is_flagged_but_gets_no_fix():
@@ -168,6 +171,8 @@ def test_a_name_before_total_is_no_year_total_and_names_no_month():
     grid[13][0] = "Plan Total"
     row, changes = written(grid, 6)
     assert changes == {}
+    total, _ = written(grid, 14)
+    assert "Receipts 630116.4 may be the slip" not in total["reason"], total["reason"]
 
 
 def test_receipts_and_outlays_typed_in_each_others_column_swap_back_when_the_sum_check_already_speaks():
