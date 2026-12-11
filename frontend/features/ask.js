@@ -22,7 +22,7 @@ const GUESSED = /looks like a (?:misspelling|short form) of|is lowercase where/;
 export function questionOf(s, rows, i, decided, undos, limits) {
   const r = rows[i];
   if (s.sheet === RECEIPT || !SEV[r?.severity] || decided[i] || undos[i]) return null;
-  const t = place(s, i), rec = recommendFix(t.columns, t.rows, i, t.limits || limits, r.reason, t.startRow, t.startCol, r.likely, t.calc?.[i], r.maybe, r.formula, t.o, r.choices);
+  const t = place(s, i), rec = recommendFix(t.columns, t.rows, i, t.limits || limits, r.reason, t.startRow, t.startCol, r.likely, t.calc?.[i], r.maybe, r.formula, t.o, r.choices, t.n);
   // a slip, a formula or two answers to pick from give no guess; only a guess and a row that is merely unusual are asked
   if (rec.choices || rec.proven.length || withPast(rec, t.columns, t.rows[i], r.kinds, t.calc?.[i], t.startRow + 2 + i, t.startCol).past) return null; // the card offers your earlier fix first
   if (!rec.changes.length) return rec.explanation === UNCLEAR && !GUESSED.test(r.reason) ? { i, kind: "right", ask: ASK_RIGHT } : null;

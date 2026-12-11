@@ -65,9 +65,11 @@ const TYPED_AS_TEXT = /" is (?:typed as text, so Excel's SUM and AVERAGE skip it
 // was written 0.81. A scale is proven by a header that says rate or percent (points where its other values are mostly
 // over 1, a fraction where they are mostly 1 or less) or by a rate the row's own numbers use on 3+ other rows (Basis x
 // Percentage / 100 = Deduction); otherwise no card, and the card asks which of the two it is.
-const RATE_HEADER = /%|\bpct\b|percent|\brates?\b/i;
+const RATE_HEADER = /%|\bpct\b|\bpercent|\brates?\b/i;
 // AH-444 fix round 2: what a column's rules are is the same for every text cell of it (a text cell is in none of them), so
 // it is worked out once per sheet read and column: a new scan sends new rows, so the memo goes with them
+// AH-444 round 3: and a row the pane replaces (Accept, I fixed it, Undo) goes through setRow, which drops the memo: a rule
+// worked out before a typo was fixed is never read after it
 const MEMO = new WeakMap();
 const memo = (rows, key, make) => {
   let m = MEMO.get(rows);
@@ -75,9 +77,33 @@ const memo = (rows, key, make) => {
   if (!m.has(key)) m.set(key, make());
   return m.get(key);
 };
+export const setRow = (rows, i, row) => {
+  rows[i] = row;
+  MEMO.delete(rows);
+};
+// AH-444 round 3: a rule is looked for on at most 500 rows spread through the sheet (20,000 rows x 60 columns took 11 s)
+// AH-444 round 4: and only on rows where the columns it is tried on hold numbers: a sheet whose detail lines sit on every
+// 2nd row (a memo line under each) was sampled on its memo lines alone, found no rule, and let "63" stand where Qty x Price = 36
+const SAMPLE = 500;
+const numbers = (rows, c) => memo(rows, `numbers ${c}`, () => rows.flatMap((r, k) => (typeof r[c] === "number" ? [k] : [])));
+function* heldRows(rows, [x, y, z], nz = false) {
+  const base = [x, y, z].map((c) => numbers(rows, c)).sort((p, q) => p.length - q.length)[0], len = base.length, n = Math.min(len, SAMPLE);
+  const held = (k) => { const r = rows[k]; return typeof r[x] === "number" && typeof r[y] === "number" && typeof r[z] === "number" && !(nz && (!r[x] || !r[y] || !r[z])); };
+  const at = (s) => base[len <= SAMPLE ? s : Math.floor(s * len / SAMPLE)];
+  let seen = 0;
+  for (let s = 0; s < n; s++) if (held(at(s))) (seen++, yield at(s));
+  if (seen < 20 && len > SAMPLE) for (let q = 0; q < len; q++) if (Math.floor(Math.ceil(q * SAMPLE / len) * len / SAMPLE) !== q && held(base[q])) yield base[q];
+}
 const rateUse = (rows, i, j) => rows[0].some((_, a) => a !== j && rows[0].some((_, b) => {
-  const held = rows.filter((r, k) => k !== i && [r[a], r[b], r[j]].every((x) => typeof x === "number" && x !== 0));
-  return b !== a && b !== j && held.length >= 3 && held.every((r) => Math.abs(r[a] * r[j] / 100 - r[b]) <= 0.5);
+  if (b === a || b === j) return false;
+  let held = 0;
+  for (const k of heldRows(rows, [a, b, j], true)) {
+    const r = rows[k];
+    if (k === i) continue;
+    if (Math.abs(r[a] * r[j] / 100 - r[b]) > 0.5) return false;
+    held++;
+  }
+  return held >= 3;
 }));
 const usedAsRate = (rows, i, j) => (typeof rows[i][j] === "number" ? rateUse(rows, i, j) : memo(rows, `rate ${j}`, () => rateUse(rows, -1, j)));
 function scaleOf(rows, i, j, columns) {
@@ -86,6 +112,12 @@ function scaleOf(rows, i, j, columns) {
   if (RATE_HEADER.test(String(columns[j] ?? ""))) return 2 * points > n.length ? "points" : 2 * fractions > n.length ? "fraction" : null;
   return 2 * points > n.length && usedAsRate(rows, i, j) ? "points" : null;
 }
+// AH-444 round 3: a plain number ("12", "0.12") reads at two scales only in a column that is a percent: its header says so
+// (%, pct, percent) or Gross x Rate / 100 = Tax holds on 3+ other rows. A Rate, an Hourly Rate, an exchange rate or a
+// multiplier is a number like any other. Round 4: this only picks the question's words; whether a card is written is the
+// rest of the column's to say, whatever the header
+const PERCENT_HEADER = /%|\bpct\b|\bpercent/i;
+const percentColumn = (rows, i, j, columns) => PERCENT_HEADER.test(String(columns[j] ?? "")) || usedAsRate(rows, i, j);
 // AH-423 (Orchestrator rule): a card is sure only where nothing on the sheet says otherwise. A rule two other columns
 // keep on 3+ other rows (Net = Sale - Discount, Deduction = Basis x Percentage / 100) that gives this cell another value
 // than the card's leaves no card: "10%" was written 0.1 where Sale 300 - Net 270 proves 30.
@@ -94,44 +126,164 @@ const RULES = [(a, b) => a + b, (a, b) => a - b, (a, b) => a * b, (a, b) => b / 
 // on (Tax / Gross with Gross 0) is no row of it, and a value it cannot give is none (never NaN in a question)
 const rulesOf = (rows, j) => memo(rows, `rules ${j}`, () => {
   const out = [], w = Math.max(...rows.map((r) => r.length));
-  for (let a = 0; a < w; a++) for (let b = 0; b < w; b++) if (a !== j && b !== j && a !== b) for (const f of RULES) {
-    const fails = [];
-    let held = 0;
-    for (let k = 0; k < rows.length && fails.length < 2; k++) {
+  for (let a = 0; a < w; a++) for (let b = 0; b < w; b++) if (a !== j && b !== j && a !== b) {
+    const state = RULES.map(() => ({ fails: [], held: 0 }));
+    let live = RULES.length;
+    for (const k of heldRows(rows, [a, b, j])) {
       const r = rows[k];
-      if (typeof r[a] !== "number" || typeof r[b] !== "number" || typeof r[j] !== "number" || !Number.isFinite(f(r[a], r[b]))) continue;
-      if (Math.abs(f(r[a], r[b]) - r[j]) <= 0.005) held++;
-      else fails.push(k);
+      RULES.forEach((f, q) => {
+        const t = state[q], v = f(r[a], r[b]);
+        if (t.fails.length >= 2 || !Number.isFinite(v)) return;
+        if (Math.abs(v - r[j]) <= 0.005) t.held++;
+        else if (t.fails.push(k) >= 2) live--;
+      });
+      if (!live) break;
     }
-    if (fails.length < 2) out.push({ a, b, f, held, fails });
+    RULES.forEach((f, q) => { if (state[q].fails.length < 2) out.push({ a, b, f, held: state[q].held, fails: state[q].fails }); });
   }
   return out;
 });
 const ruleValues = (rows, i, j) => rulesOf(rows, j).flatMap(({ a, b, f, held, fails }) => {
-  const r = rows[i], own = typeof r[j] === "number" && !fails.includes(i) && typeof r[a] === "number" && typeof r[b] === "number"
+  const r = rows[i], own = typeof r[j] === "number" && !fails.includes(i) && [...heldRows(rows, [a, b, j])].includes(i) && typeof r[a] === "number" && typeof r[b] === "number"
     && Number.isFinite(f(r[a], r[b]));
   return fails.every((k) => k === i) && held - own >= 3 && typeof r[a] === "number" && typeof r[b] === "number"
     && Number.isFinite(f(r[a], r[b])) ? [f(r[a], r[b])] : [];
 });
-const rowSays = (rows, i, j, n) => ruleValues(rows, i, j).some((w) => !(Math.abs(w - n) <= 0.005));
-export function percentScale(rows, i, j, columns = []) {
-  const scale = scaleOf(rows, i, j, columns), typed = numberOf(rows[i][j]);
-  return scale && !rowSays(rows, i, j, scale === "points" ? +(typed * 100).toPrecision(15) : typed) ? scale : null;
-}
+// AH-444 round 5: the looser set, used only to force a question (never to write): a rule two other columns keep on 3+ other
+// rows and on more than twice as many as break it. The strict set drops a rule at its 2nd failure, so two other rows broken
+// beside a text number let "61" be written where Qty x Price = 16. A rule failing on more than half of 10+ rows is left at once
+// AH-444 round 7: the looser rules (two and three columns) also hold on 60% of the rows where all their columns hold numbers,
+// and leave out the columns that look like ids, years or periods (a constant whole number, every number between 1900 and
+// 2100, or a header that says year, quarter, period, month, id, no, number, ref, code, account): on the real ledgers an
+// "Entry no" and a year column made rules that held by chance and asked "the row's own numbers give another value"
+// about a 6100.00 that was right
+const ID_HEADER = /(?:^|[^a-z])(?:year|quarter|period|month|id|no|number|ref|code|account)(?:[^a-z]|$)/i;
+const idLike = (rows, c, columns) => memo(rows, `id ${c}`, () => {
+  if (ID_HEADER.test(String(columns?.[c] ?? ""))) return true;
+  const n = rows.flatMap((r) => (typeof r[c] === "number" ? [r[c]] : []));
+  return n.length > 0 && n.every(Number.isInteger) && (n.every((x) => x === n[0]) || n.every((x) => x >= 1900 && x <= 2100));
+});
+const SHARE = 0.6;
+const looseOf = (rows, j, columns) => memo(rows, `loose ${j}`, () => {
+  const out = [], w = Math.max(...rows.map((r) => r.length));
+  for (let a = 0; a < w; a++) for (let b = 0; b < w; b++) if (a !== j && b !== j && a !== b && !idLike(rows, a, columns) && !idLike(rows, b, columns)) {
+    const state = RULES.map(() => ({ fails: 0, held: 0, out: false }));
+    let live = RULES.length, all = 0;
+    for (const k of heldRows(rows, [a, b, j])) {
+      const r = rows[k];
+      all++;
+      RULES.forEach((f, q) => {
+        const t = state[q], v = f(r[a], r[b]);
+        if (t.out || !Number.isFinite(v)) return;
+        if (Math.abs(v - r[j]) <= 0.005) t.held++;
+        else t.fails++;
+        if (t.fails >= 10 && t.held < 2 * t.fails) (t.out = true, live--);
+      });
+      if (!live) break;
+    }
+    RULES.forEach((f, q) => { const t = state[q]; if (!t.out && t.held >= 3 && t.held > 2 * t.fails && t.held >= SHARE * all) out.push({ a, b, f }); });
+  }
+  return out;
+});
+const looseValues = (rows, i, j, columns) => looseOf(rows, j, columns).flatMap(({ a, b, f }) => {
+  const r = rows[i], v = typeof r[a] === "number" && typeof r[b] === "number" ? f(r[a], r[b]) : NaN;
+  return Number.isFinite(v) ? [v] : [];
+});
+// AH-444 round 6: and a rule over THREE other columns (Total = Qty x Price + Ship), on the same terms, used only to force a
+// question and never to confirm a write: "35" sat in the column's range with no two-column rule to say otherwise and was
+// written where the row's own numbers give 53. The same 3+ other rows, more than twice as many as break it; tried on at most
+// 200 rows spread through the column's numbers and on the columns that hold numbers on 3+ of them, and a rule that has broken
+// 4 rows and held none is dropped at once (20,000 x 60: 30 cards stay well under a second)
+const RULES3 = [
+  (a, b, c) => a + b + c, (a, b, c) => a + b - c, (a, b, c) => a - b - c, (a, b, c) => a * b + c, (a, b, c) => a * b - c, (a, b, c) => (a + b) * c,
+];
+const looseOf3 = (rows, j, columns) => memo(rows, `loose3 ${j}`, () => {
+  const all = numbers(rows, j), len = all.length, n = Math.min(len, 200), pick = [];
+  for (let s = 0; s < n; s++) pick.push(rows[all[len <= 200 ? s : Math.floor(s * len / 200)]]);
+  const w = Math.max(...rows.map((r) => r.length)), cand = [];
+  for (let c = 0; c < w; c++) if (c !== j && !idLike(rows, c, columns) && pick.reduce((t, r) => t + (typeof r[c] === "number" ? 1 : 0), 0) >= 3) cand.push(c);
+  const out = [];
+  const tryRule = (a, b, c, f) => {
+    let held = 0, fails = 0, all = 0;
+    for (const r of pick) {
+      const x = r[a], y = r[b], z = r[c];
+      if (typeof x !== "number" || typeof y !== "number" || typeof z !== "number") continue;
+      all++;
+      const v = f(x, y, z);
+      if (!Number.isFinite(v)) continue;
+      if (Math.abs(v - r[j]) <= 0.005) held++;
+      else if (++fails >= 4 && !held || fails >= 10 && held < 2 * fails) return;
+    }
+    if (held >= 3 && held > 2 * fails && held >= SHARE * all) out.push({ a, b, c, f });
+  };
+  for (const a of cand) for (const b of cand) if (b > a) for (const c of cand) {
+    if (c === a || c === b) continue;
+    if (c > b) tryRule(a, b, c, RULES3[0]);
+    tryRule(a, b, c, RULES3[1]); tryRule(a, b, c, RULES3[3]); tryRule(a, b, c, RULES3[4]); tryRule(a, b, c, RULES3[5]);
+  }
+  for (const a of cand) for (const b of cand) if (b !== a) for (const c of cand) if (c > b && c !== a) tryRule(a, b, c, RULES3[2]);
+  return out;
+});
+const looseValues3 = (rows, i, j, columns) => looseOf3(rows, j, columns).flatMap(({ a, b, c, f }) => {
+  const r = rows[i], v = typeof r[a] === "number" && typeof r[b] === "number" && typeof r[c] === "number" ? f(r[a], r[b], r[c]) : NaN;
+  return Number.isFinite(v) ? [v] : [];
+});
+// AH-444 round 5: a totals row ("Total", "Grand total", "Subtotal" in any cell of its row) says what the numbers above it, back
+// to the totals row before it, must add up to: the value a text number there would need for the sum to hold. The text row's
+// own reason never names the totals row's complaint, so it is read here
+const TOTAL_LABEL = /^\s*(?:grand\s+|sub-?\s*)?totals?\s*:?\s*$/i;
+const totalValue = (rows, i, j) => {
+  const ends = memo(rows, `totals ${j}`, () => rows.flatMap((r, k) => (typeof r[j] === "number" && r.some((x) => typeof x === "string" && TOTAL_LABEL.test(x)) ? [k] : [])));
+  const end = ends.find((k) => k > i);
+  if (end === undefined) return [];
+  const from = (ends.filter((k) => k < i).pop() ?? -1) + 1;
+  let sum = 0;
+  for (let k = from; k < end; k++) if (k !== i) {
+    const x = rows[k][j];
+    if (typeof x === "number") sum += x;
+    else if (typeof x === "string" && Number.isFinite(numberOf(x)) && x.trim() !== "") return []; // a second text number: the sum is no proof
+  }
+  return [rows[end][j] - sum];
+};
+// AH-444 round 5: how many of the column's other numbers are above and below 0 (a 0 is no sign)
+const signsOf = (rows, j) => memo(rows, `signs ${j}`, () => rows.reduce((s, r) => (typeof r[j] === "number" && r[j] ? (r[j] > 0 ? s.pos++ : s.neg++, s) : s), { pos: 0, neg: 0 }));
+// a part of the reason is a column's when it starts with the column's whole name: "Tax Rate ..." is no part of "Tax"
+const partOf = (text, c, columns) => text.startsWith(`${c} `) && !columns.some((d) => d.length > c.length && d.startsWith(`${c} `) && text.startsWith(`${d} `));
+// AH-444 round 7: a part of the reason that is a size doubt: "Amount weird limit is 20; this is 11", "Amount 11 is above its usual
+// limit of 8, and ...", "Amount 11 is far outside the other Amount values for ...". The text is the part after the column's name
+const SIZE = /^(?:weird limit is |\S+ is (?:above|below) its usual limit of |\S+ is far outside the other )/;
+const ANYSIZE = /^(.+?) (?:weird limit is |\S+ is (?:above|below) its usual limit of |\S+ is far outside the other )/;
+// AH-444 round 7: a part that is no reason to doubt THIS text number: another column's size limit (not one that names a (maybe X)
+// for its own cell: that is another value of this row); a running-balance break on this row is none of these (it forces the question); an entry's "lines add to Debit 200 and Credit -200, off by 400" or a
+// "do not add up" gap blocks only where this cell's own value could close it alone: the other reading w - (Debit - Credit)
+// (the first named column) or w + (Debit - Credit) (the second) has the sign of w (or is 0). A gap another cell's sign made
+// (200 against -200) is closed by no positive reading of this one
+const harmless = (t, c, w, columns) => {
+  const size = ANYSIZE.exec(t);
+  if (size && size[1] !== c && !partOf(t, c, columns) && columns.includes(size[1])) return !/\((?:maybe|likely) /.test(t); // its own (maybe X) is another value of this row
+  const gap = /^The lines of .+ add to (.+?) (-?[\d.]+) and (.+?) (-?[\d.]+), off by /.exec(t);
+  if (gap) {
+    const d = Number(gap[2]) - Number(gap[4]), other = c === gap[1] ? w - d : c === gap[3] ? w + d : null;
+    return other === null || other * w < 0;
+  }
+  const add = addUps(t)[0];
+  return !!add && !add.cols.includes(c);
+};
 // AH-429: "1.500" (a dot, then exactly three digits) in a column of thousands reads two ways: 1.5, or 1500 written with a
 // dot between thousands as much of Europe writes it, so no card, and the card asks which it is
 // AH-437: not only where half the column is 1000+: "1.500" among 850-1300 (3 of 8 past 1000) got a card for 1.5. It is
 // 1.5 only where 1.5 lies in the column's range (half its smallest to twice its largest) and 1500 does not
 // AH-442: and the mirror: "1,250" among rates of 0.6-2.5 got a card for 1250. A comma and exactly three digits is 1250
 // only where 1250 lies in the column's range and 1.25 does not
-const DOT_THOUSANDS = /^-?[$€£]?\d{1,3}\.\d{3}$/;
+// AH-444 round 3: never "0.045": no one writes 45 with a dot after a 0, so it is 0.045 and nothing else
+const DOT_THOUSANDS = /^-?[$€£]?[1-9]\d{0,2}\.\d{3}$/;
 const COMMA_THOUSANDS = /^-?[$€£]?\d{1,3},\d{3}$/;
 const otherReading = (v) => (DOT_THOUSANDS.test(v.trim()) ? numberOf(v.replace(".", "")) : COMMA_THOUSANDS.test(v.trim()) ? numberOf(v.replace(",", ".")) : null);
 // the column's range: half its smallest number to twice its largest, row i left out (worked out once where row i is text)
 const rangeOf = (rows, i, j) => {
   const span = (k0) => {
     const n = rows.flatMap((r, k) => (k !== k0 && typeof r[j] === "number" && r[j] !== 0 ? [Math.abs(r[j])] : []));
-    return n.length ? [Math.min(...n) / 2, Math.max(...n) * 2] : null;
+    return n.length ? [Math.min(...n) / 2, Math.max(...n) * 2, n.length, Math.min(...n), Math.max(...n)] : null;
   };
   return typeof rows[i][j] === "number" ? span(i) : memo(rows, `range ${j}`, () => span(-1));
 };
@@ -161,13 +313,16 @@ export const wordsFor = (explanation, severity) => (explanation === UNCLEAR && (
 // limits = {col: [baseLo, baseHi, weirdLo, weirdHi]}.
 // calc = this row's formulas: a cell holding a formula is never overwritten - its inputs are what's wrong.
 // formula = {column: R1C1}: the column's own formula for a cell that broke it (AH-152), written back ahead of anything else.
-export function recommendFix(columns, rows, i, limits, reason, startRow, startCol, likely, calc, maybe, formula, o = 0, choices = null) {
+export function recommendFix(columns, rows, i, limits, reason, startRow, startCol, likely, calc, maybe, formula, o = 0, choices = null, n = undefined) {
   const row = startRow + 2 + i;
   const changes = [], typos = [], slips = [], shorts = [], calcCells = [], seen = new Set(); // seen: columns already explained
   let words = 0; // AH-228 P-39: the capitals/spaces fixes: the column's own word, no receipt to check it against
   let guessed = false; // a misspelling's fix is a guess too
   const unsure = []; // the cells whose value is a guess
   const asked = []; // AH-425: a percent typed as text in a column whose scale nothing proves
+  // AH-444 round 4: a text number is read against its own table: asSheet joins a sheet's tables into one rows array (the
+  // rows of the tables beside it are no part of its column's range or rules)
+  const tab = n === undefined || (o === 0 && n === rows.length) ? rows : memo(rows, `table ${o} ${n}`, () => rows.slice(o, o + n)), at = i - (tab === rows ? 0 : o);
   reason = reason || "";
   if (likely) likely = Object.fromEntries(Object.entries(likely).filter(([c]) => !amountHeader(c)));
   if (maybe) maybe = Object.fromEntries(Object.entries(maybe).filter(([c]) => !amountHeader(c)));
@@ -181,29 +336,58 @@ export function recommendFix(columns, rows, i, limits, reason, startRow, startCo
     const lim = limits && limits[c], lo = lim && lim[2], hi = lim && lim[3];
     const typed = typeof v === "string" && Number.isFinite(numberOf(v)) && v.trim() !== ""
       && issuesOf(reason).some(({ text: t }) => t.startsWith(`${c} "`) && TYPED_AS_TEXT.test(t));
-    const dotted = typed && otherReading(v) !== null && twoWays(rows, i, j, v);
-    // AH-444 (one rule, either way): a plain text number in a rate column (a Rate header, or Gross x Rate / 100 = Tax on 3+
-    // rows) reads at two scales, "12" or 0.12, "0.12" or 12, "0.75" or 75. The card is the reading the row's own rule gives
-    // where it does not give the other; with no rule, the reading in the column's range where the other is not; otherwise
-    // the card asks "12 or 0.12?". Text the row's rule breaks (Amount "63" where Qty x Price = 36) is asked, naming what it gives
-    const plain = typed && !dotted && !/%\s*$/.test(v), n0 = typed ? numberOf(v) : NaN;
-    const scaled = plain && n0 !== 0 && Math.abs(n0) <= 100 && scaleOf(rows, i, j, columns) !== null;
-    const alt = scaled ? +(Math.abs(n0) < 1 ? n0 * 100 : n0 / 100).toPrecision(15) : null;
-    const given = plain ? ruleValues(rows, i, j) : [], gives = (x) => given.some((w) => Math.abs(w - x) <= 0.005);
-    const pick = !scaled ? null : given.length ? (gives(n0) !== gives(alt) ? (gives(n0) ? n0 : alt) : null)
-      : inRange(rows, i, j, n0) !== inRange(rows, i, j, alt) ? (inRange(rows, i, j, n0) ? n0 : alt) : null;
-    const broken = plain && pick === null && given.length > 0 && !gives(n0) && !(scaled && gives(alt));
-    const text = typed && !dotted && !broken && (scaled ? pick !== null : !plain ? percentScale(rows, i, j, columns) !== null : true);
-    if (scaled && pick === null && !broken)
-      asked.push(`${c} "${v.trim()}" is text, so Excel's SUM and AVERAGE skip it, and it reads two ways: ${n0} or ${alt}? ` +
+    const dotted = typed && otherReading(v) !== null && twoWays(tab, at, j, v);
+    // AH-444 round 4 (a card needs a confirmation): Accept types a text number only where the sheet confirms the value it
+    // would write, in every column whatever its header, in every form ("12", "0.12", "12%" read at the column's scale): the
+    // row's own rule gives exactly that value, or no rule applies and it lies in the range (half its smallest to twice its
+    // largest) of 3+ other numbers of the column in its own table, and the engine's reason names no other value ("12 (maybe
+    // 0.12)"). Otherwise the card asks with no value: text its row's own rules break (Amount "63" where Qty x Price = 36), a
+    // number outside its column, or a percent column's "12 or 0.12?". A 0 is no scale; under 3 other numbers and no rule the
+    // number is typed as it is, a percent column still asking which scale
+    const pct = typed && !dotted && /%\s*$/.test(v), plain = typed && !dotted && !pct, n0 = typed ? numberOf(v) : NaN;
+    const scale = pct ? scaleOf(tab, at, j, columns) : null;
+    const w = plain ? n0 : scale ? (scale === "points" ? +(n0 * 100).toPrecision(15) : n0) : null;
+    const loose = w === null ? [] : [...looseValues(tab, at, j, columns), ...looseValues3(tab, at, j, columns), ...totalValue(tab, at, j)].filter((g) => !(Math.abs(g - w) <= 0.005));
+    const given = w === null ? [] : ruleValues(tab, at, j), other = [...given.filter((g) => !(Math.abs(g - w) <= 0.005)), ...loose];
+    const broken = other.length > 0;
+    // AH-444 round 5: the engine's "(maybe X)" or "(likely X)" for this column (its whole name: "Tax Rate" is no "Tax") with X
+    // another value; a rule most rows keep (the looser set) that gives another value; a sign no other number of the column has
+    // AH-444 round 7: and the engine's size doubt for THIS column ("weird limit is L; this is W", "W is above its usual limit")
+    // replaces the pane's own range check, which asked 200.00 among 500-81360 (a money column has no such narrow range). Any
+    // other part of the row's reason forces a question, but not another column's size limit, and not an entry or total gap
+    // this cell could not close alone (the gap came from another cell's sign)
+    const parts = issuesOf(reason), mine = ({ text: t }) => partOf(t, c, columns);
+    const named = w === null ? [] : parts.filter(mine)
+      .flatMap(({ text: t }) => [...t.matchAll(/\((?:maybe|likely) (-?[\d.]+)\)/g)].map((m) => Number(m[1]))).filter((x) => Math.abs(x - w) > 1e-9 * Math.max(1, Math.abs(w)));
+    const sized = w !== null && parts.some((p) => mine(p) && SIZE.test(p.text.slice(c.length + 1)));
+    const elsewhere = w !== null && parts.some((p) => !(p.text.startsWith(`${c} "`) && TYPED_AS_TEXT.test(p.text)) && !(mine(p) && SIZE.test(p.text.slice(c.length + 1))) && !harmless(p.text, c, w, columns));
+    const sg = w !== null && w !== 0 ? signsOf(tab, j) : null, odd = !!sg && (w > 0 ? sg.neg >= 3 && !sg.pos : sg.pos >= 3 && !sg.neg);
+    const free = w !== null && !broken && !given.length && w !== 0, span = free ? rangeOf(tab, at, j) : null;
+    const enough = !!span && span[2] >= 3, strange = enough && !inRange(tab, at, j, w);
+    const two = free && plain && Math.abs(n0) <= 100 && percentColumn(tab, at, j, columns);
+    const alt = named.length ? named[0] : +(Math.abs(n0) < 1 ? n0 * 100 : n0 / 100).toPrecision(15);
+    const asPoints = pct && scale === "points"; // the engine read "12%" as 0.12: its size part is no doubt of the 12 written, so the column's range says
+    const unclear = free && ((sized && !asPoints) || (asPoints && strange) || named.length > 0 || (two && !enough));
+    const doubt = !unclear && !broken && w !== null && (named.length > 0 || elsewhere || odd);
+    const text = typed && !dotted && !broken && !unclear && !doubt && w !== null;
+    if (unclear && (two || (named.length && !strange)))
+      asked.push(`${c} "${v.trim()}" is text, so Excel's SUM and AVERAGE skip it, and it reads two ways: ${w} or ${alt}? ` +
         "Retype it as the one your source says.");
+    else if (unclear)
+      asked.push(`${c} "${v.trim()}" is text, so Excel's SUM and AVERAGE skip it, and it reads ${w}, but ` +
+        `${strange ? `the rest of the column is ${span[3]} to ${span[4]}` : "that is past what is usual for this column"}: retype it as your source says.`);
     else if (broken)
       asked.push(`${c} "${v.trim()}" is text, so Excel's SUM and AVERAGE skip it, and the row's own numbers give it another value ` +
-        `(${[...new Set(given.map((w) => +w.toPrecision(15)))].join(" or ")}): which is it? Retype it as the one your source says.`);
+        `(${[...new Set(other.map((g) => +g.toPrecision(15)))].join(" or ")}): which is it? Retype it as the one your source says.`);
     else if (dotted)
       asked.push(`${c} "${v.trim()}" is text, so Excel's SUM and AVERAGE skip it, and it reads two ways: ${numberOf(v)} or ` +
         `${otherReading(v)}? Retype it as the one your source says.`);
-    else if (typed && !text && !plain && scaleOf(rows, i, j, columns) === null) // AH-425: which number it means is the person's to say
+    else if (doubt) { // AH-444 round 5: the row, the engine or the column says something else: the person says which
+      const theirs = [...named, ...[likely?.[c], maybe?.[c]].filter((x) => typeof x === "number")].filter((x) => Math.abs(x - w) > 1e-9 * Math.max(1, Math.abs(w)));
+      asked.push(`${c} "${v.trim()}" is text, so Excel's SUM and AVERAGE skip it, and ` + (theirs.length
+        ? `it reads two ways: ${w} or ${theirs[0]}? Retype it as the one your source says.`
+        : `it reads ${w}, but ${odd ? `every other number in this column is ${w > 0 ? "negative" : "positive"}` : "the rest of this row does not agree with it"}: retype it as your source says.`));
+    } else if (pct && scale === null) // AH-425: which number it means is the person's to say
       asked.push(`${c} "${v.trim()}" is text, so Excel's SUM and AVERAGE skip it, and nothing on the sheet says which number ` +
         `it means: ${+(numberOf(v) * 100).toPrecision(15)} or ${numberOf(v)}? Retype it as the one your source says.`);
     const past = (a, b) => typeof v === "number" && ((a != null && v < a) || (b != null && v > b));
@@ -248,8 +432,8 @@ export function recommendFix(columns, rows, i, limits, reason, startRow, startCo
     seen.add(c);
     if (calc && String(calc[j]).startsWith("=")) return void calcCells.push(cell); // never type over a formula
     if (text) {
-      const points = /%\s*$/.test(v) && percentScale(rows, i, j, columns) === "points";
-      const n = scaled ? pick : points ? +(numberOf(v) * 100).toPrecision(15) : numberOf(v), f = points || scaled ? "General" : formatOf(v);
+      const points = pct && scale === "points";
+      const n = w, f = points ? "General" : formatOf(v);
       changes.push({ cell, new: String(n), format: f });
       words++;
       return void typos.push(`${c} "${v.trim()}" is text, so Excel's SUM and AVERAGE skip it. Accept types the number ${n} ` +
@@ -553,7 +737,7 @@ export async function recheckFix(f) {
   status("Checking the row again…");
   const v = await checkFix(f, changes);
   if (!v) return void status(`Row ${rowNum} changed. A formula is checked when you click Find problems again.`);
-  state.lastScan.rows[f.i] = row; // later checks and fixes see the row as it is now
+  setRow(state.lastScan.rows, f.i, row); // later checks and fixes see the row as it is now
   state.lastRows[f.i] = { ...state.lastRows[f.i], severity: v.severity, reason: v.reason };
   if (!v.clean) return void status(`Row ${rowNum} still looks wrong: ${plainReason(v.reason, undefined, "; ")}.`);
   const code = codeAt(state.hashes, f.i, rowHash(row));
@@ -631,7 +815,7 @@ export async function applyFix(f, changes, sheet) { // the fix, its changes and 
   if (!v) return status("Accepted. A formula is checked when you click Find problems again.");
   const { startRow, startCol } = place(state.lastScan, f.i), row = [...state.lastScan.rows[f.i]];
   changes.forEach((c) => (row[cellAt(c.cell).col - startCol] = typed(c.new)));
-  state.lastScan.rows[f.i] = row; // later checks and fixes see the fixed row
+  setRow(state.lastScan.rows, f.i, row); // later checks and fixes see the fixed row
   state.lastRows[f.i] = { ...state.lastRows[f.i], severity: v.severity, reason: v.reason };
   await fillRow(f.i, !v.clean); // fixed: highlight off. Still odd: recolored by its new severity
   status(v.clean ? `Accepted and checked again: row ${startRow + f.i + 2} looks right now.`
@@ -669,7 +853,7 @@ export async function undoFix(f, foot = true) {
     // an Undo kept in the workbook (AH-118) carries no verdict (the engine's sentence about the old values stays out of
     // the file): the row as it is again is checked once more, the way an Accept is
     const v = u.verdict ? null : await checkFix(f, u.writes.map((w) => ({ cell: w.cell, new: w.value }))).catch(() => null);
-    state.lastScan.rows[f.i] = u.row;
+    setRow(state.lastScan.rows, f.i, u.row);
     state.lastRows[f.i] = u.verdict || (v ? { ...state.lastRows[f.i], severity: v.severity, reason: v.reason, maybe: guessesOf(v.reason, u.changes, columns, startCol) }
       : { ...state.lastRows[f.i], severity: "Low", reason: "Undo put the old values back. Click Find problems to check this row again" });
     if (u.was) state.decided[f.i] = u.was;

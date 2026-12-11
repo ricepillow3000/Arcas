@@ -80,7 +80,7 @@ async function openRow(i, selectInSheet, from, focus) { // from: the list's butt
     f.calc = range.formulas[0]; // a cell holding a formula is never typed over
   });
   if (u) return showAccepted(f, u);
-  let rec = recommendFix(columns, rows, i, t.limits || state.lastLimits, r.reason, startRow, startCol, r.likely, f.calc, r.maybe, r.formula, t.o, r.choices);
+  let rec = recommendFix(columns, rows, i, t.limits || state.lastLimits, r.reason, startRow, startCol, r.likely, f.calc, r.maybe, r.formula, t.o, r.choices, t.n);
   rec = withPast(rec, columns, rows[i], r.kinds, f.calc, startRow + 2 + i, startCol); // AH-219: the user's own fix of this slip
   rec = { ...rec, explanation: wordsFor(rec.explanation, r.severity) };
   const label = rec.choices ? `${rec.choices.length === 3 ? "Three" : "Two"} possible fixes` : !rec.changes.length ? "What to check" : rec.past ? "Your earlier fix: check it before you accept"

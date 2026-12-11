@@ -21755,7 +21755,7 @@
   "id": "ah423-rate-header-tighten",
   "guard": "A percent typed as text is written as points (24.49) only where its column's header says rate, percent, pct or % or the row's own numbers use it as one (Basis x it / 100 = Deduction on 3+ other rows); a column of plain amounts up to 100 gets Excel's own reading, 0.1 (AH-423)",
   "file": "frontend/features/fix.js",
-  "old": "const RATE_HEADER = /%|\\bpct\\b|percent|\\brates?\\b/i;",
+  "old": "const RATE_HEADER = /%|\\bpct\\b|\\bpercent|\\brates?\\b/i;",
   "new": "const RATE_HEADER = /(?!)/;",
   "kind": "tighten",
   "tests": [
@@ -21766,8 +21766,8 @@
   "id": "ah423-used-as-rate-loosen",
   "guard": "A percent typed as text is written as points (24.49) only where its column's header says rate, percent, pct or % or the row's own numbers use it as one (Basis x it / 100 = Deduction on 3+ other rows); a column of plain amounts up to 100 gets Excel's own reading, 0.1 (AH-423)",
   "file": "frontend/features/fix.js",
-  "old": "held.every((r) => Math.abs(r[a] * r[j] / 100 - r[b]) <= 0.5)",
-  "new": "true",
+  "old": "if (Math.abs(r[a] * r[j] / 100 - r[b]) > 0.5) return false;",
+  "new": "if (false) return false;",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_schedule_percents_and_month_headers.py::test_exam_scores_with_one_typed_as_a_percent_are_never_written_as_a_fraction",
@@ -21778,8 +21778,8 @@
   "id": "ah423-used-as-rate-tighten",
   "guard": "A percent typed as text is written as points (24.49) only where its column's header says rate, percent, pct or % or the row's own numbers use it as one (Basis x it / 100 = Deduction on 3+ other rows); a column of plain amounts up to 100 gets Excel's own reading, 0.1 (AH-423)",
   "file": "frontend/features/fix.js",
-  "old": "held.length >= 3 && held.every((r) => Math.abs(r[a] * r[j]",
-  "new": "held.length >= 99 && held.every((r) => Math.abs(r[a] * r[j]",
+  "old": "  return held >= 3;\n}));",
+  "new": "  return held >= 99;\n}));",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_schedule_percents_and_month_headers.py::test_a_percent_typed_as_text_in_a_column_the_rows_use_as_a_rate_is_written_as_points_whatever_its_header"
@@ -21833,8 +21833,8 @@
   "id": "ah423-row-says-loosen",
   "guard": "A percent typed as text gets no card where a rule two other columns keep on 3+ other rows (a sum, difference, product or ratio, x100 too) gives the cell another value than the card's: Net = Sale - Discount proves 30, not 0.1 (AH-423, Orchestrator rule)",
   "file": "frontend/features/fix.js",
-  "old": "const rowSays = (rows, i, j, n) => ",
-  "new": "const rowSays = (rows, i, j, n) => false && ",
+  "old": "const given = w === null ? [] : ruleValues(tab, at, j),",
+  "new": "const given = [],",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_schedule_percents_and_month_headers.py::test_a_percent_typed_as_text_where_the_rows_own_rule_gives_another_value_is_flagged_with_no_card",
@@ -21856,8 +21856,8 @@
   "id": "ah423-row-says-agree-tighten",
   "guard": "A percent typed as text gets no card where a rule two other columns keep on 3+ other rows (a sum, difference, product or ratio, x100 too) gives the cell another value than the card's: Net = Sale - Discount proves 30, not 0.1 (AH-423, Orchestrator rule)",
   "file": "frontend/features/fix.js",
-  "old": "ruleValues(rows, i, j).some((w) => !(Math.abs(w - n) <= 0.005));",
-  "new": "ruleValues(rows, i, j).some((w) => true);",
+  "old": "other = [...given.filter((g) => !(Math.abs(g - w) <= 0.005)), ...loose];",
+  "new": "other = [...given.filter((g) => true), ...loose];",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_schedule_percents_and_month_headers.py::test_a_percent_typed_as_text_in_a_column_the_rows_use_as_a_rate_is_written_as_points_whatever_its_header",
@@ -21902,8 +21902,8 @@
   "id": "ah425-scale-question-tighten",
   "guard": "A percent typed as text with no rate header gets a card only where the rows use its column as a rate (Basis x it / 100 = Deduction on 3+ other rows) and its other numbers are mostly points; otherwise no card and the card asks which it is (81 or 0.81?): Excel's own reading is no proof (AH-425)",
   "file": "frontend/features/fix.js",
-  "old": "if (typed && !text && !plain && scaleOf(rows, i, j, columns) === null)",
-  "new": "if (false)",
+  "old": "else if (pct && scale === null)",
+  "new": "else if (false)",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_schedule_percents_and_month_headers.py::test_exam_scores_with_one_typed_as_a_percent_are_never_written_as_a_fraction"
@@ -21970,8 +21970,8 @@
   "id": "ah429-dot-thousands-shape-tighten",
   "guard": "Text with a dot or a comma and exactly three digits (\"1.500\", \"1,500\") reads two ways, 1.5 or 1500: a card only for the reading that lies in the column's range (half its smallest to twice its largest) where the other does not; otherwise no card, and the card asks which (\"1.5 or 1500?\", \"1500 or 1.5?\"); \"$1,500.00\", \"(500)\", \"200.00\" and \"150.41\" keep their cards (AH-429, AH-437, AH-442)",
   "file": "frontend/features/fix.js",
-  "old": "const DOT_THOUSANDS = /^-?[$€£]?\\d{1,3}\\.\\d{3}$/;",
-  "new": "const DOT_THOUSANDS = /^-?[$€£]?\\d{1,3}\\.\\d{2,3}$/;",
+  "old": "const DOT_THOUSANDS = /^-?[$€£]?[1-9]\\d{0,2}\\.\\d{3}$/;",
+  "new": "const DOT_THOUSANDS = /^-?[$€£]?[1-9]\\d{0,2}\\.\\d{2,3}$/;",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_numbers_typed_as_text.py::test_amounts_typed_as_text_the_usual_ways_among_thousands_keep_their_cards"
@@ -21981,8 +21981,8 @@
   "id": "ah437-dot-thousands-range-loosen",
   "guard": "Text with a dot or a comma and exactly three digits (\"1.500\", \"1,500\") reads two ways, 1.5 or 1500: a card only for the reading that lies in the column's range (half its smallest to twice its largest) where the other does not; otherwise no card, and the card asks which (\"1.5 or 1500?\", \"1500 or 1.5?\"); \"$1,500.00\", \"(500)\", \"200.00\" and \"150.41\" keep their cards (AH-429, AH-437, AH-442)",
   "file": "frontend/features/fix.js",
-  "old": "Math.max(...n) * 2] : null;",
-  "new": "Math.max(...n) * 1.9] : null;",
+  "old": "Math.max(...n) * 2, n.length,",
+  "new": "Math.max(...n) * 1.9, n.length,",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_numbers_typed_as_text.py::test_a_dot_and_three_digits_whose_thousands_reading_lies_in_the_columns_range_gets_no_card_but_a_question",
@@ -21993,8 +21993,8 @@
   "id": "ah437-dot-thousands-range-tighten",
   "guard": "Text with a dot or a comma and exactly three digits (\"1.500\", \"1,500\") reads two ways, 1.5 or 1500: a card only for the reading that lies in the column's range (half its smallest to twice its largest) where the other does not; otherwise no card, and the card asks which (\"1.5 or 1500?\", \"1500 or 1.5?\"); \"$1,500.00\", \"(500)\", \"200.00\" and \"150.41\" keep their cards (AH-429, AH-437, AH-442)",
   "file": "frontend/features/fix.js",
-  "old": "Math.max(...n) * 2] : null;",
-  "new": "Math.max(...n) * 2.01] : null;",
+  "old": "Math.max(...n) * 2, n.length,",
+  "new": "Math.max(...n) * 2.01, n.length,",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_numbers_typed_as_text.py::test_a_dot_and_three_digits_whose_thousands_reading_is_past_twice_the_largest_keeps_its_card",
@@ -22220,79 +22220,588 @@
  },
  {
   "id": "ah444-text-rule-loosen",
-  "guard": "A text number has two readings at different scales in a rate column (\"12\" or 0.12, \"0.12\" or 12, \"0.75\" or 75): the card is the reading the row's own rule gives where it does not give the other; with no rule, the reading in the column's range (half its smallest to twice its largest) where the other is not; otherwise \"12 or 0.12?\". Text its row's rule breaks is asked naming what the rule gives, and a row the rule cannot be worked on (a 0 it divides by) is left out of it, never NaN (AH-444)",
+  "guard": "A number typed as text gets a card (a value written on Accept) only where the sheet confirms the value it would write, in every column whatever its header and in every form (\"12\", \"0.12\", \"12%\" at the column's scale): its own row's rules give exactly that value, or no rule applies and the value lies in the range (half the smallest to twice the largest) of 3+ other numbers of the same column in the same table and the engine's reason names no other value (\"this is 12 (maybe 0.12)\"). Otherwise the card asks with no value: \"it reads 12, but the rest of the column is 0.08 to 0.15\", \"12 or 0.12?\" in a percent column (a %, pct or percent header, or Gross x Rate / 100 = Tax on 3+ other rows), or \"the row's own numbers give it another value\" (text its rules break, or whose rules give two values); a 0 stays a card, under 3 other numbers and no rule the number is typed as it is, and \"0.045\" is never 45. A rule is looked for on rows holding its columns' numbers, never on every-nth rows that a repeating sheet can line up with, and a table is read by its own rows only (never the tables beside it); a row the rule cannot be worked on (a 0 it divides by) is left out of it, never NaN; a row the pane replaces (Accept, I fixed it, Undo) drops what was worked out from the old one (AH-444, round 4)",
   "file": "frontend/features/fix.js",
-  "old": "const broken = plain && pick === null && given.length > 0 && !gives(n0) && !(scaled && gives(alt));",
+  "old": "const broken = other.length > 0;",
   "new": "const broken = false;",
   "kind": "loosen",
   "tests": [
-   "backend/tests/test_numbers_typed_as_text.py::test_text_that_breaks_its_own_rows_rule_is_asked_with_the_value_the_rule_gives_and_text_that_keeps_it_gets_its_card"
+   "backend/tests/test_numbers_typed_as_text.py::test_text_that_breaks_its_own_rows_rule_is_asked_with_the_value_the_rule_gives_and_text_that_keeps_it_gets_its_card",
+   "backend/tests/test_numbers_typed_as_text.py::test_a_decimal_rate_among_points_is_never_written_at_the_scale_the_rows_rule_gives_but_asked",
+   "backend/tests/test_numbers_typed_as_text.py::test_a_rate_typed_at_the_other_scale_is_asked_and_one_the_rows_rule_gives_as_typed_gets_its_card",
+   "backend/tests/test_numbers_typed_as_text.py::test_two_rules_on_the_row_that_give_two_values_are_asked_and_two_that_agree_with_the_text_give_its_card",
+   "backend/tests/test_numbers_typed_as_text.py::test_a_text_number_outside_its_column_is_asked_with_no_value_whatever_its_header",
+   "backend/tests/test_numbers_typed_as_text.py::test_a_percent_text_is_confirmed_at_the_value_it_would_be_written_as_not_taken_as_it_reads"
   ]
  },
  {
   "id": "ah444-text-rule-tighten",
-  "guard": "A text number has two readings at different scales in a rate column (\"12\" or 0.12, \"0.12\" or 12, \"0.75\" or 75): the card is the reading the row's own rule gives where it does not give the other; with no rule, the reading in the column's range (half its smallest to twice its largest) where the other is not; otherwise \"12 or 0.12?\". Text its row's rule breaks is asked naming what the rule gives, and a row the rule cannot be worked on (a 0 it divides by) is left out of it, never NaN (AH-444)",
+  "guard": "A number typed as text gets a card (a value written on Accept) only where the sheet confirms the value it would write, in every column whatever its header and in every form (\"12\", \"0.12\", \"12%\" at the column's scale): its own row's rules give exactly that value, or no rule applies and the value lies in the range (half the smallest to twice the largest) of 3+ other numbers of the same column in the same table and the engine's reason names no other value (\"this is 12 (maybe 0.12)\"). Otherwise the card asks with no value: \"it reads 12, but the rest of the column is 0.08 to 0.15\", \"12 or 0.12?\" in a percent column (a %, pct or percent header, or Gross x Rate / 100 = Tax on 3+ other rows), or \"the row's own numbers give it another value\" (text its rules break, or whose rules give two values); a 0 stays a card, under 3 other numbers and no rule the number is typed as it is, and \"0.045\" is never 45. A rule is looked for on rows holding its columns' numbers, never on every-nth rows that a repeating sheet can line up with, and a table is read by its own rows only (never the tables beside it); a row the rule cannot be worked on (a 0 it divides by) is left out of it, never NaN; a row the pane replaces (Accept, I fixed it, Undo) drops what was worked out from the old one (AH-444, round 4)",
   "file": "frontend/features/fix.js",
-  "old": "const broken = plain && pick === null && given.length > 0 && !gives(n0) && !(scaled && gives(alt));",
-  "new": "const broken = plain && pick === null && given.length > 0;",
+  "old": "const broken = other.length > 0;",
+  "new": "const broken = given.length > 0;",
   "kind": "tighten",
   "tests": [
-   "backend/tests/test_numbers_typed_as_text.py::test_text_that_breaks_its_own_rows_rule_is_asked_with_the_value_the_rule_gives_and_text_that_keeps_it_gets_its_card"
-  ]
- },
- {
-  "id": "ah444-scale-rule-loosen",
-  "guard": "A text number has two readings at different scales in a rate column (\"12\" or 0.12, \"0.12\" or 12, \"0.75\" or 75): the card is the reading the row's own rule gives where it does not give the other; with no rule, the reading in the column's range (half its smallest to twice its largest) where the other is not; otherwise \"12 or 0.12?\". Text its row's rule breaks is asked naming what the rule gives, and a row the rule cannot be worked on (a 0 it divides by) is left out of it, never NaN (AH-444)",
-  "file": "frontend/features/fix.js",
-  "old": "given.length ? (gives(n0) !== gives(alt) ? (gives(n0) ? n0 : alt) : null)",
-  "new": "given.length ? n0",
-  "kind": "loosen",
-  "tests": [
-   "backend/tests/test_numbers_typed_as_text.py::test_a_rate_typed_as_text_at_the_other_scale_is_the_reading_the_rows_rule_gives_either_way"
-  ]
- },
- {
-  "id": "ah444-scale-rule-tighten",
-  "guard": "A text number has two readings at different scales in a rate column (\"12\" or 0.12, \"0.12\" or 12, \"0.75\" or 75): the card is the reading the row's own rule gives where it does not give the other; with no rule, the reading in the column's range (half its smallest to twice its largest) where the other is not; otherwise \"12 or 0.12?\". Text its row's rule breaks is asked naming what the rule gives, and a row the rule cannot be worked on (a 0 it divides by) is left out of it, never NaN (AH-444)",
-  "file": "frontend/features/fix.js",
-  "old": "given.length ? (gives(n0) !== gives(alt) ? (gives(n0) ? n0 : alt) : null)",
-  "new": "given.length ? null",
-  "kind": "tighten",
-  "tests": [
-   "backend/tests/test_numbers_typed_as_text.py::test_a_rate_typed_as_text_at_the_other_scale_is_the_reading_the_rows_rule_gives_either_way"
-  ]
- },
- {
-  "id": "ah444-scale-range-loosen",
-  "guard": "A text number has two readings at different scales in a rate column (\"12\" or 0.12, \"0.12\" or 12, \"0.75\" or 75): the card is the reading the row's own rule gives where it does not give the other; with no rule, the reading in the column's range (half its smallest to twice its largest) where the other is not; otherwise \"12 or 0.12?\". Text its row's rule breaks is asked naming what the rule gives, and a row the rule cannot be worked on (a 0 it divides by) is left out of it, never NaN (AH-444)",
-  "file": "frontend/features/fix.js",
-  "old": "inRange(rows, i, j, n0) !== inRange(rows, i, j, alt) ? (inRange",
-  "new": "true ? (inRange",
-  "kind": "loosen",
-  "tests": [
-   "backend/tests/test_numbers_typed_as_text.py::test_with_no_rule_a_rate_is_the_reading_in_the_columns_range_and_both_in_range_is_asked"
-  ]
- },
- {
-  "id": "ah444-scale-range-tighten",
-  "guard": "A text number has two readings at different scales in a rate column (\"12\" or 0.12, \"0.12\" or 12, \"0.75\" or 75): the card is the reading the row's own rule gives where it does not give the other; with no rule, the reading in the column's range (half its smallest to twice its largest) where the other is not; otherwise \"12 or 0.12?\". Text its row's rule breaks is asked naming what the rule gives, and a row the rule cannot be worked on (a 0 it divides by) is left out of it, never NaN (AH-444)",
-  "file": "frontend/features/fix.js",
-  "old": "inRange(rows, i, j, n0) !== inRange(rows, i, j, alt) ? (inRange",
-  "new": "false ? (inRange",
-  "kind": "tighten",
-  "tests": [
-   "backend/tests/test_numbers_typed_as_text.py::test_with_no_rule_a_rate_is_the_reading_in_the_columns_range_and_both_in_range_is_asked"
+   "backend/tests/test_numbers_typed_as_text.py::test_a_decimal_rate_among_points_is_never_written_at_the_scale_the_rows_rule_gives_but_asked",
+   "backend/tests/test_numbers_typed_as_text.py::test_a_rate_typed_at_the_other_scale_is_asked_and_one_the_rows_rule_gives_as_typed_gets_its_card",
+   "backend/tests/test_numbers_typed_as_text.py::test_two_rules_on_the_row_that_give_two_values_are_asked_and_two_that_agree_with_the_text_give_its_card"
   ]
  },
  {
   "id": "ah444-rule-nan-loosen",
-  "guard": "A text number has two readings at different scales in a rate column (\"12\" or 0.12, \"0.12\" or 12, \"0.75\" or 75): the card is the reading the row's own rule gives where it does not give the other; with no rule, the reading in the column's range (half its smallest to twice its largest) where the other is not; otherwise \"12 or 0.12?\". Text its row's rule breaks is asked naming what the rule gives, and a row the rule cannot be worked on (a 0 it divides by) is left out of it, never NaN (AH-444)",
+  "guard": "A number typed as text gets a card (a value written on Accept) only where the sheet confirms the value it would write, in every column whatever its header and in every form (\"12\", \"0.12\", \"12%\" at the column's scale): its own row's rules give exactly that value, or no rule applies and the value lies in the range (half the smallest to twice the largest) of 3+ other numbers of the same column in the same table and the engine's reason names no other value (\"this is 12 (maybe 0.12)\"). Otherwise the card asks with no value: \"it reads 12, but the rest of the column is 0.08 to 0.15\", \"12 or 0.12?\" in a percent column (a %, pct or percent header, or Gross x Rate / 100 = Tax on 3+ other rows), or \"the row's own numbers give it another value\" (text its rules break, or whose rules give two values); a 0 stays a card, under 3 other numbers and no rule the number is typed as it is, and \"0.045\" is never 45. A rule is looked for on rows holding its columns' numbers, never on every-nth rows that a repeating sheet can line up with, and a table is read by its own rows only (never the tables beside it); a row the rule cannot be worked on (a 0 it divides by) is left out of it, never NaN; a row the pane replaces (Accept, I fixed it, Undo) drops what was worked out from the old one (AH-444, round 4)",
   "file": "frontend/features/fix.js",
   "old": "    && Number.isFinite(f(r[a], r[b])) ? [f(r[a], r[b])] : [];",
   "new": "    ? [f(r[a], r[b])] : [];",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_numbers_typed_as_text.py::test_a_row_a_rule_cannot_be_worked_on_is_left_out_of_it_and_never_puts_nan_in_a_question"
+  ]
+ },
+ {
+  "id": "ah444-percent-column-loosen",
+  "guard": "A number typed as text gets a card (a value written on Accept) only where the sheet confirms the value it would write, in every column whatever its header and in every form (\"12\", \"0.12\", \"12%\" at the column's scale): its own row's rules give exactly that value, or no rule applies and the value lies in the range (half the smallest to twice the largest) of 3+ other numbers of the same column in the same table and the engine's reason names no other value (\"this is 12 (maybe 0.12)\"). Otherwise the card asks with no value: \"it reads 12, but the rest of the column is 0.08 to 0.15\", \"12 or 0.12?\" in a percent column (a %, pct or percent header, or Gross x Rate / 100 = Tax on 3+ other rows), or \"the row's own numbers give it another value\" (text its rules break, or whose rules give two values); a 0 stays a card, under 3 other numbers and no rule the number is typed as it is, and \"0.045\" is never 45. A rule is looked for on rows holding its columns' numbers, never on every-nth rows that a repeating sheet can line up with, and a table is read by its own rows only (never the tables beside it); a row the rule cannot be worked on (a 0 it divides by) is left out of it, never NaN; a row the pane replaces (Accept, I fixed it, Undo) drops what was worked out from the old one (AH-444, round 4)",
+  "file": "frontend/features/fix.js",
+  "old": "const percentColumn = (rows, i, j, columns) => PERCENT_HEADER.test(String(columns[j] ?? \"\")) || usedAsRate(rows, i, j);",
+  "new": "const percentColumn = (rows, i, j, columns) => true;",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_a_rate_header_alone_reads_no_scale_and_a_percent_header_with_no_rule_asks_which_scale",
+   "backend/tests/test_numbers_typed_as_text.py::test_a_row_a_rule_cannot_be_worked_on_is_left_out_of_it_and_never_puts_nan_in_a_question",
+   "backend/tests/test_numbers_typed_as_text.py::test_a_text_number_outside_its_column_is_asked_with_no_value_whatever_its_header"
+  ]
+ },
+ {
+  "id": "ah444-percent-column-tighten",
+  "guard": "A number typed as text gets a card (a value written on Accept) only where the sheet confirms the value it would write, in every column whatever its header and in every form (\"12\", \"0.12\", \"12%\" at the column's scale): its own row's rules give exactly that value, or no rule applies and the value lies in the range (half the smallest to twice the largest) of 3+ other numbers of the same column in the same table and the engine's reason names no other value (\"this is 12 (maybe 0.12)\"). Otherwise the card asks with no value: \"it reads 12, but the rest of the column is 0.08 to 0.15\", \"12 or 0.12?\" in a percent column (a %, pct or percent header, or Gross x Rate / 100 = Tax on 3+ other rows), or \"the row's own numbers give it another value\" (text its rules break, or whose rules give two values); a 0 stays a card, under 3 other numbers and no rule the number is typed as it is, and \"0.045\" is never 45. A rule is looked for on rows holding its columns' numbers, never on every-nth rows that a repeating sheet can line up with, and a table is read by its own rows only (never the tables beside it); a row the rule cannot be worked on (a 0 it divides by) is left out of it, never NaN; a row the pane replaces (Accept, I fixed it, Undo) drops what was worked out from the old one (AH-444, round 4)",
+  "file": "frontend/features/fix.js",
+  "old": "const percentColumn = (rows, i, j, columns) => PERCENT_HEADER.test(String(columns[j] ?? \"\")) || usedAsRate(rows, i, j);",
+  "new": "const percentColumn = (rows, i, j, columns) => false;",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_a_rate_header_alone_reads_no_scale_and_a_percent_header_with_no_rule_asks_which_scale",
+   "backend/tests/test_numbers_typed_as_text.py::test_a_row_a_rule_cannot_be_worked_on_is_left_out_of_it_and_never_puts_nan_in_a_question",
+   "backend/tests/test_numbers_typed_as_text.py::test_a_header_is_matched_by_its_words_never_inside_one"
+  ]
+ },
+ {
+  "id": "ah444-percent-header-loosen",
+  "guard": "A number typed as text gets a card (a value written on Accept) only where the sheet confirms the value it would write, in every column whatever its header and in every form (\"12\", \"0.12\", \"12%\" at the column's scale): its own row's rules give exactly that value, or no rule applies and the value lies in the range (half the smallest to twice the largest) of 3+ other numbers of the same column in the same table and the engine's reason names no other value (\"this is 12 (maybe 0.12)\"). Otherwise the card asks with no value: \"it reads 12, but the rest of the column is 0.08 to 0.15\", \"12 or 0.12?\" in a percent column (a %, pct or percent header, or Gross x Rate / 100 = Tax on 3+ other rows), or \"the row's own numbers give it another value\" (text its rules break, or whose rules give two values); a 0 stays a card, under 3 other numbers and no rule the number is typed as it is, and \"0.045\" is never 45. A rule is looked for on rows holding its columns' numbers, never on every-nth rows that a repeating sheet can line up with, and a table is read by its own rows only (never the tables beside it); a row the rule cannot be worked on (a 0 it divides by) is left out of it, never NaN; a row the pane replaces (Accept, I fixed it, Undo) drops what was worked out from the old one (AH-444, round 4)",
+  "file": "frontend/features/fix.js",
+  "old": "const PERCENT_HEADER = /%|\\bpct\\b|\\bpercent/i;",
+  "new": "const PERCENT_HEADER = /%|\\bpct\\b|\\bpercent|\\brates?\\b/i;",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_a_rate_header_alone_reads_no_scale_and_a_percent_header_with_no_rule_asks_which_scale",
+   "backend/tests/test_numbers_typed_as_text.py::test_a_text_number_outside_its_column_is_asked_with_no_value_whatever_its_header"
+  ]
+ },
+ {
+  "id": "ah444-scaled-card-loosen",
+  "guard": "A number typed as text gets a card (a value written on Accept) only where the sheet confirms the value it would write, in every column whatever its header and in every form (\"12\", \"0.12\", \"12%\" at the column's scale): its own row's rules give exactly that value, or no rule applies and the value lies in the range (half the smallest to twice the largest) of 3+ other numbers of the same column in the same table and the engine's reason names no other value (\"this is 12 (maybe 0.12)\"). Otherwise the card asks with no value: \"it reads 12, but the rest of the column is 0.08 to 0.15\", \"12 or 0.12?\" in a percent column (a %, pct or percent header, or Gross x Rate / 100 = Tax on 3+ other rows), or \"the row's own numbers give it another value\" (text its rules break, or whose rules give two values); a 0 stays a card, under 3 other numbers and no rule the number is typed as it is, and \"0.045\" is never 45. A rule is looked for on rows holding its columns' numbers, never on every-nth rows that a repeating sheet can line up with, and a table is read by its own rows only (never the tables beside it); a row the rule cannot be worked on (a 0 it divides by) is left out of it, never NaN; a row the pane replaces (Accept, I fixed it, Undo) drops what was worked out from the old one (AH-444, round 4)",
+  "file": "frontend/features/fix.js",
+  "old": "!broken && !unclear && !doubt && w !== null;",
+  "new": "!broken && !doubt && w !== null;",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_a_rate_header_alone_reads_no_scale_and_a_percent_header_with_no_rule_asks_which_scale",
+   "backend/tests/test_numbers_typed_as_text.py::test_a_row_a_rule_cannot_be_worked_on_is_left_out_of_it_and_never_puts_nan_in_a_question"
+  ]
+ },
+ {
+  "id": "ah444-set-row-loosen",
+  "guard": "A number typed as text gets a card (a value written on Accept) only where the sheet confirms the value it would write, in every column whatever its header and in every form (\"12\", \"0.12\", \"12%\" at the column's scale): its own row's rules give exactly that value, or no rule applies and the value lies in the range (half the smallest to twice the largest) of 3+ other numbers of the same column in the same table and the engine's reason names no other value (\"this is 12 (maybe 0.12)\"). Otherwise the card asks with no value: \"it reads 12, but the rest of the column is 0.08 to 0.15\", \"12 or 0.12?\" in a percent column (a %, pct or percent header, or Gross x Rate / 100 = Tax on 3+ other rows), or \"the row's own numbers give it another value\" (text its rules break, or whose rules give two values); a 0 stays a card, under 3 other numbers and no rule the number is typed as it is, and \"0.045\" is never 45. A rule is looked for on rows holding its columns' numbers, never on every-nth rows that a repeating sheet can line up with, and a table is read by its own rows only (never the tables beside it); a row the rule cannot be worked on (a 0 it divides by) is left out of it, never NaN; a row the pane replaces (Accept, I fixed it, Undo) drops what was worked out from the old one (AH-444, round 4)",
+  "file": "frontend/features/fix.js",
+  "old": "  rows[i] = row;\n  MEMO.delete(rows);",
+  "new": "  rows[i] = row;",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_a_row_the_pane_replaces_drops_what_it_worked_out_from_the_old_row"
+  ]
+ },
+ {
+  "id": "ah444-set-row-path-loosen",
+  "guard": "A number typed as text gets a card (a value written on Accept) only where the sheet confirms the value it would write, in every column whatever its header and in every form (\"12\", \"0.12\", \"12%\" at the column's scale): its own row's rules give exactly that value, or no rule applies and the value lies in the range (half the smallest to twice the largest) of 3+ other numbers of the same column in the same table and the engine's reason names no other value (\"this is 12 (maybe 0.12)\"). Otherwise the card asks with no value: \"it reads 12, but the rest of the column is 0.08 to 0.15\", \"12 or 0.12?\" in a percent column (a %, pct or percent header, or Gross x Rate / 100 = Tax on 3+ other rows), or \"the row's own numbers give it another value\" (text its rules break, or whose rules give two values); a 0 stays a card, under 3 other numbers and no rule the number is typed as it is, and \"0.045\" is never 45. A rule is looked for on rows holding its columns' numbers, never on every-nth rows that a repeating sheet can line up with, and a table is read by its own rows only (never the tables beside it); a row the rule cannot be worked on (a 0 it divides by) is left out of it, never NaN; a row the pane replaces (Accept, I fixed it, Undo) drops what was worked out from the old one (AH-444, round 4)",
+  "file": "frontend/features/fix.js",
+  "old": "setRow(state.lastScan.rows, f.i, row); // later checks and fixes see the fixed row",
+  "new": "state.lastScan.rows[f.i] = row; // later checks and fixes see the fixed row",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_every_row_the_pane_replaces_goes_through_set_row"
+  ]
+ },
+ {
+  "id": "ah444-dot-leading-zero-loosen",
+  "guard": "A number typed as text gets a card (a value written on Accept) only where the sheet confirms the value it would write, in every column whatever its header and in every form (\"12\", \"0.12\", \"12%\" at the column's scale): its own row's rules give exactly that value, or no rule applies and the value lies in the range (half the smallest to twice the largest) of 3+ other numbers of the same column in the same table and the engine's reason names no other value (\"this is 12 (maybe 0.12)\"). Otherwise the card asks with no value: \"it reads 12, but the rest of the column is 0.08 to 0.15\", \"12 or 0.12?\" in a percent column (a %, pct or percent header, or Gross x Rate / 100 = Tax on 3+ other rows), or \"the row's own numbers give it another value\" (text its rules break, or whose rules give two values); a 0 stays a card, under 3 other numbers and no rule the number is typed as it is, and \"0.045\" is never 45. A rule is looked for on rows holding its columns' numbers, never on every-nth rows that a repeating sheet can line up with, and a table is read by its own rows only (never the tables beside it); a row the rule cannot be worked on (a 0 it divides by) is left out of it, never NaN; a row the pane replaces (Accept, I fixed it, Undo) drops what was worked out from the old one (AH-444, round 4)",
+  "file": "frontend/features/fix.js",
+  "old": "const DOT_THOUSANDS = /^-?[$€£]?[1-9]\\d{0,2}\\.\\d{3}$/;",
+  "new": "const DOT_THOUSANDS = /^-?[$€£]?\\d{1,3}\\.\\d{3}$/;",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_a_text_number_far_outside_its_column_is_asked_with_no_value_and_one_inside_it_gets_its_card"
+  ]
+ },
+ {
+  "id": "ah444-range-loosen",
+  "guard": "A number typed as text gets a card (a value written on Accept) only where the sheet confirms the value it would write, in every column whatever its header and in every form (\"12\", \"0.12\", \"12%\" at the column's scale): its own row's rules give exactly that value, or no rule applies and the value lies in the range (half the smallest to twice the largest) of 3+ other numbers of the same column in the same table and the engine's reason names no other value (\"this is 12 (maybe 0.12)\"). Otherwise the card asks with no value: \"it reads 12, but the rest of the column is 0.08 to 0.15\", \"12 or 0.12?\" in a percent column (a %, pct or percent header, or Gross x Rate / 100 = Tax on 3+ other rows), or \"the row's own numbers give it another value\" (text its rules break, or whose rules give two values); a 0 stays a card, under 3 other numbers and no rule the number is typed as it is, and \"0.045\" is never 45. A rule is looked for on rows holding its columns' numbers, never on every-nth rows that a repeating sheet can line up with, and a table is read by its own rows only (never the tables beside it); a row the rule cannot be worked on (a 0 it divides by) is left out of it, never NaN; a row the pane replaces (Accept, I fixed it, Undo) drops what was worked out from the old one (AH-444, round 4)",
+  "file": "frontend/features/fix.js",
+  "old": "strange = enough && !inRange(tab, at, j, w);",
+  "new": "strange = false;",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_a_text_number_far_outside_its_column_is_asked_with_no_value_and_one_inside_it_gets_its_card",
+   "backend/tests/test_numbers_typed_as_text.py::test_a_text_number_outside_its_column_is_asked_with_no_value_whatever_its_header",
+   "backend/tests/test_numbers_typed_as_text.py::test_a_percent_text_is_confirmed_at_the_value_it_would_be_written_as_not_taken_as_it_reads"
+  ]
+ },
+ {
+  "id": "ah444-header-word-loosen",
+  "guard": "A number typed as text gets a card (a value written on Accept) only where the sheet confirms the value it would write, in every column whatever its header and in every form (\"12\", \"0.12\", \"12%\" at the column's scale): its own row's rules give exactly that value, or no rule applies and the value lies in the range (half the smallest to twice the largest) of 3+ other numbers of the same column in the same table and the engine's reason names no other value (\"this is 12 (maybe 0.12)\"). Otherwise the card asks with no value: \"it reads 12, but the rest of the column is 0.08 to 0.15\", \"12 or 0.12?\" in a percent column (a %, pct or percent header, or Gross x Rate / 100 = Tax on 3+ other rows), or \"the row's own numbers give it another value\" (text its rules break, or whose rules give two values); a 0 stays a card, under 3 other numbers and no rule the number is typed as it is, and \"0.045\" is never 45. A rule is looked for on rows holding its columns' numbers, never on every-nth rows that a repeating sheet can line up with, and a table is read by its own rows only (never the tables beside it); a row the rule cannot be worked on (a 0 it divides by) is left out of it, never NaN; a row the pane replaces (Accept, I fixed it, Undo) drops what was worked out from the old one (AH-444, round 4)",
+  "file": "frontend/features/fix.js",
+  "old": "const PERCENT_HEADER = /%|\\bpct\\b|\\bpercent/i;",
+  "new": "const PERCENT_HEADER = /%|\\bpct\\b|percent/i;",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_a_header_is_matched_by_its_words_never_inside_one"
+  ]
+ },
+ {
+  "id": "ah444-percent-confirm-loosen",
+  "guard": "A number typed as text gets a card (a value written on Accept) only where the sheet confirms the value it would write, in every column whatever its header and in every form (\"12\", \"0.12\", \"12%\" at the column's scale): its own row's rules give exactly that value, or no rule applies and the value lies in the range (half the smallest to twice the largest) of 3+ other numbers of the same column in the same table and the engine's reason names no other value (\"this is 12 (maybe 0.12)\"). Otherwise the card asks with no value: \"it reads 12, but the rest of the column is 0.08 to 0.15\", \"12 or 0.12?\" in a percent column (a %, pct or percent header, or Gross x Rate / 100 = Tax on 3+ other rows), or \"the row's own numbers give it another value\" (text its rules break, or whose rules give two values); a 0 stays a card, under 3 other numbers and no rule the number is typed as it is, and \"0.045\" is never 45. A rule is looked for on rows holding its columns' numbers, never on every-nth rows that a repeating sheet can line up with, and a table is read by its own rows only (never the tables beside it); a row the rule cannot be worked on (a 0 it divides by) is left out of it, never NaN; a row the pane replaces (Accept, I fixed it, Undo) drops what was worked out from the old one (AH-444, round 4)",
+  "file": "frontend/features/fix.js",
+  "old": "const free = w !== null &&",
+  "new": "const free = plain &&",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_a_percent_text_is_confirmed_at_the_value_it_would_be_written_as_not_taken_as_it_reads"
+  ]
+ },
+ {
+  "id": "ah444-maybe-tighten",
+  "guard": "A number typed as text gets a card (a value written on Accept) only where the sheet confirms the value it would write, in every column whatever its header and in every form (\"12\", \"0.12\", \"12%\" at the column's scale): its own row's rules give exactly that value, or no rule applies and the value lies in the range (half the smallest to twice the largest) of 3+ other numbers of the same column in the same table and the engine's reason names no other value (\"this is 12 (maybe 0.12)\"). Otherwise the card asks with no value: \"it reads 12, but the rest of the column is 0.08 to 0.15\", \"12 or 0.12?\" in a percent column (a %, pct or percent header, or Gross x Rate / 100 = Tax on 3+ other rows), or \"the row's own numbers give it another value\" (text its rules break, or whose rules give two values); a 0 stays a card, under 3 other numbers and no rule the number is typed as it is, and \"0.045\" is never 45. A rule is looked for on rows holding its columns' numbers, never on every-nth rows that a repeating sheet can line up with, and a table is read by its own rows only (never the tables beside it); a row the rule cannot be worked on (a 0 it divides by) is left out of it, never NaN; a row the pane replaces (Accept, I fixed it, Undo) drops what was worked out from the old one (AH-444, round 4)",
+  "file": "frontend/features/fix.js",
+  "old": ".map((m) => Number(m[1]))).filter((x) => Math.abs(x - w) > 1e-9 * Math.max(1, Math.abs(w)));",
+  "new": ".map((m) => Number(m[1]))).filter(() => true);",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_a_maybe_in_the_engines_reason_that_names_another_value_forces_a_question"
+  ]
+ },
+ {
+  "id": "ah444-maybe-loosen",
+  "guard": "A number typed as text gets a card (a value written on Accept) only where the sheet confirms the value it would write, in every column whatever its header and in every form (\"12\", \"0.12\", \"12%\" at the column's scale): its own row's rules give exactly that value, or no rule applies and the value lies in the range (half the smallest to twice the largest) of 3+ other numbers of the same column in the same table and the engine's reason names no other value (\"this is 12 (maybe 0.12)\"). Otherwise the card asks with no value: \"it reads 12, but the rest of the column is 0.08 to 0.15\", \"12 or 0.12?\" in a percent column (a %, pct or percent header, or Gross x Rate / 100 = Tax on 3+ other rows), or \"the row's own numbers give it another value\" (text its rules break, or whose rules give two values); a 0 stays a card, under 3 other numbers and no rule the number is typed as it is, and \"0.045\" is never 45. A rule is looked for on rows holding its columns' numbers, never on every-nth rows that a repeating sheet can line up with, and a table is read by its own rows only (never the tables beside it); a row the rule cannot be worked on (a 0 it divides by) is left out of it, never NaN; a row the pane replaces (Accept, I fixed it, Undo) drops what was worked out from the old one (AH-444, round 4)",
+  "file": "frontend/features/fix.js",
+  "old": ".map((m) => Number(m[1]))).filter((x) => Math.abs(x - w) > 1e-9 * Math.max(1, Math.abs(w)));",
+  "new": ".map((m) => Number(m[1]))).filter(() => false);",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_a_maybe_in_the_engines_reason_that_names_another_value_forces_a_question"
+  ]
+ },
+ {
+  "id": "ah444-numeric-rows-fallback-loosen",
+  "guard": "A number typed as text gets a card (a value written on Accept) only where the sheet confirms the value it would write, in every column whatever its header and in every form (\"12\", \"0.12\", \"12%\" at the column's scale): its own row's rules give exactly that value, or no rule applies and the value lies in the range (half the smallest to twice the largest) of 3+ other numbers of the same column in the same table and the engine's reason names no other value (\"this is 12 (maybe 0.12)\"). Otherwise the card asks with no value: \"it reads 12, but the rest of the column is 0.08 to 0.15\", \"12 or 0.12?\" in a percent column (a %, pct or percent header, or Gross x Rate / 100 = Tax on 3+ other rows), or \"the row's own numbers give it another value\" (text its rules break, or whose rules give two values); a 0 stays a card, under 3 other numbers and no rule the number is typed as it is, and \"0.045\" is never 45. A rule is looked for on rows holding its columns' numbers, never on every-nth rows that a repeating sheet can line up with, and a table is read by its own rows only (never the tables beside it); a row the rule cannot be worked on (a 0 it divides by) is left out of it, never NaN; a row the pane replaces (Accept, I fixed it, Undo) drops what was worked out from the old one (AH-444, round 4)",
+  "file": "frontend/features/fix.js",
+  "old": "if (seen < 20 && len > SAMPLE)",
+  "new": "if (false && len > SAMPLE)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_a_rule_is_found_where_the_columns_numbers_overlap_on_a_few_rows_a_sample_would_miss"
+  ]
+ },
+ {
+  "id": "ah444-numeric-rows-loosen",
+  "guard": "A number typed as text gets a card (a value written on Accept) only where the sheet confirms the value it would write, in every column whatever its header and in every form (\"12\", \"0.12\", \"12%\" at the column's scale): its own row's rules give exactly that value, or no rule applies and the value lies in the range (half the smallest to twice the largest) of 3+ other numbers of the same column in the same table and the engine's reason names no other value (\"this is 12 (maybe 0.12)\"). Otherwise the card asks with no value: \"it reads 12, but the rest of the column is 0.08 to 0.15\", \"12 or 0.12?\" in a percent column (a %, pct or percent header, or Gross x Rate / 100 = Tax on 3+ other rows), or \"the row's own numbers give it another value\" (text its rules break, or whose rules give two values); a 0 stays a card, under 3 other numbers and no rule the number is typed as it is, and \"0.045\" is never 45. A rule is looked for on rows holding its columns' numbers, never on every-nth rows that a repeating sheet can line up with, and a table is read by its own rows only (never the tables beside it); a row the rule cannot be worked on (a 0 it divides by) is left out of it, never NaN; a row the pane replaces (Accept, I fixed it, Undo) drops what was worked out from the old one (AH-444, round 4)",
+  "file": "frontend/features/fix.js",
+  "old": "return typeof r[x] === \"number\" && typeof r[y] === \"number\" && typeof r[z] === \"number\" && !(nz && (!r[x] || !r[y] || !r[z]));",
+  "new": "return true;",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_a_rule_is_found_whatever_pattern_the_sheet_repeats",
+   "backend/tests/test_numbers_typed_as_text.py::test_a_rule_is_found_where_the_columns_numbers_overlap_on_a_few_rows_a_sample_would_miss"
+  ]
+ },
+ {
+  "id": "ah444-table-length-fix-loosen",
+  "guard": "A number typed as text gets a card (a value written on Accept) only where the sheet confirms the value it would write, in every column whatever its header and in every form (\"12\", \"0.12\", \"12%\" at the column's scale): its own row's rules give exactly that value, or no rule applies and the value lies in the range (half the smallest to twice the largest) of 3+ other numbers of the same column in the same table and the engine's reason names no other value (\"this is 12 (maybe 0.12)\"). Otherwise the card asks with no value: \"it reads 12, but the rest of the column is 0.08 to 0.15\", \"12 or 0.12?\" in a percent column (a %, pct or percent header, or Gross x Rate / 100 = Tax on 3+ other rows), or \"the row's own numbers give it another value\" (text its rules break, or whose rules give two values); a 0 stays a card, under 3 other numbers and no rule the number is typed as it is, and \"0.045\" is never 45. A rule is looked for on rows holding its columns' numbers, never on every-nth rows that a repeating sheet can line up with, and a table is read by its own rows only (never the tables beside it); a row the rule cannot be worked on (a 0 it divides by) is left out of it, never NaN; a row the pane replaces (Accept, I fixed it, Undo) drops what was worked out from the old one (AH-444, round 4)",
+  "file": "frontend/pages/fix.js",
+  "old": "t.o, r.choices, t.n);",
+  "new": "t.o, r.choices);",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_the_pane_hands_each_table_its_length_with_its_offset"
+  ]
+ },
+ {
+  "id": "ah444-table-length-ready-loosen",
+  "guard": "A number typed as text gets a card (a value written on Accept) only where the sheet confirms the value it would write, in every column whatever its header and in every form (\"12\", \"0.12\", \"12%\" at the column's scale): its own row's rules give exactly that value, or no rule applies and the value lies in the range (half the smallest to twice the largest) of 3+ other numbers of the same column in the same table and the engine's reason names no other value (\"this is 12 (maybe 0.12)\"). Otherwise the card asks with no value: \"it reads 12, but the rest of the column is 0.08 to 0.15\", \"12 or 0.12?\" in a percent column (a %, pct or percent header, or Gross x Rate / 100 = Tax on 3+ other rows), or \"the row's own numbers give it another value\" (text its rules break, or whose rules give two values); a 0 stays a card, under 3 other numbers and no rule the number is typed as it is, and \"0.045\" is never 45. A rule is looked for on rows holding its columns' numbers, never on every-nth rows that a repeating sheet can line up with, and a table is read by its own rows only (never the tables beside it); a row the rule cannot be worked on (a 0 it divides by) is left out of it, never NaN; a row the pane replaces (Accept, I fixed it, Undo) drops what was worked out from the old one (AH-444, round 4)",
+  "file": "frontend/features/ready.js",
+  "old": "t.o, r.choices, t.n);",
+  "new": "t.o, r.choices);",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_the_pane_hands_each_table_its_length_with_its_offset"
+  ]
+ },
+ {
+  "id": "ah444-table-length-ask-loosen",
+  "guard": "A number typed as text gets a card (a value written on Accept) only where the sheet confirms the value it would write, in every column whatever its header and in every form (\"12\", \"0.12\", \"12%\" at the column's scale): its own row's rules give exactly that value, or no rule applies and the value lies in the range (half the smallest to twice the largest) of 3+ other numbers of the same column in the same table and the engine's reason names no other value (\"this is 12 (maybe 0.12)\"). Otherwise the card asks with no value: \"it reads 12, but the rest of the column is 0.08 to 0.15\", \"12 or 0.12?\" in a percent column (a %, pct or percent header, or Gross x Rate / 100 = Tax on 3+ other rows), or \"the row's own numbers give it another value\" (text its rules break, or whose rules give two values); a 0 stays a card, under 3 other numbers and no rule the number is typed as it is, and \"0.045\" is never 45. A rule is looked for on rows holding its columns' numbers, never on every-nth rows that a repeating sheet can line up with, and a table is read by its own rows only (never the tables beside it); a row the rule cannot be worked on (a 0 it divides by) is left out of it, never NaN; a row the pane replaces (Accept, I fixed it, Undo) drops what was worked out from the old one (AH-444, round 4)",
+  "file": "frontend/features/ask.js",
+  "old": "t.o, r.choices, t.n);",
+  "new": "t.o, r.choices);",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_the_pane_hands_each_table_its_length_with_its_offset"
+  ]
+ },
+ {
+  "id": "ah444-own-table-loosen",
+  "guard": "A number typed as text gets a card (a value written on Accept) only where the sheet confirms the value it would write, in every column whatever its header and in every form (\"12\", \"0.12\", \"12%\" at the column's scale): its own row's rules give exactly that value, or no rule applies and the value lies in the range (half the smallest to twice the largest) of 3+ other numbers of the same column in the same table and the engine's reason names no other value (\"this is 12 (maybe 0.12)\"). Otherwise the card asks with no value: \"it reads 12, but the rest of the column is 0.08 to 0.15\", \"12 or 0.12?\" in a percent column (a %, pct or percent header, or Gross x Rate / 100 = Tax on 3+ other rows), or \"the row's own numbers give it another value\" (text its rules break, or whose rules give two values); a 0 stays a card, under 3 other numbers and no rule the number is typed as it is, and \"0.045\" is never 45. A rule is looked for on rows holding its columns' numbers, never on every-nth rows that a repeating sheet can line up with, and a table is read by its own rows only (never the tables beside it); a row the rule cannot be worked on (a 0 it divides by) is left out of it, never NaN; a row the pane replaces (Accept, I fixed it, Undo) drops what was worked out from the old one (AH-444, round 4)",
+  "file": "frontend/features/fix.js",
+  "old": "const tab = n === undefined || (o === 0 && n === rows.length) ? rows : memo(rows, `table ${o} ${n}`, () => rows.slice(o, o + n)), at = i - (tab === rows ? 0 : o);",
+  "new": "const tab = rows, at = i;",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_a_table_is_read_by_its_own_rows_and_never_those_of_the_tables_beside_it"
+  ]
+ },
+ {
+  "id": "ah444-range-count-tighten",
+  "guard": "A number typed as text gets a card (a value written on Accept) only where the sheet confirms the value it would write, in every column whatever its header and in every form (\"12\", \"0.12\", \"12%\" at the column's scale): its own row's rules give exactly that value, or no rule applies and the value lies in the range (half the smallest to twice the largest) of 3+ other numbers of the same column in the same table and the engine's reason names no other value (\"this is 12 (maybe 0.12)\"). Otherwise the card asks with no value: \"it reads 12, but the rest of the column is 0.08 to 0.15\", \"12 or 0.12?\" in a percent column (a %, pct or percent header, or Gross x Rate / 100 = Tax on 3+ other rows), or \"the row's own numbers give it another value\" (text its rules break, or whose rules give two values); a 0 stays a card, under 3 other numbers and no rule the number is typed as it is, and \"0.045\" is never 45. A rule is looked for on rows holding its columns' numbers, never on every-nth rows that a repeating sheet can line up with, and a table is read by its own rows only (never the tables beside it); a row the rule cannot be worked on (a 0 it divides by) is left out of it, never NaN; a row the pane replaces (Accept, I fixed it, Undo) drops what was worked out from the old one (AH-444, round 4)",
+  "file": "frontend/features/fix.js",
+  "old": "const enough = !!span && span[2] >= 3,",
+  "new": "const enough = !!span && span[2] >= 1,",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_a_text_number_far_outside_its_column_is_asked_with_no_value_and_one_inside_it_gets_its_card",
+   "backend/tests/test_numbers_typed_as_text.py::test_a_text_number_outside_its_column_is_asked_with_no_value_whatever_its_header",
+   "backend/tests/test_numbers_typed_as_text.py::test_a_percent_text_is_confirmed_at_the_value_it_would_be_written_as_not_taken_as_it_reads",
+   "backend/tests/test_numbers_typed_as_text.py::test_a_value_the_rows_own_rule_gives_and_a_zero_stay_cards_beside_a_size_part_and_a_percent_column_under_3_numbers_asks_which_scale"
+  ]
+ },
+ {
+  "id": "ah444-range-proven-tighten",
+  "guard": "A number typed as text gets a card (a value written on Accept) only where the sheet confirms the value it would write, in every column whatever its header and in every form (\"12\", \"0.12\", \"12%\" at the column's scale): its own row's rules give exactly that value, or no rule applies and the value lies in the range (half the smallest to twice the largest) of 3+ other numbers of the same column in the same table and the engine's reason names no other value (\"this is 12 (maybe 0.12)\"). Otherwise the card asks with no value: \"it reads 12, but the rest of the column is 0.08 to 0.15\", \"12 or 0.12?\" in a percent column (a %, pct or percent header, or Gross x Rate / 100 = Tax on 3+ other rows), or \"the row's own numbers give it another value\" (text its rules break, or whose rules give two values); a 0 stays a card, under 3 other numbers and no rule the number is typed as it is, and \"0.045\" is never 45. A rule is looked for on rows holding its columns' numbers, never on every-nth rows that a repeating sheet can line up with, and a table is read by its own rows only (never the tables beside it); a row the rule cannot be worked on (a 0 it divides by) is left out of it, never NaN; a row the pane replaces (Accept, I fixed it, Undo) drops what was worked out from the old one (AH-444, round 4)",
+  "file": "frontend/features/fix.js",
+  "old": "const free = w !== null && !broken && !given.length && w !== 0,",
+  "new": "const free = w !== null && !broken && w !== 0,",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_a_text_number_far_outside_its_column_is_asked_with_no_value_and_one_inside_it_gets_its_card",
+   "backend/tests/test_numbers_typed_as_text.py::test_a_text_number_outside_its_column_is_asked_with_no_value_whatever_its_header",
+   "backend/tests/test_numbers_typed_as_text.py::test_a_percent_text_is_confirmed_at_the_value_it_would_be_written_as_not_taken_as_it_reads",
+   "backend/tests/test_numbers_typed_as_text.py::test_a_value_the_rows_own_rule_gives_and_a_zero_stay_cards_beside_a_size_part_and_a_percent_column_under_3_numbers_asks_which_scale"
+  ]
+ },
+ {
+  "id": "ah444-range-zero-tighten",
+  "guard": "A number typed as text gets a card (a value written on Accept) only where the sheet confirms the value it would write, in every column whatever its header and in every form (\"12\", \"0.12\", \"12%\" at the column's scale): its own row's rules give exactly that value, or no rule applies and the value lies in the range (half the smallest to twice the largest) of 3+ other numbers of the same column in the same table and the engine's reason names no other value (\"this is 12 (maybe 0.12)\"). Otherwise the card asks with no value: \"it reads 12, but the rest of the column is 0.08 to 0.15\", \"12 or 0.12?\" in a percent column (a %, pct or percent header, or Gross x Rate / 100 = Tax on 3+ other rows), or \"the row's own numbers give it another value\" (text its rules break, or whose rules give two values); a 0 stays a card, under 3 other numbers and no rule the number is typed as it is, and \"0.045\" is never 45. A rule is looked for on rows holding its columns' numbers, never on every-nth rows that a repeating sheet can line up with, and a table is read by its own rows only (never the tables beside it); a row the rule cannot be worked on (a 0 it divides by) is left out of it, never NaN; a row the pane replaces (Accept, I fixed it, Undo) drops what was worked out from the old one (AH-444, round 4)",
+  "file": "frontend/features/fix.js",
+  "old": "!given.length && w !== 0,",
+  "new": "!given.length,",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_a_text_number_far_outside_its_column_is_asked_with_no_value_and_one_inside_it_gets_its_card",
+   "backend/tests/test_numbers_typed_as_text.py::test_a_text_number_outside_its_column_is_asked_with_no_value_whatever_its_header",
+   "backend/tests/test_numbers_typed_as_text.py::test_a_percent_text_is_confirmed_at_the_value_it_would_be_written_as_not_taken_as_it_reads",
+   "backend/tests/test_numbers_typed_as_text.py::test_a_value_the_rows_own_rule_gives_and_a_zero_stay_cards_beside_a_size_part_and_a_percent_column_under_3_numbers_asks_which_scale"
+  ]
+ },
+ {
+  "id": "ah444-other-parts-loosen",
+  "guard": "A number typed as text is a card only where nothing else on its row disagrees: any other part of the row's reason but this cell's typed-as-text part and its own size-limit part (a running balance that does not follow, two digits swapped, a debit off by, another cell's flag) makes it a question, not a write (AH-444, round 5)",
+  "file": "frontend/features/fix.js",
+  "old": "const elsewhere = w !== null && parts.some(",
+  "new": "const elsewhere = false && parts.some(",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_a_running_balance_typed_as_text_that_does_not_follow_the_row_above_is_asked_never_written",
+   "backend/tests/test_numbers_typed_as_text.py::test_any_other_part_of_the_reason_but_the_cells_own_typed_part_and_size_limit_part_forces_a_question"
+  ]
+ },
+ {
+  "id": "ah444-totals-row-loosen",
+  "guard": "A number typed as text in a column with a totals row below it (Total, Grand total, Subtotal) is a question, not a write, where the totals row needs another value for the column to add up (the row's own reason never names the totals row's complaint) (AH-444, round 5)",
+  "file": "frontend/features/fix.js",
+  "old": "return [rows[end][j] - sum];",
+  "new": "return [];",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_an_amount_typed_as_text_that_a_totals_row_says_may_be_the_slip_is_asked_never_written"
+  ]
+ },
+ {
+  "id": "ah444-likely-loosen",
+  "guard": "A \"(likely X)\" in the engine's reason for the cell's own column, as a \"(maybe X)\", with X another value than the one written makes the number typed as text a question (AH-444, round 5)",
+  "file": "frontend/features/fix.js",
+  "old": "/\\((?:maybe|likely) (-?[\\d.]+)\\)/g",
+  "new": "/\\((?:maybe) (-?[\\d.]+)\\)/g",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_a_likely_in_the_engines_reason_that_names_another_value_forces_a_question_as_a_maybe_does"
+  ]
+ },
+ {
+  "id": "ah444-whole-column-name-loosen",
+  "guard": "A part of the reason belongs to a column only by its whole name: \"Tax Rate ... (maybe 0.07)\" is never Tax's (AH-444, round 5)",
+  "file": "frontend/features/fix.js",
+  "old": "d.length > c.length && d.startsWith",
+  "new": "d.length > c.length + 99 && d.startsWith",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_a_part_about_a_longer_column_that_starts_with_this_columns_name_names_no_value_of_this_column"
+  ]
+ },
+ {
+  "id": "ah444-loose-rule-loosen",
+  "guard": "A number typed as text is a question where a rule two other columns keep on 3+ other rows, and on more than twice as many as break it, gives another value (the strict set drops a rule at its 2nd broken row) (AH-444, round 5)",
+  "file": "frontend/features/fix.js",
+  "old": "if (!t.out && t.held >= 3 && t.held > 2 * t.fails && t.held >= SHARE * all)",
+  "new": "if (!t.out && false && t.held > 2 * t.fails && t.held >= SHARE * all)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_text_that_breaks_a_rule_holding_on_most_rows_is_asked_even_where_two_other_rows_break_it_too",
+   "backend/tests/test_numbers_typed_as_text.py::test_a_rule_holding_on_most_sampled_rows_of_a_big_sheet_asks_where_two_rows_break_it"
+  ]
+ },
+ {
+  "id": "ah444-loose-rule-held-tighten",
+  "guard": "A number typed as text is a question where a rule two other columns keep on 3+ other rows, and on more than twice as many as break it, gives another value (the strict set drops a rule at its 2nd broken row) (AH-444, round 5)",
+  "file": "frontend/features/fix.js",
+  "old": "t.held >= 3 && t.held > 2 * t.fails && t.held >= SHARE",
+  "new": "t.held >= 1 && t.held > 2 * t.fails && t.held >= SHARE",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_text_that_breaks_a_rule_holding_on_most_rows_is_asked_even_where_two_other_rows_break_it_too",
+   "backend/tests/test_numbers_typed_as_text.py::test_a_row_the_pane_replaces_drops_what_it_worked_out_from_the_old_row",
+   "backend/tests/test_numbers_typed_as_text.py::test_a_rule_holding_on_only_two_other_rows_is_no_rule_to_ask_by"
+  ]
+ },
+ {
+  "id": "ah444-loose-rule-ratio-tighten",
+  "guard": "A number typed as text is a question where a rule two other columns keep on 3+ other rows, and on more than twice as many as break it, gives another value (the strict set drops a rule at its 2nd broken row) (AH-444, round 5)",
+  "file": "frontend/features/fix.js",
+  "old": "t.held >= 3 && t.held > 2 * t.fails && t.held >= SHARE",
+  "new": "t.held >= 3 && t.held > t.fails && t.held >= SHARE",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_text_that_breaks_a_rule_holding_on_most_rows_is_asked_even_where_two_other_rows_break_it_too",
+   "backend/tests/test_numbers_typed_as_text.py::test_a_row_the_pane_replaces_drops_what_it_worked_out_from_the_old_row"
+  ]
+ },
+ {
+  "id": "ah444-sign-loosen",
+  "guard": "A number typed as text whose sign differs from every one of 3+ other nonzero numbers of its column is a question, \"(132)\" -> -132 among all-positive amounts (AH-444, round 5)",
+  "file": "frontend/features/fix.js",
+  "old": "odd = !!sg && (",
+  "new": "odd = false && !!sg && (",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_a_text_number_whose_sign_differs_from_every_other_number_of_its_column_is_asked"
+  ]
+ },
+ {
+  "id": "ah444-sign-count-tighten",
+  "guard": "A number typed as text whose sign differs from every one of 3+ other nonzero numbers of its column is a question, \"(132)\" -> -132 among all-positive amounts (AH-444, round 5)",
+  "file": "frontend/features/fix.js",
+  "old": "(w > 0 ? sg.neg >= 3 && !sg.pos : sg.pos >= 3 && !sg.neg)",
+  "new": "(w > 0 ? sg.neg >= 1 && !sg.pos : sg.pos >= 1 && !sg.neg)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_a_text_number_whose_sign_differs_from_every_other_number_of_its_column_is_asked"
+  ]
+ },
+ {
+  "id": "ah444-sign-mixed-tighten",
+  "guard": "A number typed as text whose sign differs from every one of 3+ other nonzero numbers of its column is a question, \"(132)\" -> -132 among all-positive amounts (AH-444, round 5)",
+  "file": "frontend/features/fix.js",
+  "old": "(w > 0 ? sg.neg >= 3 && !sg.pos : sg.pos >= 3 && !sg.neg)",
+  "new": "(w > 0 ? sg.neg >= 3 : sg.pos >= 3)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_a_text_number_whose_sign_differs_from_every_other_number_of_its_column_is_asked"
+  ]
+ },
+ {
+  "id": "ah444-doubt-loosen",
+  "guard": "A number typed as text is a card only where nothing else on its row disagrees: any other part of the row's reason but this cell's typed-as-text part and its own size-limit part (a running balance that does not follow, two digits swapped, a debit off by, another cell's flag) makes it a question, not a write (AH-444, round 5)",
+  "file": "frontend/features/fix.js",
+  "old": "const text = typed && !dotted && !broken && !unclear && !doubt && w !== null;",
+  "new": "const text = typed && !dotted && !broken && !unclear && w !== null;",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_a_running_balance_typed_as_text_that_does_not_follow_the_row_above_is_asked_never_written",
+   "backend/tests/test_numbers_typed_as_text.py::test_any_other_part_of_the_reason_but_the_cells_own_typed_part_and_size_limit_part_forces_a_question",
+   "backend/tests/test_numbers_typed_as_text.py::test_a_text_number_whose_sign_differs_from_every_other_number_of_its_column_is_asked"
+  ]
+ },
+ {
+  "id": "ah444-loose3-rule-loosen",
+  "guard": "A number typed as text is a question where a rule three other columns keep (Qty x Price + Ship = Total) on 3+ other rows, and on more than twice as many as break it, gives another value; it only ever asks, never confirms a write (AH-444, round 6)",
+  "file": "frontend/features/fix.js",
+  "old": "...looseValues3(tab, at, j, columns), ",
+  "new": "",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_text_that_breaks_a_three_column_rule_the_rows_keep_is_asked_naming_the_value_and_text_that_keeps_it_gets_its_card"
+  ]
+ },
+ {
+  "id": "ah444-loose3-rule-held-tighten",
+  "guard": "A number typed as text is a question where a rule three other columns keep (Qty x Price + Ship = Total) on 3+ other rows, and on more than twice as many as break it, gives another value; it only ever asks, never confirms a write (AH-444, round 6)",
+  "file": "frontend/features/fix.js",
+  "old": "if (held >= 3 && held > 2 * fails && held >= SHARE * all) out.push",
+  "new": "if (held >= 1 && held > 2 * fails && held >= SHARE * all) out.push",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_a_three_column_rule_holding_on_only_two_other_rows_or_not_on_twice_as_many_as_break_it_is_no_rule_to_ask_by"
+  ]
+ },
+ {
+  "id": "ah444-loose3-rule-ratio-tighten",
+  "guard": "A number typed as text is a question where a rule three other columns keep (Qty x Price + Ship = Total) on 3+ other rows, and on more than twice as many as break it, gives another value; it only ever asks, never confirms a write (AH-444, round 6)",
+  "file": "frontend/features/fix.js",
+  "old": "if (held >= 3 && held > 2 * fails && held >= SHARE * all) out.push",
+  "new": "if (held >= 3 && held > fails && held >= SHARE * all) out.push",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_a_three_column_rule_holding_on_only_two_other_rows_or_not_on_twice_as_many_as_break_it_is_no_rule_to_ask_by"
+  ]
+ },
+ {
+  "id": "ah444-engine-size-loosen",
+  "guard": "A number typed as text is a question where the engine raises a size doubt for this very column, or another part of its row's reason doubts it (AH-444, round 7)",
+  "file": "frontend/features/fix.js",
+  "old": "(sized && !asPoints) || ",
+  "new": "",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_a_size_part_of_the_engine_for_this_column_asks_and_one_for_another_column_or_an_entry_gap_it_cannot_close_does_not",
+   "backend/tests/test_numbers_typed_as_text.py::test_a_text_number_far_outside_its_column_is_asked_with_no_value_and_one_inside_it_gets_its_card"
+  ]
+ },
+ {
+  "id": "ah444-engine-size-other-column-tighten",
+  "guard": "Another column's size limit (a weird or usual limit part with no (maybe X) of its own) is no reason to doubt this text number (AH-444, round 7)",
+  "file": "frontend/features/fix.js",
+  "old": "return !/\\((?:maybe|likely) /.test(t);",
+  "new": "return false;",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_a_size_part_of_the_engine_for_this_column_asks_and_one_for_another_column_or_an_entry_gap_it_cannot_close_does_not"
+  ]
+ },
+ {
+  "id": "ah444-engine-size-other-maybe-loosen",
+  "guard": "Another column's size part that names a (maybe X) for its own cell is another value of this row, so it still asks (AH-444, round 7)",
+  "file": "frontend/features/fix.js",
+  "old": "return !/\\((?:maybe|likely) /.test(t);",
+  "new": "return true;",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_a_size_part_of_the_engine_for_this_column_asks_and_one_for_another_column_or_an_entry_gap_it_cannot_close_does_not",
+   "backend/tests/test_numbers_typed_as_text.py::test_a_text_number_far_outside_its_column_is_asked_with_no_value_and_one_inside_it_gets_its_card"
+  ]
+ },
+ {
+  "id": "ah444-entry-gap-loosen",
+  "guard": "An entry gap blocks a text number only where this cell's own value could close it alone (w - (a - b) for the first named column, w + (a - b) for the second, with w's sign) (AH-444, round 7)",
+  "file": "frontend/features/fix.js",
+  "old": "return other === null || other * w < 0;",
+  "new": "return true;",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_an_entry_gap_that_another_cells_sign_makes_does_not_stop_the_text_debit_in_it_and_one_this_cell_could_close_alone_does",
+   "backend/tests/test_numbers_typed_as_text.py::test_a_running_balance_break_on_this_row_or_a_part_naming_this_column_still_asks_where_other_parts_do_not"
+  ]
+ },
+ {
+  "id": "ah444-entry-gap-tighten",
+  "guard": "An entry gap blocks a text number only where this cell's own value could close it alone (w - (a - b) for the first named column, w + (a - b) for the second, with w's sign) (AH-444, round 7)",
+  "file": "frontend/features/fix.js",
+  "old": "return other === null || other * w < 0;",
+  "new": "return other === null;",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_an_entry_gap_that_another_cells_sign_makes_does_not_stop_the_text_debit_in_it_and_one_this_cell_could_close_alone_does",
+   "backend/tests/test_numbers_typed_as_text.py::test_a_running_balance_break_on_this_row_or_a_part_naming_this_column_still_asks_where_other_parts_do_not"
+  ]
+ },
+ {
+  "id": "ah444-add-up-gap-loosen",
+  "guard": "A \"do not add up\" part blocks a text number only where this column is one of its three (AH-444, round 7)",
+  "file": "frontend/features/fix.js",
+  "old": "return !!add && !add.cols.includes(c);",
+  "new": "return !!add;",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_a_running_balance_break_on_this_row_or_a_part_naming_this_column_still_asks_where_other_parts_do_not"
+  ]
+ },
+ {
+  "id": "ah444-id-header-loosen",
+  "guard": "The looser rules leave out columns that look like ids, years or periods: a header that says year, quarter, period, month, id, no, number, ref, code, account (AH-444, round 7)",
+  "file": "frontend/features/fix.js",
+  "old": "if (ID_HEADER.test(String(columns?.[c] ?? \"\"))) return true;",
+  "new": "",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_a_looser_rule_that_leans_on_a_year_or_an_id_column_is_no_reason_to_ask_and_one_on_real_columns_is"
+  ]
+ },
+ {
+  "id": "ah444-id-constant-loosen",
+  "guard": "The looser rules leave out columns that look like ids, years or periods: a constant whole number (AH-444, round 7)",
+  "file": "frontend/features/fix.js",
+  "old": "n.every((x) => x === n[0]) || ",
+  "new": "",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_a_looser_rule_that_leans_on_a_year_or_an_id_column_is_no_reason_to_ask_and_one_on_real_columns_is"
+  ]
+ },
+ {
+  "id": "ah444-id-years-loosen",
+  "guard": "The looser rules leave out columns that look like ids, years or periods: every value a whole number from 1900 to 2100 (AH-444, round 7)",
+  "file": "frontend/features/fix.js",
+  "old": "n.every((x) => x >= 1900 && x <= 2100)",
+  "new": "false",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_a_looser_rule_that_leans_on_a_year_or_an_id_column_is_no_reason_to_ask_and_one_on_real_columns_is"
+  ]
+ },
+ {
+  "id": "ah444-loose-share-loosen",
+  "guard": "A looser two-column rule also holds on 60% of the rows that hold all its numbers (AH-444, round 7)",
+  "file": "frontend/features/fix.js",
+  "old": " && t.held >= SHARE * all) out.push({ a, b, f })",
+  "new": ") out.push({ a, b, f })",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_a_looser_rule_holds_on_60_percent_of_the_rows_that_hold_all_its_numbers"
+  ]
+ },
+ {
+  "id": "ah444-loose-share-tighten",
+  "guard": "A looser two-column rule also holds on 60% of the rows that hold all its numbers (AH-444, round 7)",
+  "file": "frontend/features/fix.js",
+  "old": "const SHARE = 0.6;",
+  "new": "const SHARE = 0.9;",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_a_looser_rule_holds_on_60_percent_of_the_rows_that_hold_all_its_numbers"
+  ]
+ },
+ {
+  "id": "ah444-percent-points-range-loosen",
+  "guard": "A percent text read at the points scale is confirmed by the column's own range (the engine read it as a fraction, so its size part is no doubt of the points value) (AH-444, round 7)",
+  "file": "frontend/features/fix.js",
+  "old": "(asPoints && strange) || ",
+  "new": "",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_a_percent_text_is_confirmed_at_the_value_it_would_be_written_as_not_taken_as_it_reads"
   ]
  }
 ]
