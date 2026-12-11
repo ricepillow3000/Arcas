@@ -592,12 +592,14 @@ def test_a_text_number_whose_sign_differs_from_every_other_number_of_its_column_
 const why = (v) => `Amount "${v}" is typed as text, so Excel's SUM and AVERAGE skip it`;
 const mk = (v, others) => [...others.map((x, k) => [k, x]), [9, v]];
 const card = (v, others) => { const rows = mk(v, others), r = F.recommendFix(["Item", "Amount"], rows, rows.length - 1, {}, why(v), 0, 0, {}, null, {}); return [r.changes.map((c) => c.new), r.explanation]; };
-console.log(JSON.stringify([card("(132)", [120, 140, 125, 130]), card("(132)", [120, -140, 125, 130]), card("(132)", [120, 140]), card("-132", [-120, -140, -125, -130]), card("132", [-120, -140, -125, -130]), card("132", [-120, -140, -125, 120])]));
+console.log(JSON.stringify([card("(132)", [120, 140, 125, 130]), card("(132)", [120, -140, 125, 130]), card("(132)", [120]), card("(132)", []), card("-132", [-120, -140, -125, -130]), card("132", [-120, -140, -125, -130]), card("132", [-120, -140, -125, 120])]));
 """)
     assert out[0][0] == [] and "(-132)" not in out[0][1] and "Amount \"(132)\" is text" in out[0][1], out
-    assert out[1][0] == ["-132"] and out[2][0] == ["-132"] and out[3][0] == ["-132"], out
-    assert out[4][0] == [], out
-    assert out[5][0] == ["132"], out  # one other number of the sign keeps it no odd one
+    assert out[1][0] == ["-132"] and out[4][0] == ["-132"], out
+    assert out[2][0] == [] and "every other number in this column is positive" in out[2][1], out
+    assert out[3][0] == ["-132"], out
+    assert out[5][0] == [], out
+    assert out[6][0] == ["132"], out  # one other number of the sign keeps it no odd one
 
 
 def test_a_part_about_a_longer_column_that_starts_with_this_columns_name_names_no_value_of_this_column():

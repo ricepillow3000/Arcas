@@ -672,8 +672,8 @@ assert.deepEqual(recommendFix(cols, data, 1, lim, "Flagged by 1 of 3: Duplicate 
   assert.deepEqual(t.changes, [{ cell: "B3", new: "1234.5", format: "General" }], JSON.stringify(t.changes)); }
 // AH-252: a minus written after the number ("830-") is exactly -830; only that exact shape, never a code
 { assert.deepEqual(["830-", "1,234.50-", "$99-", "830 -", "A-830-", "8-30-", "-830-", "1,23-"].map(numberOf), [-830, -1234.5, -99, NaN, NaN, NaN, NaN, NaN]);
-  const m = recommendFix(["Order", "Amount"], [["a", 5], ["b", "830-"]], 1, {}, 'Amount "830-" is typed as text, so Excel\'s SUM and AVERAGE skip it (the minus sign is after the number: -830)', 0, 0);
-  assert.deepEqual(m.changes, [{ cell: "B3", new: "-830", format: "General" }], JSON.stringify(m.changes));
+  const m = recommendFix(["Order", "Amount"], [["a", 5], ["c", -7], ["b", "830-"]], 2, {}, 'Amount "830-" is typed as text, so Excel\'s SUM and AVERAGE skip it (the minus sign is after the number: -830)', 0, 0);
+  assert.deepEqual(m.changes, [{ cell: "B4", new: "-830", format: "General" }], JSON.stringify(m.changes));
   assert.ok(m.explanation.includes("Accept types the number -830"), m.explanation);
   const l = recommendFix(["Code", "Amount"], [["ITM-204", 5], ["\u0130TM-204", 7]], 1, {}, 'Code "\u0130TM-204" has a lookalike letter (\u0130 for I), so it will not match "ITM-204"', 0, 0, null, null, { Code: "ITM-204" });
   assert.deepEqual(l.changes, [{ cell: "A3", new: "ITM-204" }], JSON.stringify(l.changes));

@@ -376,7 +376,7 @@ export function recommendFix(columns, rows, i, limits, reason, startRow, startCo
       .flatMap(({ text: t }) => [...t.matchAll(/\((?:maybe|likely) (-?[\d.]+)\)/g)].map((m) => Number(m[1]))).filter((x) => Math.abs(x - w) > 1e-9 * Math.max(1, Math.abs(w)));
     const sized = w !== null && parts.some((p) => mine(p) && SIZE.test(p.text.slice(c.length + 1)));
     const elsewhere = w !== null && parts.some((p) => !(p.text.startsWith(`${c} "`) && TYPED_AS_TEXT.test(p.text)) && !(mine(p) && SIZE.test(p.text.slice(c.length + 1))) && !harmless(p.text, c, w, columns));
-    const sg = w !== null && w !== 0 ? signsOf(tab, j) : null, odd = !!sg && (w > 0 ? sg.neg >= 3 && !sg.pos : sg.pos >= 3 && !sg.neg);
+    const sg = w !== null && w !== 0 ? signsOf(tab, j) : null, odd = !!sg && (w > 0 ? sg.neg >= 1 && !sg.pos : sg.pos >= 1 && !sg.neg);
     const free = w !== null && !broken && !given.length && w !== 0, span = free ? rangeOf(tab, at, j) : null;
     const enough = !!span && span[2] >= 3, strange = enough && !inRange(tab, at, j, w);
     const two = free && plain && Math.abs(n0) <= 100 && percentColumn(tab, at, j, columns);

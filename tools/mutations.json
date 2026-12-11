@@ -22592,7 +22592,7 @@
  },
  {
   "id": "ah444-sign-loosen",
-  "guard": "A number typed as text whose sign differs from every one of 3+ other nonzero numbers of its column is a question, \"(132)\" -> -132 among all-positive amounts (AH-444, round 5)",
+  "guard": "A number typed as text whose sign differs from every other nonzero number of its column (1 or more; reviewer #19: \"-120\" under one credit of 300 was written) is a question, \"(132)\" -> -132 among all-positive amounts (AH-444, round 5)",
   "file": "frontend/features/fix.js",
   "old": "odd = !!sg && (",
   "new": "odd = false && !!sg && (",
@@ -22603,10 +22603,10 @@
  },
  {
   "id": "ah444-sign-count-tighten",
-  "guard": "A number typed as text whose sign differs from every one of 3+ other nonzero numbers of its column is a question, \"(132)\" -> -132 among all-positive amounts (AH-444, round 5)",
+  "guard": "A number typed as text whose sign differs from every other nonzero number of its column (1 or more; reviewer #19: \"-120\" under one credit of 300 was written) is a question, \"(132)\" -> -132 among all-positive amounts (AH-444, round 5)",
   "file": "frontend/features/fix.js",
-  "old": "(w > 0 ? sg.neg >= 3 && !sg.pos : sg.pos >= 3 && !sg.neg)",
-  "new": "(w > 0 ? sg.neg >= 1 && !sg.pos : sg.pos >= 1 && !sg.neg)",
+  "old": "(w > 0 ? sg.neg >= 1 && !sg.pos : sg.pos >= 1 && !sg.neg)",
+  "new": "(w > 0 ? sg.neg >= 0 && !sg.pos : sg.pos >= 0 && !sg.neg)",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_numbers_typed_as_text.py::test_a_text_number_whose_sign_differs_from_every_other_number_of_its_column_is_asked"
@@ -22614,10 +22614,10 @@
  },
  {
   "id": "ah444-sign-mixed-tighten",
-  "guard": "A number typed as text whose sign differs from every one of 3+ other nonzero numbers of its column is a question, \"(132)\" -> -132 among all-positive amounts (AH-444, round 5)",
+  "guard": "A number typed as text whose sign differs from every other nonzero number of its column (1 or more; reviewer #19: \"-120\" under one credit of 300 was written) is a question, \"(132)\" -> -132 among all-positive amounts (AH-444, round 5)",
   "file": "frontend/features/fix.js",
-  "old": "(w > 0 ? sg.neg >= 3 && !sg.pos : sg.pos >= 3 && !sg.neg)",
-  "new": "(w > 0 ? sg.neg >= 3 : sg.pos >= 3)",
+  "old": "(w > 0 ? sg.neg >= 1 && !sg.pos : sg.pos >= 1 && !sg.neg)",
+  "new": "(w > 0 ? sg.neg >= 1 : sg.pos >= 1)",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_numbers_typed_as_text.py::test_a_text_number_whose_sign_differs_from_every_other_number_of_its_column_is_asked"
