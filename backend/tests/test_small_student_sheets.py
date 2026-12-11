@@ -365,7 +365,7 @@ def test_an_opening_deposit_on_the_first_row_is_no_slip_and_gets_no_guess_of_a_t
 
 def test_the_same_5000_on_a_row_that_does_not_open_the_books_is_still_flagged():
     rows = [list(r) for r in LEDGER_ROWS]
-    rows[0][1] = "Office rent"
+    rows[0][1], rows[0][2] = "Office rent", 12000.0  # AH-423: ten times the steady rent; an honest 5000 is a Low question
     assert 0 in sure(scan(LEDGER, rows))
     late = [list(r) for r in LEDGER_ROWS]
     late[0][1], late[0][2], late[4][1], late[4][2] = "Office rent", 1200.0, "Opening deposit", 5000.0
@@ -508,7 +508,7 @@ def test_an_opening_is_read_from_its_own_words_beginning_capital_and_owners_capi
 def test_an_opening_row_does_not_free_another_row_that_only_shares_a_zero_with_it():
     rows = [list(r) for r in LEDGER_ROWS]
     rows[0][1], rows[0][2], rows[0][3] = "Opening deposit", 0.0, 5000.0
-    rows[1][2], rows[1][3] = 7000.0, 0.0
+    rows[1][2], rows[1][3] = 12000.0, 0.0  # AH-423: ten times the steady rent
     assert 1 in sure(scan(LEDGER, rows))
 
 

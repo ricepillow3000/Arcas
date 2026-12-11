@@ -172,3 +172,41 @@ def test_a_stage_needs_the_other_rows_filled_on_all_but_one_percent():
     assert len(blank_slips(scan(TICKETS, rows), "Agent")) == 11
     rows, _ = tickets(closed_blank=(55, 101))  # 2 of 270: 0.7%
     assert blank_slips(scan(TICKETS, rows), "Agent") == [55, 101]
+
+
+# -- an unpaid invoice leaves Paid blank (AH-370) ----------------------------------------------------------------------
+BILLS = ["Invoice", "Vendor", "Amount", "Paid", "Due"]
+
+
+def bills(n=24, unpaid=(3, 9, 15, 20)):
+    """Due = Amount - Paid on every row; Paid blank on the `unpaid` rows (Due = Amount there)."""
+    rows = []
+    for i in range(n):
+        amount = 200 + (i * 137) % 900 + 0.5
+        paid = None if i in unpaid else round(amount / 2, 2)
+        rows.append([f"INV-{4001 + i}", f"Vendor {i % 7}", amount, paid, round(amount - (paid or 0), 2)])
+    return rows
+
+
+def test_unpaid_invoices_whose_due_equals_the_amount_are_no_blank_paid():
+    assert blank_slips(scan(BILLS, bills()), "Paid") == []
+
+
+def test_a_blank_paid_on_a_row_whose_due_says_it_was_paid_is_still_flagged():
+    rows = bills()
+    rows[9][4] = round(rows[9][2] - 100, 2)
+    assert blank_slips(scan(BILLS, rows), "Paid") == [9]
+
+
+def test_a_lone_blank_paid_with_no_due_beside_it_is_still_flagged():
+    rows = bills(unpaid=())
+    rows[9][3] = None
+    rows[9][4] = None
+    assert blank_slips(scan(BILLS, rows), "Paid") == [9]
+
+
+def test_due_must_follow_amount_minus_paid_on_the_filled_rows_to_explain_a_blank():
+    rows = bills(unpaid=(3,))
+    rows[10][4] = round(rows[10][4] + 1, 2)
+    assert blank_slips(scan(BILLS, rows), "Paid") == [3]
+

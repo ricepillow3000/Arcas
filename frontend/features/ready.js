@@ -38,7 +38,7 @@ export function readyFixes(s, rows, decided, undos, limits, held = new Set(), co
     if (held.has(codes[i])) return; // Undone this session: not put back by the next scan
     // a slip needs the engine's "likely", a short form its own words: most rows of a big sheet are neither, and skip the work
     if (!SEV[r?.severity] || decided[i] || undos[i] || !(Object.keys(r.likely || {}).length || String(r.reason).includes("short form of"))) return;
-    const t = place(s, i), rec = recommendFix(t.columns, t.rows, i, t.limits || limits, r.reason, t.startRow, t.startCol, r.likely, t.calc?.[i], r.maybe, r.formula, t.o, r.choices);
+    const t = place(s, i), rec = recommendFix(t.columns, t.rows, i, t.limits || limits, r.reason, t.startRow, t.startCol, r.likely, t.calc?.[i], r.maybe, r.formula, t.o, r.choices, t.n);
     if (rec.proven.length && rec.proven.length === rec.changes.length) out.push({ i, changes: rec.changes, lines: rec.proven });
   });
   return out;

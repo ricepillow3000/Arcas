@@ -3,6 +3,7 @@
 import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import fs from "node:fs";
+import { execFileSync } from "node:child_process";
 import { trustArgs } from "./trust.mjs";
 import { contrastProblems } from "./contrast.mjs";
 import path from "node:path";
@@ -10,6 +11,10 @@ const pw = await import(process.env.PLAYWRIGHT || "playwright") // local install
   .catch(() => import(pathToFileURL(createRequire(import.meta.url).resolve("playwright", { paths: [process.env.NODE_PATH || ""] })).href));
 const { chromium } = pw.chromium ? pw : pw.default;
 const DIR = fileURLToPath(new URL(".", import.meta.url));
+const keptCode = () => {
+  const PY = process.env.PY || DIR + (fs.existsSync(DIR + "../.venv/Scripts/python.exe") ? "../.venv/Scripts/python.exe" : "../.venv/bin/python");
+  return execFileSync(PY, ["-c", "import sys, pathlib; from anomaly_hunter import sealed; print(sealed.read(pathlib.Path(sys.argv[1])), end='')", DIR + "cert/invite-code.txt"], { encoding: "utf8" });
+};
 const mode = process.argv[2] || "flow";
 const ok = (c, m) => { if (!c) { console.error("FAIL:", m); process.exitCode = 1; } else console.log("ok -", m); };
 
@@ -1018,6 +1023,7 @@ if (mode === "flow") {
     ledger[41][3] = "12.5%";
     ledger[36][2] = "845.1 ";
     ledger[49][2] = "830-";
+    for (const k of [6, 14, 58]) ledger[k][2] = -ledger[k][2]; // AH-444: refunds, so a negative is usual here; among only positives "830-" is asked
     ledger[29][1] = "R\u0435nt";
     await tx.evaluate((rows) => { __load("Ledger", rows); __format("Ledger", "C22", "@"); __format("Ledger", "C37", "@"); __format("Ledger", "D42", "@"); __format("Ledger", "C50", "@"); }, ledger);
     await tx.click("#scan");
@@ -1090,11 +1096,11 @@ if (mode === "tester") {
     const ledger = [["Date", "Account", "Description", "Debit", "Credit", "Balance"]];
     let balance = 5000;
     for (let i = 0; i < 30; i++) {
-      const debit = i === 13 ? 412 : 120 + ((i * 53) % 400), credit = i === 23 ? 283 : 80 + ((i * 29) % 300);
+      const debit = i === 13 ? 412.5 : 120 + ((i * 53) % 400), credit = i === 23 ? 283 : 80 + ((i * 29) % 300);
       balance += debit - credit;
       ledger.push([46028 + i, ["Rent", "Fuel", "Cafe", "Pay"][i % 4], ["Office rent", "Van fuel", "Team lunch", "Wages"][i % 4], debit, credit, balance]);
     }
-    ledger[14][3] = "412";
+    ledger[14][3] = "412.5";
     ledger[24][4] = "283-";
     await tx.evaluate((rows) => { __load("Ledger", rows, [0]); __format("Ledger", "D15", "@"); __format("Ledger", "E25", "@"); }, ledger);
     await snap("1-opened");
@@ -1106,7 +1112,7 @@ if (mode === "tester") {
     await tx.waitForFunction(() => !__state.working && document.getElementById("fix-title").textContent.startsWith("Row 15") && !document.getElementById("fix-view").hasAttribute("data-opening"));
     await snap("3-card");
     const card = await tx.evaluate(() => ({ accept: document.getElementById("fix-apply").checkVisibility(), said: document.getElementById("fix-explanation").textContent }));
-    ok(card.accept && card.said.includes("Accept types the number 412") && (await cell()).d15.v === "412",
+    ok(card.accept && card.said.includes("Accept types the number 412.5") && (await cell()).d15.v === "412.5",
       "AH-355: the ledger's amount typed as text gets an Accept card and nothing is written yet - " + JSON.stringify(card));
     await tx.click("#fix-apply");
     await tx.waitForFunction(() => !__state.working && document.getElementById("fix-undo").checkVisibility());
@@ -1114,13 +1120,13 @@ if (mode === "tester") {
     const after = await tx.evaluate(() => document.getElementById("fix-view").textContent);
     ok(!after.includes("still sees a problem"), "AH-355: the accepted fix leaves the row clean, so a tester is not told a problem is left - " + after.slice(0, 300));
     const applied = await cell();
-    ok(applied.d15.v === 412 && applied.d15.nf === "General" && applied.e25.v === "283-",
+    ok(applied.d15.v === 412.5 && applied.d15.nf === "General" && applied.e25.v === "283-",
       "AH-355: Accept wrote the number into that cell and no other - " + JSON.stringify(applied));
     await tx.click("#fix-undo");
     await tx.waitForFunction(() => !__state.working && document.getElementById("fix-apply").checkVisibility());
     await snap("5-undone");
     const undone = await cell();
-    ok(undone.d15.v === "412" && undone.d15.nf === "@", "AH-355: Undo put the original text back - " + JSON.stringify(undone));
+    ok(undone.d15.v === "412.5" && undone.d15.nf === "@", "AH-355: Undo put the original text back - " + JSON.stringify(undone));
     ok(slipped.length === 0, "AH-355: no script error - " + JSON.stringify(slipped));
     await tx.close();
 }
@@ -1895,7 +1901,9 @@ if (mode === "nokey") { // engine started with no key: John's free AI through th
   ok((await page.isVisible("#ai-fold")) && !(await page.isVisible("#ai-off")) && JSON.parse(health).ai_provider === "relay",
     "invite code saved: AI help is on, through the relay - " + (await text("#ai-state")));
   ok((await page.inputValue("#ai-key")) === "" && !(await page.content()).includes(code) && !health.includes(code)
-    && fs.readFileSync(DIR + "cert/invite-code.txt", "utf8") === code, "the code is kept on this PC only: never on screen, never in an answer");
+    && keptCode() === code, "the code is kept on this PC only: never on screen, never in an answer");
+  const keptRaw = fs.readFileSync(DIR + "cert/invite-code.txt", "utf8");
+  ok(!keptRaw.startsWith("DPAPI1:") || !keptRaw.includes(code), "a sealed invite code is never in the file as plain text");
   const c5 = calls.length;
   await page.dblclick("#remove-key");
   await page.waitForFunction(() => document.getElementById("ai-state").textContent === "Key removed. AI help uses the free shared AI again.");

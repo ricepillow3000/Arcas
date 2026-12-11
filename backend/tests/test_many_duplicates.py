@@ -165,3 +165,27 @@ def test_two_unknown_entrants_whose_decimal_scores_tie_are_not_one_record():
     rows[102][0], rows[102][2:] = rows[101][0], rows[101][2:]
     out = scan(cols, rows, fair=False)[1]
     assert not flagged(out, "Duplicate of row"), [out[i]["reason"] for i in flagged(out, "Duplicate of row")]
+
+
+# AH-415: an IRS depreciation table (p946 Table 11's shape) with blank spacer columns, read by the pane's own reader
+# (utils/layout.js): the spacer cut the Year off, so 2027 and 2029, both 10000 x 8.93 = 893, were "Duplicate of row 5"
+IRS = [["Year", "", "Basis", "Percentage", "", "Deduction"], [2024, "", 10000, 24.49, "", 2449], [2025, "", 10000, 17.49, "", 1749],
+       [2026, "", 10000, 12.49, "", 1249], [2027, "", 10000, 8.93, "", 893], [2028, "", 10000, 8.92, "", 892],
+       [2029, "", 10000, 8.93, "", 893], [2030, "", 10000, 4.46, "", 446]]
+
+
+def read_by_the_pane(grid):
+    from test_ledger_scorecard import node
+    tables = node([{"op": "tables", "grid": grid}])[0]
+    assert len(tables) == 1, [t["columns"] for t in tables]
+    return scan(tables[0]["columns"], tables[0]["rows"], fair=False)[1]
+
+
+def test_two_years_that_share_one_rate_in_a_table_with_spacer_columns_are_no_duplicate():
+    assert not flagged(read_by_the_pane(IRS), "Duplicate of row")
+
+
+def test_a_year_typed_twice_in_that_table_is_still_a_duplicate():
+    grid = IRS[:6] + [IRS[5]] + IRS[6:]
+    out = read_by_the_pane(grid)
+    assert flagged(out, "Duplicate of row") == [5] and "Duplicate of row 6" in out[5]["reason"]

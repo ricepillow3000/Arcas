@@ -160,6 +160,50 @@ def rival_step(v, fix, st):
                and near(c) >= RIVAL_CROWD * len(mags) for c in (v / 10 ** k for k in (-3, -2, -1, 1, 2, 3)))
 
 
+THOUSAND = 1000
+PAID = {"amount", "amounts", "payment", "payments", "paid", "invoice", "invoiced", "charge", "charges", "expense", "expenses",
+        "expenditure", "expenditures", "disbursement", "disbursements", "fee", "fees"}
+
+
+def _paid(col):
+    """A column of money paid out or charged (Amount, Payment, Invoice, Expenditure): a refund, a credit or a reversal is a
+    negative line in it, so a lone minus there says nothing of a typo."""
+    return bool(set(_words(col)) & PAID) and not set(_words(col)) & NOT_SIGNED
+
+
+BALANCE_FOLLOWS = 0.8
+BALANCE_COLS = 12
+
+
+def repairs_balance(df, i, col, fix):
+    """Another column of the sheet is a running balance of `col` (it moves by col's value on 80%+ of the rows that have both
+    neighbours), and row i's balance moved by exactly `fix`, the flipped value: the sheet proves the sign (AH-379)."""
+    if i == 0:
+        return False
+    x = pd.to_numeric(df[col], errors="coerce").to_numpy(dtype=float)
+    for other in df.columns[:BALANCE_COLS]:
+        if other == col:
+            continue
+        b = pd.to_numeric(df[other], errors="coerce").to_numpy(dtype=float)
+        step = np.diff(b) - x[1:]
+        seen = ~np.isnan(step)
+        if seen.sum() >= 10 and (np.abs(step[seen]) < 0.005).mean() >= BALANCE_FOLLOWS and abs(b[i] - b[i - 1] - fix) < 0.005:
+            return True
+    return False
+
+
+def unproven_slip(v, fix, st, col, df, i):
+    """A typo pattern the numbers alone cannot prove, so the cell is flagged and offered no value, not even a "maybe" (AH-379:
+    the card is graded as a change): a lone minus in a column of money paid out (an honest -96.2 line of a payment whose other
+    lines are positive, an Office Depot refund), and a x1000 step in a column whose usual sizes (1st to 99th percentile)
+    already span THOUSAND (an honest 1,850,000 wire among payments of 32 to 270,000). A sign the sheet proves (a running
+    balance, a total, the row's own arithmetic) reaches the card by another way."""
+    mags = st["mags"]
+    if fix == -v:
+        return _paid(col) and not repairs_balance(df, i, col, fix)
+    return abs(v / fix) >= THOUSAND * 0.999 and len(mags) >= 2 and mags[int(0.99 * (len(mags) - 1))] >= THOUSAND * mags[int(0.01 * (len(mags) - 1))]
+
+
 def likely_value(v, st, lo, hi):
     """The typo behind v, if one is obvious: extra/missing 0s (x10^k, |k|<=3: % typed as 85 for 0.85, g for kg)
     or a flipped sign - one slip, not both - landing inside the baseline [lo, hi]. None when unsure. Never "corrects"
@@ -241,6 +285,12 @@ def _signed(col, columns=()):
     return False
 
 
+def _steady(col, columns=()):
+    """AH-373: a header that does not say it counts: Amount may hold refunds beside its payments, Units sold may not."""
+    ws = set(_words(col)) | set(re.findall(r"[a-z]+", str(col).casefold()))
+    return not _signed(col, columns) and not ws & (NOT_SIGNED | PRICES)
+
+
 def _sentinel(v):
     """0, -1 and all-9 numbers (99, -999, 9999.0): what people type for "missing"."""
     return v in (0, -1) or (v == int(v) and abs(v) >= 99 and set(str(int(abs(v)))) == {"9"})
@@ -300,7 +350,7 @@ def _opening(df, column_types, cols):
     return opens
 
 
-def limits_detector(df, column_types, limits, typos_only=False, listing=False, quiet=(), *, held, computed):
+def limits_detector(df, column_types, limits, typos_only=False, listing=False, quiet=(), *, held, computed, amounts=()):
     """Weird-limit breach = vote. Baseline-only breach = noted, no vote. likely[i] = {col: probable typo fix}.
     typos_only (strength 0): only breaches with an obvious typo behind them, or negatives in a column that never goes
     below 0, vote. listing (strength 7+): alone_reasons[i] = breaches only noted that few other values share (FEW), said
@@ -309,7 +359,9 @@ def limits_detector(df, column_types, limits, typos_only=False, listing=False, q
     a breach is confirmed by the row, held_reasons[i] (worth a check), never a vote or a fix.
     computed = {col: rows whose cell holds a formula}: its value is its inputs', so it is never judged here (AH-198).
     A value the same number in another column of a sibling row (SIBLINGS) is a counter-entry, and one with 2+ others
-    within NEAR of it and no typo behind it a recurring amount: either is noted, never a vote or a fix (AH-198)."""
+    within NEAR of it and no typo behind it a recurring amount: either is noted, never a vote or a fix (AH-198).
+    amounts (AH-386): columns of a trial balance's or ledger's account amounts, each the size of its own account: only a
+    minus sign in them is judged, never how big a positive amount is."""
     n = len(df)
     cols = numbers(column_types)
     # the typed numbers of every number column: a formula's value repeats its inputs, so it corroborates nothing
@@ -322,9 +374,14 @@ def limits_detector(df, column_types, limits, typos_only=False, listing=False, q
         """A typo changes one cell: the same value typed in another column a few rows away is the entry's other side (a
         storno's -18,400 debit and -18,400 credit, a 486,500 purchase and its payable), a real record twice over. Only a
         number of 3+ significant digits that column seldom writes (RARE), and odd there too (past its usual limit): a
-        hotel's 26 adults beside a week number 26 two rows down, a share of 87.5 beside an ordinary 87.5, met by chance."""
+        hotel's 26 adults beside a week number 26 two rows down, a share of 87.5 beside an ordinary 87.5, met by chance.
+        Or the same number with the opposite sign anywhere in its own column (AH-382): a void beside its payment, both
+        past the limits a column of mostly small amounts gives, a reversal and no slip; a flipped sign has no twin, and a column with no minus signs of its own (supply On Hand 264, -264 by chance) has no voids."""
         if len(say(abs(v)).replace(".", "").strip("0")) < 3:
             return False
+        twins = np.isclose(typed[:, j], -v, rtol=1e-12, atol=0).sum()  # AH-382: a payment and its void, one column
+        if 0 < twins <= max(RARE[0], RARE[1] * n) and not (v < 0 and rare_minus):
+            return True
         near = np.delete(typed[max(0, i - SIBLINGS):i + SIBLINGS + 1], min(i, SIBLINGS), axis=0)
         hit = np.isclose(near, v, rtol=1e-12, atol=0).any(axis=0)
         return any(hit[k] and np.isclose(typed[:, k], v, rtol=1e-12, atol=0).sum() <= max(RARE[0], RARE[1] * n)
@@ -404,7 +461,7 @@ def limits_detector(df, column_types, limits, typos_only=False, listing=False, q
             return len(np.unique(sv[lo:hi])) - 1
 
         for i, v in enumerate(x):
-            if np.isnan(v) or meant[i] or opens[i] or _crossed(v, b_lo, b_hi) is not None and lookup(x, v):
+            if np.isnan(v) or meant[i] or opens[i] or col in amounts and v >= 0 or _crossed(v, b_lo, b_hi) is not None and lookup(x, v):
                 continue
             weird, fix = _crossed(v, w_lo, w_hi), None
             if weird is not None and mirrored(i, j, v):  # a counter-entry: past its limit, but no slip
@@ -447,7 +504,7 @@ def limits_detector(df, column_types, limits, typos_only=False, listing=False, q
                     st["mags"][-2 if st["mags"][-1] == abs(v) else -1] <= 10
                 # ...and a column too short to prove its usual size gets a guess, never "likely": drug use by age, 17 age
                 # groups, read the oldest's real median of 364 days as "likely 3.64" (blind round 37, AH-54)
-                said = None if fix is None or small else "maybe" if (fix != -v and abs(fix) > abs(v)) or (fix == -v and _signed(col, column_types)) \
+                said = None if fix is None or small or unproven_slip(v, fix, st, col, df, i) else "maybe" if (fix != -v and abs(fix) > abs(v)) or (fix == -v and _signed(col, column_types)) \
                     or st["n"] < PROVE or (fix != -v and rival_step(v, fix, st)) else "likely"
                 if said:
                     r[said][i][col] = fix

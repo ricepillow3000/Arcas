@@ -66,7 +66,13 @@ support and download slide in from the right... the very top where it says free 
 side." On the first load only (`data-ah="enter"`), `motion.js` flies in, `--enter-bar-step` apart: the notice line's
 text and the brand from the left, then the five links from the right, leftmost first (rightmost first ran a waiting link over its settled neighbour); the hero's blocks follow
 `--enter-lead` later, in page order, `--enter-step` apart. Each is a WAAPI animation of `--enter-dur` on `--ease-out`,
-from `--enter-shift` away and see-through. The bar clips its own overflow (`overflow-x: clip`), so a link sliding in
+from `--enter-shift` away and see-through. On the first load the page's headline (its `h1[data-enter]`) does not
+fly in (AH-406): the stylesheet draws it at its resting place, opaque, from the first paint, and `motion.js` leaves it
+there; the blocks after it keep their steps, as if it still took its turn. Why: the main text never waits for a script
+and is never off its place. Held see-through until `motion.js` ran (after the deferred scripts, then `--enter-lead`), a
+slow phone first showed it at 2089 ms against a 2000 ms budget; held 120 px to the left and opaque instead, it sat
+clipped at the screen's edge for 0.9 s, worse than late. A page brought in by a transition still flies its headline in
+under the curtain. The bar clips its own overflow (`overflow-x: clip`), so a link sliding in
 from past the edge never makes the page scroll sideways. The bar stays mounted across page changes, so it never plays
 again; its links stay plain links that land at once.
 
@@ -120,10 +126,11 @@ terms.html the contents lists.
     transform: translate3d(0, var(--reveal-rise), 0);
     will-change: transform, opacity;
   }
-  /* seen: rise into place after the item's own delay --d, set by the script */
+  /* seen: rise into place after the item's own delay, set by the script as transition-delay (never a custom
+     property: a --d set on a checks-table row restyled its text and laid the page out once mid-reveal, AH-399) */
   html[data-js] .reveal-item[data-revealed] {
-    transition: opacity var(--reveal-dur) var(--ease-out) var(--d, 0ms),
-                transform var(--reveal-dur) var(--ease-out) var(--d, 0ms);
+    transition: opacity var(--reveal-dur) var(--ease-out),
+                transform var(--reveal-dur) var(--ease-out);
   }
   /* landed: let the layer go */
   html[data-js] .reveal-item[data-revealed]:not([data-settled]) { will-change: transform, opacity; }
@@ -157,7 +164,7 @@ scroll fallback).
     const settle = () => batch.forEach(([el]) => el.setAttribute("data-settled", ""));
     for (const [el, delay] of batch) {
       for (const o of [io, tail]) if (o) o.unobserve(el); // once: scrolling away and back never hides it again
-      el.style.setProperty("--d", delay + "ms");    // the cascade: 0, 90, 180 ... ms
+      el.style.transitionDelay = delay + "ms";            // the cascade: 0, 90, 180 ... ms
       el.setAttribute("data-revealed", "");
       el.addEventListener("transitionend", function landed(e) {
         if (e.propertyName !== "opacity") return;
@@ -230,7 +237,7 @@ block is shown in place. With the deferred scripts 1.6 s late, no block ever goe
 
 The rest of the promises, all in `tools/test_site.mjs --browser`:
 
-- Entrance: 60 ms after load the hero's headline is left of its place and the sheet below it, the notice line and the
+- Entrance: 60 ms after load the hero's headline is at rest and opaque (AH-406), the sheet below its place, the notice line and the
   brand left, the five links right; everything at rest by `--enter-lead` + 4 x `--enter-step` + `--enter-dur` + 150 ms
   (2.54 s), also at 20 frames a second; the bar's entrance never replays on a page change.
 - Skeleton: below the fold the sheet waits with bars inside their cells and no light moving; framed on screen it plays
@@ -485,7 +492,7 @@ the font's own numbers from the woff2; its browser AH-148 block measures the res
 | Kerning | the woff2 has kern pairs (GPOS `kern`); `font-kerning: normal` on every element, `!important` because each `font:` shorthand resets it to `auto` (where Safari may skip it) |
 | Optical centre | `text-box: trim-both cap alphabetic` on `.btn`, `.m-close`, `.menu-btn`, `.copy-btn` and the tabs: the capitals, not the font's ascent and descent, are the box that is centred; each keeps its min-height (`.m-close` 28 px, its old height). The download arrow measures 0.29 px from its label's capital middle, so it needs no nudge |
 | Tabular numbers | the woff2 has `tnum`; a detail box's values, the verdict (after its `font:` shorthand), the scan steps, the case studies' scope, and the counts already had it |
-| Layout shift | two "Plus Jakarta Sans Fallback" faces (Arial, Helvetica, Liberation Sans or Arimo; regular to 549, bold from 550) second in `--sans`, scaled to the font: `size-adjust` 104.02% and 101.64% (the average advance over the pages' own text, against Arial's), each override the font's ascender 1038, descender 222 and line gap 0 over it. With the font 1.5 s late, the swap shifts nothing (at most 0.01) at 1440 and 390 px, and the page's text set in the fallback is within 2% of its width |
+| Layout shift | two "Plus Jakarta Sans Fallback" faces (Arial, Helvetica, Liberation Sans or Arimo; regular to 549, bold from 550) second in `--sans`, scaled to the font: `size-adjust` 104.02% and 101.64% (the average advance over the pages' own text, against Arial's), each override the font's ascender 1038, descender 222 and line gap 0 over it. With the font 1.5 s late, the swap shifts nothing (at most 0.01) at 1440 and 390 px, and the page's text set in the fallback is within 2% of its width. That width is measured at 200 px (AH-410): Chromium on Windows sets hinted Arial at a whole-pixel size with whole-pixel advances, so at 20 px the bold face, asked for at 20.33 px, measured exactly Arial Bold at 20 px, and the same faces read 1.023 and 0.979 of the font (16 px: 0.978 and 0.966), a rounding that changes sign from size to size and no `size-adjust` can follow; at 200 px it is under 0.3% and they read 1.000 and 0.999, the fonts' own metrics. Each weight already has its own face (Arial, Arial Bold): a family's weight 800 alone would find Arial Black on Windows, 1.15x Arial Bold's width |
 | Tracking | unchanged: every letter-spacing is `normal` or the column heads' small capitals, never negative |
 | Optimistic update | the Copy button says Copied, with its check and its pulse, at the press; a clipboard that refuses takes it back to the selected line and "Press Ctrl+C" |
 | x-height | the mono font at the sans's x-height (`font-size-adjust: .536`, OS/2 sxHeight) on code, the checks' values and the facts' and steps' code (said after each `font:` shorthand); the PowerShell line at `--fs--1`, not 12 px |

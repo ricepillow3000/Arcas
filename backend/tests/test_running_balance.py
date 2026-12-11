@@ -75,9 +75,15 @@ def test_eight_rows_that_add_up_are_enough_and_seven_are_not():
     assert ours(scan(ledger(n=9, drift_at=(5,)))) == {}
 
 
-def test_two_rows_that_break_the_run_are_no_drift():
-    assert ours(scan(ledger(n=16, drift_at=(5, 11)))) == {}
-    assert direct(ledger(n=16, drift_at=(5, 11))) == []
+def test_two_separate_rows_that_break_the_run_are_each_flagged_and_a_rule_most_rows_break_is_none():
+    assert direct(ledger(n=16, drift_at=(5, 11))) == [5, 11]
+    assert direct(ledger(n=16, drift_at=(2, 4, 6, 8, 10, 12))) == []
+
+
+def test_a_balance_that_follows_its_rule_on_four_steps_for_each_one_it_breaks_is_a_rule_and_three_is_not():
+    assert direct(ledger(n=16, drift_at=(3, 6, 9))) == [3, 6, 9]
+    assert direct(ledger(n=20, drift_at=(3, 6, 9, 12))) == []
+    assert direct(ledger(n=21, drift_at=(3, 6, 9, 12))) == [3, 6, 9, 12]
     assert direct(ledger(n=16, drift_at=(5,))) == [5]
 
 
@@ -209,7 +215,8 @@ def test_one_balance_cell_typed_wrong_is_flagged_on_its_row_and_the_next_row_is_
     rows[7][4] += 100
     found = drifts(scan(rows))
     assert list(found) == [7]
-    assert "Balance 2440 is not 1900 + Debit 440 = 2340" in found[7]["reason"]
+    assert "Balance 2440 does not follow the row above: Balance 1900 + Debit - Credit = 2340, and the row below starts from 2340 too" in found[7]["reason"]
+    assert found[7]["likely"] == {"Balance": 2340}
 
 
 def test_two_breaks_in_a_row_that_do_not_cancel_are_no_drift():
@@ -456,3 +463,75 @@ def test_a_cash_book_that_forgot_the_balance_above_on_one_monday_is_caught_thoug
         balance = receipts - payments if k == 10 else balance + receipts - payments
         rows.append(["Mon Tue Wed Thu Fri".split()[k % 5], receipts, payments, balance])
     assert list(drifts(scan(rows, ["Day", "Receipts", "Payments", "Cash"]))) == [10]
+
+
+def debit_and_credit_ledger(typed, carried, at=13, n=30):
+    rows, balance = [], 5000
+    for k in range(n):
+        debit, credit = (typed if k == at else 120 + (k * 53) % 400), 80 + (k * 29) % 300
+        balance += (carried if k == at else debit) - credit
+        rows.append([f"2026-09-{k + 1:02d}", "Cash", debit, credit, balance])
+    return rows
+
+
+def test_a_half_debit_the_running_balance_carries_is_not_called_not_a_whole_number():
+    out = scan(debit_and_credit_ledger(412.5, 412.5))
+    assert out[13]["severity"] in (None, "") and not out[13]["reason"]
+
+
+def test_a_lone_decimal_debit_the_running_balance_does_not_carry_is_still_flagged():
+    out = scan(debit_and_credit_ledger(7.3, 73))
+    assert out[13]["severity"] in ("Low", "Medium")
+    assert "Debit" in out[13]["cells"]
+
+
+def test_a_lone_decimal_in_a_column_the_balance_does_not_read_keeps_its_whole_number_note():
+    rows = [r + [10 + k % 7] for k, r in enumerate(debit_and_credit_ledger(200, 200))]
+    rows[13][5] = 7.3
+    out = scan(rows, [*NAMES, "Units"])
+    assert out[13]["severity"] == "Low" and "Units 7.3 is not a whole number" in out[13]["reason"]
+
+
+def test_a_half_debit_a_formula_balance_carries_is_still_called_not_a_whole_number_since_a_formula_is_no_witness():
+    rows = debit_and_credit_ledger(7.3, 7.3)
+    formulas = [[None] * 4 + ["=R[-1]C+RC[-2]-RC[-1]" if k else None] for k in range(30)]
+    r = APP.post("/scan", json={"columns": NAMES, "rows": rows, "strength": 5, "formulas": formulas})
+    assert r.status_code == 200, r.get_json()
+    assert "Debit 7.3 is not a whole number" in r.get_json()["rows"][13]["reason"]
+
+
+def long_ledger(n=30, sign_flip=(), balance_typo=(), text_debit=()):
+    rows, balance = [], 1000
+    for k in range(n):
+        debit, credit = (300 + 20 * k, None) if k % 3 else (None, 150 + 10 * k)
+        balance += (debit or 0) - (credit or 0)
+        shown = balance + 70 if k in balance_typo else balance
+        rows.append([f"2026-09-{k + 1:02d}", "Cash", "1,200 CHF" if k in text_debit else debit, -credit if k in sign_flip else credit, shown])
+    return rows
+
+
+def test_three_separate_slips_in_one_ledger_are_each_flagged_on_their_own_row():
+    out = scan(long_ledger(sign_flip=(21,), balance_typo=(13,), text_debit=(5,)))
+    found = drifts(out)
+    assert sorted(found) == [5, 13]
+    assert all(r["severity"] == "Medium" and "Balance" in r["cells"] for r in found.values())
+    assert out[21]["severity"] == "Medium" and "Credit -360 has a minus sign" in out[21]["reason"]
+
+
+def test_a_credit_with_the_wrong_sign_is_named_with_its_own_cell_and_its_sign_back_while_the_balance_has_other_slips():
+    out = scan(long_ledger(sign_flip=(21,), balance_typo=(13,), text_debit=(5,)))
+    assert set(out[21]["cells"]) == {"Credit"} and out[21]["likely"] == {"Credit": 360}
+
+
+def test_one_balance_typo_among_other_slips_is_one_flag_not_two():
+    found = drifts(scan(long_ledger(sign_flip=(21,), balance_typo=(13,), text_debit=(5,))))
+    assert 13 in found and 14 not in found
+
+
+def test_a_balance_that_follows_its_rule_on_only_six_rows_in_ten_gets_no_balance_flags():
+    rows = long_ledger()
+    for k in range(30):
+        if k % 5 in (1, 3):
+            rows[k][4] += 10 * (k + 1)
+    assert direct(rows) == []
+    assert ours(scan(rows)) == {}

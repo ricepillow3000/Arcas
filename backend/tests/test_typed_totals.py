@@ -152,3 +152,75 @@ def test_five_hundred_one_decimal_rows_summing_to_5020_6_under_a_total_of_5041_a
     out = last_of(["Item", "Kg"], rows + [["Total", 5041]])
     assert said(out["reason"]) and out["severity"] in SURE
     assert "rows above add up to 5020.6" in plain(out["reason"])
+
+
+def scan_all(rows):
+    r = APP.post("/scan", json={"columns": COLS, "rows": rows, "strength": 5})
+    assert r.status_code == 200, r.get_json()
+    return r.get_json()["rows"]
+
+
+def with_text_number(total):
+    """Region 3's Q1 typed as text; the Total row's Q1 is `total(sum of every Q1, that cell's number)`."""
+    rows, sums = sheet(0)
+    value = rows[3][1]
+    rows[3][1] = str(value)
+    rows[-1][1] = total(sums[0], value, rows)
+    return rows
+
+
+def test_a_total_that_misses_three_rows_is_still_flagged_where_a_number_typed_as_text_sits_above_it():
+    # AH-389: the flagged text row silenced every total below it in the column, so a total short by 3 rows was never said
+    rows = with_text_number(lambda s, v, r: s - sum(x[1] for x in r[-4:-1]))
+    out = scan_all(rows)
+    assert 'typed as text' in out[3]["reason"]
+    assert out[-1]["severity"] in SURE and "on the totals row, but the rows above add up to" in plain(out[-1]["reason"])
+
+
+def test_a_total_that_is_the_sum_without_the_number_typed_as_text_is_left_to_the_text_row():
+    out = scan_all(with_text_number(lambda s, v, r: s - v))
+    assert out[3]["severity"] in SURE and out[-1]["severity"] in (None, "Noted")
+
+
+def test_a_total_that_is_the_sum_with_the_number_typed_as_text_stays_a_summary_row():
+    out = scan_all(with_text_number(lambda s, v, r: s))
+    assert out[-1]["severity"] in (None, "Noted")
+
+
+# AH-415 fix round 2: a comparative P&L's Total operating expenses adds the expenses under Gross profit, never Sales and the
+# subtotals above it: read against every row it was "the rows above add up to 1860450" on a statement that was right
+PL = [("Sales", 1250000), ("Sales returns", -25000), ("Net sales", 1225000), ("Cost of goods sold", -735000),
+      ("Gross profit", 490000), ("Salaries", -180000), ("Rent", -48000), ("Utilities", -12500), ("Advertising", -30000),
+      ("Depreciation", -22000), ("Insurance", -9000), ("Repairs", -6400), ("Office supplies", -3100), ("Travel", -8800),
+      ("Telephone", -2600), ("Bank charges", -950), ("Professional fees", -14000), ("Bad debts", -4200),
+      ("Amortization", -3000), ("Total operating expenses", -344550), ("Operating income", 145450)]
+
+
+def statement(off=0, spacers=False):
+    rows = [[k, v + (off if k == "Total operating expenses" else 0), round(v * 0.93, 2)] for k, v in PL]
+    if spacers:
+        return ["Item", "", "FY2024", "", "FY2023"], [[k, None, a, None, b] for k, a, b in rows]
+    return ["Item", "FY2024", "FY2023"], rows
+
+
+def test_a_statements_total_that_adds_the_rows_after_its_last_subtotal_is_no_slip_with_or_without_spacer_columns():
+    for spacers in (False, True):
+        columns, rows = statement(spacers=spacers)
+        out = APP.post("/scan", json={"columns": columns, "rows": rows, "strength": 5}).get_json()["rows"]
+        assert not [r for r in out if r["severity"] in SURE], spacers
+
+
+def test_a_statements_total_typed_1000_off_its_expenses_is_still_flagged():
+    columns, rows = statement(off=-1000)
+    out = APP.post("/scan", json={"columns": columns, "rows": rows, "strength": 5}).get_json()["rows"]
+    assert out[19]["severity"] in SURE and "FY2024 -345550 on the totals row" in plain(out[19]["reason"])
+
+
+# AH-417: a row that is the sum of the two above it is a subtotal only where its label says so: a plain list of invoices
+INVOICES = [120, 80, 200, 350, 90, 410, 60, 275, 130, 45]
+
+
+def test_a_total_that_skips_the_first_rows_of_a_plain_list_is_flagged_where_a_row_is_the_sum_of_two_above_by_chance():
+    rows = [[f"2024-04-{k + 1:02d}", f"Invoice {k}", a] for k, a in enumerate(INVOICES)] + [["Total", None, sum(INVOICES[3:])]]
+    out = APP.post("/scan", json={"columns": ["Date", "Item", "Amount"], "rows": rows, "strength": 5}).get_json()["rows"]
+    assert out[-1]["severity"] in SURE and "Amount 1360 on the totals row, but the rows above add up to 1760" in plain(out[-1]["reason"])

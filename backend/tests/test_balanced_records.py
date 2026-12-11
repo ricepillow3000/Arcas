@@ -67,12 +67,14 @@ def receipt(rows, received, invoiced):
     return rows
 
 
-def test_of_two_cells_a_swap_could_mend_the_one_the_sheet_writes_again_elsewhere_is_the_real_one():
+def test_of_two_cells_a_swap_could_mend_the_one_the_sheet_writes_again_elsewhere_is_still_no_proof_so_the_entry_gets_no_value():
+    # AH-425: AH-198 fix round 2 took the amount written elsewhere as the real one; a journal's Supplies 640 typed 460,
+    # a value another entry holds, made the honest Credit 640 "likely 460"
     rows = journal()
     invoiced = rows[30][3]  # the receivable JE-1011 debited, received later with two digits swapped
     t = f"{invoiced:.2f}"
     out = scan(receipt(rows, float(t[1] + t[0] + t[2:]), invoiced))
-    assert sure(out) == {300: ["Debit"]}
+    assert sure(out) == {300: ["Debit", "Credit"]} and not out[300].get("likely")
 
 
 def test_of_two_cells_a_swap_could_mend_neither_gets_a_fix_when_neither_is_written_elsewhere():

@@ -971,7 +971,10 @@ function woff2(file) {
   // AH-276 raised privacy.html's by 100: the twins' two lines on the Microsoft Store version (the folder and the Excel
   // setting it leaves, a link to how to remove them), 61 bytes gzipped over, held word for word by test_store_package.py
   // AH-356 raised every cap by 5 (transition.js names testers.html, gzipped, shared by every page), index.html by 49 more (the tester guide link) and added testers.html
-  const CAPS = { "index.html": 84878, "privacy.html": 83485, "support.html": 79925, "terms.html": 76714, "thanks.html": 75466, "checks.html": 76823, "cases.html": 76546, "code-signing.html": 76146, "testers.html": 77338 };
+  // AH-399 lowered every cap by 11 (the reveal's delay set inline as transition-delay, no more --d)
+  // AH-406 and AH-411 raised every cap by 393 (the first load leaves the headline where it was painted; the footer's links balanced over their lines)
+  // AH-412 raised every cap by 107 (the home page on a phone: the hero's foot and the web box's line at the sections' 24 px)
+  const CAPS = { "index.html": 85367, "privacy.html": 83974, "support.html": 80414, "terms.html": 77203, "thanks.html": 75955, "checks.html": 77312, "cases.html": 77035, "code-signing.html": 76635, "testers.html": 77827 };
   for (const p of PAGES) {
     const files = [p, ...new Set([...html[p].matchAll(/\s(?:src|href)="([a-z-]+\.(?:css|js))"/g)].map((m) => m[1]))];
     const sizes = files.map((f) => [f, zlib.gzipSync(fs.readFileSync(path.join(SITE, f)), { level: 9 }).length]);
@@ -2190,7 +2193,7 @@ for (const width of [1440, 390]) { // a coloured cell steps up when hovered, and
 }
 
 // the entrance (AH-72, AH-90): the bar first (the notice line and the brand from the left, the links from the right), then
-// the headlines and the text fly in from the left and the sample workspace rises, all at rest by ENTERED (lead + 4 steps +
+// the text flies in from the left (the headline stays at rest since AH-406) and the sample workspace rises, all at rest by ENTERED (lead + 4 steps +
 // the entrance's length, from the tokens: 2.54 s with John's 2026-11-02 timings), timed by the clock: also with a frame
 // only every 50 ms (a loaded machine, AH-22)
 for (const slow of [false, true]) {
@@ -2199,9 +2202,11 @@ for (const slow of [false, true]) {
   const t0 = Date.now(), p = t.page;
   await p.waitForTimeout(60);
   const early = await p.evaluate(() => { const x = (el) => new DOMMatrix(getComputedStyle(el).transform);
-    return { head: x(document.querySelector(".hero-head")).e, fig: x(document.getElementById("preview")).f,
+    return { head: x(document.querySelector(".hero-head")).e, headOpacity: getComputedStyle(document.querySelector(".hero-head")).opacity, fig: x(document.getElementById("preview")).f,
       notice: x(document.querySelector(".notice-bar p")).e, brand: x(document.querySelector(".bar .brand")).e, links: [...document.querySelectorAll(".bar .links a")].map((a) => x(a).e) }; });
-  assert.ok(early.head < 0 && early.fig > 0, `${label}: nothing is on its way in just after load (${JSON.stringify(early)})`);
+  // AH-406: the headline is not one of them: it is at rest and opaque from the first paint, never off its place
+  assert.ok(early.head === 0 && early.headOpacity === "1", `${label}: the headline is not at rest from the first paint (${JSON.stringify(early)})`);
+  assert.ok(early.fig > 0, `${label}: nothing is on its way in just after load (${JSON.stringify(early)})`);
   assert.ok(early.notice < 0 && early.brand < 0 && early.links.length === 5 && early.links.every((v) => v > 0), `${label}: the bar is not coming in, left then right (${JSON.stringify(early)})`);
   await p.waitForTimeout(ENTERED - (Date.now() - t0));
   assert.ok(atRest(await poses(p, "[data-enter], .notice-bar p, .bar .brand, .bar .links a")), `${label}: not at rest by ${ENTERED} ms`);
@@ -3537,7 +3542,10 @@ console.log(`page transitions: ${measured.moving} ms of motion on screen (${meas
   }
   // (b) no shift when the font arrives: with it held back 1.5 s the page paints in the fallback first, and the swap moves
   // nothing (the layout shifts summed at most 0.01, at 1440 and 390); and the fallback face is the font's measure: the
-  // page's own text set in it is within 2% of its width in Plus Jakarta Sans, at 400 and at 800
+  // page's own text set in it is within 2% of its width in Plus Jakarta Sans, at 400 and at 800. Measured at 200 px, not 20
+  // (AH-410): Chromium on Windows sets hinted Arial at a whole-pixel size and every advance to a whole pixel, so at 20 px
+  // the same two faces read 1.023 and 0.979 and at 16 px 0.978 and 0.966, a rounding no size-adjust can follow; at 200 px
+  // that rounding is under 0.3% and they read 1.000 and 0.999 (2026-12-10, Chromium 141), as the fonts' own metrics say
   for (const width of [1440, 390]) {
     const t = await open("index.html", { width, height: 900, until: "domcontentloaded",
       init: () => { window.__shift = 0; new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__shift += e.value; }).observe({ type: "layout-shift", buffered: true }); },
@@ -3547,12 +3555,13 @@ console.log(`page transitions: ${measured.moving} ms of motion on screen (${meas
     const r = await p.evaluate(() => {
       const fcp = (performance.getEntriesByType("paint").find((e) => e.name === "first-contentful-paint") || {}).startTime, font = performance.getEntriesByType("resource").find((e) => /plus-jakarta-sans\.woff2$/.test(e.name));
       const text = document.querySelector("main").textContent.replace(/\s+/g, " ");
-      const w = (family, weight) => { const s = document.createElement("span"); s.textContent = text; const st = s.style; st.position = "absolute"; st.whiteSpace = "nowrap"; st.visibility = "hidden"; st.font = `${weight} 20px ${family}`;
+      const w = (family, weight) => { const s = document.createElement("span"); s.textContent = text; const st = s.style; st.position = "absolute"; st.whiteSpace = "nowrap"; st.visibility = "hidden"; st.font = `${weight} 200px ${family}`;
         document.body.append(s); const x = s.getBoundingClientRect().width; s.remove(); return x; };
       return { shift: window.__shift, fcp, came: font ? font.responseEnd : 0, ratio: [400, 800].map((k) => Math.round((w('"Plus Jakarta Sans Fallback", monospace', k) / w('"Plus Jakarta Sans"', k)) * 1000) / 1000) };
     });
     want(r.fcp < r.came - 500 && r.shift <= 0.01, `AH-148 the font's swap at ${width} px: painted at ${Math.round(r.fcp)} ms, the font came at ${Math.round(r.came)} ms, layout shift ${r.shift.toFixed(4)}`);
     want(r.ratio.every((x) => Math.abs(x - 1) <= 0.02), `AH-148 the fallback face is not the font's measure: the page's text is ${r.ratio} of its width at 400 and 800`);
+    console.log(`AH-148 the font's swap at ${width} px: layout shift ${r.shift.toFixed(4)}, the fallback ${r.ratio} of the font's width at 400 and 800`);
     await done(t, `AH-148 the font's swap at ${width} px`, [API]);
   }
   // (c) a thumb's target on a phone (390 x 844): every link, button, summary and field outside a run of sentence text is

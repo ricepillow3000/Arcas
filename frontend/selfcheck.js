@@ -672,8 +672,8 @@ assert.deepEqual(recommendFix(cols, data, 1, lim, "Flagged by 1 of 3: Duplicate 
   assert.deepEqual(t.changes, [{ cell: "B3", new: "1234.5", format: "General" }], JSON.stringify(t.changes)); }
 // AH-252: a minus written after the number ("830-") is exactly -830; only that exact shape, never a code
 { assert.deepEqual(["830-", "1,234.50-", "$99-", "830 -", "A-830-", "8-30-", "-830-", "1,23-"].map(numberOf), [-830, -1234.5, -99, NaN, NaN, NaN, NaN, NaN]);
-  const m = recommendFix(["Order", "Amount"], [["a", 5], ["b", "830-"]], 1, {}, 'Amount "830-" is typed as text, so Excel\'s SUM and AVERAGE skip it (the minus sign is after the number: -830)', 0, 0);
-  assert.deepEqual(m.changes, [{ cell: "B3", new: "-830", format: "General" }], JSON.stringify(m.changes));
+  const m = recommendFix(["Order", "Amount"], [["a", 5], ["c", -7], ["b", "830-"]], 2, {}, 'Amount "830-" is typed as text, so Excel\'s SUM and AVERAGE skip it (the minus sign is after the number: -830)', 0, 0);
+  assert.deepEqual(m.changes, [{ cell: "B4", new: "-830", format: "General" }], JSON.stringify(m.changes));
   assert.ok(m.explanation.includes("Accept types the number -830"), m.explanation);
   const l = recommendFix(["Code", "Amount"], [["ITM-204", 5], ["\u0130TM-204", 7]], 1, {}, 'Code "\u0130TM-204" has a lookalike letter (\u0130 for I), so it will not match "ITM-204"', 0, 0, null, null, { Code: "ITM-204" });
   assert.deepEqual(l.changes, [{ cell: "A3", new: "ITM-204" }], JSON.stringify(l.changes));
@@ -963,9 +963,22 @@ assert.ok(tx.explanation.includes("where a date belongs. Retype it as a date"));
 // AH-75: a code that lost its leading zeros is explained, never padded (a card never writes into an ID column)
 const lz = recommendFix(["PostalCode"], [["2134"], ["02134"]], 0, {}, 'PostalCode "2134" is 4 digits where the column writes 5: did it lose its leading zero?', 0, 0, null, null);
 assert.ok(!lz.changes.length && lz.explanation.includes("format the column as Text and retype the code"), lz.explanation);
-// AH-76: a date in another form, and a serial in a date column, are explained, never retyped for the user
+// AH-76, AH-383: a date with a day past 12 can be only one date, so the card writes it; one that could be two is explained, never retyped
 const df = recommendFix(["HireDate"], [["31/12/2023"]], 0, {}, 'HireDate "31/12/2023" is written day-first where the column writes YYYY-MM-DD (read as 2023-12-31)', 0, 0, null, null);
-assert.ok(!df.changes.length && df.explanation.includes("check which day it is against the source"), df.explanation);
+assert.ok(df.changes.length === 1 && df.changes[0].new === "2023-12-31" && df.explanation.includes("written day-first"), df.explanation);
+const mf = recommendFix(["HireDate"], [["12/31/2023"]], 0, {}, 'HireDate "12/31/2023" is written month-first where the column writes YYYY-MM-DD (read as 2023-12-31)', 0, 0, null, null);
+assert.ok(mf.changes[0]?.new === "2023-12-31" && mf.explanation.includes("written month-first") && !mf.explanation.includes("day-first"), mf.explanation);
+// AH-437: a two-digit year could be the first part, and a time would be lost: asked, naming the readings, never retyped
+const yy = recommendFix(["HireDate"], [["24/08/31"]], 0, {}, 'HireDate "24/08/31" is written day-first where the column writes YYYY-MM-DD (read as 2031-08-24)', 0, 0, null, null);
+assert.ok(!yy.changes.length && yy.explanation.includes("it reads two ways: 2031-08-24 (day-first) or 2024-08-31 (year first)?"), yy.explanation);
+const tm = recommendFix(["HireDate"], [["13/8/2024 10:30"]], 0, {}, 'HireDate "13/8/2024 10:30" is written day-first where the column writes YYYY-MM-DD (read as 2024-08-13)', 0, 0, null, null);
+assert.ok(!tm.changes.length && tm.explanation.includes("with a time, 10:30"), tm.explanation);
+const d1 = recommendFix(["HireDate"], [["31.8.2023"]], 0, {}, 'HireDate "31.8.2023" is written day-first where the column writes YYYY-MM-DD (read as 2023-08-31)', 0, 0, null, null);
+assert.ok(d1.changes[0]?.new === "2023-08-31", d1.explanation);
+const amb = recommendFix(["HireDate"], [["03/04/2024"]], 0, {}, 'HireDate "03/04/2024" is written with the year last where the column writes YYYY-MM-DD: it could be 2024-04-03 or 2024-03-04', 0, 0, null, null);
+assert.ok(!amb.changes.length, amb.explanation);
+const other = recommendFix(["HireDate"], [["5 Jan 24"]], 0, {}, 'HireDate "5 Jan 24" is written in another form where the column writes YYYY-MM-DD (read as 2024-01-05)', 0, 0, null, null);
+assert.ok(!other.changes.length && !other.explanation.includes("Retype it as the date"), other.explanation);
 const sr = recommendFix(["HireDate"], [[45292]], 0, {}, "HireDate 45292 is a number in a column of dates (an Excel date serial for 2024-01-01?)", 0, 0, null, null);
 assert.ok(!sr.changes.length && sr.explanation.includes("if 2024-01-01 is the right day, format the cell as a date"), sr.explanation);
 const money = recommendFix(["Price"], [["$1,000,000.00"], ["$1,200.00"]], 0, { Price: [900, 1500, 500, 2000] },
@@ -1574,6 +1587,19 @@ for (const [f, src] of paneSrc) assert.ok(!src.includes("setStartupBehavior"), `
     assert.deepEqual([t.startRow, t.startCol, t.columns], [4, 1, ["Item", "Costs Jan", "Costs Feb", "Owner"]]);
     const flat = tablesFromGrid([["Item", "Owner", "Qty"], ["a", "Ann", 1], ["b", "", "x"]], null, 0, 0, null).tables[0];
     assert.equal(flat.startRow, 0, "AH-212: a first data row of words is no second header row when it fills under every header");
+  }
+  // AH-415: a blank spacer column inside one table is no edge (an IRS table: Year, blank, Basis, Percentage, blank, Deduction);
+  // two tables of 2+ columns side by side stay two, and a column alone on fewer rows than the table beside it is not taken in
+  {
+    const G = [["Year", "", "Basis", "Percentage", "", "Deduction"], [2027, "", 10000, 8.93, "", 893], [2028, "", 10000, 8.92, "", 892], [2029, "", 10000, 8.93, "", 893]];
+    assert.deepEqual(tablesFromGrid(G, null, 0, 0, null).tables.map((t) => [t.startCol, t.columns.length]), [[0, 6]], "AH-415: the Year beyond a spacer column is the table's");
+    const S = [["Item", "Qty", "", "Code", "Price"], ["a", 1, "", "x", 5], ["b", 2, "", "y", 6]];
+    assert.deepEqual(tablesFromGrid(S, null, 0, 0, null).tables.map((t) => t.startCol), [0, 3], "AH-415: two tables side by side stay two");
+    const L = [["Item", "Qty", "", "Rate"], ["a", 1, "", 5], ["b", 2, "", ""], ["c", 3, "", ""]];
+    assert.deepEqual(tablesFromGrid(L, null, 0, 0, null).tables.map((t) => t.columns), [["Item", "Qty"]], "AH-415: a column on fewer rows is not the table's");
+    // fix round 2: two columns alone are never joined across a spacer (a statement's Item | FY2024 | FY2023, two lists side by side)
+    const P = [["Item", "", "FY2024", "", "FY2023"], ...Array.from({ length: 30 }, (_, i) => [`Line ${i}`, "", 1000 + 37 * i, "", 900 + 41 * i])];
+    assert.ok(!tablesFromGrid(P, null, 0, 0, null).tables.some((t) => t.columns.length > 1), "AH-415: lone columns stay apart");
   }
   // blank rows inside one table: the rows below, as full as its own, are more of it; a header there starts a new table
   {

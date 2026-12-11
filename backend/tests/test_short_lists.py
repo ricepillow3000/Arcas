@@ -1,7 +1,8 @@
 """AH-294: an accountant's short schedule (6 expense lines, a 7-line budget) has too few values to prove its usual size.
 Its biggest honest line (Wages 4,100 beside 1,200 rent, Salaries 8,500) sat 14-30x past a spread worked out from 6 values
 and was "weird limit is 2500; this is 4100", Medium. A slip in such a list still stands alone: 4x past every other
-line with an exact x10/x100 behind it. Synthetic lists only."""
+line with an exact x10/x100 behind it. AH-405: a lone big line with no other evidence is a Low question on a list of
+accounts (AH-396). Synthetic lists only."""
 import random
 
 import pytest
@@ -106,7 +107,8 @@ def test_a_19_line_list_with_one_big_honest_line_is_quiet_but_20_lines_judge_it_
     assert sure(scan(short, False)) == []
     full = [[f"L{k}", v] for k, v in enumerate(HONEST_20)]
     full[0][1] = 4100
-    assert sure(scan(full, False)) == [0]
+    full_out = scan(full, False)
+    assert sure(full_out) == [] and full_out[0]["severity"] == "Low" and "Amount weird limit" in full_out[0]["reason"], full_out[0]
 
 
 WEEKS = [[297, 94, 103, 101], [172, 293, 123, 268], [287, 251, 298, 158]]
