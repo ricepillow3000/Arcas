@@ -786,3 +786,51 @@ console.log(JSON.stringify([
 """)
     assert out[0] == ["0.5"] and out[1] == ["0"], out
     assert out[2][0] == [] and "12 or 0.12?" in out[2][1] and out[3][0] == ["12"], out
+
+
+def test_a_plain_text_fraction_in_a_percent_column_that_holds_points_is_asked_which_scale():
+    # AH-444 round 8 (the r15 blocker): "0.04" among 5, 6, 5, 3 under "Rate %" was written 0.04 (a percent column with 3+ other
+    # numbers and no engine size part was never asked). A plain number outside the column's own range (half its smallest to
+    # twice its largest) whose other-scale reading lies inside it asks "0.04 or 4?"
+    grid = [["Item", "Amount", "Rate %", "Note"], ["I0", 1000, 5, "n0"], ["I1", 2000, "0.04", "n1"], ["I2", 1500, 6, "n2"],
+            ["I3", 800, 5, "n3"], ["I4", 1200, 3, "n4"]]
+    words, written = grid_cards(grid)
+    assert "C3" not in written and "0.04 or 4?" in words, (written, words)
+    grid = [["Product", "Price", "Discount %", "Sale price"], ["A", 50, 10, 45], ["B", 80, "0.1", 72], ["C", 120, 25, 90],
+            ["D", 40, 10, 36], ["E", 60, 20, 48]]
+    words, written = grid_cards(grid)
+    assert "C3" not in written and "0.1 or 10?" in words, (written, words)
+    for head, typed, others in (("Rate %", "0.4", [5, 4, 6, 5, 3]), ("VAT %", "0.4", [20, 19, 21, 20, 22, 18, 20, 21]), ("Rate %", "0.4", [5, 4, 6])):
+        grid = [["Item", "Amount", head, "Note"]] + [[f"I{k}", 1000 + k, r, f"n{k}"] for k, r in enumerate(others)]
+        grid[2][2] = typed
+        words, written = grid_cards(grid)
+        assert "C3" not in written and f"{typed} or " in words, (head, others, written, words)
+    # the same inside a small second table of a multi-table sheet
+    first = [["Vendor", "Spend"]] + [[f"V{k}", 100 + k * 7] for k in range(6)]
+    second = [["Item", "Amount", "Rate %", "Note"], ["I0", 1000, 5, "n0"], ["I1", 2000, "0.04", "n1"], ["I2", 1500, 6, "n2"],
+              ["I3", 800, 5, "n3"], ["I4", 1200, 3, "n4"]]
+    words, written = grid_cards(first + [[None] * 4] * 2 + second)
+    assert not any(v == "0.04" for v in written.values()) and "0.04 or 4?" in words, (written, words)
+
+
+def test_a_number_inside_its_own_percent_column_still_gets_its_card():
+    # AH-444 round 8: only a percent column asks the two-scale question; a number inside its own column keeps its card (a plain "Rate" header is a number like any other, as above)
+    assert grid_cards(rate_sheet(FRACTIONS, "0.12", None, head="Tax %"))[1] == {"C6": "0.12"}
+    assert grid_cards(rate_sheet(POINTS, "12", None, head="Tax %"))[1] == {"C6": "12"}
+
+
+def test_30_cards_on_a_half_blank_20000_by_60_sheet_stay_fast():
+    # AH-444 round 8: the three-column looser rules tried every column triple: 4-5 s on a sheet whose cells are blank half the
+    # time (62-112 ms before). Measured in the pane's own call; the bound absorbs a busy machine
+    out = js("""
+const w = 60, n = 20000, cols = Array.from({ length: w }, (_, c) => (c === 5 ? "Rate %" : c === 0 ? "Entry no" : `C${c}`));
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const rows = Array.from({ length: n }, (_, k) => cols.map((_, c) => (c === 0 ? k + 1 : c === 5 ? [5, 4, 6][k % 3] : rnd() < 0.5 ? "" : Math.round(rnd() * 1000))));
+const cards = Array.from({ length: 30 }, (_, q) => [(q * 661 + 3) % 20000 & ~1, 1 + (q * 7) % 59]);
+for (const [i, j] of cards) rows[i][j] = String(typeof rows[i][j] === "number" ? rows[i][j] : 42);
+const t0 = performance.now();
+for (const [i, j] of cards) F.recommendFix(cols, rows, i, {}, `${cols[j]} "${rows[i][j]}" is typed as text, so Excel's SUM and AVERAGE skip it`, 0, 0, {}, null, {}, undefined, 0, null, n);
+console.log(JSON.stringify(Math.round(performance.now() - t0)));
+""")
+    print("half-blank 30 cards ms:", out)
+    assert out < 2000, out

@@ -164,9 +164,14 @@ const idLike = (rows, c, columns) => memo(rows, `id ${c}`, () => {
   return n.length > 0 && n.every(Number.isInteger) && (n.every((x) => x === n[0]) || n.every((x) => x >= 1900 && x <= 2100));
 });
 const SHARE = 0.6;
+const PAIR_MAX = 16;
 const looseOf = (rows, j, columns) => memo(rows, `loose ${j}`, () => {
   const out = [], w = Math.max(...rows.map((r) => r.length));
-  for (let a = 0; a < w; a++) for (let b = 0; b < w; b++) if (a !== j && b !== j && a !== b && !idLike(rows, a, columns) && !idLike(rows, b, columns)) {
+  // AH-444 round 8: the columns holding numbers on 3+ rows, at most the PAIR_MAX nearest this one (60 columns made 3,400 pairs a card)
+  const cols = [];
+  for (let c = 0; c < w; c++) if (c !== j && numbers(rows, c).length >= 3 && !idLike(rows, c, columns)) cols.push(c);
+  if (cols.length > PAIR_MAX) cols.sort((x, y) => Math.abs(x - j) - Math.abs(y - j) || x - y).length = PAIR_MAX, cols.sort((x, y) => x - y);
+  for (const a of cols) for (const b of cols) if (a !== b) {
     const state = RULES.map(() => ({ fails: 0, held: 0, out: false }));
     let live = RULES.length, all = 0;
     for (const k of heldRows(rows, [a, b, j])) {
@@ -197,11 +202,15 @@ const looseValues = (rows, i, j, columns) => looseOf(rows, j, columns).flatMap((
 const RULES3 = [
   (a, b, c) => a + b + c, (a, b, c) => a + b - c, (a, b, c) => a - b - c, (a, b, c) => a * b + c, (a, b, c) => a * b - c, (a, b, c) => (a + b) * c,
 ];
+const CAND_MAX = 10;
 const looseOf3 = (rows, j, columns) => memo(rows, `loose3 ${j}`, () => {
   const all = numbers(rows, j), len = all.length, n = Math.min(len, 200), pick = [];
   for (let s = 0; s < n; s++) pick.push(rows[all[len <= 200 ? s : Math.floor(s * len / 200)]]);
   const w = Math.max(...rows.map((r) => r.length)), cand = [];
   for (let c = 0; c < w; c++) if (c !== j && !idLike(rows, c, columns) && pick.reduce((t, r) => t + (typeof r[c] === "number" ? 1 : 0), 0) >= 3) cand.push(c);
+  // AH-444 round 8: at most the CAND_MAX columns nearest this one (a ledger's rule sits beside its result): 60 columns made
+  // 200,000 triples and a half-blank 20,000-row sheet took 4-5 s for 30 cards
+  if (cand.length > CAND_MAX) cand.sort((x, y) => Math.abs(x - j) - Math.abs(y - j) || x - y).length = CAND_MAX, cand.sort((x, y) => x - y);
   const out = [];
   const tryRule = (a, b, c, f) => {
     let held = 0, fails = 0, all = 0;
@@ -233,7 +242,10 @@ const looseValues3 = (rows, i, j, columns) => looseOf3(rows, j, columns).flatMap
 // own reason never names the totals row's complaint, so it is read here
 const TOTAL_LABEL = /^\s*(?:grand\s+|sub-?\s*)?totals?\s*:?\s*$/i;
 const totalValue = (rows, i, j) => {
-  const ends = memo(rows, `totals ${j}`, () => rows.flatMap((r, k) => (typeof r[j] === "number" && r.some((x) => typeof x === "string" && TOTAL_LABEL.test(x)) ? [k] : [])));
+  // AH-444 round 8: the rows with a "Total" label are found once per sheet read (not once per column: 30 cards on 60 columns
+  // read every cell 30 times), and the column's own numbers pick the ones that end its sum
+  const labelled = memo(rows, "total rows", () => rows.flatMap((r, k) => (r.some((x) => typeof x === "string" && TOTAL_LABEL.test(x)) ? [k] : [])));
+  const ends = memo(rows, `totals ${j}`, () => labelled.filter((k) => typeof rows[k][j] === "number"));
   const end = ends.find((k) => k > i);
   if (end === undefined) return [];
   const from = (ends.filter((k) => k < i).pop() ?? -1) + 1;
@@ -367,7 +379,10 @@ export function recommendFix(columns, rows, i, limits, reason, startRow, startCo
     const two = free && plain && Math.abs(n0) <= 100 && percentColumn(tab, at, j, columns);
     const alt = named.length ? named[0] : +(Math.abs(n0) < 1 ? n0 * 100 : n0 / 100).toPrecision(15);
     const asPoints = pct && scale === "points"; // the engine read "12%" as 0.12: its size part is no doubt of the 12 written, so the column's range says
-    const unclear = free && ((sized && !asPoints) || (asPoints && strange) || named.length > 0 || (two && !enough));
+    // AH-444 round 8: and a plain number in a percent column that lies outside the column's own range (half its smallest to twice
+    // its largest of 3+ other numbers, its own table): "0.04" or "0.4" among 5, 4, 6 reads two ways, however silent the engine
+    const crossed = two && strange;
+    const unclear = free && ((sized && !asPoints) || (asPoints && strange) || named.length > 0 || (two && (!enough || crossed)));
     const doubt = !unclear && !broken && w !== null && (named.length > 0 || elsewhere || odd);
     const text = typed && !dotted && !broken && !unclear && !doubt && w !== null;
     if (unclear && (two || (named.length && !strange)))

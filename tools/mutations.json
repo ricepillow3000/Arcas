@@ -22803,5 +22803,38 @@
   "tests": [
    "backend/tests/test_numbers_typed_as_text.py::test_a_percent_text_is_confirmed_at_the_value_it_would_be_written_as_not_taken_as_it_reads"
   ]
+ },
+ {
+  "id": "ah444-percent-range-crossed-loosen",
+  "guard": "A plain number in a percent column outside the column's own range (3+ other numbers, its own table) asks which scale, whatever the engine says (AH-444, round 8)",
+  "file": "frontend/features/fix.js",
+  "old": "(two && (!enough || crossed))",
+  "new": "(two && !enough)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_a_plain_text_fraction_in_a_percent_column_that_holds_points_is_asked_which_scale"
+  ]
+ },
+ {
+  "id": "ah444-percent-range-crossed-tighten",
+  "guard": "A plain number inside its percent column's own range keeps its card (AH-444, round 8)",
+  "file": "frontend/features/fix.js",
+  "old": "const crossed = two && strange;",
+  "new": "const crossed = two && enough;",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_a_number_inside_its_own_percent_column_still_gets_its_card"
+  ]
+ },
+ {
+  "id": "ah444-loose3-columns-cap-loosen",
+  "guard": "The three-column looser rules try only the nearest columns (a half-blank 20,000 x 60 sheet stays fast) (AH-444, round 8)",
+  "file": "frontend/features/fix.js",
+  "old": "const CAND_MAX = 10;",
+  "new": "const CAND_MAX = 1000;",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_30_cards_on_a_half_blank_20000_by_60_sheet_stay_fast"
+  ]
  }
 ]
