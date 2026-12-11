@@ -3134,7 +3134,7 @@ def formulas(df, column_types, skip, grid=None):
 
 # AH-214: Excel's own "inconsistent formula" idea, read across a row as well as down a column, in a summary block too
 SIBLINGS = 3  # cells of a row or column that share one formula before the one that breaks it is a slip
-CALLS = re.compile(r"([A-Z][A-Z0-9.]*)\((\d+,)?")  # the functions a formula calls, in order: its shape
+CALLS = re.compile(r"(?<![A-Z0-9.])[0-9.]*+([A-Z][A-Z0-9.]*+)\((\d+,)?")  # the functions a formula calls, in order: its shape. AH-461: one try per run of name characters, never one per letter (a long run with no bracket was quadratic)
 CHAIN = {"row": re.compile(r"(?<![\w\]])RC\[-1\]"), "col": re.compile(r"(?<![\w\]])R\[-1\]C(?![\[\d])")}  # the cell before
 ABS_ROW = re.compile(r"(?<![\w\].$'\[])R(\d+)(?=C|:|[^\w\[]|$)")  # R6C6, R4C: an absolute row, never R[1], a name or a table
 

@@ -16796,5 +16796,27 @@
   "tests": [
    "backend/tests/test_server.py::test_an_answer_cut_short_by_the_pane_is_closed_once"
   ]
+ },
+ {
+  "id": "calls-linear-loosen",
+  "guard": "A formula's function names are read in one try per run of name characters (AH-461)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "r\"(?<![A-Z0-9.])[0-9.]*+([A-Z][A-Z0-9.]*+)\\((\\d+,)?\"",
+  "new": "r\"([A-Z][A-Z0-9.]*)\\((\\d+,)?\"",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_formula_siblings.py::test_AH_461_the_function_name_reader_is_linear_on_a_long_run_with_no_bracket"
+  ]
+ },
+ {
+  "id": "calls-linear-tighten",
+  "guard": "A name after leading digits or dots is still a function name (AH-461)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "r\"(?<![A-Z0-9.])[0-9.]*+([A-Z][A-Z0-9.]*+)\\((\\d+,)?\"",
+  "new": "r\"(?<![A-Z0-9.])([A-Z][A-Z0-9.]*+)\\((\\d+,)?\"",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_formula_siblings.py::test_AH_461_the_function_name_reader_finds_what_the_old_pattern_found"
+  ]
  }
 ]
