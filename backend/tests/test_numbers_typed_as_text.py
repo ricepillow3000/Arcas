@@ -110,6 +110,21 @@ def test_a_dot_and_three_digits_among_amounts_in_the_thousands_gets_no_card_but_
         assert f'Amount "{typed}" is text' in words and f": {one} or {other}?" in words, words
 
 
+def test_a_dot_and_three_digits_whose_thousands_reading_lies_in_the_columns_range_gets_no_card_but_a_question():
+    # AH-437: "1.500" among 850-1300 (3 of 8 past 1000) got a card for 1.5; "2.400" among hundreds is no 2.4 either
+    for amounts, typed, one, other in (([850, 1200, 640, 930, 1300, 780, 990, 1050], "1.500", "1.5", "1500"),
+                                       ([450, 380, 520, 610, 290, 700, 560, 430], "2.400", "2.4", "2400"),
+                                       ([2, 300, 420, 610, 290, 750, 560, 430], "1.500", "1.5", "1500")):  # 1500 is twice the largest, 750
+        words, written = pane_cards(amounts, typed)
+        assert "C5" not in written, (typed, written)
+        assert f": {one} or {other}?" in words, words
+
+
+def test_a_dot_and_three_digits_whose_thousands_reading_is_past_twice_the_largest_keeps_its_card():
+    _, written = pane_cards([2, 300, 420, 610, 290, 749, 560, 430], "1.500")
+    assert written == {"C5": "1.5"}
+
+
 def test_a_dot_and_three_digits_among_small_amounts_keeps_its_card():
     _, written = pane_cards([1.2, 1.5, 0.98, 2.1, 1.75, 1.32, 1.1, 1.64], "1.500")
     assert written == {"C5": "1.5"}

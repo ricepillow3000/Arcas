@@ -26,6 +26,21 @@ export function issuesOf(reason) {
 // no month, so the engine's reading is the one date it can be
 const dayFirstDate = (text, c, v) => /^(day|month)-first where the column writes YYYY-MM-DD \(read as (\d{4}-\d\d-\d\d)\)$/.exec(
   text.startsWith(`${c} "${v}" is written `) ? text.slice(`${c} "${v}" is written `.length) : "")?.slice(1);
+// AH-437: but only a date with a four-digit year and nothing after it is that one date. "24/08/31" among 2024-08 dates was
+// written 2031-08-24 where it is as likely 2024-08-31 year first, and "13/8/2024 10:30" lost its time: each is asked,
+// naming its readings, with no card
+const ONE_DATE = /^\d{1,2}([/.-])\d{1,2}\1\d{4}$/;
+const isoOf = (y, m, d) => (m >= 1 && m <= 12 && d >= 1 && d <= new Date(Date.UTC(y, m, 0)).getUTCDate()
+  ? `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}` : null);
+function dateAsked(c, v, [how, on]) {
+  const t = /^(\d{1,2})([/.-])(\d{1,2})\2(\d{2}|\d{4})(?:[ T]+(.+))?$/.exec(v);
+  if (t?.[5]) return `${c} "${v}" is the date ${on} with a time, ${t[5]}, where the column writes dates only (YYYY-MM-DD), ` +
+    "so Accept would drop the time. Retype it as your source says, the time in a column of its own if you need it.";
+  const first = t?.[4].length === 2 && isoOf((+t[1] < 70 ? 2000 : 1900) + +t[1], +t[3], +t[4]); // the first part as the year
+  return `${c} "${v}" ${t?.[4].length === 2 ? "writes its year in two digits" : "is no plain date"} where the column writes ` +
+    `YYYY-MM-DD, so ${first ? `it reads two ways: ${on} (${how}-first) or ${first} (year first)?` : `it may be ${on} (${how}-first), ` +
+    "but nothing on the sheet proves it."} Retype it as the date your source says.`;
+}
 
 // Pure: how a typo turned `fix` into `v`, in words: "extra zeros", "missing zeros", "sign flipped"
 export function typoKind(v, fix) {
@@ -76,10 +91,13 @@ export function percentScale(rows, i, j, columns = []) {
 }
 // AH-429: "1.500" (a dot, then exactly three digits) in a column of thousands reads two ways: 1.5, or 1500 written with a
 // dot between thousands as much of Europe writes it, so no card, and the card asks which it is
+// AH-437: not only where half the column is 1000+: "1.500" among 850-1300 (3 of 8 past 1000) got a card for 1.5. It is
+// 1.5 only where 1.5 lies in the column's range (half its smallest to twice its largest) and 1500 does not
 const DOT_THOUSANDS = /^-?[$€£]?\d{1,3}\.\d{3}$/;
-const inThousands = (rows, i, j) => {
+const inThousands = (rows, i, j, v) => {
   const n = rows.flatMap((r, k) => (k !== i && typeof r[j] === "number" && r[j] !== 0 ? [Math.abs(r[j])] : []));
-  return 2 * n.filter((v) => v >= 1000).length > n.length;
+  const fits = (x) => n.length > 0 && x >= Math.min(...n) / 2 && x <= Math.max(...n) * 2, x = Math.abs(numberOf(v));
+  return !(fits(x) && !fits(x * 1000));
 };
 // AH-407: a header that is itself an amount (10200 over a cash budget's months) means the table's top was misread
 export const amountHeader = (c) => /^-?\d[\d,]*(?:\.\d+)?$/.test(String(c).trim()) && !/^(?:19|20)\d\d$/.test(String(c).trim());
@@ -125,7 +143,7 @@ export function recommendFix(columns, rows, i, limits, reason, startRow, startCo
     const lim = limits && limits[c], lo = lim && lim[2], hi = lim && lim[3];
     const typed = typeof v === "string" && Number.isFinite(numberOf(v)) && v.trim() !== ""
       && issuesOf(reason).some(({ text: t }) => t.startsWith(`${c} "`) && TYPED_AS_TEXT.test(t));
-    const dotted = typed && DOT_THOUSANDS.test(v.trim()) && inThousands(rows, i, j);
+    const dotted = typed && DOT_THOUSANDS.test(v.trim()) && inThousands(rows, i, j, v);
     const text = typed && !dotted && (!/%\s*$/.test(v) || percentScale(rows, i, j, columns) !== null);
     if (dotted)
       asked.push(`${c} "${v.trim()}" is text, so Excel's SUM and AVERAGE skip it, and it reads two ways: ${numberOf(v)} or ` +
@@ -160,7 +178,9 @@ export function recommendFix(columns, rows, i, limits, reason, startRow, startCo
       && issuesOf(reason).some(({ text }) => text.includes(" are in each other's column: ") && (text.startsWith(`${c} ${v} and `) || text.includes(` and ${c} ${v} are in each other's column: `)));
     const owned = typeof v === "number" && likely && typeof likely[c] === "number"
       && issuesOf(reason).some(({ text }) => text.startsWith(`${c} ${v} does not follow the row above (`) && text.includes(", so it starts from "));
-    const dated = typeof v === "string" && issuesOf(reason).map(({ text }) => dayFirstDate(text, c, v)).find(Boolean);
+    const read = typeof v === "string" && issuesOf(reason).map(({ text }) => dayFirstDate(text, c, v)).find(Boolean);
+    const dated = read && ONE_DATE.test(v) ? read : null;
+    if (read && !dated) asked.push(dateAsked(c, v, read));
     const entry = typeof v === "number" && likely && typeof likely[c] === "number"
       && issuesOf(reason).some(({ text }) => text.startsWith(`${c} ${v} leaves `) && text.endsWith(` (likely ${likely[c]})`));
     const blank = !!lim && (v === "" || v === null) && reason.includes(`Blank cell in column ${c},`);

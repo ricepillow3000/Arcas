@@ -66,12 +66,12 @@ TAIL_ROWS = 2  # trailing rows a typed total may stop short of before the sum is
 
 def _stops_short(col, rows, gap, grid, j):
     """A typed total that is `gap` under (or over, a negative gap) the sum of the rows above, where the last TAIL_ROWS+ typed rows of the column
-    alone add up to the gap to the last digit (a total never stretched over the rows added under it, 3 of them): how many
-    rows, or 0 where none or two counts do."""
+    alone add up to the gap to the last digit (a total never stretched over the rows added under it, 3 of them): those
+    rows' values, or [] where none or two counts do."""
     typed = [col[r] for r in np.flatnonzero(rows) if np.isfinite(col[r]) and not (grid and grid[r][j] is not None)]
     tail = np.cumsum(typed[::-1])
     hits = [k + 1 for k in range(TAIL_ROWS - 1, len(typed) - 1) if abs(tail[k] + gap) <= 1e-9 * (1 + abs(gap)) and typed[-k - 1:][0] != 0]
-    return hits[0] if len(hits) == 1 else 0
+    return typed[-hits[0]:] if len(hits) == 1 else []
 
 
 SUBTOTAL = re.compile(r"(?i)(?<![a-z])(?:sub-?totals?|totals?|net|gross)(?![a-z])")
@@ -106,8 +106,11 @@ def typed_totals(df, column_types, skip, grid=None, swaps=None):
     that is no sum (`_reads_as_sum`); exact, float noise aside: no rounding allowance (John, 2026-12-04 and 2026-12-06). Neutral words, no fix: the total or one of the rows may be the slip. -> reasons per row.
     AH-429: a gap that two digits swapped in a typed line above would close names that line beside the total, as a question
     with no value: the total may be the slip as well, and the line may be pinned by its own row (Gross pay 630 = 35 x 18;
-    AH-365's card wrote 603 there). With `swaps` (reasons per row, likely per row), a total that stops short of its last rows,
-    where no swap closes the gap, gets the full sum as its "likely" fix."""
+    AH-365's card wrote 603 there). With `swaps` (reasons per row, likely per row), a total that stops short of its last rows
+    gets the full sum as its "likely" fix (a SUM range not stretched over the rows added under it), only where nothing
+    else explains the gap as well (AH-437): no one slip of a line or of the total (`_slips`: a zero too many, Supplies 850
+    for 85 under a right 5400) closes it, and the left-out rows do not repeat amounts above them (two lines entered twice
+    with new dates). Otherwise those rows are named as a question with no value."""
     out = [[] for _ in range(len(df))]
     said = sorted(df.attrs.get("total_rows", ()))
     cols = [c for c in numbers(column_types) if c not in trial_balance_amounts(df, column_types, skip)]
@@ -134,13 +137,22 @@ def typed_totals(df, column_types, skip, grid=None, swaps=None):
             typed = [(cols[k], j, a[j, k], -1) for j in np.flatnonzero(rows) if not (grid and grid[j][list(df.columns).index(cols[k])] is not None)]
             found = _swap_closes(t - above, typed + [(cols[k], i, t, 1)])
             lines = list(dict.fromkeys(f"{c} {say(v)}" for c, j, v, w in found if j != i))
-            if swaps is not None and not found and (left := _stops_short(a[:i, k], rows, t - above, grid, list(df.columns).index(cols[k]))) and not swaps[1][i]:
-                swaps[0][i].append(Why(f"{cols[k]} {say(t)} on the totals row leaves out the last {left} rows above it: the first rows alone add up to "
+            left = _stops_short(a[:i, k], rows, t - above, grid, list(df.columns).index(cols[k]))
+            earlier = [v for _, _, v, _ in typed if np.isfinite(v)][:-len(left) or None]
+            slipped = _slip_closes(t - above, typed + [(cols[k], i, t, 1)])
+            repeated = bool(left) and all(any(abs(v - w) <= 1e-9 * (1 + abs(v)) for w in earlier) for v in left)
+            if swaps is not None and left and not slipped and not repeated and not swaps[1][i]:
+                swaps[0][i].append(Why(f"{cols[k]} {say(t)} on the totals row leaves out the last {len(left)} rows above it: the first rows alone add up to "
                                        f"{say(t)} and all of them to {say(above)} (likely {say(above)})", cols[k]))
                 swaps[1][i][cols[k]] = float(say(above).replace(",", ""))
+                left = []
+            named_left = [f"{cols[k]} {say(v)}" for v in left]
+            tail = (_one_of(["the total", *lines]) + " may be the slip" + SWAPPED if lines
+                    else f"the first rows alone add up to {say(t)}, so the total may leave out the last {len(left)} rows "
+                         f"({', '.join(named_left[:-1])} and {named_left[-1]}), or a line may be the slip" if left
+                    else "the total or one of those rows may be the slip")
             out[i].append(Why(f"{cols[k]} {say(t)} on the totals row, but the rows above add up to {say(above)} "
-                              f"(a difference of {say(round(abs(t - above), 9))}): "
-                              f"{_one_of(['the total', *lines]) + ' may be the slip' + SWAPPED if lines else 'the total or one of those rows may be the slip'}", cols[k]))
+                              f"(a difference of {say(round(abs(t - above), 9))}): {tail}", cols[k]))
     return out
 
 
@@ -3053,6 +3065,12 @@ def _swap_closes(gap, cells):
     (column, row, value, new value). The slip is named only where exactly one cell has such a swap."""
     return [(c, r, v, w) for c, r, v, sign in cells if np.isfinite(v) for w in _swaps(v)
             if len(say(w)) == len(say(v)) and abs(v - sign * gap - w) <= min(0.005, 1e-9 * max(abs(v), abs(w)))]
+
+
+def _slip_closes(gap, cells):
+    """AH-437: does one slip `_slips` knows (two digits swapped, a minus sign typed, a zero too many or dropped) of one cell
+    (column, row, value, 1 or -1: how the gap moves with it) change the gap by exactly -gap?"""
+    return any(abs(v - sign * gap - w) <= min(0.005, 1e-9 * max(1, abs(v), abs(w))) for c, r, v, sign in cells if np.isfinite(v) for w, _ in _slips(v))
 
 
 def _minus_closes(gap, cells):

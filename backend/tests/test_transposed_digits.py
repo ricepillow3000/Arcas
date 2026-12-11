@@ -529,6 +529,34 @@ def test_a_typed_total_that_is_the_sum_of_all_but_the_last_rows_gets_the_full_su
     assert [c["new"] for c in card(t, rows, len(rows) - 1)["changes"]] == [str(full)]
 
 
+EXPENSES = [["Date", "Expense", "Amount"], ["2024-03-01", "Rent", 1200], ["2024-03-03", "Utilities", 340], ["2024-03-05", "Supplies", 850],
+            ["2024-03-09", "Insurance", 410], ["2024-03-15", "Wages", 2600], ["2024-03-20", "Phone", 535], ["2024-03-28", "Travel", 230]]
+
+
+def test_a_right_total_over_a_line_typed_with_a_zero_too_many_gets_no_card_though_the_last_rows_close_the_gap():
+    # AH-437: Supplies 85 typed 850 under a right Total 5400; 535 + 230 = 765 is the gap by chance, and 850 for 85 closes it too
+    grid = [r[:] for r in EXPENSES] + [["", "Total", 5400]]
+    t, rows = scanned(grid)
+    assert "the total may leave out the last 2 rows (Amount 535 and Amount 230), or a line may be the slip" in total(rows), total(rows)
+    assert not any(r.get("likely") for r in rows)
+    assert all(card(t, rows, k)["changes"] == [] for k in range(len(rows)))
+
+
+def test_a_right_total_under_two_lines_entered_twice_with_new_dates_gets_no_card():
+    grid = [r[:] for r in EXPENSES] + [["2024-03-29", "Travel", 230], ["2024-03-30", "Phone", 95], ["", "Total", 4960]]
+    grid[3][2], grid[6][2] = 85, 95  # 4960 adds the first seven lines; the last two repeat Travel 230 and Phone 95
+    t, rows = scanned(grid)
+    assert "the total may leave out the last 2 rows (Amount 230 and Amount 95), or a line may be the slip" in total(rows), total(rows)
+    assert all(card(t, rows, k)["changes"] == [] for k in range(len(rows)))
+
+
+def test_a_typed_total_short_of_two_last_rows_of_which_only_one_repeats_an_amount_above_keeps_its_card():
+    grid = [r[:] for r in EXPENSES] + [["2024-03-29", "Travel", 230], ["2024-03-30", "Phone", 97], ["", "Total", 4960]]
+    grid[3][2], grid[6][2] = 85, 95  # 230 repeats a line above, 97 does not: a range not stretched, not a double entry
+    t, rows = scanned(grid)
+    assert rows[-1]["likely"] == {"Amount": 5287}, total(rows)
+
+
 def test_a_typed_total_that_stops_short_of_its_last_rows_where_a_swapped_line_closes_the_gap_too_gets_no_fix():
     t, rows = scanned(short_list([312.5, 55.5, 33.3, 44.4, 100, 80], 312.5 + 55.5 + 33.3 + 44.4))  # 312.5 for 132.5, or 100 + 80 left out
     assert "the total or Amount 312.5 may be the slip" in total(rows)

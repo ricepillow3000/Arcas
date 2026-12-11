@@ -19717,8 +19717,8 @@
   "id": "ah390-total-stops-short-tighten",
   "guard": "A typed total equal to the sum of all but its last rows gets the sum of all as its fix (AH-390)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "return hits[0] if len(hits) == 1 else 0",
-  "new": "return 0",
+  "old": "return typed[-hits[0]:] if len(hits) == 1 else []",
+  "new": "return []",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_transposed_digits.py::test_a_typed_total_that_is_the_sum_of_all_but_the_last_rows_gets_the_full_sum_as_its_likely_fix"
@@ -21955,31 +21955,32 @@
   ]
  },
  {
-  "id": "ah429-stops-short-swap-loosen",
-  "guard": "A typed total that stops short of its last rows gets the full sum as its likely fix only where no digit swap of a line or of the total closes the gap as well (AH-429)",
+  "id": "ah437-short-slip-loosen",
+  "guard": "A typed total that stops short of its last 2+ rows gets the full sum as its likely fix only where no one slip of a line or of the total (`_slips`: two digits swapped, a minus sign, a zero too many or dropped) closes the gap as well; otherwise it names those rows as a question with no value, and a swapped line is named ahead of them (AH-429, AH-437)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "if swaps is not None and not found and (left := _stops_short(",
-  "new": "if swaps is not None and (left := _stops_short(",
+  "old": "if swaps is not None and left and not slipped and not repeated",
+  "new": "if swaps is not None and left and not repeated",
   "kind": "loosen",
   "tests": [
+   "backend/tests/test_transposed_digits.py::test_a_right_total_over_a_line_typed_with_a_zero_too_many_gets_no_card_though_the_last_rows_close_the_gap",
    "backend/tests/test_transposed_digits.py::test_a_typed_total_that_stops_short_of_its_last_rows_where_a_swapped_line_closes_the_gap_too_gets_no_fix"
   ]
  },
  {
-  "id": "ah429-stops-short-swap-tighten",
-  "guard": "A typed total that stops short of its last rows gets the full sum as its likely fix only where no digit swap of a line or of the total closes the gap as well (AH-429)",
+  "id": "ah437-short-slip-tighten",
+  "guard": "A typed total that stops short of its last 2+ rows gets the full sum as its likely fix only where no one slip of a line or of the total (`_slips`: two digits swapped, a minus sign, a zero too many or dropped) closes the gap as well; otherwise it names those rows as a question with no value, and a swapped line is named ahead of them (AH-429, AH-437)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "if swaps is not None and not found and (left := _stops_short(",
-  "new": "if swaps is not None and found and (left := _stops_short(",
+  "old": "if swaps is not None and left and not slipped and not repeated",
+  "new": "if swaps is not None and left and not True and not repeated",
   "kind": "tighten",
   "tests": [
-   "backend/tests/test_transposed_digits.py::test_a_typed_total_that_stops_short_of_its_last_rows_where_a_swapped_line_closes_the_gap_too_gets_no_fix",
-   "backend/tests/test_transposed_digits.py::test_a_typed_total_that_is_the_sum_of_all_but_the_last_rows_gets_the_full_sum_as_its_likely_fix"
+   "backend/tests/test_transposed_digits.py::test_a_typed_total_that_is_the_sum_of_all_but_the_last_rows_gets_the_full_sum_as_its_likely_fix",
+   "backend/tests/test_transposed_digits.py::test_a_typed_total_that_stops_short_of_its_last_rows_where_a_swapped_line_closes_the_gap_too_gets_no_fix"
   ]
  },
  {
   "id": "ah429-dot-thousands-loosen",
-  "guard": "Text with a dot and exactly three digits (\"1.500\") in a column whose other numbers are mostly 1000 or more reads two ways (1.5, or 1500 with a dot between thousands): no card, and the card asks which it is; among small numbers it keeps its card, as do \"1,500\", \"$1,500.00\", \"(500)\", \"200.00\" and \"150.41\" (AH-429)",
+  "guard": "Text with a dot and exactly three digits (\"1.500\") reads two ways, 1.5 or 1500 with a dot between thousands: no card, and the card asks which it is (\"1.5 or 1500?\"), unless 1.5 lies in the column's range (half its smallest to twice its largest) and 1500 does not; \"1,500\", \"$1,500.00\", \"(500)\", \"200.00\" and \"150.41\" keep their cards (AH-429, AH-437)",
   "file": "frontend/features/fix.js",
   "old": "const dotted = typed && DOT_THOUSANDS.test(v.trim())",
   "new": "const dotted = false && DOT_THOUSANDS.test(v.trim())",
@@ -21990,7 +21991,7 @@
  },
  {
   "id": "ah429-dot-thousands-shape-tighten",
-  "guard": "Text with a dot and exactly three digits (\"1.500\") in a column whose other numbers are mostly 1000 or more reads two ways (1.5, or 1500 with a dot between thousands): no card, and the card asks which it is; among small numbers it keeps its card, as do \"1,500\", \"$1,500.00\", \"(500)\", \"200.00\" and \"150.41\" (AH-429)",
+  "guard": "Text with a dot and exactly three digits (\"1.500\") reads two ways, 1.5 or 1500 with a dot between thousands: no card, and the card asks which it is (\"1.5 or 1500?\"), unless 1.5 lies in the column's range (half its smallest to twice its largest) and 1500 does not; \"1,500\", \"$1,500.00\", \"(500)\", \"200.00\" and \"150.41\" keep their cards (AH-429, AH-437)",
   "file": "frontend/features/fix.js",
   "old": "const DOT_THOUSANDS = /^-?[$€£]?\\d{1,3}\\.\\d{3}$/;",
   "new": "const DOT_THOUSANDS = /^-?[$€£]?\\d{1,3}\\.\\d{2,3}$/;",
@@ -22000,25 +22001,116 @@
   ]
  },
  {
-  "id": "ah429-dot-thousands-share-loosen",
-  "guard": "Text with a dot and exactly three digits (\"1.500\") in a column whose other numbers are mostly 1000 or more reads two ways (1.5, or 1500 with a dot between thousands): no card, and the card asks which it is; among small numbers it keeps its card, as do \"1,500\", \"$1,500.00\", \"(500)\", \"200.00\" and \"150.41\" (AH-429)",
+  "id": "ah437-dot-thousands-range-loosen",
+  "guard": "Text with a dot and exactly three digits (\"1.500\") reads two ways, 1.5 or 1500 with a dot between thousands: no card, and the card asks which it is (\"1.5 or 1500?\"), unless 1.5 lies in the column's range (half its smallest to twice its largest) and 1500 does not; \"1,500\", \"$1,500.00\", \"(500)\", \"200.00\" and \"150.41\" keep their cards (AH-429, AH-437)",
   "file": "frontend/features/fix.js",
-  "old": "return 2 * n.filter((v) => v >= 1000).length > n.length;",
-  "new": "return 2 * n.filter((v) => v >= 1000).length > 2 * n.length;",
+  "old": "x <= Math.max(...n) * 2, x = Math.abs",
+  "new": "x <= Math.max(...n) * 1.9, x = Math.abs",
   "kind": "loosen",
   "tests": [
-   "backend/tests/test_numbers_typed_as_text.py::test_a_dot_and_three_digits_among_amounts_in_the_thousands_gets_no_card_but_a_question_naming_both_readings"
+   "backend/tests/test_numbers_typed_as_text.py::test_a_dot_and_three_digits_whose_thousands_reading_lies_in_the_columns_range_gets_no_card_but_a_question"
   ]
  },
  {
-  "id": "ah429-dot-thousands-share-tighten",
-  "guard": "Text with a dot and exactly three digits (\"1.500\") in a column whose other numbers are mostly 1000 or more reads two ways (1.5, or 1500 with a dot between thousands): no card, and the card asks which it is; among small numbers it keeps its card, as do \"1,500\", \"$1,500.00\", \"(500)\", \"200.00\" and \"150.41\" (AH-429)",
+  "id": "ah437-dot-thousands-range-tighten",
+  "guard": "Text with a dot and exactly three digits (\"1.500\") reads two ways, 1.5 or 1500 with a dot between thousands: no card, and the card asks which it is (\"1.5 or 1500?\"), unless 1.5 lies in the column's range (half its smallest to twice its largest) and 1500 does not; \"1,500\", \"$1,500.00\", \"(500)\", \"200.00\" and \"150.41\" keep their cards (AH-429, AH-437)",
   "file": "frontend/features/fix.js",
-  "old": "return 2 * n.filter((v) => v >= 1000).length > n.length;",
-  "new": "return 2 * n.filter((v) => v >= 1000).length >= 0;",
+  "old": "x <= Math.max(...n) * 2, x = Math.abs",
+  "new": "x <= Math.max(...n) * 2.01, x = Math.abs",
   "kind": "tighten",
   "tests": [
-   "backend/tests/test_numbers_typed_as_text.py::test_a_dot_and_three_digits_among_small_amounts_keeps_its_card"
+   "backend/tests/test_numbers_typed_as_text.py::test_a_dot_and_three_digits_whose_thousands_reading_is_past_twice_the_largest_keeps_its_card"
+  ]
+ },
+ {
+  "id": "ah437-short-repeat-loosen",
+  "guard": "A typed total that stops short of its last 2+ rows gets no card where every left-out row repeats an amount above it (lines entered twice with new dates): those rows are named as a question; one left-out row with a new amount keeps the card (AH-437)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "and not slipped and not repeated and not swaps[1][i]",
+  "new": "and not slipped and not swaps[1][i]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_transposed_digits.py::test_a_right_total_under_two_lines_entered_twice_with_new_dates_gets_no_card"
+  ]
+ },
+ {
+  "id": "ah437-short-repeat-tighten",
+  "guard": "A typed total that stops short of its last 2+ rows gets no card where every left-out row repeats an amount above it (lines entered twice with new dates): those rows are named as a question; one left-out row with a new amount keeps the card (AH-437)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "repeated = bool(left) and all(",
+  "new": "repeated = bool(left) and any(",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_transposed_digits.py::test_a_typed_total_short_of_two_last_rows_of_which_only_one_repeats_an_amount_above_keeps_its_card"
+  ]
+ },
+ {
+  "id": "ah437-date-short-year-loosen",
+  "guard": "A date the pane rewrites is one a day past 12 (or a month past 12) makes certain with a four-digit year and nothing after it; a two-digit year or a time is asked, naming the readings (year first where the first part can be a year), never rewritten (AH-437)",
+  "file": "frontend/features/fix.js",
+  "old": "const ONE_DATE = /^\\d{1,2}([/.-])\\d{1,2}\\1\\d{4}$/;",
+  "new": "const ONE_DATE = /^\\d{1,2}([/.-])\\d{1,2}\\1\\d{2,4}$/;",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_treasury_fixes.py::test_a_date_with_a_two_digit_year_among_year_first_dates_is_asked_naming_both_readings_with_no_card",
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ah437-date-time-loosen",
+  "guard": "A date the pane rewrites is one a day past 12 (or a month past 12) makes certain with a four-digit year and nothing after it; a two-digit year or a time is asked, naming the readings (year first where the first part can be a year), never rewritten (AH-437)",
+  "file": "frontend/features/fix.js",
+  "old": "const ONE_DATE = /^\\d{1,2}([/.-])\\d{1,2}\\1\\d{4}$/;",
+  "new": "const ONE_DATE = /^\\d{1,2}([/.-])\\d{1,2}\\1\\d{4}/;",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_treasury_fixes.py::test_a_date_typed_with_a_time_in_a_column_of_dates_is_asked_and_never_loses_its_time",
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ah437-date-one-digit-tighten",
+  "guard": "A date the pane rewrites is one a day past 12 (or a month past 12) makes certain with a four-digit year and nothing after it; a two-digit year or a time is asked, naming the readings (year first where the first part can be a year), never rewritten (AH-437)",
+  "file": "frontend/features/fix.js",
+  "old": "const ONE_DATE = /^\\d{1,2}([/.-])\\d{1,2}\\1\\d{4}$/;",
+  "new": "const ONE_DATE = /^\\d{1,2}([/.-])\\d{2}\\1\\d{4}$/;",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_treasury_fixes.py::test_a_day_first_date_with_a_one_digit_month_and_a_four_digit_year_is_still_typed_the_way_its_column_writes_dates",
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "ah437-block-start-loosen",
+  "guard": "A balance list's rows under a new account (a text column of 2 to 50 labels, every row labelled, runs of 2+ rows on average) start their own chain, never a break; a break inside one block, and a cash book whose description changes on most rows or whose note is mostly blank, are still read as one chain (AH-437)",
+  "file": "backend/anomaly_hunter/engine/schedules.py",
+  "old": "    above[_new_block(df, column_types, skipped)] = np.nan\n",
+  "new": "",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_schedules.py::test_a_new_account_block_starts_its_own_balance_and_raises_no_flag"
+  ]
+ },
+ {
+  "id": "ah437-block-runs-tighten",
+  "guard": "A balance list's rows under a new account (a text column of 2 to 50 labels, every row labelled, runs of 2+ rows on average) start their own chain, never a break; a break inside one block, and a cash book whose description changes on most rows or whose note is mostly blank, are still read as one chain (AH-437)",
+  "file": "backend/anomaly_hunter/engine/schedules.py",
+  "old": "2 * (change.sum() + 1) > len(rows)",
+  "new": "1 * (change.sum() + 1) > len(rows)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_schedules.py::test_a_cash_book_whose_description_changes_on_most_rows_or_whose_note_is_mostly_blank_is_still_one_chain"
+  ]
+ },
+ {
+  "id": "ah437-block-blank-tighten",
+  "guard": "A balance list's rows under a new account (a text column of 2 to 50 labels, every row labelled, runs of 2+ rows on average) start their own chain, never a break; a break inside one block, and a cash book whose description changes on most rows or whose note is mostly blank, are still read as one chain (AH-437)",
+  "file": "backend/anomaly_hunter/engine/schedules.py",
+  "old": "if (lab == \"\").any() or not 2",
+  "new": "if False or not 2",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_schedules.py::test_a_cash_book_whose_description_changes_on_most_rows_or_whose_note_is_mostly_blank_is_still_one_chain"
   ]
  }
 ]

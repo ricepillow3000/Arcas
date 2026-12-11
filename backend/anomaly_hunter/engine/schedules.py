@@ -19,7 +19,9 @@ is no term of it (a construction budget's % Complete, 0.28 beside whole dollars,
 through the row above's). An equation of one row's cells (Gross = Net
 + VAT) is read only in a table that also holds a chain, an equation of 3+ cells that reads the row above: a plain table
 is the relation check's, with its 9-row floor. 8 number columns are read, in sheet order, on tables of up to 200 rows (a
-schedule is short; a longer table is a list the other checks read)."""
+schedule is short; a longer table is a list the other checks read). AH-437: a block of rows under a new account (a text
+column that labels every row with one of 2 to BLOCKS labels, in runs of 2+ rows on average) starts its own chain: a
+two-account balance list's first Bank row was flagged for not carrying on from the Petty cash row above it."""
 import functools
 import itertools
 
@@ -31,6 +33,20 @@ from anomaly_hunter.engine.detectors import Why, say
 MAX_COLS = 8
 MAX_ROWS = 200
 SHARE, MIN_ROWS = 0.8, 4
+BLOCKS = 50  # labels a column holds at most to be read as the accounts of a list, as pipeline.GROUPS
+
+
+def _new_block(df, column_types, skip):
+    """-> bool per row: the first row of a block whose label (Account: Cash, then Bank) differs from the row above's."""
+    start = np.zeros(len(df), bool)
+    rows = np.flatnonzero(~skip)
+    for g in [c for c, t in column_types.items() if t == "text"][:64]:
+        lab = df[g].where(df[g].notna(), "").astype(str).str.strip().to_numpy(object)[rows]
+        change = np.r_[False, lab[1:] != lab[:-1]]
+        if (lab == "").any() or not 2 <= len(set(lab)) <= BLOCKS or 2 * (change.sum() + 1) > len(rows):
+            continue
+        start[rows[change]] = True
+    return start
 
 
 def _unit(v, whole):
@@ -108,6 +124,7 @@ def check(df, column_types, skip):
     v = np.column_stack([np.asarray(df[c], dtype=float) for c in cols])
     v[skipped | np.r_[False, np.all((v[1:] == v[:-1]) | np.isnan(v[1:]), axis=1)]] = np.nan
     above = np.vstack([np.full((1, len(cols)), np.nan), v[:-1]])
+    above[_new_block(df, column_types, skipped)] = np.nan
     m = np.column_stack([x for j in range(len(cols)) for x in (v[:, j], above[:, j])])
     held = v[~np.isnan(v)]
     whole = float(_step(held)) if len(held) and np.all(held == np.round(held)) else 1.0

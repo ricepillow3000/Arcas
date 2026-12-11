@@ -503,3 +503,58 @@ def test_a_last_payment_with_two_digits_swapped_is_flagged_with_no_card():
         t, rows = scanned(grid)
         assert flagged(rows) == [7] and f"Payment {typed}" in rows[7]["reason"] and "does not match" in rows[7]["reason"], rows[7]
         assert card(t, rows, 7)["changes"] == []
+
+
+def labelled(grid):
+    """The schedule check alone on a sheet with text columns: {row: reasons}."""
+    df = pd.DataFrame(grid[1:], columns=grid[0])
+    types = {c: "date" if c == "Date" else "number" if pd.api.types.is_numeric_dtype(df[c]) else "text" for c in df.columns}
+    out = check(df, types, np.zeros(len(df), bool))
+    return {i: o for i, o in enumerate(out) if o}
+
+
+def accounts(opening=(0, 0), slip=None):
+    """A balance list in two blocks, Cash then Bank, each carrying its own Balance from its opening; slip: (row, amount)."""
+    grid, k = [["Date", "Account", "Amount", "Balance"]], 0
+    for name, start, moves in (("Cash", opening[0], [500, -120, 250, -80, 300]), ("Bank", opening[1], [2000, -450, 600, -300, 700, -150])):
+        bal = start
+        for m in moves:
+            k += 1
+            bal += m
+            grid.append([f"2024-01-{k:02d}", name, m, bal])
+    if slip:
+        grid[slip[0]][2] = slip[1]
+    return grid
+
+
+def test_a_new_account_block_starts_its_own_balance_and_raises_no_flag():
+    # AH-437: the first Bank row was flagged for not carrying on from the Cash row above it
+    for grid in (accounts(), accounts((100, 500))):
+        assert labelled(grid) == {} and flagged(scanned(grid)[1]) == [], grid
+    interleaved = [["Date", "Account", "Amount", "Balance"], ["2024-04-01", "Petty cash", -620, 230], ["2024-04-02", "Petty cash", 950, 1180],
+                   ["2024-04-03", "Petty cash", -570, 610], ["2024-04-04", "Petty cash", 200, 810], ["2024-04-05", "Bank", 1171, 2671],
+                   ["2024-04-06", "Bank", 670, 3341], ["2024-04-07", "Bank", 308, 3649], ["2024-04-08", "Bank", 30, 3679],
+                   ["2024-04-09", "Bank", -323, 3356], ["2024-04-10", "Petty cash", 440, 1250], ["2024-04-11", "Bank", 1070, 4426],
+                   ["2024-04-12", "Bank", 755, 5181]]
+    assert labelled(interleaved) == {} and flagged(scanned(interleaved)[1]) == []
+
+
+def test_a_break_inside_one_account_block_is_still_flagged():
+    grid = accounts((100, 500), slip=(8, 650))  # Bank's third Amount 600 typed 650 under a Balance that adds 600
+    assert list(labelled(grid)) == [7], labelled(grid)
+    assert 7 in flagged(scanned(grid)[1])
+
+
+def test_a_cash_book_whose_description_changes_on_most_rows_or_whose_note_is_mostly_blank_is_still_one_chain():
+    grid, bal = [["Date", "Description", "Note", "Amount", "Balance"]], 1000
+    for k, (d, m) in enumerate([("Sales", 400), ("Rent", -300), ("Sales", 250), ("Fees", 120), ("Fees", -60), ("Supplies", -90),
+                                ("Sales", 310), ("Wages", -280), ("Sales", 150), ("Rent", -300), ("Fees", 90), ("Sales", 220)], 1):
+        bal += m
+        grid.append([f"2024-05-{k:02d}", d, "", m, bal])
+    grid[7][2] = "see receipt"
+    grid[7][4] += 40  # Balance 40 too high on Sales 310's row, carried on below
+    for r in grid[8:]:
+        r[4] += 40
+    assert list(labelled(grid)) == [6], labelled(grid)
+    assert flagged(scanned(grid)[1]) == [6]
+

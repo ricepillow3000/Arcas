@@ -143,6 +143,40 @@ def test_a_date_written_day_first_with_a_day_past_12_is_typed_the_way_its_column
     assert changes == {"A8": "2024-08-31"}
 
 
+def asked(grid, row):
+    """-> (the card's words, {cell: new value}) for sheet row `row`."""
+    t, rows = scanned(grid)
+    i = row - 2
+    job = {"op": "rec", "columns": t["columns"], "rows": t["rows"], "i": i, "limits": t["limits"], "reason": rows[i]["reason"],
+           "startRow": t["startRow"], "startCol": t["startCol"], "extra": rows[i], "calc": None}
+    rec = node([job])[0]
+    return rec["explanation"], {c["cell"]: c["new"] for c in rec["changes"]}
+
+
+def test_a_day_first_date_with_a_one_digit_month_and_a_four_digit_year_is_still_typed_the_way_its_column_writes_dates():
+    assert written(dated("31.8.2024"), 8)[1] == {"A8": "2024-08-31"}
+    assert written(dated("31-08-2024"), 8)[1] == {"A8": "2024-08-31"}
+
+
+def test_a_date_with_a_two_digit_year_among_year_first_dates_is_asked_naming_both_readings_with_no_card():
+    # AH-437: "24/08/31" got a card for 2031-08-24, where it is as likely 2024-08-31 written year first
+    for typed, day, year in (("24/08/31", "2031-08-24", "2024-08-31"), ("13.08.24", "2024-08-13", "2013-08-24"), ("24/8/20", "2020-08-24", "2024-08-20")):
+        words, changes = asked(dated(typed), 8)
+        assert changes == {}, (typed, changes)
+        assert f'"{typed}" writes its year in two digits' in words and f"it reads two ways: {day} (day-first) or {year} (year first)?" in words, words
+
+
+def test_a_month_first_date_with_a_two_digit_year_is_asked_with_no_card():
+    words, changes = asked(dated("08/31/24"), 8)
+    assert changes == {} and "it may be 2024-08-31 (month-first)" in words, words
+
+
+def test_a_date_typed_with_a_time_in_a_column_of_dates_is_asked_and_never_loses_its_time():
+    words, changes = asked(dated("13/8/2024 10:30"), 8)
+    assert changes == {}, changes
+    assert "is the date 2024-08-13 with a time, 10:30" in words and "Accept would drop the time" in words, words
+
+
 def test_a_date_that_could_be_read_either_way_gets_no_fix():
     row, changes = written(dated("03.08.2024"), 8)
     assert changes == {}
