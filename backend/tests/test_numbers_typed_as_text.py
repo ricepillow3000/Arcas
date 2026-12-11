@@ -921,3 +921,175 @@ def test_a_value_no_cell_can_hold_never_hangs_the_lookup_of_a_rules_other_column
     rows = [[f"r{k}", 5e-21, 5e-21, 3 + k, 10 + k, 100 + k] for k in range(12)] + [["x", 5e-21, 5e-21, 4, 7, "114"]]
     written, _ = far_rule_asks(["Item", "A", "B", "C", "D", "Total"], rows, 12, 5, 0)
     assert written in ([], ["114"]), written
+
+
+def r2(x):
+    return round(x * 100) / 100
+
+
+def asked_not_written(cols, rows, i, j, right):
+    written, named = far_rule_asks(cols, rows, i, j, right)
+    assert written == [], (cols[j], written, right)
+    return named
+
+
+def test_a_total_of_two_amounts_past_a_hundred_billion_is_asked_not_written():
+    # AH-444 round 10 (Reviewer #17): "Public + Intragov = Total" on the Treasury's debt (3.5e13) was written 35642707493659.18 where
+    # the row gives 35642703493659.18: the lookup skipped any leftover past 1e13. The exhaustive search has no size cutoff
+    for scale in (1e13, 1e12, 1e11, 1e10):
+        rnd = random.Random(29)
+        cols = ["Record Date", "Debt Held by the Public", "Intragovernmental Holdings", "Total Public Debt Outstanding"]
+        rows = []
+        for k in range(20):
+            p, h = r2((2.8 + rnd.random() * 0.1) * scale) + rnd.randint(0, 99) / 100, r2((0.7 + rnd.random() * 0.05) * scale) + rnd.randint(0, 99) / 100
+            rows.append([f"2024-0{1 + k % 9}-01", p, h, r2(p + h)])
+        rows[2][3] += 5e6
+        rows[5][3] -= 3e6
+        right = rows[10][3]
+        rows[10][3] = str(r2(right + 4e6))
+        asked_not_written(cols, rows, 10, 3, right)
+
+
+def test_a_rounded_division_rule_is_asked_not_written_unit_price_and_margin_percent():
+    # AH-444 round 10: Unit Price = round(Amount / Qty, 2) and Margin % = round(100 x Profit / Sales, 2) lose their rounding slack when
+    # the rule is looked up by an exact leftover: "30.25" and "14.26" were written where the rows give 29.62 and 13.86
+    rnd = random.Random(23)
+    for n in (12, 30):
+        cols = ["Item", "Qty", "Amount", "Unit Price"]
+        rows = []
+        for k in range(n):
+            q, am = rnd.randint(37, 99), rnd.randint(1000, 9000) + rnd.randint(0, 99) / 100
+            rows.append([f"I{k}", q, am, r2(am / q)])
+        rows[1][3] += 1.5
+        rows[3][3] += 2.25
+        right = rows[8][3]
+        rows[8][3] = str(r2(right + 0.63))
+        asked_not_written(cols, rows, 8, 3, right)
+        cols = ["Region", "Sales", "Profit", "Margin %"]
+        rows = []
+        for k in range(n):
+            s = rnd.randint(20000, 90000) + rnd.randint(0, 99) / 100
+            p = r2(s * (0.05 + rnd.random() * 0.2))
+            rows.append([f"R{k}", s, p, r2(100 * p / s)])
+        rows[1][3] += 1
+        rows[3][3] += 2
+        right = rows[8][3]
+        rows[8][3] = str(r2(right + 0.4))
+        asked_not_written(cols, rows, 8, 3, right)
+
+
+def test_a_rule_whose_other_column_is_blank_on_most_rows_is_asked_not_written():
+    # AH-444 round 10: Net = Gross - Discount with Discount blank on the first rows (and Rate = Tax / Gross with Tax sparse, and
+    # Net = Gross - Tax - Ded with Ded blank early) was written 613 where the row gives 573: the probes took the first rows that
+    # held every number, so a blank early on hid the rule
+    rnd = random.Random(7)
+    for n in (30, 60):
+        cols = ["Desc", "Gross", "Discount", "Net"]
+        rows = []
+        for k in range(n):
+            a, b = rnd.randint(100, 900), (rnd.randint(10, 90) if k >= n - 12 else None)
+            rows.append([f"D{k}", a, b, a if b is None else a - b])
+        rows[n - 10][3] += 7
+        rows[n - 8][3] += 9
+        right = rows[n - 4][3]
+        rows[n - 4][3] = str(right + 40)
+        asked_not_written(cols, rows, n - 4, 3, right)
+        cols = ["Emp", "Gross", "Tax", "Ded", "Net"]
+        rows = []
+        for k in range(n):
+            g, t, d = rnd.randint(1000, 3000), rnd.randint(100, 300), (rnd.randint(10, 90) if k >= n - 12 else None)
+            rows.append([f"E{k}", g, t, d, g - t - (d or 0) + (rnd.randint(1, 50) if d is None else 0)])
+        rows[n - 10][4] += 7
+        rows[n - 8][4] += 9
+        right = rows[n - 4][4]
+        rows[n - 4][4] = str(right + 40)
+        asked_not_written(cols, rows, n - 4, 4, right)
+    cols = ["Desc", "Gross", "Tax", "Rate"]
+    rows = []
+    for k in range(30):
+        g, t = rnd.randint(100, 900), (rnd.randint(5, 90) if k >= 18 else None)
+        rows.append([f"D{k}", g, t, 0.05 if t is None else round(t / g * 1e4) / 1e4])
+    rows[20][3] += 0.01
+    rows[22][3] += 0.02
+    right = rows[26][3]
+    rows[26][3] = str(round((right + 0.03) * 1e4) / 1e4)
+    asked_not_written(cols, rows, 26, 3, right)
+
+
+def test_a_rule_that_breaks_on_the_first_seven_rows_is_still_found_and_asked_by():
+    # AH-444 round 10: Balance = Debit + Credit holding from row 8 down was never found (the probes were the first 7 rows): "514"
+    # was written where the row gives 474
+    rnd = random.Random(11)
+    for n in (30, 50):
+        cols = ["Desc", "Debit", "Credit", "Balance"]
+        rows = []
+        for k in range(n):
+            a, b = rnd.randint(100, 900), rnd.randint(10, 90)
+            rows.append([f"D{k}", a, b, a + b + rnd.randint(5, 60) if k < 7 else a + b])
+        right = rows[n - 4][3]
+        rows[n - 4][3] = str(right + 40)
+        asked_not_written(cols, rows, n - 4, 3, right)
+
+
+def wide(count, typed="500", n=120):
+    """`count` numeric columns of unrelated numbers (no rule among them) with a text number among the values of the last"""
+    rnd = random.Random(31)
+    cols = ["Name"] + [f"M{c}" for c in range(count)]
+    rows = [[f"r{k}"] + [rnd.randint(400, 600) for _ in range(count)] for k in range(n)]
+    rows[6][count] = typed
+    return cols, rows
+
+
+def test_a_table_with_more_than_24_number_columns_and_a_lot_of_work_asks_instead_of_writing_a_text_number():
+    # AH-444 round 10: a table too wide to search for row rules (more than 24 number columns and columns cubed x rows past 4 million)
+    # is not searched, so no value is written on a table that was not fully checked: the card asks. 24 columns are always checked
+    # in full, and so is a 30-column table of 15 rows (the far-rule tests above)
+    cols, rows = wide(40)
+    written, _ = far_rule_asks(cols, rows, 6, 40, 500)
+    assert written == [], written
+    r = js("""
+const cols = %s, rows = %s;
+console.log(JSON.stringify(F.recommendFix(cols, rows, 6, {}, `${cols[40]} "500" is typed as text, so Excel's SUM and AVERAGE skip it`, 0, 0, {}, null, {}, undefined, 0, null, rows.length).explanation));
+""" % (json.dumps(cols), json.dumps(rows)))
+    assert "too wide to check every row rule" in r and "retype it as your source says" in r, r
+    cols, rows = wide(24)
+    written, _ = far_rule_asks(cols, rows, 6, 24, 500)
+    assert written == ["500"], written
+
+
+def test_cards_on_a_200_column_sheet_of_zeros_and_halves_each_take_under_a_second():
+    # AH-444 round 10 (Reviewer #17): 200 columns of 0 and 0.5 took over 100 s a card in the exhaustive search, 120 columns of values
+    # under a cent 12 s, 60 columns of 90% zeros 4 s: past the width where the search is run, the card asks at once
+    out = js("""
+let seed = 3; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const shapes = [[200, 300, () => (rnd() < 0.5 ? 0 : 0.5)], [200, 300, () => Math.floor(rnd() * 3)], [60, 2000, () => (rnd() < 0.9 ? 0 : 1)], [200, 600, () => (rnd() < 0.99 ? 0 : 1)], [120, 300, () => rnd() * 0.01]];
+const out = [];
+for (const [w, n, g] of shapes) {
+  const cols = Array.from({ length: w }, (_, c) => `C${c}`), rows = Array.from({ length: n }, () => cols.map(g));
+  let worst = 0, written = 0;
+  for (let q = 0; q < 10; q++) {
+    const i = (q * 97 + 5) % n, j = (q * 13 + 1) % w;
+    rows[i][j] = String(rows[i][j]);
+    const t = performance.now();
+    written += F.recommendFix(cols, rows, i, {}, `${cols[j]} "${rows[i][j]}" is typed as text, so Excel's SUM and AVERAGE skip it`, 0, 0, {}, null, {}, undefined, 0, null, n).changes.length;
+    worst = Math.max(worst, performance.now() - t);
+  }
+  out.push([Math.round(worst), written]);
+}
+console.log(JSON.stringify(out));
+""")
+    print("worst card ms and cards written per shape:", out)
+    assert all(ms < 1000 and written == 0 for ms, written in out), out
+
+
+def test_a_small_rate_its_own_rows_tax_proves_keeps_its_card_in_a_percent_column_of_larger_rates():
+    # AH-444 round 10: "0.5" in a Rate % column of 3-35 lies outside the column's range, but Tax = Gross x Rate / 100 holds on
+    # every row and its own row's Tax (5 on 1000) gives 0.5 exactly: the row proves it, so it is no two-scale question
+    out = js("""
+const cols = ["Item", "Gross", "Rate %", "Tax"], rates = [3, 8, 12, 20, 35, 5, 15];
+const rows = rates.map((r, k) => [`I${k}`, 1000 + 100 * k, r, +((1000 + 100 * k) * r / 100).toFixed(2)]);
+rows.push(["I7", 1000, "0.5", 5]);
+const r = F.recommendFix(cols, rows, rows.length - 1, {}, `Rate % "0.5" is typed as text, so Excel's SUM and AVERAGE skip it`, 0, 0, {}, null, {});
+console.log(JSON.stringify([r.changes.map((c) => c.new), r.explanation]));
+""")
+    assert out[0] == ["0.5"], out

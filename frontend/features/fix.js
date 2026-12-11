@@ -164,68 +164,24 @@ const idLike = (rows, c, columns) => memo(rows, `id ${c}`, () => {
   return n.length > 0 && n.every(Number.isInteger) && (n.every((x) => x === n[0]) || n.every((x) => x >= 1900 && x <= 2100));
 });
 const SHARE = 0.6;
-// AH-444 round 9: a loose rule is found by whether the row arithmetic can close, over EVERY numeric column however far apart
-// (round 8 tried only the 16 / 10 columns nearest the result: a payroll's Net Pay = Gross Pay - Total Taxes - Total Deductions
-// with Gross Pay 12 columns away was written 720.56 where the row gives 620.56). On PROBE rows spread through the result
-// column's numbers, the value a column would need for a form to close (c = j - a - b) is looked up in a hash of every column's
-// values on that row; only a column that closes on 2+ probe rows is then tried on the whole sample, as before
-const PROBES = 8;
-const spreadOf = (rows, j) => memo(rows, `spread ${j}`, () => {
-  const all = numbers(rows, j), len = all.length, n = Math.min(len, 200), pick = [];
-  for (let s = 0; s < n; s++) pick.push(rows[all[len <= 200 ? s : Math.floor(s * len / 200)]]);
-  return pick;
-});
-const closing = (cand, w) => {
-  const maps = new Map(), vote = new Int32Array(w);
-  const mapOf = (r) => {
-    let m = maps.get(r);
-    if (!m) {
-      maps.set(r, (m = new Map()));
-      for (const c of cand) if (typeof r[c] === "number" && Number.isFinite(r[c])) { const k = Math.round(r[c] * 100); (m.get(k) ?? m.set(k, []).get(k)).push(c); }
-    }
-    return m;
-  };
-  // the first PROBES rows of `pick` holding numbers in all of `has` (none where under 3: no rule holds on 3 rows)
-  const probesOf = (pick, has) => {
-    const probes = [];
-    for (const r of pick) { if (has.every((c) => typeof r[c] === "number")) probes.push(r); if (probes.length >= PROBES) break; }
-    return probes.length < 3 ? [] : probes;
-  };
-  // the columns that close `need(r)` on 2+ of those rows (their values lie within half a cent of it) and `keep`
-  const find = (probes, need, keep) => {
-    const got = [], touched = [];
-    for (const r of probes) {
-      const x = need(r) * 100;
-      if (!(Math.abs(x) < 1e13)) continue; // no cell holds it; and past 2^53 the next whole number is the same one (the loop below never ends)
-      const m = mapOf(r);
-      for (let k = Math.round(x - 0.5), hi = Math.round(x + 0.5); k <= hi; k++) for (const c of m.get(k) ?? []) if (keep(c)) (vote[c]++ || touched.push(c), vote[c] === 2 && got.push(c));
-    }
-    for (const c of touched) vote[c] = 0;
-    return got;
-  };
-  return { probesOf, find };
-};
-const CLOSE = [(a, j) => j - a, (a, j) => a - j, (a, j) => j / a, (a, j) => j * a, (a, j) => j * a / 100]; // the other column each of RULES needs
 const looseOf = (rows, j, columns) => memo(rows, `loose ${j}`, () => {
   const out = [], w = Math.max(...rows.map((r) => r.length));
-  const cols = [];
-  for (let c = 0; c < w; c++) if (c !== j && numbers(rows, c).length >= 3 && !idLike(rows, c, columns)) cols.push(c);
-  const { probesOf, find } = closing(cols, w), pick = spreadOf(rows, j);
-  const tryRule = (a, b, f) => {
-    let fails = 0, held = 0, all = 0;
+  for (let a = 0; a < w; a++) for (let b = 0; b < w; b++) if (a !== j && b !== j && a !== b && !idLike(rows, a, columns) && !idLike(rows, b, columns)) {
+    const state = RULES.map(() => ({ fails: 0, held: 0, out: false }));
+    let live = RULES.length, all = 0;
     for (const k of heldRows(rows, [a, b, j])) {
-      const r = rows[k], v = f(r[a], r[b]);
+      const r = rows[k];
       all++;
-      if (!Number.isFinite(v)) continue;
-      if (Math.abs(v - r[j]) <= 0.005) held++;
-      else fails++;
-      if (fails >= 10 && held < 2 * fails) return;
+      RULES.forEach((f, q) => {
+        const t = state[q], v = f(r[a], r[b]);
+        if (t.out || !Number.isFinite(v)) return;
+        if (Math.abs(v - r[j]) <= 0.005) t.held++;
+        else t.fails++;
+        if (t.fails >= 10 && t.held < 2 * t.fails) (t.out = true, live--);
+      });
+      if (!live) break;
     }
-    if (held >= 3 && held > 2 * fails && held >= SHARE * all) out.push({ a, b, f });
-  };
-  for (const a of cols) {
-    const probes = probesOf(pick, [a]);
-    if (probes.length) RULES.forEach((f, q) => { for (const b of find(probes, (r) => CLOSE[q](r[a], r[j]), (c) => c !== a)) tryRule(a, b, f); });
+    RULES.forEach((f, q) => { const t = state[q]; if (!t.out && t.held >= 3 && t.held > 2 * t.fails && t.held >= SHARE * all) out.push({ a, b, f }); });
   }
   return out;
 });
@@ -242,9 +198,11 @@ const RULES3 = [
   (a, b, c) => a + b + c, (a, b, c) => a + b - c, (a, b, c) => a - b - c, (a, b, c) => a * b + c, (a, b, c) => a * b - c, (a, b, c) => (a + b) * c,
 ];
 const looseOf3 = (rows, j, columns) => memo(rows, `loose3 ${j}`, () => {
-  const pick = spreadOf(rows, j), w = Math.max(...rows.map((r) => r.length)), cand = [];
+  const all = numbers(rows, j), len = all.length, n = Math.min(len, 200), pick = [];
+  for (let s = 0; s < n; s++) pick.push(rows[all[len <= 200 ? s : Math.floor(s * len / 200)]]);
+  const w = Math.max(...rows.map((r) => r.length)), cand = [];
   for (let c = 0; c < w; c++) if (c !== j && !idLike(rows, c, columns) && pick.reduce((t, r) => t + (typeof r[c] === "number" ? 1 : 0), 0) >= 3) cand.push(c);
-  const out = [], { probesOf, find } = closing(cand, w);
+  const out = [];
   const tryRule = (a, b, c, f) => {
     let held = 0, fails = 0, all = 0;
     for (const r of pick) {
@@ -258,19 +216,24 @@ const looseOf3 = (rows, j, columns) => memo(rows, `loose3 ${j}`, () => {
     }
     if (held >= 3 && held > 2 * fails && held >= SHARE * all) out.push({ a, b, c, f });
   };
-  // the third column each form needs, given the other two and the result: a+b+c, a+b-c, a*b+c, a*b-c and (a+b)*c are
-  // the same for (a, b) and (b, a), so only a < b; a-b-c is not, and its b and c are the same either way round
-  const needs = [
-    [RULES3[0], (r, a, b) => r[j] - r[a] - r[b], (c, b) => c > b], [RULES3[1], (r, a, b) => r[a] + r[b] - r[j]], [RULES3[3], (r, a, b) => r[j] - r[a] * r[b]],
-    [RULES3[4], (r, a, b) => r[a] * r[b] - r[j]], [RULES3[5], (r, a, b) => r[j] / (r[a] + r[b])],
-  ];
-  for (const a of cand) for (const b of cand) if (b !== a) {
-    const probes = probesOf(pick, [a, b]);
-    if (!probes.length) continue;
-    if (b > a) for (const [f, need, extra] of needs) for (const c of find(probes, (r) => need(r, a, b), (c) => c !== a && c !== b && (!extra || extra(c, b)))) tryRule(a, b, c, f);
-    for (const c of find(probes, (r) => r[a] - r[b] - r[j], (c) => c > b && c !== a)) tryRule(a, b, c, RULES3[2]);
+  for (const a of cand) for (const b of cand) if (b > a) for (const c of cand) {
+    if (c === a || c === b) continue;
+    if (c > b) tryRule(a, b, c, RULES3[0]);
+    tryRule(a, b, c, RULES3[1]); tryRule(a, b, c, RULES3[3]); tryRule(a, b, c, RULES3[4]); tryRule(a, b, c, RULES3[5]);
   }
+  for (const a of cand) for (const b of cand) if (b !== a) for (const c of cand) if (c > b && c !== a) tryRule(a, b, c, RULES3[2]);
   return out;
+});
+// AH-444 round 10: a table too wide to check every row rule is not searched at all (the search grows with the square and the
+// cube of the number of columns: 200 columns of 0 and 0.5 took over 100 s a card): a text number there that would get a card asks
+// instead, never written on a table that was not fully checked. Too wide = more than WIDE number columns (numbers on 3+ rows,
+// no id or year columns, the ones the search tries) AND more work than WORK (columns cubed x rows, at most 200): 30 columns of
+// 15 rows are still checked in full, 60 columns of 2,000 rows are not
+const WIDE = 24, WORK = 4e6;
+const crowdedOf = (rows, columns) => memo(rows, "crowded", () => {
+  let n = 0;
+  for (let c = 0, w = Math.max(...rows.map((r) => r.length)); c < w; c++) if (numbers(rows, c).length >= 3 && !idLike(rows, c, columns)) n++;
+  return n > WIDE && n ** 3 * Math.min(rows.length, 200) > WORK;
 });
 const looseValues3 = (rows, i, j, columns) => looseOf3(rows, j, columns).flatMap(({ a, b, c, f }) => {
   const r = rows[i], v = typeof r[a] === "number" && typeof r[b] === "number" && typeof r[c] === "number" ? f(r[a], r[b], r[c]) : NaN;
@@ -398,8 +361,9 @@ export function recommendFix(columns, rows, i, limits, reason, startRow, startCo
     const pct = typed && !dotted && /%\s*$/.test(v), plain = typed && !dotted && !pct, n0 = typed ? numberOf(v) : NaN;
     const scale = pct ? scaleOf(tab, at, j, columns) : null;
     const w = plain ? n0 : scale ? (scale === "points" ? +(n0 * 100).toPrecision(15) : n0) : null;
-    const loose = w === null ? [] : [...looseValues(tab, at, j, columns), ...looseValues3(tab, at, j, columns), ...totalValue(tab, at, j)].filter((g) => !(Math.abs(g - w) <= 0.005));
-    const given = w === null ? [] : ruleValues(tab, at, j), other = [...given.filter((g) => !(Math.abs(g - w) <= 0.005)), ...loose];
+    const crowded = w !== null && crowdedOf(tab, columns); // AH-444 round 10: too wide to check every row rule
+    const loose = w === null ? [] : [...(crowded ? [] : [...looseValues(tab, at, j, columns), ...looseValues3(tab, at, j, columns)]), ...totalValue(tab, at, j)].filter((g) => !(Math.abs(g - w) <= 0.005));
+    const given = w === null || crowded ? [] : ruleValues(tab, at, j), other = [...given.filter((g) => !(Math.abs(g - w) <= 0.005)), ...loose];
     const broken = other.length > 0;
     // AH-444 round 5: the engine's "(maybe X)" or "(likely X)" for this column (its whole name: "Tax Rate" is no "Tax") with X
     // another value; a rule most rows keep (the looser set) that gives another value; a sign no other number of the column has
@@ -423,7 +387,7 @@ export function recommendFix(columns, rows, i, limits, reason, startRow, startCo
     const crossed = two && strange;
     const unclear = free && ((sized && !asPoints) || (asPoints && strange) || named.length > 0 || (two && (!enough || crossed)));
     const doubt = !unclear && !broken && w !== null && (named.length > 0 || elsewhere || odd);
-    const text = typed && !dotted && !broken && !unclear && !doubt && w !== null;
+    const text = typed && !dotted && !broken && !unclear && !doubt && w !== null && !crowded;
     if (unclear && (two || (named.length && !strange)))
       asked.push(`${c} "${v.trim()}" is text, so Excel's SUM and AVERAGE skip it, and it reads two ways: ${w} or ${alt}? ` +
         "Retype it as the one your source says.");
@@ -441,7 +405,10 @@ export function recommendFix(columns, rows, i, limits, reason, startRow, startCo
       asked.push(`${c} "${v.trim()}" is text, so Excel's SUM and AVERAGE skip it, and ` + (theirs.length
         ? `it reads two ways: ${w} or ${theirs[0]}? Retype it as the one your source says.`
         : `it reads ${w}, but ${odd ? `every other number in this column is ${w > 0 ? "negative" : "positive"}` : "the rest of this row does not agree with it"}: retype it as your source says.`));
-    } else if (pct && scale === null) // AH-425: which number it means is the person's to say
+    } else if (crowded && typed && !dotted) // AH-444 round 10: a table with more than WIDE number columns was not fully checked: the person says which
+      asked.push(`${c} "${v.trim()}" is text, so Excel's SUM and AVERAGE skip it, and this table is too wide to check every row rule: ` +
+        "retype it as your source says.");
+    else if (pct && scale === null) // AH-425: which number it means is the person's to say
       asked.push(`${c} "${v.trim()}" is text, so Excel's SUM and AVERAGE skip it, and nothing on the sheet says which number ` +
         `it means: ${+(numberOf(v) * 100).toPrecision(15)} or ${numberOf(v)}? Retype it as the one your source says.`);
     const past = (a, b) => typeof v === "number" && ((a != null && v < a) || (b != null && v > b));

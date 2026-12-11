@@ -21833,12 +21833,13 @@
   "id": "ah423-row-says-loosen",
   "guard": "A percent typed as text gets no card where a rule two other columns keep on 3+ other rows (a sum, difference, product or ratio, x100 too) gives the cell another value than the card's: Net = Sale - Discount proves 30, not 0.1 (AH-423, Orchestrator rule)",
   "file": "frontend/features/fix.js",
-  "old": "const given = w === null ? [] : ruleValues(tab, at, j),",
+  "old": "const given = w === null || crowded ? [] : ruleValues(tab, at, j),",
   "new": "const given = [],",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_schedule_percents_and_month_headers.py::test_a_percent_typed_as_text_where_the_rows_own_rule_gives_another_value_is_flagged_with_no_card",
-   "backend/tests/test_schedule_percents_and_month_headers.py::test_a_rule_kept_on_only_two_other_rows_proves_nothing_so_a_proven_scale_keeps_its_card"
+   "backend/tests/test_schedule_percents_and_month_headers.py::test_a_rule_kept_on_only_two_other_rows_proves_nothing_so_a_proven_scale_keeps_its_card",
+   "backend/tests/test_numbers_typed_as_text.py::test_a_small_rate_its_own_rows_tax_proves_keeps_its_card_in_a_percent_column_of_larger_rates"
   ]
  },
  {
@@ -22300,8 +22301,8 @@
   "id": "ah444-scaled-card-loosen",
   "guard": "A number typed as text gets a card (a value written on Accept) only where the sheet confirms the value it would write, in every column whatever its header and in every form (\"12\", \"0.12\", \"12%\" at the column's scale): its own row's rules give exactly that value, or no rule applies and the value lies in the range (half the smallest to twice the largest) of 3+ other numbers of the same column in the same table and the engine's reason names no other value (\"this is 12 (maybe 0.12)\"). Otherwise the card asks with no value: \"it reads 12, but the rest of the column is 0.08 to 0.15\", \"12 or 0.12?\" in a percent column (a %, pct or percent header, or Gross x Rate / 100 = Tax on 3+ other rows), or \"the row's own numbers give it another value\" (text its rules break, or whose rules give two values); a 0 stays a card, under 3 other numbers and no rule the number is typed as it is, and \"0.045\" is never 45. A rule is looked for on rows holding its columns' numbers, never on every-nth rows that a repeating sheet can line up with, and a table is read by its own rows only (never the tables beside it); a row the rule cannot be worked on (a 0 it divides by) is left out of it, never NaN; a row the pane replaces (Accept, I fixed it, Undo) drops what was worked out from the old one (AH-444, round 4)",
   "file": "frontend/features/fix.js",
-  "old": "!broken && !unclear && !doubt && w !== null;",
-  "new": "!broken && !doubt && w !== null;",
+  "old": "!broken && !unclear && !doubt && w !== null && !crowded;",
+  "new": "!broken && !doubt && w !== null && !crowded;",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_numbers_typed_as_text.py::test_a_rate_header_alone_reads_no_scale_and_a_percent_header_with_no_rule_asks_which_scale",
@@ -22556,8 +22557,8 @@
   "id": "ah444-loose-rule-loosen",
   "guard": "A number typed as text is a question where a rule two other columns keep on 3+ other rows, and on more than twice as many as break it, gives another value (the strict set drops a rule at its 2nd broken row) (AH-444, round 5)",
   "file": "frontend/features/fix.js",
-  "old": "if (held >= 3 && held > 2 * fails && held >= SHARE * all) out.push({ a, b, f })",
-  "new": "if (held >= 3 && false && held >= SHARE * all) out.push({ a, b, f })",
+  "old": "if (!t.out && t.held >= 3 && t.held > 2 * t.fails && t.held >= SHARE * all)",
+  "new": "if (!t.out && false && t.held > 2 * t.fails && t.held >= SHARE * all)",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_numbers_typed_as_text.py::test_text_that_breaks_a_rule_holding_on_most_rows_is_asked_even_where_two_other_rows_break_it_too",
@@ -22568,8 +22569,8 @@
   "id": "ah444-loose-rule-held-tighten",
   "guard": "A number typed as text is a question where a rule two other columns keep on 3+ other rows, and on more than twice as many as break it, gives another value (the strict set drops a rule at its 2nd broken row) (AH-444, round 5)",
   "file": "frontend/features/fix.js",
-  "old": "if (held >= 3 && held > 2 * fails && held >= SHARE * all) out.push({ a, b, f })",
-  "new": "if (held >= 1 && held > 2 * fails && held >= SHARE * all) out.push({ a, b, f })",
+  "old": "t.held >= 3 && t.held > 2 * t.fails && t.held >= SHARE",
+  "new": "t.held >= 1 && t.held > 2 * t.fails && t.held >= SHARE",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_numbers_typed_as_text.py::test_text_that_breaks_a_rule_holding_on_most_rows_is_asked_even_where_two_other_rows_break_it_too",
@@ -22581,8 +22582,8 @@
   "id": "ah444-loose-rule-ratio-tighten",
   "guard": "A number typed as text is a question where a rule two other columns keep on 3+ other rows, and on more than twice as many as break it, gives another value (the strict set drops a rule at its 2nd broken row) (AH-444, round 5)",
   "file": "frontend/features/fix.js",
-  "old": "if (held >= 3 && held > 2 * fails && held >= SHARE * all) out.push({ a, b, f })",
-  "new": "if (held >= 3 && held > fails && held >= SHARE * all) out.push({ a, b, f })",
+  "old": "t.held >= 3 && t.held > 2 * t.fails && t.held >= SHARE",
+  "new": "t.held >= 3 && t.held > t.fails && t.held >= SHARE",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_numbers_typed_as_text.py::test_text_that_breaks_a_rule_holding_on_most_rows_is_asked_even_where_two_other_rows_break_it_too",
@@ -22626,8 +22627,8 @@
   "id": "ah444-doubt-loosen",
   "guard": "A number typed as text is a card only where nothing else on its row disagrees: any other part of the row's reason but this cell's typed-as-text part and its own size-limit part (a running balance that does not follow, two digits swapped, a debit off by, another cell's flag) makes it a question, not a write (AH-444, round 5)",
   "file": "frontend/features/fix.js",
-  "old": "const text = typed && !dotted && !broken && !unclear && !doubt && w !== null;",
-  "new": "const text = typed && !dotted && !broken && !unclear && w !== null;",
+  "old": "const text = typed && !dotted && !broken && !unclear && !doubt && w !== null && !crowded;",
+  "new": "const text = typed && !dotted && !broken && !unclear && w !== null && !crowded;",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_numbers_typed_as_text.py::test_a_running_balance_typed_as_text_that_does_not_follow_the_row_above_is_asked_never_written",
@@ -22639,8 +22640,8 @@
   "id": "ah444-loose3-rule-loosen",
   "guard": "A number typed as text is a question where a rule three other columns keep (Qty x Price + Ship = Total) on 3+ other rows, and on more than twice as many as break it, gives another value; it only ever asks, never confirms a write (AH-444, round 6)",
   "file": "frontend/features/fix.js",
-  "old": "...looseValues3(tab, at, j, columns), ",
-  "new": "",
+  "old": ", ...looseValues3(tab, at, j, columns)]",
+  "new": "]",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_numbers_typed_as_text.py::test_text_that_breaks_a_three_column_rule_the_rows_keep_is_asked_naming_the_value_and_text_that_keeps_it_gets_its_card"
@@ -22650,8 +22651,8 @@
   "id": "ah444-loose3-rule-held-tighten",
   "guard": "A number typed as text is a question where a rule three other columns keep (Qty x Price + Ship = Total) on 3+ other rows, and on more than twice as many as break it, gives another value; it only ever asks, never confirms a write (AH-444, round 6)",
   "file": "frontend/features/fix.js",
-  "old": "if (held >= 3 && held > 2 * fails && held >= SHARE * all) out.push({ a, b, c, f })",
-  "new": "if (held >= 1 && held > 2 * fails && held >= SHARE * all) out.push({ a, b, c, f })",
+  "old": "if (held >= 3 && held > 2 * fails && held >= SHARE * all) out.push",
+  "new": "if (held >= 1 && held > 2 * fails && held >= SHARE * all) out.push",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_numbers_typed_as_text.py::test_a_three_column_rule_holding_on_only_two_other_rows_or_not_on_twice_as_many_as_break_it_is_no_rule_to_ask_by"
@@ -22661,8 +22662,8 @@
   "id": "ah444-loose3-rule-ratio-tighten",
   "guard": "A number typed as text is a question where a rule three other columns keep (Qty x Price + Ship = Total) on 3+ other rows, and on more than twice as many as break it, gives another value; it only ever asks, never confirms a write (AH-444, round 6)",
   "file": "frontend/features/fix.js",
-  "old": "if (held >= 3 && held > 2 * fails && held >= SHARE * all) out.push({ a, b, c, f })",
-  "new": "if (held >= 3 && held > fails && held >= SHARE * all) out.push({ a, b, c, f })",
+  "old": "if (held >= 3 && held > 2 * fails && held >= SHARE * all) out.push",
+  "new": "if (held >= 3 && held > fails && held >= SHARE * all) out.push",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_numbers_typed_as_text.py::test_a_three_column_rule_holding_on_only_two_other_rows_or_not_on_twice_as_many_as_break_it_is_no_rule_to_ask_by"
@@ -22775,8 +22776,8 @@
   "id": "ah444-loose-share-loosen",
   "guard": "A looser two-column rule also holds on 60% of the rows that hold all its numbers (AH-444, round 7)",
   "file": "frontend/features/fix.js",
-  "old": "if (held >= 3 && held > 2 * fails && held >= SHARE * all) out.push({ a, b, f })",
-  "new": "if (held >= 3 && held > 2 * fails) out.push({ a, b, f })",
+  "old": " && t.held >= SHARE * all) out.push({ a, b, f })",
+  "new": ") out.push({ a, b, f })",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_numbers_typed_as_text.py::test_a_looser_rule_holds_on_60_percent_of_the_rows_that_hold_all_its_numbers"
@@ -22827,39 +22828,84 @@
   ]
  },
  {
-  "id": "ah444-loose-lookup-disabled-loosen",
-  "guard": "A loose rule's other column is looked up in a hash of every column's values on the probe rows, however far apart the columns sit (AH-444, round 9)",
+  "id": "ah444-wide-columns-loosen",
+  "guard": "A table with more than 24 number columns and more work than columns cubed x rows past 4 million is not searched for row rules, and a text number there that would get a card asks instead of being written (AH-444, round 10)",
   "file": "frontend/features/fix.js",
-  "old": "for (const c of m.get(k) ?? []) if (keep(c))",
-  "new": "for (const c of m.get(k) ?? []) if (false && keep(c))",
+  "old": "const WIDE = 24, WORK = 4e6;",
+  "new": "const WIDE = 2400, WORK = 4e6;",
   "kind": "loosen",
   "tests": [
-   "backend/tests/test_numbers_typed_as_text.py::test_a_payroll_register_net_pay_typed_as_text_is_asked_by_gross_pay_less_total_taxes_and_total_deductions_16_and_20_columns",
+   "backend/tests/test_numbers_typed_as_text.py::test_a_table_with_more_than_24_number_columns_and_a_lot_of_work_asks_instead_of_writing_a_text_number",
+   "backend/tests/test_numbers_typed_as_text.py::test_cards_on_a_200_column_sheet_of_zeros_and_halves_each_take_under_a_second"
+  ]
+ },
+ {
+  "id": "ah444-wide-work-loosen",
+  "guard": "A table with more than 24 number columns and more work than columns cubed x rows past 4 million is not searched for row rules, and a text number there that would get a card asks instead of being written (AH-444, round 10)",
+  "file": "frontend/features/fix.js",
+  "old": "const WIDE = 24, WORK = 4e6;",
+  "new": "const WIDE = 24, WORK = 4e12;",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_a_table_with_more_than_24_number_columns_and_a_lot_of_work_asks_instead_of_writing_a_text_number",
+   "backend/tests/test_numbers_typed_as_text.py::test_cards_on_a_200_column_sheet_of_zeros_and_halves_each_take_under_a_second"
+  ]
+ },
+ {
+  "id": "ah444-wide-work-tighten",
+  "guard": "A table with more than 24 number columns and more work than columns cubed x rows past 4 million is not searched for row rules, and a text number there that would get a card asks instead of being written (AH-444, round 10)",
+  "file": "frontend/features/fix.js",
+  "old": "const WIDE = 24, WORK = 4e6;",
+  "new": "const WIDE = 24, WORK = 4;",
+  "kind": "tighten",
+  "tests": [
    "backend/tests/test_numbers_typed_as_text.py::test_a_total_of_net_tax_and_ship_with_inputs_12_or_more_columns_away_is_asked_not_written_on_30_and_60_column_sheets",
-   "backend/tests/test_numbers_typed_as_text.py::test_a_two_column_rule_whose_inputs_sit_20_to_30_columns_apart_is_asked_not_written"
+   "backend/tests/test_numbers_typed_as_text.py::test_a_two_column_rule_whose_inputs_sit_20_to_30_columns_apart_is_asked_not_written",
+   "backend/tests/test_numbers_typed_as_text.py::test_a_table_with_more_than_24_number_columns_and_a_lot_of_work_asks_instead_of_writing_a_text_number"
   ]
  },
  {
-  "id": "ah444-loose-lookup-votes-loosen",
-  "guard": "A column closes a loose rule only on 2+ probe rows (AH-444, round 9)",
+  "id": "ah444-wide-ask-loosen",
+  "guard": "A table with more than 24 number columns and more work than columns cubed x rows past 4 million is not searched for row rules, and a text number there that would get a card asks instead of being written (AH-444, round 10)",
   "file": "frontend/features/fix.js",
-  "old": "vote[c] === 2 && got.push(c)",
-  "new": "vote[c] === 99 && got.push(c)",
+  "old": "} else if (crowded && typed && !dotted)",
+  "new": "} else if (false && crowded && typed && !dotted)",
   "kind": "loosen",
   "tests": [
-   "backend/tests/test_numbers_typed_as_text.py::test_a_payroll_register_net_pay_typed_as_text_is_asked_by_gross_pay_less_total_taxes_and_total_deductions_16_and_20_columns",
-   "backend/tests/test_numbers_typed_as_text.py::test_a_total_of_net_tax_and_ship_with_inputs_12_or_more_columns_away_is_asked_not_written_on_30_and_60_column_sheets"
+   "backend/tests/test_numbers_typed_as_text.py::test_a_table_with_more_than_24_number_columns_and_a_lot_of_work_asks_instead_of_writing_a_text_number"
   ]
  },
  {
-  "id": "ah444-loose-lookup-huge-loosen",
-  "guard": "A leftover no cell can hold is never looked up (past 2^53 cents the lookup's loop never ends) (AH-444, round 9)",
+  "id": "ah444-wide-card-loosen",
+  "guard": "A table with more than 24 number columns and more work than columns cubed x rows past 4 million is not searched for row rules, and a text number there that would get a card asks instead of being written (AH-444, round 10)",
   "file": "frontend/features/fix.js",
-  "old": "if (!(Math.abs(x) < 1e13)) continue;",
-  "new": "if (!Number.isFinite(x)) continue;",
+  "old": "&& w !== null && !crowded;",
+  "new": "&& w !== null;",
   "kind": "loosen",
   "tests": [
-   "backend/tests/test_numbers_typed_as_text.py::test_a_value_no_cell_can_hold_never_hangs_the_lookup_of_a_rules_other_column"
+   "backend/tests/test_numbers_typed_as_text.py::test_a_table_with_more_than_24_number_columns_and_a_lot_of_work_asks_instead_of_writing_a_text_number"
+  ]
+ },
+ {
+  "id": "ah444-wide-strict-loosen",
+  "guard": "A table with more than 24 number columns and more work than columns cubed x rows past 4 million is not searched for row rules, and a text number there that would get a card asks instead of being written (AH-444, round 10)",
+  "file": "frontend/features/fix.js",
+  "old": "const given = w === null || crowded ? [] :",
+  "new": "const given = w === null ? [] :",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_cards_on_a_200_column_sheet_of_zeros_and_halves_each_take_under_a_second"
+  ]
+ },
+ {
+  "id": "ah444-wide-loose-loosen",
+  "guard": "A table with more than 24 number columns and more work than columns cubed x rows past 4 million is not searched for row rules, and a text number there that would get a card asks instead of being written (AH-444, round 10)",
+  "file": "frontend/features/fix.js",
+  "old": "...(crowded ? [] : [...looseValues(",
+  "new": "...(false ? [] : [...looseValues(",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_cards_on_a_200_column_sheet_of_zeros_and_halves_each_take_under_a_second"
   ]
  }
 ]
