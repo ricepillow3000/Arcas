@@ -22556,8 +22556,8 @@
   "id": "ah444-loose-rule-loosen",
   "guard": "A number typed as text is a question where a rule two other columns keep on 3+ other rows, and on more than twice as many as break it, gives another value (the strict set drops a rule at its 2nd broken row) (AH-444, round 5)",
   "file": "frontend/features/fix.js",
-  "old": "if (!t.out && t.held >= 3 && t.held > 2 * t.fails && t.held >= SHARE * all)",
-  "new": "if (!t.out && false && t.held > 2 * t.fails && t.held >= SHARE * all)",
+  "old": "if (held >= 3 && held > 2 * fails && held >= SHARE * all) out.push({ a, b, f })",
+  "new": "if (held >= 3 && false && held >= SHARE * all) out.push({ a, b, f })",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_numbers_typed_as_text.py::test_text_that_breaks_a_rule_holding_on_most_rows_is_asked_even_where_two_other_rows_break_it_too",
@@ -22568,8 +22568,8 @@
   "id": "ah444-loose-rule-held-tighten",
   "guard": "A number typed as text is a question where a rule two other columns keep on 3+ other rows, and on more than twice as many as break it, gives another value (the strict set drops a rule at its 2nd broken row) (AH-444, round 5)",
   "file": "frontend/features/fix.js",
-  "old": "t.held >= 3 && t.held > 2 * t.fails && t.held >= SHARE",
-  "new": "t.held >= 1 && t.held > 2 * t.fails && t.held >= SHARE",
+  "old": "if (held >= 3 && held > 2 * fails && held >= SHARE * all) out.push({ a, b, f })",
+  "new": "if (held >= 1 && held > 2 * fails && held >= SHARE * all) out.push({ a, b, f })",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_numbers_typed_as_text.py::test_text_that_breaks_a_rule_holding_on_most_rows_is_asked_even_where_two_other_rows_break_it_too",
@@ -22581,8 +22581,8 @@
   "id": "ah444-loose-rule-ratio-tighten",
   "guard": "A number typed as text is a question where a rule two other columns keep on 3+ other rows, and on more than twice as many as break it, gives another value (the strict set drops a rule at its 2nd broken row) (AH-444, round 5)",
   "file": "frontend/features/fix.js",
-  "old": "t.held >= 3 && t.held > 2 * t.fails && t.held >= SHARE",
-  "new": "t.held >= 3 && t.held > t.fails && t.held >= SHARE",
+  "old": "if (held >= 3 && held > 2 * fails && held >= SHARE * all) out.push({ a, b, f })",
+  "new": "if (held >= 3 && held > fails && held >= SHARE * all) out.push({ a, b, f })",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_numbers_typed_as_text.py::test_text_that_breaks_a_rule_holding_on_most_rows_is_asked_even_where_two_other_rows_break_it_too",
@@ -22650,8 +22650,8 @@
   "id": "ah444-loose3-rule-held-tighten",
   "guard": "A number typed as text is a question where a rule three other columns keep (Qty x Price + Ship = Total) on 3+ other rows, and on more than twice as many as break it, gives another value; it only ever asks, never confirms a write (AH-444, round 6)",
   "file": "frontend/features/fix.js",
-  "old": "if (held >= 3 && held > 2 * fails && held >= SHARE * all) out.push",
-  "new": "if (held >= 1 && held > 2 * fails && held >= SHARE * all) out.push",
+  "old": "if (held >= 3 && held > 2 * fails && held >= SHARE * all) out.push({ a, b, c, f })",
+  "new": "if (held >= 1 && held > 2 * fails && held >= SHARE * all) out.push({ a, b, c, f })",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_numbers_typed_as_text.py::test_a_three_column_rule_holding_on_only_two_other_rows_or_not_on_twice_as_many_as_break_it_is_no_rule_to_ask_by"
@@ -22661,8 +22661,8 @@
   "id": "ah444-loose3-rule-ratio-tighten",
   "guard": "A number typed as text is a question where a rule three other columns keep (Qty x Price + Ship = Total) on 3+ other rows, and on more than twice as many as break it, gives another value; it only ever asks, never confirms a write (AH-444, round 6)",
   "file": "frontend/features/fix.js",
-  "old": "if (held >= 3 && held > 2 * fails && held >= SHARE * all) out.push",
-  "new": "if (held >= 3 && held > fails && held >= SHARE * all) out.push",
+  "old": "if (held >= 3 && held > 2 * fails && held >= SHARE * all) out.push({ a, b, c, f })",
+  "new": "if (held >= 3 && held > fails && held >= SHARE * all) out.push({ a, b, c, f })",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_numbers_typed_as_text.py::test_a_three_column_rule_holding_on_only_two_other_rows_or_not_on_twice_as_many_as_break_it_is_no_rule_to_ask_by"
@@ -22775,8 +22775,8 @@
   "id": "ah444-loose-share-loosen",
   "guard": "A looser two-column rule also holds on 60% of the rows that hold all its numbers (AH-444, round 7)",
   "file": "frontend/features/fix.js",
-  "old": " && t.held >= SHARE * all) out.push({ a, b, f })",
-  "new": ") out.push({ a, b, f })",
+  "old": "if (held >= 3 && held > 2 * fails && held >= SHARE * all) out.push({ a, b, f })",
+  "new": "if (held >= 3 && held > 2 * fails) out.push({ a, b, f })",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_numbers_typed_as_text.py::test_a_looser_rule_holds_on_60_percent_of_the_rows_that_hold_all_its_numbers"
@@ -22827,14 +22827,39 @@
   ]
  },
  {
-  "id": "ah444-loose3-columns-cap-loosen",
-  "guard": "The three-column looser rules try only the nearest columns (a half-blank 20,000 x 60 sheet stays fast) (AH-444, round 8)",
+  "id": "ah444-loose-lookup-disabled-loosen",
+  "guard": "A loose rule's other column is looked up in a hash of every column's values on the probe rows, however far apart the columns sit (AH-444, round 9)",
   "file": "frontend/features/fix.js",
-  "old": "const CAND_MAX = 10;",
-  "new": "const CAND_MAX = 1000;",
+  "old": "for (const c of m.get(k) ?? []) if (keep(c))",
+  "new": "for (const c of m.get(k) ?? []) if (false && keep(c))",
   "kind": "loosen",
   "tests": [
-   "backend/tests/test_numbers_typed_as_text.py::test_30_cards_on_a_half_blank_20000_by_60_sheet_stay_fast"
+   "backend/tests/test_numbers_typed_as_text.py::test_a_payroll_register_net_pay_typed_as_text_is_asked_by_gross_pay_less_total_taxes_and_total_deductions_16_and_20_columns",
+   "backend/tests/test_numbers_typed_as_text.py::test_a_total_of_net_tax_and_ship_with_inputs_12_or_more_columns_away_is_asked_not_written_on_30_and_60_column_sheets",
+   "backend/tests/test_numbers_typed_as_text.py::test_a_two_column_rule_whose_inputs_sit_20_to_30_columns_apart_is_asked_not_written"
+  ]
+ },
+ {
+  "id": "ah444-loose-lookup-votes-loosen",
+  "guard": "A column closes a loose rule only on 2+ probe rows (AH-444, round 9)",
+  "file": "frontend/features/fix.js",
+  "old": "vote[c] === 2 && got.push(c)",
+  "new": "vote[c] === 99 && got.push(c)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_a_payroll_register_net_pay_typed_as_text_is_asked_by_gross_pay_less_total_taxes_and_total_deductions_16_and_20_columns",
+   "backend/tests/test_numbers_typed_as_text.py::test_a_total_of_net_tax_and_ship_with_inputs_12_or_more_columns_away_is_asked_not_written_on_30_and_60_column_sheets"
+  ]
+ },
+ {
+  "id": "ah444-loose-lookup-huge-loosen",
+  "guard": "A leftover no cell can hold is never looked up (past 2^53 cents the lookup's loop never ends) (AH-444, round 9)",
+  "file": "frontend/features/fix.js",
+  "old": "if (!(Math.abs(x) < 1e13)) continue;",
+  "new": "if (!Number.isFinite(x)) continue;",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_a_value_no_cell_can_hold_never_hangs_the_lookup_of_a_rules_other_column"
   ]
  },
  {

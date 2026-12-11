@@ -292,7 +292,7 @@ def js(code):
     url = "file:///" + os.path.join(os.path.dirname(__file__), "..", "..", "frontend", "features", "fix.js").replace("\\", "/")
     layout = url.replace("features/fix.js", "utils/layout.js")
     out = subprocess.run(["node", "--input-type=module", "-e", f"import * as F from {json.dumps(url)};\nimport * as L from {json.dumps(layout)};\n{code}"],
-                         capture_output=True, text=True)
+                         capture_output=True, text=True, timeout=60)
     assert out.returncode == 0, out.stderr
     return json.loads(out.stdout)
 
@@ -466,6 +466,7 @@ console.log(JSON.stringify([card(many, "0.12"), card(many, ""), card(many, "12")
         assert out[k][0] == [] and "reads two ways: 12 or 0.12?" in out[k][1], out[k]
     # AH-444 round 7: no size part, no doubt; a size part for this column asks even where its maybe names the value written
     assert out[1][0] == ["12"] and out[4][0] == ["12"] and out[2][0] == [], out
+    assert "12 or 12" not in out[2][1] and "it reads 12, but" in out[2][1], out[2]
 
 
 def test_a_rule_is_found_where_the_columns_numbers_overlap_on_a_few_rows_a_sample_would_miss():
@@ -627,6 +628,14 @@ def test_a_rule_holding_on_only_two_other_rows_is_no_rule_to_ask_by():
     out = js("""
 const rows = [["a", 3, 12, 36], ["b", 5, 8, 40], ["c", null, null, 60], ["d", 4, 9, "63"]];
 const r = F.recommendFix(["Item", "Qty", "Price", "Amount"], rows, 3, {}, 'Amount "63" is typed as text, so Excel\\'s SUM and AVERAGE skip it', 0, 0, {}, null, {});
+console.log(JSON.stringify(r.changes.map((c) => c.new)));
+""")
+    assert out == ["63"], out
+    # AH-444 round 9: and with a third row that holds all its numbers but gives the rule no value (Tax / Base with Base 0): the
+    # rule holds on 2 of 3 rows, a share of 67% with none broken, and is still no rule to ask by
+    out = js("""
+const rows = [["a", 2, 10, 5], ["b", 4, 20, 5], ["c", 0, 7, 60], ["d", 5, 30, "63"]];
+const r = F.recommendFix(["Item", "Base", "Tax", "Amount"], rows, 3, {}, `Amount "63" is typed as text, so Excel's SUM and AVERAGE skip it`, 0, 0, {}, null, {});
 console.log(JSON.stringify(r.changes.map((c) => c.new)));
 """)
     assert out == ["63"], out
@@ -834,3 +843,81 @@ console.log(JSON.stringify(Math.round(performance.now() - t0)));
 """)
     print("half-blank 30 cards ms:", out)
     assert out < 2000, out
+
+
+def far_rule_asks(cols, rows, i, j, right):
+    """-> (what the pane writes, whether its words name the value the row's own numbers give) for a text number at row i, column j"""
+    r = js("""
+const cols = %s, rows = %s, i = %d, j = %d;
+const r = F.recommendFix(cols, rows, i, {}, `${cols[j]} "${rows[i][j]}" is typed as text, so Excel's SUM and AVERAGE skip it`, 0, 0, {}, null, {}, undefined, 0, null, rows.length);
+console.log(JSON.stringify([r.changes.map((c) => c.new), r.explanation]));
+""" % (json.dumps(cols), json.dumps(rows), i, j))
+    return r[0], f"({right})" in r[1] or f" {right}" in r[1]
+
+
+def payroll(extra):
+    """a payroll register: Net Pay = Gross Pay - Total Taxes - Total Deductions on every row, `extra` filler number columns after Rate"""
+    rnd = random.Random(5)
+    cols = ["Employee", "Hours", "Rate"] + [f"Memo {k}" for k in range(extra)] + ["Gross Pay", "Federal Tax", "State Tax", "Social Security", "Medicare",
+            "Total Taxes", "Ded 1", "Ded 2", "Ded 3", "Ded 4", "Ded 5", "Total Deductions", "Net Pay"]
+    rows = []
+    for k in range(20):
+        hours, rate = rnd.randint(60, 90), rnd.randint(1500, 4000) / 100
+        gross = round(hours * rate, 2)
+        taxes = [round(gross * p, 2) for p in (0.12, 0.04, 0.062, 0.0145)]
+        deds = [round(rnd.randint(500, 9000) / 100, 2) for _ in range(5)]
+        tt, td = round(sum(taxes), 2), round(sum(deds), 2)
+        rows.append([f"E{k}", hours, rate] + [rnd.randint(1, 999) for _ in range(extra)] + [gross] + taxes + [tt] + deds + [td, round(gross - tt - td, 2)])
+    return cols, rows
+
+
+def test_a_payroll_register_net_pay_typed_as_text_is_asked_by_gross_pay_less_total_taxes_and_total_deductions_16_and_20_columns():
+    # AH-444 round 9 (Reviewer #16): the three-column looser rules tried only the 10 nearest numeric columns, so a Net Pay whose
+    # Gross Pay sits 12 columns away was written 720.56 where the row's own numbers give 620.56. Rules are found by whether
+    # the row arithmetic closes over every numeric column, however far apart
+    for extra in (0, 4):
+        cols, rows = payroll(extra)
+        j, i = len(cols) - 1, 7
+        right = rows[i][j]
+        rows[i][j] = f"{right + 100:.2f}"
+        written, named = far_rule_asks(cols, rows, i, j, f"{right:.2f}".rstrip("0").rstrip("."))
+        assert written == [] and named, (len(cols), written)
+
+
+def far_sheet(n, result, ins, rule, rnd_seed=3, rows_n=15, broken=()):
+    rnd = random.Random(rnd_seed)
+    cols = ["Name"] + [f"H{c}" for c in range(1, n)]
+    rows = [[f"r{k}"] + [rnd.randint(1, 9999) for _ in range(n - 1)] for k in range(rows_n)]
+    for r in rows:
+        for c in ins:
+            r[c] = rnd.randint(10, 900)
+        r[result] = rule(*[r[c] for c in ins])
+    for k in broken:  # rows that break the rule: the strict set drops it at the 2nd, the looser set keeps it
+        rows[k][result] += 5
+    return cols, rows
+
+
+def test_a_total_of_net_tax_and_ship_with_inputs_12_or_more_columns_away_is_asked_not_written_on_30_and_60_column_sheets():
+    for n, result, ins in ((30, 29, [2, 14, 27]), (60, 59, [3, 30, 55]), (60, 5, [20, 40, 58])):
+        cols, rows = far_sheet(n, result, ins, lambda a, b, c: a + b + c)
+        i, right = 6, rows[6][result]
+        rows[i][result] = str(right + 37)
+        written, named = far_rule_asks(cols, rows, i, result, right)
+        assert written == [] and named, (n, result, written)
+
+
+def test_a_two_column_rule_whose_inputs_sit_20_to_30_columns_apart_is_asked_not_written():
+    for n, result, ins, rule in ((60, 58, [1, 30], lambda a, b: a - b), (60, 30, [1, 59], lambda a, b: a + b), (45, 22, [2, 40], lambda a, b: a * b)):
+        cols, rows = far_sheet(n, result, ins, rule, broken=(0, 3, 9))
+        i, right = 6, rows[6][result]
+        rows[i][result] = str(right + 37)
+        written, named = far_rule_asks(cols, rows, i, result, right)
+        assert written == [] and named, (n, result, ins, written)
+
+
+def test_a_value_no_cell_can_hold_never_hangs_the_lookup_of_a_rules_other_column():
+    # AH-444 round 9: Total / (A + B) with A + B near 0 needs a column of 1e22 (past 2^53 cents the next whole number is the same one,
+    # and the lookup's loop over the neighbouring cents never ended): the real "debt roll-forward" ledger hung the scan 10+ minutes
+    rows = [[f"r{k}", 5e-21, 5e-21, 3 + k, 10 + k, 100 + k] for k in range(12)] + [["x", 5e-21, 5e-21, 4, 7, "114"]]
+    written, _ = far_rule_asks(["Item", "A", "B", "C", "D", "Total"], rows, 12, 5, 0)
+    assert written in ([], ["114"]), written
