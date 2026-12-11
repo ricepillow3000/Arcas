@@ -391,3 +391,65 @@ def test_a_capital_contribution_late_in_the_sheet_is_a_low_question_but_a_late_o
         rows[25][1] = memo
         out = scan(cols, rows)
         assert (out[25]["severity"] in SURE) is sure_flag and out[25]["severity"] in SURE + ("Low",), (memo, out[25])
+
+
+def written(row):
+    """Every value a card of this row would type: the engine's sure fix, its exact one and its guess."""
+    return {**(row.get("likely") or {}), **(row.get("exact") or {}), **(row.get("maybe") or {})}
+
+
+def journal(names, header=("Account", "Debit", "Credit")):
+    """AH-449: a journal of balanced two-line entries, no date column: the names go down the Account column in order."""
+    rows = []
+    for k in range(0, len(names), 2):
+        rows += [[names[k], 100 + 10 * k, None], [names[k + 1], None, 100 + 10 * k]]
+    return list(header[:1]) + list(header[1:]), rows
+
+
+def test_a_capitals_only_difference_in_a_debit_credit_journal_with_no_date_is_at_most_a_note_with_no_card():
+    for header in (("Account", "Debit", "Credit"), ("Account", "Dr", "Cr")):
+        out = scan(*journal(["Cash", "Sales", "cash", "Rent"], header))
+        assert not written(out[2]) and out[2]["severity"] not in SURE, (header, out[2])
+
+
+def test_a_label_written_only_in_lowercase_among_capitalised_ones_in_a_journal_with_no_date_gets_no_card():
+    out = scan(*journal(["Cash", "Sales", "Rent", "wages", "Cash", "Sales"]))
+    assert not written(out[3]) and out[3]["severity"] not in SURE, out[3]
+
+
+def test_a_real_misspelling_in_a_debit_credit_journal_with_no_date_keeps_its_question():
+    rows = [["Rent", 50 + k, None] if k % 2 == 0 else ["Cash", None, 50 + k - 1] for k in range(12)]
+    rows[4][0] = "Rnet"
+    out = scan(["Account", "Debit", "Credit"], rows)
+    assert out[4].get("maybe") == {"Account": "Rent"}, out[4]
+
+
+def test_a_capitals_only_difference_in_a_list_with_no_debit_credit_pair_is_still_rewritten():
+    rows = [[["Cash", "Sales", "Rent", "Wages"][k % 4], 10 + k] for k in range(40)]
+    rows[6][0] = "cash"
+    out = scan(["Account", "Amount"], rows)
+    assert out[6].get("likely") == {"Account": "Cash"}, out[6]
+
+
+def workings(costs, total=True):
+    rows = [[name, c] for name, c in zip(("Plant", "Fittings", "Tools", "Van", "Desk"), costs)]
+    return ["Item", "Cost"], rows + ([["Total", sum(costs)]] if total else [])
+
+
+def test_the_biggest_correct_number_of_a_workings_sheet_with_3_or_4_numbers_is_no_medium_flag_and_writes_nothing():
+    for costs in ((243000, 18000, 9500), (243000, 18000, 9500, 12000)):
+        out = scan(*workings(costs))
+        assert out[0]["severity"] in (None, "Low", "Noted") and not written(out[0]), (costs, out[0])
+        assert "(maybe" not in out[0]["reason"] and "(likely" not in out[0]["reason"], out[0]
+
+
+def test_a_value_odd_only_in_size_writes_no_digit_drop_card_in_a_column_of_under_5_numbers():
+    rows = [["Plant", 243000], ["Fittings", 18000], ["Tools", 9500], ["Van", 12000]]
+    out = scan(["Item", "Cost"], rows)
+    assert not written(out[0]) and "(maybe" not in out[0]["reason"] and "(likely" not in out[0]["reason"], out[0]
+
+
+def test_a_value_odd_only_in_size_in_a_column_of_5_numbers_keeps_its_guess():
+    rows = [["Plant", 243000], ["Fittings", 18000], ["Tools", 9500], ["Van", 12000], ["Desk", 7000]]
+    out = scan(["Item", "Cost"], rows)
+    assert out[0]["severity"] in SURE and written(out[0]), out[0]
