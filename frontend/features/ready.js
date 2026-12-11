@@ -1,4 +1,4 @@
-import { APPLIED, PROVEN_KEY, SEV } from "../constants/index.js";
+import { APPLIED, PROVEN_CODES_KEY, PROVEN_KEY, SEV } from "../constants/index.js";
 import { state } from "../hooks/use-state.js";
 import { $, show } from "../utils/dom.js";
 import { n } from "../utils/text.js";
@@ -20,12 +20,23 @@ const LINES = 6; // the bar previews this many changes, then says how many more
 export const readySaid = (k) => `${n(k)} fix${k === 1 ? "" : "es"} ready`;
 export const madeSaid = (k) => `${n(k)} fix${k === 1 ? "" : "es"} made`;
 
-// "Fix proven mistakes by itself": kept in the workbook with the pane's other settings, off unless turned on
+// "Fix proven mistakes by itself": kept in the workbook with the pane's other settings, off unless turned on.
+// AH-462: the workbook holds a random code made for IT alone, and this PC remembers the codes it made (localStorage), so a file
+// someone else turned it on for arrives off (Nothing written before Accept). One code per workbook, never one id per PC: two of a
+// person's files must not be linkable to one PC by what they hold (Lesson 323: a new stored value is new personal data).
 const settings = () => Office.context.document.settings;
-export const provenOn = () => settings().get(PROVEN_KEY) === true;
+const KEEP_CODES = 200;
+const codes = () => { try { const l = JSON.parse(localStorage.getItem(PROVEN_CODES_KEY)); return Array.isArray(l) ? l.filter((c) => typeof c === "string" && c) : []; } catch { return []; } }; // broken or no storage: empty: off
+const keepCodes = (l) => { try { localStorage.setItem(PROVEN_CODES_KEY, JSON.stringify(l.slice(-KEEP_CODES))); return true; } catch { return false; } };
+export const provenOn = () => { const c = settings().get(PROVEN_KEY); return typeof c === "string" && codes().includes(c); };
 export function setProven(on) {
-  if (on) settings().set(PROVEN_KEY, true);
-  else settings().remove(PROVEN_KEY);
+  const had = settings().get(PROVEN_KEY);
+  if (typeof had === "string") keepCodes(codes().filter((c) => c !== had)); // turning off (or on again) retires this workbook's old code
+  if (on) {
+    const code = crypto.randomUUID();
+    if (keepCodes([...codes(), code])) settings().set(PROVEN_KEY, code);
+    else settings().remove(PROVEN_KEY); // no storage: it cannot be remembered here, so it stays off
+  } else settings().remove(PROVEN_KEY);
   settings().saveAsync();
 }
 

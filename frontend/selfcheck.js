@@ -553,13 +553,41 @@ assert.ok(mr.guess && mr.explanation.includes("misspelling"));
   // the switch is off unless turned on, and is kept in the workbook
   { const kept = {};
     globalThis.Office = { context: { document: { settings: { get: (k) => kept[k] ?? null, set: (k, v) => (kept[k] = v), remove: (k) => delete kept[k], saveAsync() { kept.saved = (kept.saved || 0) + 1; } } } } };
+    fakeStorage();
     assert.equal(provenOn(), false, "off at first");
+    // AH-462: a workbook someone else turned it on for arrives with the key on, and must not write cells this PC never accepted
+    kept.anomalyHunterApplyAll = true;
+    assert.equal(provenOn(), false, "a workbook arriving with true is off here");
+    kept.anomalyHunterApplyAll = "another-pc-id";
+    assert.equal(provenOn(), false, "a workbook arriving with another PC's id is off here");
+    delete kept.anomalyHunterApplyAll;
     setProven(true);
-    assert.deepEqual([provenOn(), kept.anomalyHunterApplyAll], [true, true]);
+    assert.deepEqual([provenOn(), typeof kept.anomalyHunterApplyAll, kept.anomalyHunterApplyAll !== true], [true, "string", true], "turned on here: this PC's id is kept, not true");
+    // AH-462 round 1: one code per workbook, so two of a person's files cannot be linked to one PC by what they hold
+    const first = kept.anomalyHunterApplyAll, copy = { ...kept };
     setProven(false);
     assert.deepEqual([provenOn(), "anomalyHunterApplyAll" in kept, kept.saved], [false, false, 2], "off removes the key and saves");
+    kept.anomalyHunterApplyAll = copy.anomalyHunterApplyAll;
+    assert.equal(provenOn(), false, "a code removed by turning off no longer turns on a copy of the workbook");
+    delete kept.anomalyHunterApplyAll;
+    setProven(true);
+    const second = kept.anomalyHunterApplyAll;
+    assert.notEqual(second, first, "two workbooks turned on here get different codes");
+    assert.equal(provenOn(), true, "the second workbook is on");
+    for (let i = 0; i < 250; i++) setProven(true);
+    assert.equal(provenOn(), true, "still on after many turn-ons");
+    assert.ok(JSON.parse(localStorage.getItem("anomalyHunterProvenCodes")).length <= 200, "the list never grows past 200");
+    setProven(false);
+    for (const junk of ["not json", "{}", "[1,null,{}]", '"abc"']) {
+      localStorage.setItem("anomalyHunterProvenCodes", junk); kept.anomalyHunterApplyAll = "abc";
+      assert.equal(provenOn(), false, "garbage in the list reads off: " + junk);
+    }
+    delete kept.anomalyHunterApplyAll; localStorage.removeItem("anomalyHunterProvenCodes"); kept.saved = 2;
     kept.anomalyHunterApplyAll = "yes";
-    assert.equal(provenOn(), false, "only true turns it on");
+    assert.equal(provenOn(), false, "only this PC's id turns it on");
+    setProven(true);
+    delete globalThis.localStorage;
+    assert.equal(provenOn(), false, "no localStorage: off");
     delete globalThis.Office; }
   // the receipt: When, Sheet, Cell, Was, Now, Why, values only; Undo marks a row, never deletes it
   assert.equal(RECEIPT, "What Arcas changed");

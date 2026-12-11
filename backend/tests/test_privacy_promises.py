@@ -17,7 +17,7 @@ def words(page):
 def test_every_privacy_page_says_what_the_pane_keeps_how_to_clear_it_and_the_relays_terms_as_configured():
     caps = tomllib.loads((ROOT / "relay" / "wrangler.toml").read_text(encoding="utf-8"))["vars"]
     promises = (
-        "anomalyHunterAutoFix", "anomalyHunterPowerBi", "anomalyHunterAiMemory", "anomalyHunterLive", "anomalyHunterSound",
+        "anomalyHunterAutoFix", "anomalyHunterPowerBi", "anomalyHunterAiMemory", "anomalyHunterLive", "anomalyHunterSound", "anomalyHunterProvenCodes",
         "localStorage",  # the pane's own keys, by name
         "Forget what this workbook saved", "Options > Saved in this workbook", "It changes no cell",
         # the relay's counter is the last day's until the next day's first call replaces it (relay/worker.js Counter)

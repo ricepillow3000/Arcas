@@ -7451,28 +7451,6 @@
   ]
  },
  {
-  "id": "ready-switch-loosen",
-  "guard": "Fix proven mistakes by itself is off unless it is turned on, and only true turns it on (AH-255)",
-  "file": "frontend/features/ready.js",
-  "old": "export const provenOn = () => settings().get(PROVEN_KEY) === true;",
-  "new": "export const provenOn = () => settings().get(PROVEN_KEY) !== false;",
-  "kind": "loosen",
-  "tests": [
-   "node frontend/selfcheck.js"
-  ]
- },
- {
-  "id": "ready-switch-tighten",
-  "guard": "Fix proven mistakes by itself is off unless it is turned on, and only true turns it on (AH-255)",
-  "file": "frontend/features/ready.js",
-  "old": "export const provenOn = () => settings().get(PROVEN_KEY) === true;",
-  "new": "export const provenOn = () => settings().get(PROVEN_KEY) === \"yes\";",
-  "kind": "tighten",
-  "tests": [
-   "node frontend/selfcheck.js"
-  ]
- },
- {
   "id": "ready-forget-loosen",
   "guard": "Forget what this workbook saved removes the Fix proven mistakes by itself switch (AH-255)",
   "file": "frontend/features/forget.js",
@@ -16850,6 +16828,39 @@
   "kind": "loosen",
   "tests": [
    "node relay/test.mjs"
+  ]
+ },
+ {
+  "id": "proven-true-loosen",
+  "guard": "A workbook arriving with the switch saved as true is off (AH-462)",
+  "file": "frontend/features/ready.js",
+  "old": "return typeof c === \"string\" && codes().includes(c);",
+  "new": "return c === true || (typeof c === \"string\" && codes().includes(c));",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "proven-code-loosen",
+  "guard": "Only a code this PC made turns the switch on (AH-462)",
+  "file": "frontend/features/ready.js",
+  "old": "return typeof c === \"string\" && codes().includes(c);",
+  "new": "return typeof c === \"string\";",
+  "kind": "loosen",
+  "tests": [
+   "node frontend/selfcheck.js"
+  ]
+ },
+ {
+  "id": "proven-on-tighten",
+  "guard": "A workbook turned on here reads on (AH-462)",
+  "file": "frontend/features/ready.js",
+  "old": "return typeof c === \"string\" && codes().includes(c);",
+  "new": "return false && typeof c === \"string\" && codes().includes(c);",
+  "kind": "tighten",
+  "tests": [
+   "node frontend/selfcheck.js"
   ]
  },
  {

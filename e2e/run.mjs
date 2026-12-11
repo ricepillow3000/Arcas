@@ -3033,8 +3033,17 @@ if (mode === "apply") {
   // the switch: off at first, kept in the workbook, and a scan then fixes the proven ones by itself
   await page.$eval("#auto-proven", (c) => (c.closest("details").open = true));
   ok(!(await page.isChecked("#auto-proven")) && (await page.evaluate((k) => __settings[k] ?? null, KEY)) === null, "AH-255: Fix proven mistakes by itself is off at first");
+  // AH-462 round 1: a workbook that arrives with the key on as plain true (someone else's file) is off here: a scan writes nothing and the receipt gains no row
+  { const rows0 = (await receiptAll()).filter((r) => r[2]).length;
+    await page.evaluate((k) => { __settings[k] = true; }, KEY);
+    await find();
+    const arrived = await bar();
+    ok(!(await page.isChecked("#auto-proven")) && (await at("C12")).v === -41 && (await at("C22")).v === 420 && (await receiptAll()).filter((r) => r[2]).length === rows0 && arrived.title === "2 fixes ready" && arrived.apply,
+      "AH-462: a workbook arriving with the switch saved as true writes nothing and adds no receipt row - " + JSON.stringify(arrived));
+    await page.evaluate((k) => { delete __settings[k]; }, KEY); }
   await page.check("#auto-proven");
-  ok((await page.evaluate((k) => __settings[k], KEY)) === true, "AH-255: turning it on is kept in the workbook's settings");
+  { const kept = await page.evaluate((k) => __settings[k], KEY); // AH-462: this workbook's own random code, never true and never one id shared by every workbook
+    ok(typeof kept === "string" && kept.length > 0 && kept !== "true", "AH-255: turning it on is kept in the workbook's settings as a code, not true - " + JSON.stringify(kept)); }
   // AH-261: reopened with both switches on, the open check lists the proven fixes and writes none (it is not a press)
   { await page.evaluate(() => { localStorage.removeItem("anomalyHunterLive"); sessionStorage.setItem("keepLive", "1"); });
     const s8 = scans.length;
