@@ -21,9 +21,12 @@ through the row above's). An equation of one row's cells (Gross = Net
 is the relation check's, with its 9-row floor. 8 number columns are read, in sheet order, on tables of up to 200 rows (a
 schedule is short; a longer table is a list the other checks read). AH-437: a block of rows under a new account (a text
 column that labels every row with one of 2 to BLOCKS labels, in runs of 2+ rows on average) starts its own chain: a
-two-account balance list's first Bank row was flagged for not carrying on from the Petty cash row above it."""
+two-account balance list's first Bank row was flagged for not carrying on from the Petty cash row above it. AH-442: so
+does a block whose account is named on its first row only (`named_once`), and a row that says it opens a balance
+(`OPENING`: Balance b/d, brought forward)."""
 import functools
 import itertools
+import re
 
 import numpy as np
 
@@ -36,12 +39,36 @@ SHARE, MIN_ROWS = 0.8, 4
 BLOCKS = 50  # labels a column holds at most to be read as the accounts of a list, as pipeline.GROUPS
 
 
+OPENING = re.compile(r"(?i)\bb/d\b|\bb/f\b|brought forward|opening balance|balance forward")
+
+
+def named_once(s):
+    """AH-442: a label column a general ledger writes once per block (Cash on its first row, blanks below it, then
+    Accounts receivable) read with each blank as the label above it; read from the bottom (`pipeline._from_below`) the
+    name is on the block's last row, so a column filled on its last row and blank on its first takes the label below.
+    Any other column as it is. -> str values."""
+    t = s.where(s.notna(), "").astype(str).str.strip()
+    blank = t == ""
+    if not blank.any() or blank.all():
+        return t
+    if not blank.iloc[0]:
+        return t.where(~blank).ffill()
+    return t.where(~blank).bfill().fillna("") if not blank.iloc[-1] else t
+
+
+def opening(df, column_types):
+    """AH-442: rows whose text says they open a balance (Balance b/d, Opening balance, brought forward): a chain starts there."""
+    texts = [c for c, t in column_types.items() if t in ("text", "id")][:64]
+    return np.any([df[c].astype(str).str.contains(OPENING).to_numpy() for c in texts] or [np.zeros(len(df), bool)], axis=0)
+
+
 def _new_block(df, column_types, skip):
-    """-> bool per row: the first row of a block whose label (Account: Cash, then Bank) differs from the row above's."""
-    start = np.zeros(len(df), bool)
+    """-> bool per row: the first row of a block whose label (Account: Cash, then Bank) differs from the row above's, or
+    that opens a balance (`opening`)."""
+    start = opening(df, column_types) & ~skip
     rows = np.flatnonzero(~skip)
     for g in [c for c, t in column_types.items() if t == "text"][:64]:
-        lab = df[g].where(df[g].notna(), "").astype(str).str.strip().to_numpy(object)[rows]
+        lab = named_once(df[g]).to_numpy(object)[rows]
         change = np.r_[False, lab[1:] != lab[:-1]]
         if (lab == "").any() or not 2 <= len(set(lab)) <= BLOCKS or 2 * (change.sum() + 1) > len(rows):
             continue

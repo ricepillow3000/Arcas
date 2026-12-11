@@ -13,7 +13,7 @@ import pandas as pd
 
 from anomaly_hunter.engine import fairness
 from anomaly_hunter.engine.depreciation import check as depreciation
-from anomaly_hunter.engine.schedules import check as schedules
+from anomaly_hunter.engine.schedules import check as schedules, named_once, opening
 from anomaly_hunter.engine.ledger import UNNAMED, WORDS, account_amounts, accounts, broad, is_report, labels, layout_rows, lists_accounts, reads_as_ledger, trial_balance_amounts
 from anomaly_hunter.engine.detectors import SIBLINGS as ENTRY_ROWS, Why, _result, ecod_detector, far_off, limits_detector, OPENING_ROWS, opens_books, say, sequence_detector, unexplained
 from anomaly_hunter.engine.load import EXCEL_ERROR, NO_VALUE_WORD, PLACEHOLDER, TEXT_FEW, _blank, _dates, _in_sequence, _orders, numbers
@@ -99,18 +99,17 @@ def _one_of(names):
     return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} or {names[-1]}"
 
 
-def typed_totals(df, column_types, skip, grid=None, swaps=None):
+def typed_totals(df, column_types, skip, grid=None):
     """A Totals row's typed number that is not what the rows above it add up to (AH-292: a journal's 6680 over rows adding
     to 8680, a bank rec's 138 over -162, a "Total" with no date, which was skipped unread). Only the first labelled one
     (a later Total adds Subtotals as well); never a trial balance's Debit and Credit (`ledger.accounts` says it), a cell a formula wrote (`subtotals`), nor a cell
     that is no sum (`_reads_as_sum`); exact, float noise aside: no rounding allowance (John, 2026-12-04 and 2026-12-06). Neutral words, no fix: the total or one of the rows may be the slip. -> reasons per row.
     AH-429: a gap that two digits swapped in a typed line above would close names that line beside the total, as a question
     with no value: the total may be the slip as well, and the line may be pinned by its own row (Gross pay 630 = 35 x 18;
-    AH-365's card wrote 603 there). With `swaps` (reasons per row, likely per row), a total that stops short of its last rows
-    gets the full sum as its "likely" fix (a SUM range not stretched over the rows added under it), only where nothing
-    else explains the gap as well (AH-437): no one slip of a line or of the total (`_slips`: a zero too many, Supplies 850
-    for 85 under a right 5400) closes it, and the left-out rows do not repeat amounts above them (two lines entered twice
-    with new dates). Otherwise those rows are named as a question with no value."""
+    AH-365's card wrote 603 there). A total that stops short of its last 2+ rows names them, again as a question with no
+    value (AH-442): the full sum was no proof, since a line typed with a zero too many, two lines entered twice, "Less:"
+    rows, another section under the total (Drawings under Total expenses, Tax and Shipping above a Subtotal) or a journal's
+    Debit total that must equal its Credit total look the same."""
     out = [[] for _ in range(len(df))]
     said = sorted(df.attrs.get("total_rows", ()))
     cols = [c for c in numbers(column_types) if c not in trial_balance_amounts(df, column_types, skip)]
@@ -138,14 +137,6 @@ def typed_totals(df, column_types, skip, grid=None, swaps=None):
             found = _swap_closes(t - above, typed + [(cols[k], i, t, 1)])
             lines = list(dict.fromkeys(f"{c} {say(v)}" for c, j, v, w in found if j != i))
             left = _stops_short(a[:i, k], rows, t - above, grid, list(df.columns).index(cols[k]))
-            earlier = [v for _, _, v, _ in typed if np.isfinite(v)][:-len(left) or None]
-            slipped = _slip_closes(t - above, typed + [(cols[k], i, t, 1)])
-            repeated = bool(left) and all(any(abs(v - w) <= 1e-9 * (1 + abs(v)) for w in earlier) for v in left)
-            if swaps is not None and left and not slipped and not repeated and not swaps[1][i]:
-                swaps[0][i].append(Why(f"{cols[k]} {say(t)} on the totals row leaves out the last {len(left)} rows above it: the first rows alone add up to "
-                                       f"{say(t)} and all of them to {say(above)} (likely {say(above)})", cols[k]))
-                swaps[1][i][cols[k]] = float(say(above).replace(",", ""))
-                left = []
             named_left = [f"{cols[k]} {say(v)}" for v in left]
             tail = (_one_of(["the total", *lines]) + " may be the slip" + SWAPPED if lines
                     else f"the first rows alone add up to {say(t)}, so the total may leave out the last {len(left)} rows "
@@ -3067,12 +3058,6 @@ def _swap_closes(gap, cells):
             if len(say(w)) == len(say(v)) and abs(v - sign * gap - w) <= min(0.005, 1e-9 * max(abs(v), abs(w)))]
 
 
-def _slip_closes(gap, cells):
-    """AH-437: does one slip `_slips` knows (two digits swapped, a minus sign typed, a zero too many or dropped) of one cell
-    (column, row, value, 1 or -1: how the gap moves with it) change the gap by exactly -gap?"""
-    return any(abs(v - sign * gap - w) <= min(0.005, 1e-9 * max(1, abs(v), abs(w))) for c, r, v, sign in cells if np.isfinite(v) for w, _ in _slips(v))
-
-
 def _minus_closes(gap, cells):
     """A typed negative cell (column, row, value, 1 or -1: how the gap moves with it) whose minus sign dropped changes the
     gap by exactly -gap -> every such (column, row, value, value without the sign)."""
@@ -4126,9 +4111,11 @@ def _running_drift(df, column_types, pins=None, computed=None, fixes=None):
     if len(df) < RUN_HOLD + 1:
         return out
     v = {c: pd.to_numeric(df[c], errors="coerce").to_numpy(float) for c in cols}
-    labels = [df[c].astype(str).to_numpy() for c, t in column_types.items() if t in ("text", "id") or t == "number" and np.nan_to_num(pd.to_numeric(df[c], errors="coerce").to_numpy(float)).all()]
+    labels = [named_once(df[c]).to_numpy() if t in ("text", "id") else df[c].astype(str).to_numpy() for c, t in column_types.items()
+              if t in ("text", "id") or t == "number" and np.nan_to_num(pd.to_numeric(df[c], errors="coerce").to_numpy(float)).all()]
     changed = [g[1:] != g[:-1] for g in labels]
-    reset = np.any([g for g in changed if g.mean() <= RESET] or [np.zeros(len(df) - 1, bool)], axis=0)
+    opens = opening(df, column_types)  # AH-442: a Balance b/d row starts the chain, read from the top or from the bottom
+    reset = np.any([g for g in changed if g.mean() <= RESET] + [opens[1:] | opens[:-1]], axis=0)
     months = [(d.dt.year * 12 + d.dt.month).to_numpy(float) for d in (pd.to_datetime(df[c], errors="coerce") for c, t in column_types.items() if t == "date")]
     period = np.any([np.nan_to_num(np.diff(m)) != 0 for m in months] or [np.zeros(len(df) - 1, bool)], axis=0)
     laps = np.zeros(len(df) - 1, bool)
@@ -4348,8 +4335,7 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
     measured, column_types = column_types, labels(df, column_types) if ledger_sheet else column_types
     empty = df[[c for c in df.columns if c != "source_file"]].apply(_blank).all(axis=1).to_numpy()  # before totals are blanked
     under = underlines(df, skip, grid, borders)  # before the totals are blanked
-    line_swaps = ([[] for _ in range(n)], [{} for _ in range(n)])
-    sums_typed = typed_totals(df, column_types, skip, grid, line_swaps)  # AH-292: before the totals rows are blanked, like `tot`
+    sums_typed = typed_totals(df, column_types, skip, grid)  # AH-292: before the totals rows are blanked, like `tot`
     if is_report(df, column_types, skip, errors_log):
         return report_rows(df, skip, text_numbers(df, column_types, skip), sums_typed), {k: "sat out: this sheet looks like a report" for k in ("limits", "sequence", "ecod")}
     trial = trial_balance(df, column_types, skip)  # AH-287: before the totals rows' numbers are blanked
@@ -4378,9 +4364,9 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
                 if grid and any(row[j] is not None for row in grid)}
     relation, relation_fix = swapped_sums(df, column_types, skip, computed)
     fresh = [not a for a in add]
-    both = [f or len(x) == 2 or bool(t) for f, x, t in zip(fresh, relation_fix, line_swaps[1], strict=True)]  # AH-383: an exchange or a typed total's proof is said beside a sum check's sentence
-    add = [a + (r if x or not t else []) + t if f else a for a, r, t, f, x in zip(add, relation, line_swaps[0], both, relation_fix, strict=True)]
-    swap_fix = [{**r, **t} if f else {} for r, t, f in zip(relation_fix, line_swaps[1], both, strict=True)]
+    both = [f or len(x) == 2 for f, x in zip(fresh, relation_fix, strict=True)]  # AH-383: an exchange is said beside a sum check's sentence
+    add = [a + r if f else a for a, r, f in zip(add, relation, both, strict=True)]
+    swap_fix = [r if f else {} for r, f in zip(relation_fix, both, strict=True)]
     records = _records(df, column_types, skip)  # AH-198: a journal entry's lines, an order's items
     # ...and a record's own arithmetic: an amount in an entry whose debits equal its credits is no lone slip, which would
     # break the balance (a 1,184,000 machine bought, "likely 11840", AH-198 fix round 2)

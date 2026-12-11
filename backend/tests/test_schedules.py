@@ -558,3 +558,61 @@ def test_a_cash_book_whose_description_changes_on_most_rows_or_whose_note_is_mos
     assert list(labelled(grid)) == [6], labelled(grid)
     assert flagged(scanned(grid)[1]) == [6]
 
+
+
+GL = [("Cash", [(5000, 0), (0, 1200), (800, 0), (0, 350), (0, 600)]), ("Accounts receivable", [(2400, 0), (0, 900), (1300, 0), (0, 700)]),
+      ("Supplies", [(450, 0), (120, 0), (0, 200), (80, 0)])]
+
+
+def ledger(openings=(0, 0, 0), name_once=True, opening_rows=False, slip=None):
+    """A general ledger of three accounts in blocks, each Balance carried from its own opening; name_once: the account is
+    named on its block's first row only; opening_rows: each block opens with a row of its balance alone; slip: (row, Debit)."""
+    grid, k = [["Date", "Account", "Debit", "Credit", "Balance"]], 0
+    for (name, moves), bal in zip(GL, openings):
+        rows = ([[None, None, bal]] if opening_rows else []) + [[d or None, c or None, None] for d, c in moves]
+        for n, (d, c, _) in enumerate(rows):
+            k += 1
+            bal += (d or 0) - (c or 0)
+            grid.append([f"2024-03-{k:02d}", name if n == 0 or not name_once else "", d, c, bal])
+    if slip:
+        grid[slip[0]][2] = slip[1]
+    return grid
+
+
+def test_a_general_ledger_naming_each_account_once_starts_each_accounts_balance_again_and_raises_no_flag():
+    # AH-442: "Balance 2400 is not 3650 + Debit 2400" on the first Accounts receivable row of a ledger naming it once
+    for grid in (ledger(), ledger((1000, 500, 90)), ledger((1000, 500, 90), opening_rows=True), ledger(name_once=False)):
+        assert labelled(grid) == {} and flagged(scanned(grid)[1]) == [], grid
+
+
+def test_a_break_inside_an_account_named_once_is_still_flagged():
+    grid = ledger((1000, 500, 90), slip=(8, 1400))  # Accounts receivable's third Debit 1300 typed 1400 under a Balance that adds 1300
+    assert 8 - 1 in flagged(scanned(grid)[1]), [r["reason"] for r in scanned(grid)[1]]
+
+
+def cash_book(opening_word):
+    """Two cash book sections, each opening with a row of its balance alone; opening_word: that row's Description."""
+    grid, k = [["Date", "Description", "Receipts", "Payments", "Balance"]], 0
+    for bal, moves in ((800, [(400, 0), (0, 120), (250, 0), (0, 90), (310, 0)]), (2500, [(0, 300), (150, 0), (0, 220), (90, 0), (0, 60)])):
+        k += 1
+        grid.append([f"2024-04-{k:02d}", opening_word, None, None, bal])
+        for n, (r, p) in enumerate(moves):
+            k += 1
+            bal += r - p
+            grid.append([f"2024-04-{k:02d}", ["Sales", "Rent", "Fees", "Wages", "Supplies"][n], r or None, p or None, bal])
+    return grid
+
+
+def test_a_balance_brought_down_row_starts_the_balance_again_and_a_plain_row_does_not():
+    for word in ("Balance b/d", "Opening balance", "Balance brought forward"):
+        grid = cash_book(word)
+        assert labelled(grid) == {} and flagged(scanned(grid)[1]) == [], word
+    rows = scanned(cash_book("Balance"))[1]
+    assert 6 in flagged(rows), [r["reason"] for r in rows]
+
+
+def test_a_label_named_once_per_block_fills_down_or_up_from_the_bottom_and_a_column_blank_at_both_ends_stays_as_it_is():
+    from anomaly_hunter.engine.schedules import named_once
+    assert list(named_once(pd.Series(["Cash", None, "", "Bank", ""]))) == ["Cash", "Cash", "Cash", "Bank", "Bank"]
+    assert list(named_once(pd.Series(["", None, "Cash", "", "Bank"]))) == ["Cash", "Cash", "Cash", "Bank", "Bank"]  # read from the bottom
+    assert list(named_once(pd.Series(["", "", "cheque 101", "", ""]))) == ["", "", "cheque 101", "", ""]

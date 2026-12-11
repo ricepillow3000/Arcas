@@ -380,9 +380,7 @@ def typed_total_said(grid, formula_at=None):
     cells = [[None] * 3 for _ in range(len(df))]
     if formula_at is not None:
         cells[formula_at][2] = "=R[-1]C+1"
-    swaps = ([[] for _ in range(len(df))], [{} for _ in range(len(df))])
-    said = typed_totals(df, {"Date": "date", "Category": "text", "Amount": "number"}, skip, cells, swaps)
-    assert not any(swaps[1])
+    said = typed_totals(df, {"Date": "date", "Category": "text", "Amount": "number"}, skip, cells)
     return " ".join(said[-1])
 
 
@@ -518,15 +516,26 @@ def test_a_balance_typed_20_too_high_among_blank_sided_lines_is_the_slip_when_th
     assert not rows[13]["reason"]
 
 
-def test_a_typed_total_that_is_the_sum_of_all_but_the_last_rows_gets_the_full_sum_as_its_likely_fix():
+def test_a_typed_total_that_is_the_sum_of_all_but_the_last_rows_is_asked_naming_those_rows_with_no_card():
+    # AH-442: "Less:" rows, another section under the total, or a Debit total pinned by its Credit total look the same
     grid = listing()
     grid[-1][2] = round(sum(r[2] for r in grid[1:-3]), 2)
-    full = round(sum(r[2] for r in grid[1:-1]), 2)
     t, rows = scanned(grid)
     row = rows[-1]
     assert row["severity"] == "Medium"
-    assert row["likely"] == {"Amount": full}
-    assert [c["new"] for c in card(t, rows, len(rows) - 1)["changes"]] == [str(full)]
+    assert f"so the total may leave out the last 2 rows (Amount {grid[-3][2]:g} and Amount {grid[-2][2]:g}), or a line may be the slip" in row["reason"], row["reason"]
+    assert not any(r.get("likely") for r in rows)
+    assert all(card(t, rows, k)["changes"] == [] for k in range(len(rows)))
+
+
+def test_less_rows_or_another_section_under_a_total_are_named_and_never_added_in():
+    for grid in ([["Item", "Amount"], ["Materials", 4200], ["Labour", 3100], ["Overheads", 1750], ["Freight", 420], ["Less: scrap sale", 180],
+                  ["Less: rebate", 95], ["Total cost", 9470]],
+                 [["Account", "Amount"], ["Rent expense", 1200], ["Wages expense", 2600], ["Utilities expense", 340], ["Supplies expense", 180],
+                  ["Insurance expense", 260], ["Drawings", 500], ["Dividends", 300], ["Total expenses", 4580]]):
+        t, rows = scanned(grid)
+        assert "so the total may leave out the last 2 rows" in total(rows), total(rows)
+        assert all(card(t, rows, k)["changes"] == [] for k in range(len(rows)))
 
 
 EXPENSES = [["Date", "Expense", "Amount"], ["2024-03-01", "Rent", 1200], ["2024-03-03", "Utilities", 340], ["2024-03-05", "Supplies", 850],
@@ -550,19 +559,12 @@ def test_a_right_total_under_two_lines_entered_twice_with_new_dates_gets_no_card
     assert all(card(t, rows, k)["changes"] == [] for k in range(len(rows)))
 
 
-def test_a_typed_total_short_of_two_last_rows_of_which_only_one_repeats_an_amount_above_keeps_its_card():
-    grid = [r[:] for r in EXPENSES] + [["2024-03-29", "Travel", 230], ["2024-03-30", "Phone", 97], ["", "Total", 4960]]
-    grid[3][2], grid[6][2] = 85, 95  # 230 repeats a line above, 97 does not: a range not stretched, not a double entry
-    t, rows = scanned(grid)
-    assert rows[-1]["likely"] == {"Amount": 5287}, total(rows)
-
-
 def test_a_typed_total_that_stops_short_of_its_last_rows_where_a_swapped_line_closes_the_gap_too_gets_no_fix():
     t, rows = scanned(short_list([312.5, 55.5, 33.3, 44.4, 100, 80], 312.5 + 55.5 + 33.3 + 44.4))  # 312.5 for 132.5, or 100 + 80 left out
-    assert "the total or Amount 312.5 may be the slip" in total(rows)
+    assert "the total or Amount 312.5 may be the slip" in total(rows) and "leave out" not in total(rows)
     assert not any(r.get("likely") for r in rows)
     t, rows = scanned(short_list([300, 55.5, 33.3, 44.4, 100, 80], 300 + 55.5 + 33.3 + 44.4))
-    assert rows[-1]["likely"] == {"Amount": 613.2}
+    assert "the total may leave out the last 2 rows (Amount 100 and Amount 80)" in total(rows), total(rows)
 
 
 PAYROLL = [["Employee", "Hours", "Rate", "Gross pay"], ["Adams", 40, 15, 600], ["Baker", 35, 18, 630], ["Chen", 38, 16, 608],
@@ -608,6 +610,7 @@ def test_a_typed_total_that_stops_short_of_one_row_only_gets_no_fix():
     grid[-1][2] = round(sum(r[2] for r in grid[1:-2]), 2)
     _, rows = scanned(grid)
     assert not any(r.get("likely") for r in rows)
+    assert "the total or one of those rows may be the slip" in total(rows) and "leave out" not in total(rows), total(rows)
 
 
 def test_a_unit_of_rounding_in_a_blank_sided_ledger_of_whole_numbers_is_no_slip():
@@ -633,6 +636,7 @@ def test_a_typed_total_a_nickel_off_the_sum_of_all_but_the_last_rows_gets_no_fix
     grid[-1][2] = round(sum(r[2] for r in grid[1:-3]) + 0.05, 2)
     _, rows = scanned(grid)
     assert not any(r.get("likely") for r in rows)
+    assert "leave out" not in total(rows), total(rows)
 
 
 def test_a_balance_break_that_un_signing_a_credit_and_swapping_the_digits_of_a_debit_both_close_gets_no_fix():

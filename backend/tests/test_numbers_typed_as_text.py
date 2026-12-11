@@ -125,6 +125,20 @@ def test_a_dot_and_three_digits_whose_thousands_reading_is_past_twice_the_larges
     assert written == {"C5": "1.5"}
 
 
+def test_a_comma_and_three_digits_among_small_amounts_gets_no_card_but_a_question_naming_both_readings():
+    # AH-442: "1,250" among 0.65-2.5 got a card for 1250; it is as likely 1.25 with a decimal comma
+    for amounts, typed, big, small in (([1.25, 0.95, 2.5, 1.15, 0.75, 2.2, 1.8, 0.65], "1,250", "1250", "1.25"),
+                                       ([300, 420, 610, 290, 749, 560, 430, 380], "1,500", "1500", "1.5")):  # 1500 is past twice the largest, 749
+        words, written = pane_cards(amounts, typed)
+        assert "C5" not in written, (typed, written)
+        assert f": {big} or {small}?" in words, words
+
+
+def test_a_comma_and_three_digits_whose_thousands_reading_lies_in_the_columns_range_keeps_its_card():
+    _, written = pane_cards([300, 420, 610, 290, 750, 560, 430, 380], "1,500")
+    assert written == {"C5": "1500"}
+
+
 def test_a_dot_and_three_digits_among_small_amounts_keeps_its_card():
     _, written = pane_cards([1.2, 1.5, 0.98, 2.1, 1.75, 1.32, 1.1, 1.64], "1.500")
     assert written == {"C5": "1.5"}

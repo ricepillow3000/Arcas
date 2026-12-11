@@ -162,7 +162,7 @@ def bank_rec(R, name, mods, short=False):
     row = ["Total", "", "Deposits and withdrawals", colsum(grid, 3, 1, len(grid)), colsum(grid, 4, 1, len(grid)), ""]
     if short:
         row[4] = colsum(grid, 4, 1, len(grid) - 4)
-        pl.append({"row": len(grid), "col": "Withdrawal", "kind": "total_misses_rows", "true": colsum(grid, 4, 1, len(grid))})
+        pl.append({"row": len(grid), "col": "Withdrawal", "kind": "total_misses_rows", "true": colsum(grid, 4, 1, len(grid)), "provable": False})  # AH-442: unprovable: a total short of its last rows reads the same as "Less:" rows or another section under it (rv12 h2/h3/h7: K2, L3, L4, F)
     grid.append(row)
     d["totals"] = [len(grid) - 1]
     return d
@@ -225,7 +225,7 @@ def expense(R, name, n, mods, typed_short=False, formula=True, double_missing=Fa
     full = colsum(grid, 3, 1, len(grid))
     grid.append(["Total", "", "", colsum(grid, 3, 1, len(grid) - 3) if typed_short else full])
     if typed_short:
-        pl.append({"row": len(grid) - 1, "col": "Amount", "kind": "total_misses_rows", "true": full})
+        pl.append({"row": len(grid) - 1, "col": "Amount", "kind": "total_misses_rows", "true": full, "provable": False})  # AH-442: unprovable: a total short of its last rows reads the same as "Less:" rows or another section under it (rv12 h2/h3/h7: K2, L3, L4, F)
     return pack(name, grid, pl, [], [len(grid) - 1])
 
 
@@ -294,6 +294,14 @@ def make(seed=360):
         gl(R, "cash_book_clean", ch, CASH_DESC, 28, 900.0, [], tag="CB"),
         expense(R, "expense_clean", 18, []),
     ]
+    # AH-442: no second proof on the sheet picks the cell, so these are not provable (the SUM totals over them are formulas):
+    # the invoices' one row identity reads two ways (AH-365: Paid 4380.09 or Amount 4308.09 swapped; Outstanding 3831.08 or
+    # Amount 3813.08), and a bank fee typed as a Deposit the Statement Balance took off reads as a withdrawal in the wrong
+    # column or a deposit the poster took off and carried down (AH-375), its typed Deposit total counting it as a deposit
+    unproven = {("ap_open_invoices", "transposed_digits"), ("ar_receivables", "transposed_digits"), ("bank_rec_march", "debit_credit_swap")}
     for d in books:
+        for p in d["planted"]:
+            if (d["name"], p["kind"]) in unproven:
+                p["provable"] = False
         provable.mark(d["grid"], d["planted"])
     return books

@@ -93,11 +93,15 @@ export function percentScale(rows, i, j, columns = []) {
 // dot between thousands as much of Europe writes it, so no card, and the card asks which it is
 // AH-437: not only where half the column is 1000+: "1.500" among 850-1300 (3 of 8 past 1000) got a card for 1.5. It is
 // 1.5 only where 1.5 lies in the column's range (half its smallest to twice its largest) and 1500 does not
+// AH-442: and the mirror: "1,250" among rates of 0.6-2.5 got a card for 1250. A comma and exactly three digits is 1250
+// only where 1250 lies in the column's range and 1.25 does not
 const DOT_THOUSANDS = /^-?[$€£]?\d{1,3}\.\d{3}$/;
-const inThousands = (rows, i, j, v) => {
+const COMMA_THOUSANDS = /^-?[$€£]?\d{1,3},\d{3}$/;
+const otherReading = (v) => (DOT_THOUSANDS.test(v.trim()) ? numberOf(v.replace(".", "")) : COMMA_THOUSANDS.test(v.trim()) ? numberOf(v.replace(",", ".")) : null);
+const twoWays = (rows, i, j, v) => {
   const n = rows.flatMap((r, k) => (k !== i && typeof r[j] === "number" && r[j] !== 0 ? [Math.abs(r[j])] : []));
-  const fits = (x) => n.length > 0 && x >= Math.min(...n) / 2 && x <= Math.max(...n) * 2, x = Math.abs(numberOf(v));
-  return !(fits(x) && !fits(x * 1000));
+  const fits = (x) => n.length > 0 && x >= Math.min(...n) / 2 && x <= Math.max(...n) * 2;
+  return !(fits(Math.abs(numberOf(v))) && !fits(Math.abs(otherReading(v))));
 };
 // AH-407: a header that is itself an amount (10200 over a cash budget's months) means the table's top was misread
 export const amountHeader = (c) => /^-?\d[\d,]*(?:\.\d+)?$/.test(String(c).trim()) && !/^(?:19|20)\d\d$/.test(String(c).trim());
@@ -143,11 +147,11 @@ export function recommendFix(columns, rows, i, limits, reason, startRow, startCo
     const lim = limits && limits[c], lo = lim && lim[2], hi = lim && lim[3];
     const typed = typeof v === "string" && Number.isFinite(numberOf(v)) && v.trim() !== ""
       && issuesOf(reason).some(({ text: t }) => t.startsWith(`${c} "`) && TYPED_AS_TEXT.test(t));
-    const dotted = typed && DOT_THOUSANDS.test(v.trim()) && inThousands(rows, i, j, v);
+    const dotted = typed && otherReading(v) !== null && twoWays(rows, i, j, v);
     const text = typed && !dotted && (!/%\s*$/.test(v) || percentScale(rows, i, j, columns) !== null);
     if (dotted)
       asked.push(`${c} "${v.trim()}" is text, so Excel's SUM and AVERAGE skip it, and it reads two ways: ${numberOf(v)} or ` +
-        `${numberOf(v.replace(".", ""))}? Retype it as the one your source says.`);
+        `${otherReading(v)}? Retype it as the one your source says.`);
     else if (typed && !text && scaleOf(rows, i, j, columns) === null) // AH-425: which number it means is the person's to say
       asked.push(`${c} "${v.trim()}" is text, so Excel's SUM and AVERAGE skip it, and nothing on the sheet says which number ` +
         `it means: ${+(numberOf(v) * 100).toPrecision(15)} or ${numberOf(v)}? Retype it as the one your source says.`);
@@ -172,8 +176,6 @@ export function recommendFix(columns, rows, i, limits, reason, startRow, startCo
       && issuesOf(reason).some(({ text }) => text.startsWith(`${c} ${v} has a minus sign: `));
     const sided = typeof v === "number" && likely && likely[c] === -v
       && issuesOf(reason).some(({ text }) => text === `${c} ${v} has a minus sign, but this ${c} column writes every other amount as a positive number`);
-    const stretched = typeof v === "number" && likely && typeof likely[c] === "number"
-      && issuesOf(reason).some(({ text }) => text.startsWith(`${c} ${v} on the totals row leaves out the last `));
     const exchanged = typeof v === "number" && likely && typeof likely[c] === "number"
       && issuesOf(reason).some(({ text }) => text.includes(" are in each other's column: ") && (text.startsWith(`${c} ${v} and `) || text.includes(` and ${c} ${v} are in each other's column: `)));
     const owned = typeof v === "number" && likely && typeof likely[c] === "number"
@@ -191,7 +193,7 @@ export function recommendFix(columns, rows, i, limits, reason, startRow, startCo
     // is the engine's typo, kept over the arithmetic where the rule holds with it within its rounding: "the row's own
     // numbers say 3314.28" was untrue beside Clicks × CPC = 3314.7 (AH-128)
     const sum = typeof v === "number" && likely && likely[c] != null && likely[c] !== -v ? sums.find((s) => s.cols.includes(c)) : null;
-    if (!(variant || miss || weak || blank || outside || sum || text || carried || swapped || signed || sided || stretched || exchanged || owned || dated || entry)) return;
+    if (!(variant || miss || weak || blank || outside || sum || text || carried || swapped || signed || sided || exchanged || owned || dated || entry)) return;
     seen.add(c);
     if (calc && String(calc[j]).startsWith("=")) return void calcCells.push(cell); // never type over a formula
     if (text) {
@@ -232,10 +234,6 @@ export function recommendFix(columns, rows, i, limits, reason, startRow, startCo
     if (swapped) {
       changes.push({ cell, new: String(typo) });
       return void typos.push(`${c} is ${v}, but with two digits swapped (${typo}) the row's own numbers hold`);
-    }
-    if (stretched) {
-      changes.push({ cell, new: String(typo) });
-      return void typos.push(`${c} is ${v}, but it stops short of the last rows above it: all of them add up to ${typo}`);
     }
     if (signed) {
       changes.push({ cell, new: String(typo) });
