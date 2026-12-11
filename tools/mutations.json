@@ -1886,7 +1886,7 @@
   "id": "relay-48-count-loosen",
   "guard": "each IPv6 /48 is counted (AH-158)",
   "file": "relay/worker.js",
-  "old": "if (!again && who48) (today.n48 ||= {})[who48] = (today.n48[who48] || 0) + 1;",
+  "old": "if (!again && who48) (today.n48 ||= own({}))[who48] = (today.n48[who48] || 0) + 1;",
   "new": "",
   "kind": "loosen",
   "tests": [
@@ -16817,6 +16817,39 @@
   "kind": "tighten",
   "tests": [
    "backend/tests/test_formula_siblings.py::test_AH_461_the_function_name_reader_finds_what_the_old_pattern_found"
+  ]
+ },
+ {
+  "id": "relay-own-keys-loosen",
+  "guard": "Per-invite counters hold own keys only (AH-464)",
+  "file": "relay/worker.js",
+  "old": "const own = (o) => Object.assign(Object.create(null), o);",
+  "new": "const own = (o) => Object.assign({}, o);",
+  "kind": "loosen",
+  "tests": [
+   "node relay/test.mjs"
+  ]
+ },
+ {
+  "id": "invite-name-proto-loosen",
+  "guard": "new-invite.mjs refuses an Object.prototype name (AH-464)",
+  "file": "relay/new-invite.mjs",
+  "old": " || name in Object.prototype)",
+  "new": ")",
+  "kind": "loosen",
+  "tests": [
+   "node relay/test.mjs"
+  ]
+ },
+ {
+  "id": "relay-rewrap-loosen",
+  "guard": "Counts read back from storage keep own keys only (AH-464)",
+  "file": "relay/worker.js",
+  "old": "    for (const k of [\"by\", \"nets\", \"n48\"]) if (c[k]) c[k] = own(c[k]);\n",
+  "new": "",
+  "kind": "loosen",
+  "tests": [
+   "node relay/test.mjs"
   ]
  }
 ]
