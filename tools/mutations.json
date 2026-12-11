@@ -21845,8 +21845,8 @@
   "id": "ah423-row-says-rows-tighten",
   "guard": "A percent typed as text gets no card where a rule two other columns keep on 3+ other rows (a sum, difference, product or ratio, x100 too) gives the cell another value than the card's: Net = Sale - Discount proves 30, not 0.1 (AH-423, Orchestrator rule)",
   "file": "frontend/features/fix.js",
-  "old": "return held.length >= 3 && held.every((r) => Math.abs(f(",
-  "new": "return held.length >= 2 && held.every((r) => Math.abs(f(",
+  "old": "held - own >= 3",
+  "new": "held - own >= 2",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_schedule_percents_and_month_headers.py::test_a_rule_kept_on_only_two_other_rows_proves_nothing_so_a_proven_scale_keeps_its_card"
@@ -21981,8 +21981,8 @@
   "id": "ah437-dot-thousands-range-loosen",
   "guard": "Text with a dot or a comma and exactly three digits (\"1.500\", \"1,500\") reads two ways, 1.5 or 1500: a card only for the reading that lies in the column's range (half its smallest to twice its largest) where the other does not; otherwise no card, and the card asks which (\"1.5 or 1500?\", \"1500 or 1.5?\"); \"$1,500.00\", \"(500)\", \"200.00\" and \"150.41\" keep their cards (AH-429, AH-437, AH-442)",
   "file": "frontend/features/fix.js",
-  "old": "x <= Math.max(...n) * 2;",
-  "new": "x <= Math.max(...n) * 1.9;",
+  "old": "Math.max(...n) * 2] : null;",
+  "new": "Math.max(...n) * 1.9] : null;",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_numbers_typed_as_text.py::test_a_dot_and_three_digits_whose_thousands_reading_lies_in_the_columns_range_gets_no_card_but_a_question",
@@ -21993,8 +21993,8 @@
   "id": "ah437-dot-thousands-range-tighten",
   "guard": "Text with a dot or a comma and exactly three digits (\"1.500\", \"1,500\") reads two ways, 1.5 or 1500: a card only for the reading that lies in the column's range (half its smallest to twice its largest) where the other does not; otherwise no card, and the card asks which (\"1.5 or 1500?\", \"1500 or 1.5?\"); \"$1,500.00\", \"(500)\", \"200.00\" and \"150.41\" keep their cards (AH-429, AH-437, AH-442)",
   "file": "frontend/features/fix.js",
-  "old": "x <= Math.max(...n) * 2;",
-  "new": "x <= Math.max(...n) * 2.01;",
+  "old": "Math.max(...n) * 2] : null;",
+  "new": "Math.max(...n) * 2.01] : null;",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_numbers_typed_as_text.py::test_a_dot_and_three_digits_whose_thousands_reading_is_past_twice_the_largest_keeps_its_card",
@@ -22219,32 +22219,10 @@
   ]
  },
  {
-  "id": "ah444-decimal-points-loosen",
-  "guard": "Text a number column holds is typed in as a card only where nothing on its row says otherwise: a decimal (\"0.12\") among rates written as points is 12 only where the row's own rule gives 12 and not 0.12, else \"0.12 or 12?\"; text its row's rule breaks (Amount \"63\" where Qty x Price = 36) is asked naming the value the rule gives (AH-444)",
-  "file": "frontend/features/fix.js",
-  "old": "const proven = decimal && rowGives(rows, i, j, pts) && rowSays(rows, i, j, n0);",
-  "new": "const proven = decimal;",
-  "kind": "loosen",
-  "tests": [
-   "backend/tests/test_numbers_typed_as_text.py::test_a_decimal_rate_among_points_that_no_rule_settles_is_asked_naming_both_readings"
-  ]
- },
- {
-  "id": "ah444-decimal-points-tighten",
-  "guard": "Text a number column holds is typed in as a card only where nothing on its row says otherwise: a decimal (\"0.12\") among rates written as points is 12 only where the row's own rule gives 12 and not 0.12, else \"0.12 or 12?\"; text its row's rule breaks (Amount \"63\" where Qty x Price = 36) is asked naming the value the rule gives (AH-444)",
-  "file": "frontend/features/fix.js",
-  "old": "const proven = decimal && rowGives(rows, i, j, pts) && rowSays(rows, i, j, n0);",
-  "new": "const proven = false && rowGives(rows, i, j, pts) && rowSays(rows, i, j, n0);",
-  "kind": "tighten",
-  "tests": [
-   "backend/tests/test_numbers_typed_as_text.py::test_a_decimal_rate_among_points_is_a_card_only_where_the_rows_own_rule_gives_the_points_and_not_the_decimal"
-  ]
- },
- {
   "id": "ah444-text-rule-loosen",
-  "guard": "Text a number column holds is typed in as a card only where nothing on its row says otherwise: a decimal (\"0.12\") among rates written as points is 12 only where the row's own rule gives 12 and not 0.12, else \"0.12 or 12?\"; text its row's rule breaks (Amount \"63\" where Qty x Price = 36) is asked naming the value the rule gives (AH-444)",
+  "guard": "A text number has two readings at different scales in a rate column (\"12\" or 0.12, \"0.12\" or 12, \"0.75\" or 75): the card is the reading the row's own rule gives where it does not give the other; with no rule, the reading in the column's range (half its smallest to twice its largest) where the other is not; otherwise \"12 or 0.12?\". Text its row's rule breaks is asked naming what the rule gives, and a row the rule cannot be worked on (a 0 it divides by) is left out of it, never NaN (AH-444)",
   "file": "frontend/features/fix.js",
-  "old": "const broken = plain && !decimal && rowSays(rows, i, j, n0);",
+  "old": "const broken = plain && pick === null && given.length > 0 && !gives(n0) && !(scaled && gives(alt));",
   "new": "const broken = false;",
   "kind": "loosen",
   "tests": [
@@ -22253,13 +22231,68 @@
  },
  {
   "id": "ah444-text-rule-tighten",
-  "guard": "Text a number column holds is typed in as a card only where nothing on its row says otherwise: a decimal (\"0.12\") among rates written as points is 12 only where the row's own rule gives 12 and not 0.12, else \"0.12 or 12?\"; text its row's rule breaks (Amount \"63\" where Qty x Price = 36) is asked naming the value the rule gives (AH-444)",
+  "guard": "A text number has two readings at different scales in a rate column (\"12\" or 0.12, \"0.12\" or 12, \"0.75\" or 75): the card is the reading the row's own rule gives where it does not give the other; with no rule, the reading in the column's range (half its smallest to twice its largest) where the other is not; otherwise \"12 or 0.12?\". Text its row's rule breaks is asked naming what the rule gives, and a row the rule cannot be worked on (a 0 it divides by) is left out of it, never NaN (AH-444)",
   "file": "frontend/features/fix.js",
-  "old": "const broken = plain && !decimal && rowSays(rows, i, j, n0);",
-  "new": "const broken = plain && !decimal && ruleValues(rows, i, j).length > 0;",
+  "old": "const broken = plain && pick === null && given.length > 0 && !gives(n0) && !(scaled && gives(alt));",
+  "new": "const broken = plain && pick === null && given.length > 0;",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_numbers_typed_as_text.py::test_text_that_breaks_its_own_rows_rule_is_asked_with_the_value_the_rule_gives_and_text_that_keeps_it_gets_its_card"
+  ]
+ },
+ {
+  "id": "ah444-scale-rule-loosen",
+  "guard": "A text number has two readings at different scales in a rate column (\"12\" or 0.12, \"0.12\" or 12, \"0.75\" or 75): the card is the reading the row's own rule gives where it does not give the other; with no rule, the reading in the column's range (half its smallest to twice its largest) where the other is not; otherwise \"12 or 0.12?\". Text its row's rule breaks is asked naming what the rule gives, and a row the rule cannot be worked on (a 0 it divides by) is left out of it, never NaN (AH-444)",
+  "file": "frontend/features/fix.js",
+  "old": "given.length ? (gives(n0) !== gives(alt) ? (gives(n0) ? n0 : alt) : null)",
+  "new": "given.length ? n0",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_a_rate_typed_as_text_at_the_other_scale_is_the_reading_the_rows_rule_gives_either_way"
+  ]
+ },
+ {
+  "id": "ah444-scale-rule-tighten",
+  "guard": "A text number has two readings at different scales in a rate column (\"12\" or 0.12, \"0.12\" or 12, \"0.75\" or 75): the card is the reading the row's own rule gives where it does not give the other; with no rule, the reading in the column's range (half its smallest to twice its largest) where the other is not; otherwise \"12 or 0.12?\". Text its row's rule breaks is asked naming what the rule gives, and a row the rule cannot be worked on (a 0 it divides by) is left out of it, never NaN (AH-444)",
+  "file": "frontend/features/fix.js",
+  "old": "given.length ? (gives(n0) !== gives(alt) ? (gives(n0) ? n0 : alt) : null)",
+  "new": "given.length ? null",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_a_rate_typed_as_text_at_the_other_scale_is_the_reading_the_rows_rule_gives_either_way"
+  ]
+ },
+ {
+  "id": "ah444-scale-range-loosen",
+  "guard": "A text number has two readings at different scales in a rate column (\"12\" or 0.12, \"0.12\" or 12, \"0.75\" or 75): the card is the reading the row's own rule gives where it does not give the other; with no rule, the reading in the column's range (half its smallest to twice its largest) where the other is not; otherwise \"12 or 0.12?\". Text its row's rule breaks is asked naming what the rule gives, and a row the rule cannot be worked on (a 0 it divides by) is left out of it, never NaN (AH-444)",
+  "file": "frontend/features/fix.js",
+  "old": "inRange(rows, i, j, n0) !== inRange(rows, i, j, alt) ? (inRange",
+  "new": "true ? (inRange",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_with_no_rule_a_rate_is_the_reading_in_the_columns_range_and_both_in_range_is_asked"
+  ]
+ },
+ {
+  "id": "ah444-scale-range-tighten",
+  "guard": "A text number has two readings at different scales in a rate column (\"12\" or 0.12, \"0.12\" or 12, \"0.75\" or 75): the card is the reading the row's own rule gives where it does not give the other; with no rule, the reading in the column's range (half its smallest to twice its largest) where the other is not; otherwise \"12 or 0.12?\". Text its row's rule breaks is asked naming what the rule gives, and a row the rule cannot be worked on (a 0 it divides by) is left out of it, never NaN (AH-444)",
+  "file": "frontend/features/fix.js",
+  "old": "inRange(rows, i, j, n0) !== inRange(rows, i, j, alt) ? (inRange",
+  "new": "false ? (inRange",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_with_no_rule_a_rate_is_the_reading_in_the_columns_range_and_both_in_range_is_asked"
+  ]
+ },
+ {
+  "id": "ah444-rule-nan-loosen",
+  "guard": "A text number has two readings at different scales in a rate column (\"12\" or 0.12, \"0.12\" or 12, \"0.75\" or 75): the card is the reading the row's own rule gives where it does not give the other; with no rule, the reading in the column's range (half its smallest to twice its largest) where the other is not; otherwise \"12 or 0.12?\". Text its row's rule breaks is asked naming what the rule gives, and a row the rule cannot be worked on (a 0 it divides by) is left out of it, never NaN (AH-444)",
+  "file": "frontend/features/fix.js",
+  "old": "    && Number.isFinite(f(r[a], r[b])) ? [f(r[a], r[b])] : [];",
+  "new": "    ? [f(r[a], r[b])] : [];",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_numbers_typed_as_text.py::test_a_row_a_rule_cannot_be_worked_on_is_left_out_of_it_and_never_puts_nan_in_a_question"
   ]
  }
 ]

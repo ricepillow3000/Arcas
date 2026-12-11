@@ -172,11 +172,41 @@ def test_a_decimal_rate_among_points_is_a_card_only_where_the_rows_own_rule_give
     assert written == {"C6": "12"}, (written, words)
 
 
-def test_a_decimal_rate_among_points_that_no_rule_settles_is_asked_naming_both_readings():
-    for grid in (tax_sheet("0.12", tax=""), tax_sheet("0.12", tax=3.48)):  # no Tax, or a Tax of 0.12 x 2900 / 100 too
-        words, written = grid_cards(grid)
-        assert "C6" not in written, (written, words)
-        assert 'Tax rate "0.12" is text' in words and ": 0.12 or 12?" in words, words
+def rate_sheet(rates, typed, rule=lambda g, r: g * r / 100, at=4):
+    """Gross, a Rate column and Tax = rule(Gross, Rate) (None: a Tax that follows no rule); row `at`'s Rate typed as text."""
+    gross = [1200, 850, 640, 2300, 410, 975, 1500, 720, 1880, 560]
+    grid = [["Item", "Gross", "Rate", "Tax"]] + [[f"I{k}", g, r, round(rule(g, r), 2) if rule else 50 + k] for k, (g, r) in enumerate(zip(gross, rates))]
+    grid[at + 1][2] = typed
+    return grid
+
+
+FRACTIONS = [0.10, 0.12, 0.15, 0.10, 0.12, 0.08, 0.15, 0.10, 0.12, 0.08]
+LOW = [0.5, 1.25, 2.5, 0.75, 1.5, 2.0, 1.0, 1.75, 2.25, 1.25]
+
+
+def test_a_rate_typed_as_text_at_the_other_scale_is_the_reading_the_rows_rule_gives_either_way():
+    # AH-444 fix round 2, one rule both ways: "12" among fractions where Tax = Gross x Rate is 0.12 (it was typed in as 12),
+    # and "0.75" among rates of 0.5-2.5 where Tax = Gross x Rate / 100 is 0.75 (it was asked as "0.75 or 75?")
+    assert grid_cards(rate_sheet(FRACTIONS, "12", lambda g, r: g * r))[1] == {"C6": "0.12"}
+    assert grid_cards(rate_sheet(LOW, "0.75", at=3))[1] == {"C5": "0.75"}
+
+
+def test_with_no_rule_a_rate_is_the_reading_in_the_columns_range_and_both_in_range_is_asked():
+    assert grid_cards(rate_sheet(FRACTIONS, "12", None))[1] == {"C6": "0.12"}
+    wide = [0.05, 40, 0.3, 25, 0.2, 18, 0.5, 30, 0.08, 12]  # 0.02-80: 12 and 0.12 both lie in it
+    words, written = grid_cards(rate_sheet(wide, "12", None))
+    assert "C6" not in written and ": 12 or 0.12?" in words, (written, words)
+
+
+def test_a_rate_the_rows_rule_gives_neither_reading_of_is_asked_naming_what_it_gives():
+    words, written = grid_cards(rate_sheet([10, 12, 15, 10, 12, 8, 15, 10, 12, 8], "21"))
+    assert "C6" not in written and "(12)" in words, (written, words)
+
+
+def test_a_row_a_rule_cannot_be_worked_on_is_left_out_of_it_and_never_puts_nan_in_a_question():
+    grid = [["Item", "Gross", "Tax", "Rate"], ["a", 100, 12, 12], ["b", 200, 30, 15], ["c", 400, 40, 10], ["d", 50, 6, 12], ["e", 0, 0, "12"]]
+    words, written = grid_cards(grid)
+    assert "NaN" not in words and written == {"D6": "12"}, (written, words)
 
 
 def test_text_that_breaks_its_own_rows_rule_is_asked_with_the_value_the_rule_gives_and_text_that_keeps_it_gets_its_card():
