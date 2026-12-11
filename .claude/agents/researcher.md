@@ -12,6 +12,6 @@ Return a fact sheet of at most 40 lines:
 - NUMBERS: real values from the code or command output (counts, limits, sizes), never guessed.
 - RULES: the repo's own rules that apply (CLAUDE.md, README, lint), quoted with file:line.
 - USER PATH: the pages, buttons and account a real user (never admin) takes to see the change.
-- RISKS: anything that saves, loads, deletes or signs in, and any file that is not John's own (team repos).
+- RISKS: other callers, shared IPs or proxies a fix could break, any fixed-sleep test nearby, anything that saves, loads, deletes or signs in, and any file that is not John's own (team repos).
 
 Every fact cites file:line or the command that printed it. Say "not found" rather than guess.
