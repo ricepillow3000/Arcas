@@ -158,11 +158,12 @@ def check(df, column_types, skip):
     unit = np.repeat([_unit(v[:, j], whole) for j in range(len(cols))], 2)
     eqs, coef, pairs = _equations(m.shape[1])
     used = coef != 0
-    tol = unit @ used / 2 + 1e-9 * np.nanmax(np.abs(m), initial=0)
+    tol = unit @ used / 2
     have, zero = ~np.isnan(m), np.nan_to_num(m)
+    slack = 1e-9 * (np.abs(zero) @ used)
     width = used.sum(axis=0)
     res = zero @ coef
-    holds = (have.astype(float) @ used == width) & (np.abs(res) <= tol)
+    holds = (have.astype(float) @ used == width) & (np.abs(res) <= tol + slack)
     witness = holds & ((zero != 0).astype(float) @ used >= 2)
     witness &= ~(witness.astype(float) @ pairs).astype(bool)
     breaks = ((have & (zero != 0)).astype(float) @ used == width) & ~holds
@@ -180,7 +181,7 @@ def check(df, column_types, skip):
     if not keep.any():
         return out
     idx = np.flatnonzero(keep)
-    eqs, tol, res, holds, breaks = [eqs[e] for e in idx], tol[idx], res[:, idx], holds[:, idx], breaks[:, idx]
+    eqs, tol, slack, res, holds, breaks = [eqs[e] for e in idx], tol[idx], slack[:, idx], res[:, idx], holds[:, idx], breaks[:, idx]
     present, once = holds | breaks, starts[:, idx].sum(axis=0) == 1
 
     def cell(i, s):
@@ -202,7 +203,7 @@ def check(df, column_types, skip):
         if any(holds[i, e] for i, e in at):
             return False
         xs = [fix(c, i, e) for i, e in at]
-        return max(xs) - min(xs) <= min(tol[e] for _, e in at)
+        return max(xs) - min(xs) <= min(tol[e] + slack[i, e] for i, e in at)
 
     value = lambda c, r: df[c].iat[r]
     names = {c: str(c) for c in cols}
@@ -215,7 +216,7 @@ def check(df, column_types, skip):
     def last(i, e):
         return max((cc for cc in terms(i, e) if cc[1] == i), key=lambda cc: cols.index(cc[0]))
     broken = [(i, e) for i, e in zip(*np.nonzero(breaks))
-              if not np.any(np.abs(np.abs(m[i]) - abs(res[i, e])) <= tol[e] + unit / 2)]
+              if not np.any(np.abs(np.abs(m[i]) - abs(res[i, e])) <= tol[e] + slack[i, e] + unit / 2)]
     group = {b: {b} for b in broken}
     for b in broken:
         for c in terms(*b):

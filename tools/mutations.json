@@ -23028,5 +23028,27 @@
   "tests": [
    "backend/tests/test_ledger_or_not.py::test_a_list_whose_company_column_is_headed_entity_is_still_one_row_per_account_in_each"
   ]
+ },
+ {
+  "id": "schedule-float-slack-per-row-loosen",
+  "guard": "A schedule equation's float slack comes from the cells of that equation in that row, never from the biggest number anywhere in the sheet (AH-456)",
+  "file": "backend/anomaly_hunter/engine/schedules.py",
+  "old": "    slack = 1e-9 * (np.abs(zero) @ used)\n",
+  "new": "    slack = 1e-9 * np.nanmax(np.abs(m), initial=0) + 0 * (np.abs(zero) @ used)\n",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_schedules.py::test_a_sinking_fund_slip_is_still_flagged_beside_an_unrelated_column_of_a_trillion"
+  ]
+ },
+ {
+  "id": "schedule-float-slack-per-row-tighten",
+  "guard": "A schedule of large numbers still holds to float noise of its own cells (AH-456)",
+  "file": "backend/anomaly_hunter/engine/schedules.py",
+  "old": "    slack = 1e-9 * (np.abs(zero) @ used)\n",
+  "new": "    slack = 0 * (np.abs(zero) @ used)\n",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_schedules.py::test_a_schedule_of_billions_holds_to_float_noise_of_its_own_cells"
+  ]
  }
 ]

@@ -616,3 +616,18 @@ def test_a_label_named_once_per_block_fills_down_or_up_from_the_bottom_and_a_col
     assert list(named_once(pd.Series(["Cash", None, "", "Bank", ""]))) == ["Cash", "Cash", "Cash", "Bank", "Bank"]
     assert list(named_once(pd.Series(["", None, "Cash", "", "Bank"]))) == ["Cash", "Cash", "Cash", "Bank", "Bank"]  # read from the bottom
     assert list(named_once(pd.Series(["", "", "cheque 101", "", ""]))) == ["", "", "cheque 101", "", ""]
+
+
+def test_a_sinking_fund_slip_is_still_flagged_beside_an_unrelated_column_of_a_trillion():
+    grid = sinking()
+    grid[5][2] = round(grid[5][2] + 90, 2)
+    grid[0].append("Cost")
+    for row in grid[1:]:
+        row.append(1e12)
+    assert checked(grid) == {4: ["Fund Balance 27081.61 does not match the row above's Fund Balance 21232.32 plus Deposit 5000 plus Interest Earned 939.29, which is 27171.61"]}
+
+
+def test_a_schedule_of_billions_holds_to_float_noise_of_its_own_cells():
+    grid = sinking(pmt=5e9, rate=0.037, n=10)
+    grid[5][3] = grid[5][3] * (1 + 1e-10)
+    assert checked(grid) == {}
