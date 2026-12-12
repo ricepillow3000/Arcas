@@ -16907,5 +16907,27 @@
   "tests": [
    "backend/tests/test_tester_install.py::test_install_bat_calls_no_windows_tool_by_bare_name"
   ]
+ },
+ {
+  "id": "cert-curve-loosen",
+  "guard": "the local HTTPS certificate and its CA use P-384 keys (AH-467)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "ec.generate_private_key(ec.SECP384R1()), ec.generate_private_key(ec.SECP384R1())",
+  "new": "ec.generate_private_key(ec.SECP256R1()), ec.generate_private_key(ec.SECP256R1())",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_server.py::test_the_certificate_and_its_ca_use_p384_keys"
+  ]
+ },
+ {
+  "id": "cert-curve-tighten",
+  "guard": "the local HTTPS certificate and its CA use P-384 keys (AH-467)",
+  "file": "backend/anomaly_hunter/server.py",
+  "old": "ec.generate_private_key(ec.SECP384R1()), ec.generate_private_key(ec.SECP384R1())",
+  "new": "ec.generate_private_key(ec.SECP521R1()), ec.generate_private_key(ec.SECP521R1())",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_server.py::test_the_certificate_and_its_ca_use_p384_keys"
+  ]
  }
 ]

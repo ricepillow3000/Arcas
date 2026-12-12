@@ -38,6 +38,13 @@ def test_cert_chain_only_vouches_for_localhost(tmp_path):
     assert make_cert(tmp_path / "x", days=30) is True and make_cert(tmp_path / "x") is True  # < 60 days -> renew
 
 
+def test_the_certificate_and_its_ca_use_p384_keys(tmp_path):
+    """AH-467: Semgrep's insufficient-ec-key-size rule calls P-256 too small; both keys are P-384, exactly."""
+    make_cert(tmp_path)
+    for name in ("ca.pem", "cert.pem"):
+        assert x509.load_pem_x509_certificate((tmp_path / name).read_bytes()).public_key().curve.name == "secp384r1", name
+
+
 def live_engine(folder):
     """A real HTTPS engine on a free port, built like main() runs it: threaded, our TLS context. Use this, not a bare
     make_server (single-threaded by default: one stuck client then blocks it whatever the TLS code does)."""
