@@ -3389,7 +3389,9 @@ def carried_by_group(df, column_types, skip, computed):
             others = [c for c in cols if c != t]
             for moves in _moves(others):
                 with np.errstate(invalid="ignore"):
-                    move = lambda r: sum((sign * x[c][r] for c, sign in moves), np.zeros(len(r)))
+                    def move(r):
+                        parts = np.array([sign * x[c][r] for c, sign in moves]) if moves else np.zeros((1, len(r)))
+                        return parts.sum(axis=0) if len(moves) < 2 else np.where(np.isnan(parts).all(axis=0), np.nan, np.nansum(parts, axis=0))
                     want = x[t][prev] + move(cur)
                     gap = x[t][cur] - want
                     ok = np.isfinite(gap)

@@ -177,3 +177,36 @@ def test_two_amounts_of_one_account_typed_in_each_others_rows_get_no_balance_car
     said = " ".join(r["reason"] for r in rows)
     assert "Txn -400 and 300 are typed in each other's rows of the group" in said, said
     assert not any(r.get("likely") for r in rows) and all(card(t, rows, k)["changes"] == [] for k in flagged(rows))
+
+
+def sided(unused, bad_at=13):
+    bal, grid, k = {"A": 1000, "B": 2000, "C": 3000}, [["Date", "Account", "Debit", "Credit", "Balance"]], 0
+    for rnd in range(10):
+        for acct in "ABC":
+            k += 1
+            amount = 100 + 37 * k % 400 + rnd
+            bal[acct] += amount if k % 2 == 0 else -amount
+            grid.append([f"2026-01-{k % 28 + 1:02d}", acct, amount if k % 2 == 0 else unused, unused if k % 2 == 0 else amount,
+                         bal[acct] + (90 if k == bad_at + 1 else 0)])
+    return grid
+
+
+def test_a_wrong_balance_among_interleaved_accounts_is_flagged_whether_the_unused_side_is_zero_or_blank():
+    for unused in (0, ""):
+        _, rows = scanned(sided(unused))
+        assert 13 in flagged(rows) and "does not follow the row above in its group" in rows[13]["reason"], repr(unused)
+
+
+def test_a_group_row_with_both_sides_blank_moves_nothing_and_judges_no_balance():
+    bal, grid, k = {"A": 1000, "B": 2000, "C": 3000}, [["Date", "Account", "Debit", "Credit", "Balance"]], 0
+    for rnd in range(10):
+        for acct in "ABC":
+            k += 1
+            amount = 100 + 37 * k % 400 + rnd
+            if k == 14:
+                grid.append([f"2026-01-{k % 28 + 1:02d}", acct, "", "", bal[acct] + 90])
+                continue
+            bal[acct] += amount if k % 2 == 0 else -amount
+            grid.append([f"2026-01-{k % 28 + 1:02d}", acct, amount if k % 2 == 0 else "", "" if k % 2 == 0 else amount, bal[acct]])
+    _, rows = scanned(grid)
+    assert 13 not in flagged(rows)

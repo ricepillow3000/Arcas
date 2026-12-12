@@ -23050,5 +23050,27 @@
   "tests": [
    "backend/tests/test_schedules.py::test_a_schedule_of_billions_holds_to_float_noise_of_its_own_cells"
   ]
+ },
+ {
+  "id": "group-balance-blank-side-is-zero-loosen",
+  "guard": "In a group's balance, a blank Debit or Credit counts as zero where the other side is filled (AH-456)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "                        return parts.sum(axis=0) if len(moves) < 2 else np.where(np.isnan(parts).all(axis=0), np.nan, np.nansum(parts, axis=0))\n",
+  "new": "                        return parts.sum(axis=0)\n",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_group_balance.py::test_a_wrong_balance_among_interleaved_accounts_is_flagged_whether_the_unused_side_is_zero_or_blank"
+  ]
+ },
+ {
+  "id": "group-balance-blank-side-is-zero-tighten",
+  "guard": "In a group's balance, a row with both sides blank moves nothing and is judged by nothing (AH-456)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "                        return parts.sum(axis=0) if len(moves) < 2 else np.where(np.isnan(parts).all(axis=0), np.nan, np.nansum(parts, axis=0))\n",
+  "new": "                        return parts.sum(axis=0) if len(moves) < 2 else np.nansum(parts, axis=0)\n",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_group_balance.py::test_a_group_row_with_both_sides_blank_moves_nothing_and_judges_no_balance"
+  ]
  }
 ]
