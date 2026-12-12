@@ -83,6 +83,7 @@ echo Installed. First install only - in Excel: Home ^> Add-ins ^> More Add-ins ^
 echo After that: Arcas button in every workbook, survives restarts, scanned workbooks reopen with it.
 set "XL="
 for /f "skip=2 tokens=2*" %%a in ('""%S%\reg.exe" query "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\excel.exe" /ve 2>nul"') do set "XL=%%b"
+if defined XL set "XL=%XL:"=%"
 if defined XL start "" "%XL%"
 pause
 exit /b 0

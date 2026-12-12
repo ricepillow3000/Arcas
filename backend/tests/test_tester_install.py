@@ -1,3 +1,4 @@
+import os
 import re
 import subprocess
 from pathlib import Path
@@ -61,17 +62,34 @@ def test_install_bat_calls_no_windows_tool_by_bare_name():
     assert not bare, r'bare tool names (use %SystemRoot%\System32\<tool>.exe, or start "" "<full path>"):' + "\n" + "\n".join(bare)
 
 
-def _run_value_echo(lines, pyw, tmp_path):
-    """AH-465: run the line that adds the Run value through cmd as install.bat does, with the reg exe swapped for echo."""
+def _run_line(lines):
+    """The line that adds the Run value, and whether delayed expansion is on there (only inside an unclosed setlocal EnableDelayedExpansion)."""
     idx = next((i for i, l in enumerate(lines) if re.search(r' add "%RUN%" /v AnomalyHunter', l)), None)
     assert idx is not None, "install.bat has no line adding the AnomalyHunter Run value"
-    delayed = False  # delayed expansion is on only inside an unclosed setlocal EnableDelayedExpansion
+    delayed = False
     for l in lines[:idx]:
         t = l.strip().lower()
         if t.startswith("setlocal"):
             delayed = "enabledelayedexpansion" in t
         elif t.startswith("endlocal"):
             delayed = False
+    return idx, delayed
+
+
+def test_the_run_value_expands_the_install_path_only_after_cmd_has_read_the_line():
+    """AH-465 on any OS (CI runs on Linux, where there is no cmd): %PYW% is pasted in before cmd reads the line, so a & in the
+    path is read as a command; !PYW! under delayed expansion is pasted in after, as plain text."""
+    idx, delayed = _run_line(INSTALL_BAT)
+    assert delayed and '/d "\\"!PYW!\\" -m anomaly_hunter.server"' in INSTALL_BAT[idx], INSTALL_BAT[idx]
+
+
+# the next tests run the line through cmd itself, so they need Windows (the line-reading test above holds it everywhere)
+needs_cmd = pytest.mark.skipif(os.name != "nt", reason="runs the line through Windows' cmd; the test above holds it on any OS")
+
+
+def _run_value_echo(lines, pyw, tmp_path):
+    """AH-465: run the line that adds the Run value through cmd as install.bat does, with the reg exe swapped for echo."""
+    idx, delayed = _run_line(lines)
     args = re.sub(r'^("%S%\\reg\.exe"|reg)(?= add )', "echo ARGS", lines[idx].strip(), count=1)
     assert args.startswith("echo ARGS"), lines[idx]
     bat = tmp_path / "run_line.bat"
@@ -80,6 +98,7 @@ def _run_value_echo(lines, pyw, tmp_path):
     return subprocess.run(["cmd", "/v:off", "/c", str(bat)], cwd=tmp_path, capture_output=True, text=True)
 
 
+@needs_cmd
 @pytest.mark.parametrize("pyw", [r"C:\x & y\pythonw.exe", r"C:\a!b\pythonw.exe"])
 def test_the_run_value_keeps_an_ampersand_or_bang_in_the_install_path(tmp_path, pyw):
     """AH-465: cmd reads the backslash-quote in /d "\"%PYW%\" ..." as a closing quote, so a & in the path cut the value and ran the rest as a command; a ! must survive delayed expansion too."""
@@ -89,8 +108,22 @@ def test_the_run_value_keeps_an_ampersand_or_bang_in_the_install_path(tmp_path, 
     assert out.stderr.strip() == "", out.stderr
 
 
+@needs_cmd
 def test_the_run_value_test_fails_on_the_old_unquoted_line(tmp_path):
     """AH-465: a check is trusted only after it is seen failing on the hole; this feeds it the line install.bat had before."""
     old = [r'reg add "%RUN%" /v AnomalyHunter /t REG_SZ /d "\"%PYW%\" -m anomaly_hunter.server" /f >nul']
     out = _run_value_echo(old, r"C:\x & y\pythonw.exe", tmp_path)
     assert not (r"C:\x & y\pythonw.exe" in out.stdout and out.stderr.strip() == "")
+
+
+@needs_cmd
+@pytest.mark.parametrize("value", [r"C:\Office\EXCEL.EXE", r'"C:\Program Files\Office\EXCEL.EXE"'])
+def test_excel_opens_whether_or_not_windows_stored_its_path_in_quotes(tmp_path, value):
+    """PR 254 review: App Paths may hold Excel's path in quotes, and a second pair of quotes around it kept Excel from opening."""
+    lines = [l.strip() for l in INSTALL_BAT if "%XL" in l and "reg.exe" not in l]
+    bat = tmp_path / "xl.bat"
+    body = "\r\n".join(l.replace('start ""', "echo START") for l in lines)
+    bat.write_bytes(f'@echo off\r\nset "XL={value}"\r\n{body}\r\n'.encode())
+    out = subprocess.run(["cmd", "/v:off", "/c", str(bat)], cwd=tmp_path, capture_output=True, text=True)
+    assert out.stdout.strip() == 'START "' + value.strip('"') + '"', out.stdout + out.stderr
+

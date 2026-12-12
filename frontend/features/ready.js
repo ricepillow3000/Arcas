@@ -38,6 +38,7 @@ export function setProven(on) {
     else settings().remove(PROVEN_KEY); // no storage: it cannot be remembered here, so it stays off
   } else settings().remove(PROVEN_KEY);
   settings().saveAsync();
+  return provenOn(); // what it is now: on can fail (no storage), and the box must say so (PR 254 review)
 }
 
 // Pure: the rows the bar takes: flagged, not decided, not fixed, and every cell the card would write proven (a row with a

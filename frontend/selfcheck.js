@@ -583,6 +583,13 @@ assert.ok(mr.guess && mr.explanation.includes("misspelling"));
       assert.equal(provenOn(), false, "garbage in the list reads off: " + junk);
     }
     delete kept.anomalyHunterApplyAll; localStorage.removeItem("anomalyHunterProvenCodes"); kept.saved = 2;
+    // PR 254 review: storage that refuses the code leaves it off, and setProven says so for the box
+    { const set = localStorage.setItem; localStorage.setItem = () => { throw new Error("full"); };
+      assert.deepEqual([setProven(true), provenOn(), "anomalyHunterApplyAll" in kept], [false, false, false], "no storage: turning on says off");
+      localStorage.setItem = set; }
+    assert.equal(setProven(true), true, "with storage, turning on says on");
+    assert.equal(setProven(false), false, "turning off says off");
+    delete kept.anomalyHunterApplyAll; localStorage.removeItem("anomalyHunterProvenCodes"); kept.saved = 2;
     kept.anomalyHunterApplyAll = "yes";
     assert.equal(provenOn(), false, "only this PC's id turns it on");
     setProven(true);

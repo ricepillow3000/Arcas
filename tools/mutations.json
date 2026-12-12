@@ -16882,6 +16882,7 @@
   "new": "/d \"\\\"%PYW%\\\" -m anomaly_hunter.server\"",
   "kind": "loosen",
   "tests": [
+   "backend/tests/test_tester_install.py::test_the_run_value_expands_the_install_path_only_after_cmd_has_read_the_line",
    "backend/tests/test_tester_install.py::test_the_run_value_keeps_an_ampersand_or_bang_in_the_install_path"
   ]
  },
