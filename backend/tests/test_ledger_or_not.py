@@ -167,6 +167,12 @@ def test_a_ledger_laid_out_like_a_form_is_still_a_ledger():
     assert ledger(cols, rows) and not report(cols, rows)
 
 
+def test_a_ledger_with_no_date_laid_out_like_a_form_is_still_a_ledger():
+    cols = ["Account", "Description", "Debit", "Credit"]
+    rows = [["", f"Heading {i}", "", ""] if i % 3 == 0 else [f"Sales {i}", f"Sale {i}", 100 + i, ""] for i in range(12)]
+    assert ledger(cols, rows) and not report(cols, rows)
+
+
 def test_a_table_filled_to_its_edge_and_a_text_only_list_are_never_a_report():
     assert not report(["Item", "Price", "Stock"], [[f"Pen {i}", 3 + i, 40 + i] for i in range(12)])
     assert not report(["City", "Country"], [[f"Town {i}", "Spain"] for i in range(12)])

@@ -17604,7 +17604,7 @@
   "id": "steady-negatives-log-tighten",
   "guard": "Steady negatives are judged by their own scale, linear and log (AH-373)",
   "file": "backend/anomaly_hunter/engine/limits.py",
-  "old": "min(nmed - m * nsd, -math.exp(lmed + m * lsd))",
+  "old": "min(nmed - m * nsd, -math.exp(min(lmed + m * lsd, MOST_EXP)))",
   "new": "nmed - m * nsd",
   "kind": "tighten",
   "tests": [
@@ -17615,8 +17615,8 @@
   "id": "steady-negatives-reach-loosen",
   "guard": "Steady negatives are judged by their own scale, linear and log (AH-373)",
   "file": "backend/anomaly_hunter/engine/limits.py",
-  "old": "min(nmed - m * nsd, -math.exp(lmed + m * lsd))",
-  "new": "min(nmed - m * nsd, -math.exp(lmed + (m + 40) * lsd))",
+  "old": "min(nmed - m * nsd, -math.exp(min(lmed + m * lsd, MOST_EXP)))",
+  "new": "min(nmed - m * nsd, -math.exp(min(lmed + (m + 40) * lsd, MOST_EXP)))",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_signed_amounts.py::test_a_negative_far_beyond_the_steady_negatives_is_still_flagged"
@@ -17947,22 +17947,24 @@
   "id": "report-ledger-loosen",
   "guard": "A ledger laid out like a form is still a ledger",
   "file": "backend/anomaly_hunter/engine/ledger.py",
-  "old": "if not len(df) or is_ledger(df, column_types):",
-  "new": "if not len(df):",
+  "old": "if not len(df) or is_ledger(df, column_types) or reads_as_ledger(df, column_types):",
+  "new": "if not len(df) or reads_as_ledger(df, column_types):",
   "kind": "loosen",
   "tests": [
-   "backend/tests/test_ledger_or_not.py::test_a_ledger_laid_out_like_a_form_is_still_a_ledger"
+   "backend/tests/test_ledger_or_not.py::test_a_ledger_laid_out_like_a_form_is_still_a_ledger",
+   "backend/tests/test_ledger_or_not.py::test_a_ledger_with_no_date_laid_out_like_a_form_is_still_a_ledger"
   ]
  },
  {
   "id": "report-ledger-tighten",
   "guard": "A form is not shut out of being a report",
   "file": "backend/anomaly_hunter/engine/ledger.py",
-  "old": "if not len(df) or is_ledger(df, column_types):",
+  "old": "if not len(df) or is_ledger(df, column_types) or reads_as_ledger(df, column_types):",
   "new": "if True:",
   "kind": "tighten",
   "tests": [
-   "backend/tests/test_ledger_or_not.py::test_a_statement_with_two_heading_rows_in_forty_is_a_report_and_in_forty_eight_is_not"
+   "backend/tests/test_ledger_or_not.py::test_a_statement_with_two_heading_rows_in_forty_is_a_report_and_in_forty_eight_is_not",
+   "backend/tests/test_ledger_or_not.py::test_a_ledger_with_no_date_laid_out_like_a_form_is_still_a_ledger"
   ]
  },
  {
@@ -18157,8 +18159,8 @@
   "id": "balances-group-loosen",
   "guard": "A group that is different on every row proves no account is listed once per company",
   "file": "backend/anomaly_hunter/engine/ledger.py",
-  "old": "df[c].nunique() < len(df)]",
-  "new": "df[c].nunique() <= len(df)]",
+  "old": "df[c].nunique() < len(df) and ENTITY",
+  "new": "df[c].nunique() <= len(df) and ENTITY",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_ledger_or_not.py::test_balances_of_other_months_accounts_on_many_rows_or_a_row_to_itself_are_still_judged"
@@ -18931,8 +18933,8 @@
   "id": "ah386-dup-balanced-loosen",
   "guard": "A repeat of an earlier line is no duplicate where both lines sit in an entry (or a whole Debit/Credit sheet) whose debits equal its credits: a doubled line breaks the balance, an honest repeat does not (AH-386)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "not (agreeing[i] and agreeing[int(re.match(r'Duplicate of row (\\d+)', r)[1]) - 2])",
-  "new": "not (agreeing[i] or agreeing[int(re.match(r'Duplicate of row (\\d+)', r)[1]) - 2])",
+  "old": "not (agreeing[i] and agreeing[int(re.match(r'Duplicate of row (\\d+)', r)[1]) - 2] and",
+  "new": "not (agreeing[i] or agreeing[int(re.match(r'Duplicate of row (\\d+)', r)[1]) - 2] and",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_double_entry.py::test_a_doubled_first_line_of_an_entry_is_still_a_duplicate_because_its_source_entry_lost_its_credit"
@@ -18942,8 +18944,8 @@
   "id": "ah386-dup-balanced-tighten",
   "guard": "A repeat of an earlier line is no duplicate where both lines sit in an entry (or a whole Debit/Credit sheet) whose debits equal its credits: a doubled line breaks the balance, an honest repeat does not (AH-386)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "not (agreeing[i] and agreeing[int(re.match(r'Duplicate of row (\\d+)', r)[1]) - 2])",
-  "new": "not (False and agreeing[int(re.match(r'Duplicate of row (\\d+)', r)[1]) - 2])",
+  "old": "not (agreeing[i] and agreeing[int(re.match(r'Duplicate of row (\\d+)', r)[1]) - 2] and",
+  "new": "not (False and agreeing[int(re.match(r'Duplicate of row (\\d+)', r)[1]) - 2] and",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_double_entry.py::test_an_account_and_amount_that_repeat_in_two_balanced_entries_are_no_duplicate"
@@ -19206,8 +19208,8 @@
   "id": "ah389-text-explains-loosen",
   "guard": "A number typed as text is counted in the rows above a typed total, so it explains only a total that is off by its own value, and silences no other total (AH-389)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "abs(abs(t - above) - abs(g)) <= 1e-9 * (1 + abs(t)) for g in ((*texted, sum(texted)) if texted else ())",
-  "new": "abs(abs(t - above) - abs(g)) <= 1e9 * (1 + abs(t)) for g in ((*texted, sum(texted)) if texted else ())",
+  "old": "abs(t - (above - g)) <= 1e-9 * (1 + abs(t)) for g in",
+  "new": "abs(t - (above - g)) <= 1e9 * (1 + abs(t)) for g in",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_typed_totals.py::test_a_total_that_misses_three_rows_is_still_flagged_where_a_number_typed_as_text_sits_above_it"
@@ -19772,8 +19774,8 @@
   "id": "ah390-carry-blank-tighten",
   "guard": "A blank part of a two-column move counts 0 where the other is filled (AH-390)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "if len(moves) < 2 else np.where(",
-  "new": "if True else np.where(",
+  "old": "\n    return parts.sum(axis=0) if len(moves) < 2 else np.where(",
+  "new": "\n    return parts.sum(axis=0) if True else np.where(",
   "kind": "tighten",
   "tests": [
    "backend/tests/test_transposed_digits.py::test_a_balance_typed_20_too_high_among_blank_sided_lines_is_the_slip_when_the_row_below_carries_on_from_the_right_value"
@@ -20699,7 +20701,7 @@
   "id": "schedule-ext-loosen",
   "guard": "A gap that is exactly another cell of its row is a part the row adds, not a slip (AH-408)",
   "file": "backend/anomaly_hunter/engine/schedules.py",
-  "old": "              if not np.any(np.abs(np.abs(m[i]) - abs(res[i, e])) <= tol[e] + unit / 2)]",
+  "old": "              if not np.any(np.abs(np.abs(m[i]) - abs(res[i, e])) <= tol[e] + slack[i, e] + unit / 2)]",
   "new": "              if True]",
   "kind": "loosen",
   "tests": [
@@ -20710,7 +20712,7 @@
   "id": "schedule-ext-tighten",
   "guard": "A gap that is exactly another cell of its row is a part the row adds, not a slip (AH-408)",
   "file": "backend/anomaly_hunter/engine/schedules.py",
-  "old": "<= tol[e] + unit / 2)]",
+  "old": "<= tol[e] + slack[i, e] + unit / 2)]",
   "new": "<= abs(res[i, e]))]",
   "kind": "tighten",
   "tests": [
@@ -21066,7 +21068,7 @@
   "id": "ah415-spacer-wide-loosen",
   "guard": "The pane joins a column alone across a blank spacer column to the table beside it, never two tables of 2+ columns (AH-415)",
   "file": "frontend/utils/layout.js",
-  "old": "if ((l[0] === l[1]) !== (r[0] === r[1]) && span(l) === span(r)) cols.splice",
+  "old": "if ((l[0] === l[1]) !== (r[0] === r[1]) && r[0] - l[1] === 2 && span(l) === span(r)) cols.splice",
   "new": "if (span(l) === span(r)) cols.splice",
   "kind": "loosen",
   "tests": [
@@ -21077,8 +21079,8 @@
   "id": "ah415-spacer-rows-loosen",
   "guard": "The pane joins a column alone across a blank spacer column only when it fills exactly the rows the table beside it fills (AH-415)",
   "file": "frontend/utils/layout.js",
-  "old": "if ((l[0] === l[1]) !== (r[0] === r[1]) && span(l) === span(r)) cols.splice",
-  "new": "if ((l[0] === l[1]) !== (r[0] === r[1])) cols.splice",
+  "old": "if ((l[0] === l[1]) !== (r[0] === r[1]) && r[0] - l[1] === 2 && span(l) === span(r)) cols.splice",
+  "new": "if ((l[0] === l[1]) !== (r[0] === r[1]) && r[0] - l[1] === 2) cols.splice",
   "kind": "loosen",
   "tests": [
    "node frontend/selfcheck.js"
@@ -21088,7 +21090,7 @@
   "id": "ah415-spacer-tighten",
   "guard": "A blank spacer column inside one table is no edge: the Year beyond it is the table's (AH-415)",
   "file": "frontend/utils/layout.js",
-  "old": "if ((l[0] === l[1]) !== (r[0] === r[1]) && span(l) === span(r)) cols.splice",
+  "old": "if ((l[0] === l[1]) !== (r[0] === r[1]) && r[0] - l[1] === 2 && span(l) === span(r)) cols.splice",
   "new": "if (false) cols.splice",
   "kind": "tighten",
   "tests": [
