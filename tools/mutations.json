@@ -22940,5 +22940,27 @@
   "tests": [
    "backend/tests/test_ledger_checks.py::test_an_invoice_number_just_under_two_to_the_sixty_third_typed_twice_is_still_a_double_payment"
   ]
+ },
+ {
+  "id": "refund-tail-exp-capped-loosen",
+  "guard": "A refund tail wide enough to overflow the weird-limit exponential is capped at a finite size and the column keeps its limits (AH-456)",
+  "file": "backend/anomaly_hunter/engine/limits.py",
+  "old": "-math.exp(min(lmed + m * lsd, MOST_EXP))",
+  "new": "-math.exp(lmed + m * lsd)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_engine.py::test_a_refund_tail_too_wide_for_the_default_weird_limit_to_be_computed_keeps_the_columns_limits"
+  ]
+ },
+ {
+  "id": "refund-tail-exp-capped-tighten",
+  "guard": "A refund tail whose exponential is finite keeps the limit it gave before the cap (AH-456)",
+  "file": "backend/anomaly_hunter/engine/limits.py",
+  "old": "MOST_EXP = 700.0",
+  "new": "MOST_EXP = 5.0",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_engine.py::test_a_refund_tail_whose_weird_limit_is_computable_keeps_the_limit_the_log_spread_gives"
+  ]
  }
 ]

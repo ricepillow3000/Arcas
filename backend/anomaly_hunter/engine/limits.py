@@ -33,6 +33,9 @@ def _round(v, step, up):
     return float(f"{(math.ceil if up else math.floor)(v / step) * step:.12g}") if step else v
 
 
+MOST_EXP = 700.0
+
+
 def suggest_limits_dict(df, number_columns, k=6, formulas=None):
     """{col: (b_lo, b_hi, w_lo, w_hi)}, rounded outward on the spread's scale (so limits never collapse to a point),
     totals rows left out, and a formula's cell where formulas are under half the column (a Total =SUM of the lines is
@@ -115,7 +118,7 @@ def _limits(x, k, signed=False, steady=False):
     if steady and (x >= 0).mean() >= 0.95 and (x < 0).sum() >= max(5, 0.02 * len(x)) and (nsd := spread(x[x < 0])) > 0:
         nmed, ng = float(x[x < 0].median()), np.log(-x[x < 0])
         lmed, lsd = float(ng.median()), spread(ng)
-        v[0], v[2] = (min(v[j], _round(min(nmed - m * nsd, -math.exp(lmed + m * lsd)), step, False)) for j, m in ((0, 3), (2, k)))
+        v[0], v[2] = (min(v[j], _round(min(nmed - m * nsd, -math.exp(min(lmed + m * lsd, MOST_EXP))), step, False)) for j, m in ((0, 3), (2, k)))
     # A column of at most 5 whole values from 0 to 9 is a code (sex 0/1/2, an answer 1-3): a code it writes 5+ times is one
     # of its own, inside its limits. producer_male (1 x1081, 2 x84, 0 x7, 3 x1) had a weird low of 0.4, and its 7 honest
     # 0s were Medium: limits_detector excuses a value written 5+ times, but never a 0, a "missing" stand-in elsewhere
