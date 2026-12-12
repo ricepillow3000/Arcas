@@ -4331,7 +4331,7 @@ def report_rows(df, skip, texted, typed):
         said = texted[i] + typed[i]
         rows.append({"severity": "Medium", "bucket": "Irregularities", "reason": "; ".join(said), "magnitude": 0.0,
                      "cells": [c for c in df.columns if any(c in r.cols for r in said)], "likely": {}, "maybe": {}, "choices": {}, "exact": {}, "formula": {},
-                     "kinds": [["type" if r in texted[i] else "total", r.cols[0]] for r in said]} if said and not skip[i] else
+                     "kinds": [["type" if r in texted[i] else "total", r.cols[0]] for r in said]} if said else
                     {"severity": None, "bucket": None, "reason": "", "magnitude": 0.0})
     return rows
 

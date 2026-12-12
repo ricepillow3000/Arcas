@@ -23072,5 +23072,16 @@
   "tests": [
    "backend/tests/test_group_balance.py::test_a_group_row_with_both_sides_blank_moves_nothing_and_judges_no_balance"
   ]
+ },
+ {
+  "id": "report-total-finding-on-summary-row-loosen",
+  "guard": "A report says a wrong typed total on the totals row itself, though that row is a summary row (AH-456)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "\"kinds\": [[\"type\" if r in texted[i] else \"total\", r.cols[0]] for r in said]} if said else",
+  "new": "\"kinds\": [[\"type\" if r in texted[i] else \"total\", r.cols[0]] for r in said]} if said and not skip[i] else",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_or_not.py::test_a_report_whose_total_row_fills_only_one_of_its_two_years_still_says_a_wrong_total"
+  ]
  }
 ]

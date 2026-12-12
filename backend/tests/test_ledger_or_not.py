@@ -296,3 +296,14 @@ def test_a_list_whose_company_column_is_headed_entity_is_still_one_row_per_accou
     cols, rows = balances()
     cols[0] = "Entity"
     assert not weird(cols, rows)
+
+
+def test_a_report_whose_total_row_fills_only_one_of_its_two_years_still_says_a_wrong_total():
+    cols = ["Line", "FY2025", "FY2024"]
+    rows = [["Revenue", "", ""]] + [[f"Item {i}", 100 + i * 10, 90 + i * 9] for i in range(9)] + [["Expenses", "", ""]]
+    rows += [[f"Cost {i}", 50 + i * 3, 40 + i * 2] for i in range(9)]
+    rows.append(["Total", sum(r[1] for r in rows if r[1] != "") + 45, None])
+    assert report(cols, rows)
+    out = scan(cols, rows)
+    assert out[-1]["severity"] in ("Medium", "High") and "FY2025" in out[-1]["reason"] and not out[-1].get("likely")
+
