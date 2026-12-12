@@ -21340,8 +21340,8 @@
   "id": "ah415-lone-columns-loosen",
   "guard": "Two columns alone are never joined across a blank spacer column; a lone column joins the 2+ columns beside it on exactly their rows (AH-415 fix round 2)",
   "file": "frontend/utils/layout.js",
-  "old": "if ((l[0] === l[1]) !== (r[0] === r[1]) && span(l) === span(r)) cols.splice",
-  "new": "if ((l[0] === l[1] || r[0] === r[1]) && span(l) === span(r)) cols.splice",
+  "old": "if ((l[0] === l[1]) !== (r[0] === r[1]) && r[0] - l[1] === 2 && span(l) === span(r)) cols.splice",
+  "new": "if ((l[0] === l[1] || r[0] === r[1]) && r[0] - l[1] === 2 && span(l) === span(r)) cols.splice",
   "kind": "loosen",
   "tests": [
    "node frontend/selfcheck.js"
