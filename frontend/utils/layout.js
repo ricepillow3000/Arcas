@@ -43,7 +43,7 @@ function blocks(used, H, W) {
     const span = ([p, q]) => { const on = (r) => { for (let j = p; j <= q; j++) if (used(r, j)) return true; return false; }; let a = x, z = y; while (!on(a)) a++; while (!on(z)) z--; return `${a}:${z}`; };
     for (let k = cols.length - 1; k > 0; k--) {
       const [l, r] = [cols[k - 1], cols[k]];
-      if ((l[0] === l[1]) !== (r[0] === r[1]) && span(l) === span(r)) cols.splice(k - 1, 2, [l[0], r[1]]);
+      if ((l[0] === l[1]) !== (r[0] === r[1]) && r[0] - l[1] === 2 && span(l) === span(r)) cols.splice(k - 1, 2, [l[0], r[1]]);
     }
     if (cols.length > 1) cols.forEach(([p, q]) => todo.push([x, y, p, q]));
     else out.push({ r1: x, r2: y, c1: cols[0][0], c2: cols[0][1] });

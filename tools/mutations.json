@@ -23171,5 +23171,27 @@
   "tests": [
    "backend/tests/test_typed_totals.py::test_a_total_that_is_the_sum_without_the_number_typed_as_text_is_left_to_the_text_row"
   ]
+ },
+ {
+  "id": "layout-spacer-gap-one-column-loosen",
+  "guard": "A column alone on the rows of the columns beside it joins them only across a single blank spacer column (AH-456)",
+  "file": "frontend/utils/layout.js",
+  "old": "(r[0] === r[1]) && r[0] - l[1] === 2 && span(l)",
+  "new": "(r[0] === r[1]) && span(l)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_many_duplicates.py::test_a_note_column_ten_blank_columns_away_is_no_part_of_the_table_beside_it"
+  ]
+ },
+ {
+  "id": "layout-spacer-gap-one-column-tighten",
+  "guard": "One blank spacer column inside a table is still no edge (AH-415, AH-456)",
+  "file": "frontend/utils/layout.js",
+  "old": "(r[0] === r[1]) && r[0] - l[1] === 2 && span(l)",
+  "new": "(r[0] === r[1]) && r[0] - l[1] === 1 && span(l)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_many_duplicates.py::test_two_years_that_share_one_rate_in_a_table_with_spacer_columns_are_no_duplicate"
+  ]
  }
 ]
