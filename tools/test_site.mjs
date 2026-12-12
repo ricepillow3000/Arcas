@@ -974,7 +974,8 @@ function woff2(file) {
   // AH-399 lowered every cap by 11 (the reveal's delay set inline as transition-delay, no more --d)
   // AH-406 and AH-411 raised every cap by 393 (the first load leaves the headline where it was painted; the footer's links balanced over their lines)
   // AH-412 raised every cap by 107 (the home page on a phone: the hero's foot and the web box's line at the sections' 24 px)
-  const CAPS = { "index.html": 85367, "privacy.html": 83974, "support.html": 80414, "terms.html": 77203, "thanks.html": 75955, "checks.html": 77312, "cases.html": 77035, "code-signing.html": 76635, "testers.html": 77827 };
+  // the security audit (#254) raised privacy.html's by 75 (its twin line on what the relay keeps)
+  const CAPS = { "index.html": 85367, "privacy.html": 84049, "support.html": 80414, "terms.html": 77203, "thanks.html": 75955, "checks.html": 77312, "cases.html": 77035, "code-signing.html": 76635, "testers.html": 77827 };
   for (const p of PAGES) {
     const files = [p, ...new Set([...html[p].matchAll(/\s(?:src|href)="([a-z-]+\.(?:css|js))"/g)].map((m) => m[1]))];
     const sizes = files.map((f) => [f, zlib.gzipSync(fs.readFileSync(path.join(SITE, f)), { level: 9 }).length]);

@@ -207,6 +207,9 @@ export class Counter {
     const { who, who48, perUser, total, per48, again, pub, day: on, n: back } = await req.json();
     const day = dayKey();
     const c = (await this.state.storage.get("c")) || {};
+    // AH-464: an invite named "constructor" or "__proto__" must not read an inherited value: per-name maps hold own keys only
+    const own = (o) => Object.assign(Object.create(null), o);
+    for (const k of ["by", "nets", "n48"]) if (c[k]) c[k] = own(c[k]);
     const [n, by] = pub ? ["pub", "nets"] : ["total", "by"];
     if (new URL(req.url).pathname === "/give") { // AH-158: only on the day it was counted, and never below 0
       if (c.day === on) {
@@ -218,9 +221,9 @@ export class Counter {
       }
       return json(200, {});
     }
-    const today = c.day === day ? c : { day, total: 0, by: {} };
+    const today = c.day === day ? c : { day, total: 0, by: own({}) };
     today[n] ||= 0;
-    today[by] ||= {};
+    today[by] ||= own({});
     if (today[n] >= total) return json(200, { allowed: false, why: pub ? "The free AI has used up today's requests for everyone. It resets at midnight US Pacific time."
       : "Today's shared AI limit is used up. It resets at midnight US Pacific time." });
     if (!again && (today[by][who] || 0) >= perUser) return json(200, { allowed: false, why: pub ? "The free AI has used today's requests for your network. They reset at midnight US Pacific time."
@@ -228,7 +231,7 @@ export class Counter {
     if (!again && who48 && (today.n48?.[who48] || 0) >= per48) return json(200, { allowed: false, why: "The free AI has used today's requests for your network. They reset at midnight US Pacific time." });
     today[n] += 1;
     if (!again) today[by][who] = (today[by][who] || 0) + 1;
-    if (!again && who48) (today.n48 ||= {})[who48] = (today.n48[who48] || 0) + 1;
+    if (!again && who48) (today.n48 ||= own({}))[who48] = (today.n48[who48] || 0) + 1;
     await this.state.storage.put("c", today);
     return json(200, { allowed: true, day }); // the day it counted on: a count given back goes back to that day only
   }

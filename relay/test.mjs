@@ -735,6 +735,39 @@ assert.equal(sent.length, before, "and never reaches Google");
   assert.equal(sent.length, before, "Google is not asked for any of them");
 }
 
+// AH-464: the counter keeps one count per invite name in plain objects, so an invite NAMED after something every object
+// has (constructor, __proto__, toString...) read a function, not a number, and its daily cap never applied
+{
+  for (const name of ["constructor", "__proto__", "toString", "valueOf", "hasOwnProperty"]) {
+    const e = { ...env, COUNTER: namespace(), DAILY_PER_INVITE: "2", DAILY_TOTAL: "50", TOKENS: JSON.stringify({ [await hash("inv_odd")]: name, [await hash("inv_plain")]: "plain" }) };
+    googleStatus = 200;
+    // an ordinary invite first, so the day's map is the one read back from storage, where the odd name is not yet a key
+    assert.equal((await fix(e, { Authorization: "Bearer inv_plain" })).status, 200);
+    const got = [];
+    for (let i = 0; i < 4; i++) got.push((await fix(e, { Authorization: "Bearer inv_odd" })).status);
+    assert.deepEqual(got, [200, 200, 429, 429], `an invite named "${name}" is stopped by the per-invite cap of 2 (got ${got})`);
+  }
+}
+// AH-464: the invite maker refuses a name that is a key of Object.prototype. It runs from a stand-in folder so nothing
+// real is written, and the refusal must be its own usage message (any other crash would also exit non-zero)
+{
+  const { execFileSync } = await import("node:child_process");
+  const { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const tmp = mkdtempSync(join(tmpdir(), "ah464-"));
+  try {
+    mkdirSync(join(tmp, "relay"));
+    copyFileSync(new URL("./new-invite.mjs", import.meta.url), join(tmp, "relay", "new-invite.mjs"));
+    for (const name of ["constructor", "__proto__", "toString", "hasOwnProperty"]) {
+      let err = "";
+      try { execFileSync(process.execPath, [join(tmp, "relay", "new-invite.mjs"), name], { stdio: "pipe" }); } catch (x) { err = String(x.stderr); }
+      assert.ok(err.includes("usage:"), `new-invite.mjs refuses the name "${name}" with its usage message (got: ${err.split("\n")[0]})`);
+    }
+    assert.ok(!existsSync(join(tmp, "relay", "tokens.json")) && !existsSync(join(tmp, "kits")), "a refused name writes no files");
+  } finally { rmSync(tmp, { recursive: true, force: true }); }
+}
+
 console.log("relay abuse tests passed");
 
 // the backup of the invite list, restored and loaded the way the worker loads it (AH-124)

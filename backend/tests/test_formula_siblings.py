@@ -3,6 +3,10 @@
 one row or column off, a COUNTIFS of another department's code, a grand total that adds its "of which" rows. The column
 check of AH-152 needs 5 rows and one formula text, so a block of 4 to 12 rows, or a column whose cells each read the row
 of another block (=R6C6, =R7C6, ...), went unseen: 6 planted on the complex bench's tuning episodes. Synthetic sheets."""
+import re
+import time
+
+from anomaly_hunter.engine.pipeline import CALLS
 from anomaly_hunter.server import create_app
 
 APP = create_app().test_client()
@@ -179,3 +183,21 @@ def test_a_formula_past_a_blank_row_and_a_typed_cell_is_no_sibling_of_the_run_ab
     cols, rows, formulas = kpi(gap=1)
     formulas[3][1] = "=BOQ!R98C8"  # the run's own last link reads one row off: still flagged
     assert list(said(scan(cols, rows, formulas))) == [3]
+
+
+def test_AH_461_the_function_name_reader_is_linear_on_a_long_run_with_no_bracket():
+    """AH-461: one 8,191-character "=AAAA..." cell made CALLS try every start inside the run (0.16 s a row, 16 s for
+    100 rows on /scan). It must read both shapes of such a run in well under 0.02 s."""
+    for f in ("=" + "A" * 8190, "=" + "1A" * 4095):
+        t = time.perf_counter()
+        assert CALLS.findall(f) == []
+        assert time.perf_counter() - t < 0.02, len(f)
+
+
+def test_AH_461_the_function_name_reader_finds_what_the_old_pattern_found():
+    """AH-461: the linear pattern must give the same (name, first number) pairs as the old one on real-looking formulas."""
+    old = re.compile(r"([A-Z][A-Z0-9.]*)\((\d+,)?")
+    for f in ("=SUM(A1:A3)", "=SUBTOTAL(9,R[-3]C:R[-1]C)", '=IF(AND(A1>0,B1<2),"x","")',
+              "=_xlfn.XLOOKUP(A1,B:B,C:C)", "=1A.B(2,3)", "=R1C1*LOG10(5)", '="SUM(" & A1',
+              "=IF(A1,SUM(B1:B2),AVERAGE(C1:C2))", "=1.5SUM(2,3)"):
+        assert CALLS.findall(f) == old.findall(f), f

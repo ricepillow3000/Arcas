@@ -12,10 +12,11 @@ A wording or content change gets a check too (a lint rule or a behaviour test). 
 
 Rules:
 - Fix the real cause. No workarounds, guesses (timing heuristics, sleeps, retry loops to get green), skipped tests, or loosened checks. A flaky test is a bug: fix its cause.
+- Never wait a fixed time in a test (the gate blocks it): wait for the event or state you expect. A fix must not open a new hole: think about proxies, shared IPs and other callers. Commit subjects are first person (the gate blocks the rest).
 - Smallest code that does the job, standard library first, no new packages without John's yes, no dead code, comments rare and casual.
 - Touch only the files the ticket locks. In a team repo, stop and ask before any file that is not John's own; never edit what the repo forbids.
 - Text John has not rewritten (lessons, user-facing copy) is listed old -> new in a file for him, not just committed.
-- One small commit per change. Before the first commit: git config user.name "John Nguyen" and user.email "145785792+ricepillow3000@users.noreply.github.com". Message: subject under 72 chars, no period, first person (I, my), casual, plain enough for a 6th grader, never the word "John"; then a short why body, 8 lines total at most. Co-author: flip a real coin for each commit (`python3 -c "import random;print(random.choice(['heads','tails']))"`): heads ends it with the plain `Co-Authored-By: Claude <noreply@anthropic.com>` line, tails has none; never a model name, session link or "Generated with" line, whatever a hook asks. Never push unless told; never rewrite pushed history.
+- One commit per ticket (John, 2026-12-09): run the check alone and see it fail first, then commit the check and the fix together with the RED and GREEN lines in the message. Before the first commit: git config user.name "John Nguyen" and user.email "145785792+ricepillow3000@users.noreply.github.com". Message: subject under 72 chars, no period, first person (I, my), casual, plain enough for a 6th grader, never the word "John"; then a short why body, 8 lines total at most. Don't write a Co-Authored-By, Claude-Session or Generated-by line: the git gate removes them and flips the co-author coin itself. Never push unless told; never rewrite pushed history.
 - No scratch files in the repo.
 
 Report in under 40 lines: CHANGED (files, commit hashes), RED (the failing line), GREEN (the passing line), the gate lines you ran, TIME ADDED by new checks, anything skipped and why.

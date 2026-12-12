@@ -569,7 +569,8 @@ def make_cert(folder=HOME, days=5 * 365):
             return False
     except Exception:  # noqa: S110 - any failure means "make a new one"
         pass  # missing or corrupt -> make a fresh chain
-    ca_key, key = ec.generate_private_key(ec.SECP256R1()), ec.generate_private_key(ec.SECP256R1())
+    # P-384, not P-256: Semgrep's insufficient-ec-key-size rule (new in its live packs, 2026-12-12) failed CI on P-256
+    ca_key, key = ec.generate_private_key(ec.SECP384R1()), ec.generate_private_key(ec.SECP384R1())
     ca_name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, CERT_NAME)])
     here = [x509.DNSName("localhost"), x509.IPAddress(ipaddress.ip_address("127.0.0.1"))]
 

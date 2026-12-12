@@ -94,7 +94,11 @@ else {
     $("auto-fix").checked = autoOn(); // off unless turned on, on this PC
     $("auto-fix").onchange = () => setAuto($("auto-fix").checked);
     $("auto-proven").checked = provenOn(); // AH-255: kept in the workbook, off unless turned on
-    $("auto-proven").onchange = () => setProven($("auto-proven").checked);
+    $("auto-proven").onchange = () => {
+      const want = $("auto-proven").checked;
+      $("auto-proven").checked = setProven(want);
+      if (want && !$("auto-proven").checked) notice("Could not turn on Fix proven mistakes by itself: this PC would not let Arcas remember it.");
+    };
     $("ready-apply").onclick = act(() => applyAll());
     $("ready-undo").onclick = act(undoAll);
     $("power-bi").checked = powerBiOn(); // off unless turned on: no copy of the sheet is kept
