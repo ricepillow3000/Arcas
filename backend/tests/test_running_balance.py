@@ -535,3 +535,14 @@ def test_a_balance_that_follows_its_rule_on_only_six_rows_in_ten_gets_no_balance
             rows[k][4] += 10 * (k + 1)
     assert direct(rows) == []
     assert ours(scan(rows)) == {}
+
+
+def test_a_column_with_a_number_on_every_row_that_closes_a_break_does_not_turn_it_into_a_fee():
+    rows, balance = [], 5000
+    for k in range(14):
+        deposit, withdrawal = (400 + 30 * k, 0) if k % 2 else (0, 120 + 11 * k)
+        balance += deposit - withdrawal - (8 + k if k in (5, 9) else 0)
+        rows.append([f"2026-09-{k + 1:02d}", deposit, withdrawal, 8 + k, balance])
+    found = drifts(scan(rows, ["Date", "Deposits", "Withdrawals", "Fees", "Balance"]))
+    assert list(found) == [5, 9]
+    assert all("does not follow the row above" in found[i]["reason"] for i in (5, 9))

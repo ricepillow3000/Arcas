@@ -3247,7 +3247,8 @@
   "new": "agree = (ta - tb).round(6).abs() < 0",
   "kind": "tighten",
   "tests": [
-   "backend/tests/test_balanced_records.py::test_a_huge_amount_in_an_entry_that_balances_is_worth_a_check_never_a_slip"
+   "backend/tests/test_balanced_records.py::test_a_huge_amount_in_an_entry_that_balances_is_worth_a_check_never_a_slip",
+   "backend/tests/test_balanced_records.py::test_a_huge_amount_in_a_balanced_entry_is_a_check_never_a_slip_when_the_columns_are_not_named_debit_and_credit"
   ]
  },
  {
@@ -6865,7 +6866,8 @@
   "new": "for col, cell in at.items()]",
   "kind": "tighten",
   "tests": [
-   "backend/tests/test_fix_verified.py::test_a_right_value_goes_through_on_a_row_still_flagged_for_another_cell"
+   "backend/tests/test_fix_verified.py::test_a_right_value_goes_through_on_a_row_still_flagged_for_another_cell",
+   "backend/tests/test_fix_verified.py::test_a_right_value_goes_through_on_a_row_whose_other_cell_is_still_flagged"
   ]
  },
  {
@@ -10373,7 +10375,8 @@
   "new": "shared[a, b] <= 1",
   "kind": "loosen",
   "tests": [
-   "backend/tests/test_small_student_sheets.py::test_a_row_that_fills_both_amounts_breaks_the_either_or_layout"
+   "backend/tests/test_small_student_sheets.py::test_a_row_that_fills_both_amounts_breaks_the_either_or_layout",
+   "backend/tests/test_small_student_sheets.py::test_a_deposit_row_keeps_its_blank_payment_to_the_layout_where_one_row_in_all_fills_both"
   ]
  },
  {
@@ -10461,7 +10464,8 @@
   "new": "1e-18 * (1 + abs(above))",
   "kind": "tighten",
   "tests": [
-   "backend/tests/test_small_student_sheets.py::test_float_noise_below_a_billionth_is_no_mismatch_even_on_tiny_sums"
+   "backend/tests/test_small_student_sheets.py::test_float_noise_below_a_billionth_is_no_mismatch_even_on_tiny_sums",
+   "backend/tests/test_small_student_sheets.py::test_a_typed_total_a_billionth_of_its_size_over_the_rows_above_is_no_mismatch_beside_a_subtotal"
   ]
  },
  {
@@ -10891,7 +10895,8 @@
   "new": "opens[i] |= False and any(",
   "kind": "tighten",
   "tests": [
-   "backend/tests/test_small_student_sheets.py::test_a_tiny_journals_opening_capital_and_its_cash_side_are_no_slips_but_a_later_x100_is"
+   "backend/tests/test_small_student_sheets.py::test_a_tiny_journals_opening_capital_and_its_cash_side_are_no_slips_but_a_later_x100_is",
+   "backend/tests/test_small_student_sheets.py::test_the_opening_entrys_cash_side_is_left_entirely_alone_not_even_a_check"
   ]
  },
  {
@@ -11464,7 +11469,8 @@
   "new": ".strip(\"0\")) < 5\n                        or not np.isclose(x[src]",
   "kind": "tighten",
   "tests": [
-   "backend/tests/test_counter_entries.py::test_a_value_mirrored_by_the_other_column_a_few_rows_away_is_no_slip"
+   "backend/tests/test_counter_entries.py::test_a_value_mirrored_by_the_other_column_a_few_rows_away_is_no_slip",
+   "backend/tests/test_counter_entries.py::test_an_opening_that_repeats_the_closing_one_row_below_with_three_significant_digits_is_no_slip"
   ]
  },
  {
@@ -12563,7 +12569,8 @@
   "new": "or False]",
   "kind": "tighten",
   "tests": [
-   "backend/tests/test_ledger_checks.py::test_a_six_entry_homework_journal_with_whole_number_entry_numbers_names_the_entry_that_is_90_short"
+   "backend/tests/test_ledger_checks.py::test_a_six_entry_homework_journal_with_whole_number_entry_numbers_names_the_entry_that_is_90_short",
+   "backend/tests/test_ledger_checks.py::test_a_five_entry_journal_with_an_unnamed_whole_number_column_is_balanced_entry_by_entry"
   ]
  },
  {
@@ -15981,7 +15988,8 @@
   "new": "]",
   "kind": "loosen",
   "tests": [
-   "backend/tests/test_running_balance.py::test_a_column_with_a_number_on_every_row_never_explains_a_break_however_close_it_comes"
+   "backend/tests/test_running_balance.py::test_a_column_with_a_number_on_every_row_never_explains_a_break_however_close_it_comes",
+   "backend/tests/test_running_balance.py::test_a_column_with_a_number_on_every_row_that_closes_a_break_does_not_turn_it_into_a_fee"
   ]
  },
  {
@@ -16619,7 +16627,8 @@
   "new": "within = good | ok & (np.abs(y - got) <= r[0] + own[t] + r[1])",
   "kind": "loosen",
   "tests": [
-   "backend/tests/test_one_sided_products.py::test_a_trial_balances_period_is_never_read_as_debit_times_credit"
+   "backend/tests/test_one_sided_products.py::test_a_trial_balances_period_is_never_read_as_debit_times_credit",
+   "backend/tests/test_one_sided_products.py::test_a_period_that_is_a_plain_number_is_never_read_as_debit_times_credit_on_one_sided_rows"
   ]
  },
  {
@@ -19334,7 +19343,8 @@
   "new": "for col in cols:",
   "kind": "tighten",
   "tests": [
-   "backend/tests/test_questions_not_guesses.py::test_a_lone_minus_the_balance_proves_in_a_wide_ledger_still_gets_its_card"
+   "backend/tests/test_questions_not_guesses.py::test_a_lone_minus_the_balance_proves_in_a_wide_ledger_still_gets_its_card",
+   "backend/tests/test_questions_not_guesses.py::test_a_lone_minus_the_balance_proves_in_a_wide_ledger_keeps_its_guess_in_the_sentence_too"
   ]
  },
  {
@@ -19855,7 +19865,8 @@
   "new": "HEADING_WORDS = 4\n",
   "kind": "tighten",
   "tests": [
-   "backend/tests/test_wrong_fixes_on_real_ledgers.py::test_a_second_line_of_the_header_is_no_row_of_values"
+   "backend/tests/test_wrong_fixes_on_real_ledgers.py::test_a_second_line_of_the_header_is_no_row_of_values",
+   "backend/tests/test_wrong_fixes_on_real_ledgers.py::test_two_words_over_columns_of_numbers_are_the_second_line_of_the_header_and_a_rate_in_it_is_no_text_number"
   ]
  },
  {
@@ -19877,7 +19888,8 @@
   "new": "HEADING_SHARE = 0.99\n",
   "kind": "tighten",
   "tests": [
-   "backend/tests/test_wrong_fixes_on_real_ledgers.py::test_a_second_header_line_over_columns_of_numbers_with_one_stray_word_is_still_read"
+   "backend/tests/test_wrong_fixes_on_real_ledgers.py::test_a_second_header_line_over_columns_of_numbers_with_one_stray_word_is_still_read",
+   "backend/tests/test_wrong_fixes_on_real_ledgers.py::test_a_column_four_in_five_numbers_still_carries_a_second_header_line_and_three_in_five_does_not"
   ]
  },
  {
@@ -20870,7 +20882,8 @@
   "new": "or False and all(any(holds[j, f]",
   "kind": "loosen",
   "tests": [
-   "backend/tests/test_small_student_sheets.py::test_three_assets_over_six_to_ten_years_are_read_the_same_way"
+   "backend/tests/test_small_student_sheets.py::test_three_assets_over_six_to_ten_years_are_read_the_same_way",
+   "backend/tests/test_schedules.py::test_two_assets_stacked_with_no_label_leave_the_next_assets_first_year_unflagged_by_the_schedule_check"
   ]
  },
  {

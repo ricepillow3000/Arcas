@@ -369,3 +369,9 @@ def test_an_invoice_that_comes_back_with_other_amounts_is_a_split_or_a_payment_a
     cols, rows = numbered()
     rows[8][0], rows[8][3] = rows[6][0], -50.0
     assert said(scan(cols, rows), "is used ") == {}
+
+
+def test_a_five_entry_journal_with_an_unnamed_whole_number_column_is_balanced_entry_by_entry():
+    unnamed = ["Ref"] + HOMEWORK[1:]
+    out = scan(unnamed, homework(5, lambda k: 1001 + k, short=2))
+    assert said(out, "off by") == {4: OFF_BY_90.replace("Entry No", "Ref").format(1003, 270, 180)}

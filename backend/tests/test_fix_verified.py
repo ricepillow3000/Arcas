@@ -79,3 +79,10 @@ def test_a_number_written_the_way_the_pcs_own_excel_reads_it_is_not_judged_as_te
     # "700,0" is 700 where the comma is the decimal mark: Excel reads it, the engine can't know the PC's settings
     out = ask(monkeypatch, [{"cell": "B12", "new": "700,0"}])
     assert out["changes"] == [{"cell": "B12", "new": "700,0"}]
+
+
+def test_a_right_value_goes_through_on_a_row_whose_other_cell_is_still_flagged(monkeypatch):
+    rows = regions()
+    rows[20][3] = 9999.0
+    out = ask(monkeypatch, [{"cell": "E22", "new": "East"}], rows, row=20)
+    assert out["changes"] == [{"cell": "E22", "new": "East"}]
