@@ -402,3 +402,23 @@ def test_an_invoice_number_on_two_rows_with_the_same_amount_is_still_a_double_en
     cols, rows = numbered()
     rows[8][0], rows[8][3] = rows[6][0], rows[6][3]
     assert set(said(scan(cols, rows), "is used twice")) == {8}
+
+
+def outline(codes):
+    names = ["Senate", "House", "Joint Items", "Capitol Police", "Budget Office", "Architect", "Library", "Printing",
+             "Accountability", "Tax Court", "Other Agencies", "Receipts", "Transfers", "Total", "Courts", "Defenders"]
+    return [[code, names[k % len(names)], round(1000 + k * 731.37 % 9000, 2)] for k, code in enumerate(codes)]
+
+
+def test_an_outline_number_ten_read_as_one_repeats_no_number():
+    # Treasury's 1.10 after 1.9, read as the number 1.1, is the outline going on, never 1.1 used twice (round4 r09)
+    codes = [f"{a}.{b}{s}" for a in (1, 2, 3) for b in range(1, 15) for s in (("", ".1", ".2") if b == 2 else ("",))]
+    rows = outline(["1.1" if c == "1.10" else c for c in codes])
+    assert said(scan(["Line", "Name", "Amount"], rows), "is used") == {}
+
+
+def test_a_line_number_typed_again_away_from_where_the_outline_goes_is_still_used_twice():
+    codes = [f"{a}.{b}{s}" for a in (1, 2, 3) for b in range(1, 15) for s in (("", ".1", ".2") if b == 2 else ("",))]
+    rows = outline(codes)
+    rows[24][0] = rows[4][0]
+    assert set(said(scan(["Line", "Name", "Amount"], rows), "is used twice")) == {24}

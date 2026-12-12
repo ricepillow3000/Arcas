@@ -218,6 +218,12 @@ def _closes(gap, value, way, tol):
     return min(abs(gap - sign * abs(value)) for sign in ((way,) if way else (1, -1))) <= tol
 
 
+def _next_outline(code):
+    """The outline number after code (1.9 -> 1.10): Treasury's 1.10, read as the number 1.1, repeats 1.1 above it."""
+    head, _, last = code.rpartition(".")
+    return f"{head}.{int(last) + 1}" if head and last.isdigit() else None
+
+
 def document_numbers(df, column_types, skip):
     """AH-287: a code column (90% of its values with a digit, 90% with no space: an Invoice No, a Check No, never a name or
     an address) used once on almost every row, MANY+ rows, with at most max(1, DOC_OFF) of them repeating: each repeat
@@ -247,6 +253,8 @@ def document_numbers(df, column_types, skip):
         for i, x in enumerate(v):
             if isinstance(x, str) and first.setdefault(x, i) != i:
                 if short and not any(df[m].iat[i] == df[m].iat[first[x]] and pd.notna(df[m].iat[i]) for m in money if m != c):
+                    continue
+                if i and isinstance(v[i - 1], str) and x + "0" == _next_outline(v[i - 1]):
                     continue
                 said = f"is used twice: here and on row {first[x] + 2}" if uses[x] == 2 else f"is used {uses[x]} times, first on row {first[x] + 2}"
                 out[i].append(Why(f"{c} {_shown(df[c].iat[i])} {said}", c))

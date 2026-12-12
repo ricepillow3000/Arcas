@@ -23484,5 +23484,27 @@
   "tests": [
    "backend/tests/test_server.py::test_the_certificate_and_its_ca_use_p384_keys"
   ]
+ },
+ {
+  "id": "outline-ten-loosen",
+  "guard": "An outline number 10 read as 1 (1.10 after 1.9 shown as 1.1) is the outline going on, never a number used twice",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if i and isinstance(v[i - 1], str) and x + \"0\" == _next_outline(v[i - 1]):",
+  "new": "if False:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_an_outline_number_ten_read_as_one_repeats_no_number"
+  ]
+ },
+ {
+  "id": "outline-ten-tighten",
+  "guard": "A line number typed again away from where the outline goes is still used twice",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if i and isinstance(v[i - 1], str) and x + \"0\" == _next_outline(v[i - 1]):",
+  "new": "if i and isinstance(v[i - 1], str):",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_a_line_number_typed_again_away_from_where_the_outline_goes_is_still_used_twice"
+  ]
  }
 ]
