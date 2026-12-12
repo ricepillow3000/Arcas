@@ -307,3 +307,17 @@ def test_a_report_whose_total_row_fills_only_one_of_its_two_years_still_says_a_w
     out = scan(cols, rows)
     assert out[-1]["severity"] in ("Medium", "High") and "FY2025" in out[-1]["reason"] and not out[-1].get("likely")
 
+
+def test_a_report_with_section_headings_still_says_total_assets_that_is_not_liabilities_plus_equity():
+    rows = [["Assets", None], ["Cash", 60], ["Receivables", 40], ["Total Assets", 110], ["Liabilities", None], ["Payables", 60],
+            ["Total Liabilities", 60], ["Equity", None], ["Capital", 40], ["Total Equity", 40]]
+    assert report(["Line", "FY2025"], rows)
+    assert "Total Assets is 110 but Total Liabilities 60 + Total Equity 40 make 100, off by 10" in scan(["Line", "FY2025"], rows)[3]["reason"]
+
+
+def test_a_two_year_report_says_total_assets_only_for_the_year_that_is_off():
+    rows = [["Assets", None, None], ["Cash", 60, 50], ["Receivables", 40, 30], ["Total Assets", 110, 80], ["Liabilities", None, None],
+            ["Payables", 60, 50], ["Total Liabilities", 60, 50], ["Equity", None, None], ["Capital", 40, 30], ["Total Equity", 40, 30]]
+    out = scan(["Line", "FY2025", "FY2024"], rows)
+    assert "Total Assets is 110 but Total Liabilities 60 + Total Equity 40 make 100" in out[3]["reason"] and "80 but" not in out[3]["reason"]
+

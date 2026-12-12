@@ -23083,5 +23083,27 @@
   "tests": [
    "backend/tests/test_ledger_or_not.py::test_a_report_whose_total_row_fills_only_one_of_its_two_years_still_says_a_wrong_total"
   ]
+ },
+ {
+  "id": "report-keeps-balance-sheet-check-loosen",
+  "guard": "A report keeps the balance-sheet check: Total Assets that is not Liabilities plus Equity is said (AH-456)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "[t + b for t, b in zip(sums_typed, balance_sheet(df, column_types, skip), strict=True)]",
+  "new": "sums_typed",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_or_not.py::test_a_report_with_section_headings_still_says_total_assets_that_is_not_liabilities_plus_equity"
+  ]
+ },
+ {
+  "id": "report-keeps-balance-sheet-check-tighten",
+  "guard": "A report's balance-sheet check still says the one year that is off among two (AH-456)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "[t + b for t, b in zip(sums_typed, balance_sheet(df, column_types, skip), strict=True)]",
+  "new": "[t + b for t, b in zip(sums_typed, balance_sheet(df, column_types, skip) if len(numbers(column_types)) < 2 else [[] for _ in sums_typed], strict=True)]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_or_not.py::test_a_two_year_report_says_total_assets_only_for_the_year_that_is_off"
+  ]
  }
 ]

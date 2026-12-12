@@ -4365,7 +4365,7 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
     under = underlines(df, skip, grid, borders)  # before the totals are blanked
     sums_typed = typed_totals(df, column_types, skip, grid)  # AH-292: before the totals rows are blanked, like `tot`
     if is_report(df, column_types, skip, errors_log):
-        return report_rows(df, skip, text_numbers(df, column_types, skip), sums_typed), {k: "sat out: this sheet looks like a report" for k in ("limits", "sequence", "ecod")}
+        return report_rows(df, skip, text_numbers(df, column_types, skip), [t + b for t, b in zip(sums_typed, balance_sheet(df, column_types, skip), strict=True)]), {k: "sat out: this sheet looks like a report" for k in ("limits", "sequence", "ecod")}
     trial = trial_balance(df, column_types, skip)  # AH-287: before the totals rows' numbers are blanked
     above = ~skip & ~df.index.isin(df.attrs.get("total_rows", ()))
     sums_typed = [[r for r in s if not any(r.cols[0] in x.cols and abs(pd.to_numeric(df[r.cols[0]].iat[i]) - pd.to_numeric(df[next(o for o in x.cols if o != r.cols[0])][above]).sum()) < 0.005 for x in t)]
