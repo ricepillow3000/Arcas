@@ -226,7 +226,7 @@ def document_numbers(df, column_types, skip):
     says Invoice, Inv, Bill, Receipt, Voucher, Doc or Ref (`DOC_HEAD`) counts too, from REUSED rows, when the later row
     shares an amount with the first (one invoice split over lines, or its payment, differs in them)."""
     out = [[] for _ in range(len(df))]
-    money = [c for c, t in column_types.items() if t == "number"]
+    money = [c for c, t in column_types.items() if t == "number" and not WORDS["balance"].search(str(c).lower())]
     for c in [c for c, t in column_types.items() if t in ("text", "id") or t == "number" and DOC_HEAD.search(str(c))][:64]:
         gone = skip | _blank(df[c])
         if column_types[c] == "number":

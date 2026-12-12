@@ -23127,5 +23127,27 @@
   "tests": [
    "backend/tests/test_ledger_or_not.py::test_a_list_of_balances_one_row_per_account_in_each_company_is_not_one_population_of_amounts"
   ]
+ },
+ {
+  "id": "doc-number-corroborated-by-amounts-not-balances-loosen",
+  "guard": "A number used twice in a short ledger is corroborated by a shared transaction amount, never by a shared running balance (AH-456)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "    money = [c for c, t in column_types.items() if t == \"number\" and not WORDS[\"balance\"].search(str(c).lower())]\n",
+  "new": "    money = [c for c, t in column_types.items() if t == \"number\"]\n",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_an_invoice_number_on_two_rows_with_other_amounts_is_no_double_entry_just_because_the_balance_is_the_same"
+  ]
+ },
+ {
+  "id": "doc-number-corroborated-by-amounts-not-balances-tighten",
+  "guard": "A number used twice with the same amount in a short ledger is still said whatever the balance does (AH-456)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "    money = [c for c, t in column_types.items() if t == \"number\" and not WORDS[\"balance\"].search(str(c).lower())]\n",
+  "new": "    money = [c for c, t in column_types.items() if t == \"number\" and not WORDS[\"balance\"].search(str(c).lower()) and not WORDS[\"amount\"].search(str(c).lower())]\n",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_an_invoice_number_on_two_rows_with_the_same_amount_is_still_a_double_entry_whatever_the_balance_does"
+  ]
  }
 ]

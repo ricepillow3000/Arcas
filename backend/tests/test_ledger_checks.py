@@ -383,3 +383,16 @@ def test_an_invoice_number_just_under_two_to_the_sixty_third_typed_twice_is_stil
         r[0] = float(6 * 10 ** 18 + 1024 * r[0])
     rows[8][0], rows[8][3] = rows[6][0], rows[6][3]
     assert set(said(scan(cols, rows), "is used twice")) == {8}
+
+
+def test_an_invoice_number_on_two_rows_with_other_amounts_is_no_double_entry_just_because_the_balance_is_the_same():
+    cols, rows = numbered()
+    rows[8][0], rows[8][3] = rows[6][0], -50.0
+    rows[8][4] = rows[6][4]
+    assert said(scan(cols, rows), "is used ") == {}
+
+
+def test_an_invoice_number_on_two_rows_with_the_same_amount_is_still_a_double_entry_whatever_the_balance_does():
+    cols, rows = numbered()
+    rows[8][0], rows[8][3] = rows[6][0], rows[6][3]
+    assert set(said(scan(cols, rows), "is used twice")) == {8}
