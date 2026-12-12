@@ -357,3 +357,22 @@ def test_a_column_that_is_no_running_balance_proves_nothing():
     rows[30][2] = round(rows[29][2] - rows[30][1], 2)
     r = scan(["Id", "Amount", "Other"], rows, fair=False)[1][30]
     assert not r.get("likely") and not r.get("maybe"), r
+
+
+def test_a_row_rule_never_solves_a_second_cell_from_a_slip_the_balance_already_proves():
+    # Debit 3180 typed 1380 on a Debit, Credit, Net = Debit - Credit, Balance sheet: the balance proves Debit 3180, and
+    # Net 2724, above its usual limit, was solved from the typo'd Debit as 924. Accepting both left the row off by 2256
+    from anomaly_hunter.server import create_app
+    rows = [["2026-01-%02d" % (i + 1), d, c, d - c] for i, (d, c) in enumerate(
+        [(456, 345), (678, 567), (230, 0), (567, 150), (120, 370), (370, 678), (150, 120), (120, 0), (678, 345), (1240, 0),
+         (230, 0), (1240, 0), (3180, 260), (789, 3180), (456, 0), (789, 0), (260, 3180), (370, 120), (3180, 456),
+         (370, 150), (260, 0), (567, 345), (1240, 0), (260, 0), (789, 0), (1240, 567), (150, 345), (345, 0), (150, 0),
+         (150, 3180)])]
+    balance = 1000
+    for r in rows:
+        balance += r[3]
+        r.append(balance)
+    rows[18][1] = 1380
+    out = create_app().test_client().post("/scan", json={"columns": ["Date", "Debit", "Credit", "Net", "Balance"],
+                                                         "rows": rows, "strength": 5}).get_json()["rows"]
+    assert out[18]["likely"] == {"Debit": 3180}, out[18]

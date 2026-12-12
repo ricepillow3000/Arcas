@@ -22929,5 +22929,16 @@
   "tests": [
    "backend/tests/test_journal_entries.py::test_an_entry_off_by_a_swap_is_said_when_a_minus_explains_another_entry"
   ]
+ },
+ {
+  "id": "solve-beside-proven-loosen",
+  "guard": "A row rule never solves a cell from a row whose other cell another check already proves wrong (Debit 3180 typed 1380 proven by the balance; Net 2724 solved from the typo'd Debit as 924)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "**({} if proven(i) - set(solved[i]) else solved[i])",
+  "new": "**solved[i]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_likely_guesses.py::test_a_row_rule_never_solves_a_second_cell_from_a_slip_the_balance_already_proves"
+  ]
  }
 ]

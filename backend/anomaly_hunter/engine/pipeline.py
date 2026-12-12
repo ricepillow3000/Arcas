@@ -4659,13 +4659,14 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
                                    [(DETECTOR_KINDS[name], r) for name, d in dets.items() if d["ran"] and d["votes"][i] for r in d["reasons"][i]]))
         named = set(cells(said)) if i in touched else None  # a learned rule took a reason: fixes only for cells still named
         only = lambda fixes, named=named: fixes if named is None else {c: x for c, x in fixes.items() if c in named}
+        proven = lambda i: {c for f in (lim["likely"][i], sided_fix[i], carry_fix[i], drift_fix[i], swap_fix[i]) for c in f if c in numbers(column_types)}
         rows.append({  # a possible misspelling alone is "worth a check" (Low): it may be a real name
             "severity": "High" if v >= 3 else "Medium" if v == 2 or weird and not lone(i, v) or hygiene else "Low",
             "bucket": "Duplicates" if dup[i] else "Irregularities" if weird or hygiene or missed[i] else "Behavioral",
             "reason": (f"Flagged by {v} of {len(ran)}: " if v else "") + "; ".join(said),
             "cells": cells(said),
             "magnitude": float(max((d["magnitude"][i] for d in voted), default=0.0)),
-            "likely": only({**lim["likely"][i], **sided_fix[i], **solved[i], **spell_fix[i], **owed_fix[i], **carry_fix[i], **drift_fix[i], **swap_fix[i]}),  # the row's own arithmetic beats a typo pattern
+            "likely": only({**lim["likely"][i], **sided_fix[i], **({} if proven(i) - set(solved[i]) else solved[i]), **spell_fix[i], **owed_fix[i], **carry_fix[i], **drift_fix[i], **swap_fix[i]}),  # the row's own arithmetic beats a typo pattern
             "maybe": only({**lim["maybe"][i], **spell_maybe[i], **before_maybe[i], **slipped_maybe[i]}),  # misspelling, or a typo the numbers cannot prove: a guess the user confirms
             "choices": only(picked[i]),  # AH-238: two or three cells that could each be the slip, every answer for the user to pick from
             "exact": only(spell_exact[i]),  # capitals/spaces where the usual spelling is 5x as common: safe to auto-fix
