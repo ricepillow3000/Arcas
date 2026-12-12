@@ -22907,5 +22907,16 @@
   "tests": [
    "backend/tests/test_numbers_typed_as_text.py::test_cards_on_a_200_column_sheet_of_zeros_and_halves_each_take_under_a_second"
   ]
+ },
+ {
+  "id": "report-no-columns-loosen",
+  "guard": "A sheet whose only columns are blank and unnamed is not a report, and its scan answers instead of averaging nothing (CI fuzz, PR 255)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "    if not cols:\n        return False\n",
+  "new": "",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_fuzz_api.py::test_a_sheet_whose_only_column_is_blank_and_unnamed_scans"
+  ]
  }
 ]
