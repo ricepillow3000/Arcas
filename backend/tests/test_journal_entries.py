@@ -144,3 +144,23 @@ def test_an_entry_off_by_a_swap_is_said_when_a_minus_explains_another_entry():
     off = said(out, "add to Debit 75 and Credit 57, off by 18")
     assert set(off) == {2}, [r["reason"] for r in out]
     assert not cards(out).get(2) and not cards(out).get(3), cards(out)
+
+
+def test_a_positive_amount_half_an_entrys_gap_is_no_minus_sign_and_still_counts_the_entry_off():
+    # Postage 50 is half of Jan 2's gap of 100, but it is no minus sign: Jan 2 stays off, and three of five entries off
+    # are how this journal is, so nothing is said (Reviewer #21: a positive amount was excused like a minus sign)
+    entries = [[("Cash", 500, ""), ("Sales", "", 500)], [("Supplies", 250, ""), ("Postage", 50, ""), ("Cash", "", 200)],
+               [("Rent", 900, ""), ("Cash", "", 800)], [("Wages", 640, ""), ("Cash", "", 460)],
+               [("Cash", 300, ""), ("Fees", "", 300)]]
+    rows = [[f"Jan {k + 1}" if j == 0 else "", a, d, c] for k, e in enumerate(entries) for j, (a, d, c) in enumerate(e)]
+    assert said(scan(["Date", "Account", "Debit", "Credit"], rows), "add to") == {}
+
+
+def test_the_same_entry_booked_again_a_year_later_with_its_note_line_is_no_paste():
+    # a stock-option expense booked each Dec 31 repeats both lines and its working note; the new date on the first line
+    # makes it a new entry, and the note line carries no amount to call it a pasted posting
+    rows = [["Dec 31, 2020", "Compensation expense", 100000, ""], ["", "Contributed surplus", "", 100000],
+            ["", "(10,000x$20x1/2)", "", ""], ["Dec 31, 2021", "Compensation expense", 100000, ""],
+            ["", "Contributed surplus", "", 100000], ["", "(10,000x$20x1/2)", "", ""],
+            ["Jan 1, 2023", "Cash", 238000, ""], ["", "Contributed surplus", 140000, ""], ["", "Common shares", "", 378000]]
+    assert said(scan(["Date", "Account", "Debit", "Credit"], rows), "Duplicate") == {}

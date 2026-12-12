@@ -347,3 +347,18 @@ def test_the_same_account_listing_with_a_saved_limit_nobody_crosses_says_nothing
     rows = [[f"Co {c}", f"Acct {i}", 10 + (i * 7) % 60] for c in range(3) for i in range(10)]
     rows[5][2] = 200
     assert all(r["severity"] is None for r in saved_weird_high(["Company", "Account", "Amount"], rows, 500))
+
+
+def test_limits_sent_back_as_the_engine_suggested_them_are_not_a_users_saved_limits():
+    # the fix checker re-scans with every limit the first scan used: an account amount column the engine exempts from
+    # its own weird limit stayed exempt on the first scan but was judged on the re-scan (Service Revenue 36500 flagged)
+    from anomaly_hunter.server import create_app
+    body = {"columns": ["", "Debit", "Credit"], "strength": 5, "rows": [
+        ["Retained Earnings", "", 6100], ["Service Revenue", "", 36500], ["Interest Revenue", "", 600],
+        ["Salaries Expense", 18360, ""], ["Rent Expense", 1200, ""], ["Utilities Expense", 500, ""],
+        ["Supplies Expense", 300, ""], ["Depreciation Expense", 900, ""], ["Insurance Expense", 650, ""],
+        ["Advertising Expense", 400, ""], ["Telephone Expense", 250, ""], ["Repairs Expense", 300, ""]]}
+    app = create_app().test_client()
+    first = app.post("/scan", json=body).get_json()
+    again = app.post("/scan", json={**body, "limits": first["suggested_limits"]}).get_json()
+    assert [r["reason"] for r in again["rows"]] == [r["reason"] for r in first["rows"]]

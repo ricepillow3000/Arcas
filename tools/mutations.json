@@ -22946,17 +22946,6 @@
   ]
  },
  {
-  "id": "solve-beside-proven-loosen",
-  "guard": "A row rule never solves a cell from a row whose other cell another check already proves wrong (Debit 3180 typed 1380 proven by the balance; Net 2724 solved from the typo'd Debit as 924)",
-  "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "**({} if proven(i) - set(solved[i]) else solved[i])",
-  "new": "**solved[i]",
-  "kind": "loosen",
-  "tests": [
-   "backend/tests/test_likely_guesses.py::test_a_row_rule_never_solves_a_second_cell_from_a_slip_the_balance_already_proves"
-  ]
- },
- {
   "id": "doc-number-fits-int64-loosen",
   "guard": "A whole-number Invoice or Ref column with a value of 2^63 or more is left alone, not cast to Int64 (AH-456)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
@@ -23273,6 +23262,94 @@
   "kind": "tighten",
   "tests": [
    "backend/tests/test_explained_blanks.py::test_unpaid_invoices_among_the_first_twenty_number_columns_of_a_wide_sheet_still_explain_their_blank_paid"
+  ]
+ },
+ {
+  "id": "entry-sign-flip-positive-loosen",
+  "guard": "Only a minus-signed amount whose flip closes an entry excuses it from the journal's count: a positive amount half the gap does not (Postage 50 in an entry off by 100)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "((va < 0) & (np.abs(2 * va - d) < 0.005)) | ((vb < 0) & (np.abs(2 * vb + d) < 0.005))",
+  "new": "(np.abs(2 * va - d) < 0.005) | (np.abs(2 * vb + d) < 0.005)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_journal_entries.py::test_a_positive_amount_half_an_entrys_gap_is_no_minus_sign_and_still_counts_the_entry_off"
+  ]
+ },
+ {
+  "id": "solve-swap-elsewhere-loosen",
+  "guard": "A row rule solves no cell past its limit where a digit swap in another cell of the rule closes the row too (Net 924 from a Debit 1380 that reads 3180)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "                if any(k != odd[0] and any(len(say(w))",
+  "new": "                if False and any(k != odd[0] and any(len(say(w))",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_likely_guesses.py::test_a_row_rule_never_solves_the_cell_past_its_limit_where_a_swap_in_another_cell_closes_the_row_too"
+  ]
+ },
+ {
+  "id": "solve-balance-blames-loosen",
+  "guard": "A row rule solves no cell the row's balance carries where the balance breaks on the row's other cells (Net -138 from a Debit 318 the balance says is off)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "**({} if blamed(i) and not blamed(i) & set(solved[i]) else solved[i])",
+  "new": "**solved[i]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_likely_guesses.py::test_a_row_rule_never_solves_a_cell_the_balance_carries_where_it_breaks_on_the_rows_other_cells"
+  ]
+ },
+ {
+  "id": "solve-balance-blames-tighten",
+  "guard": "A row rule's solve stands where the balance's break names the solved cell itself",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "**({} if blamed(i) and not blamed(i) & set(solved[i]) else solved[i])",
+  "new": "**({} if blamed(i) else solved[i])",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_likely_guesses.py::test_a_row_rule_still_solves_the_cell_the_balance_itself_says_is_off"
+  ]
+ },
+ {
+  "id": "paste-note-line-loosen",
+  "guard": "A duplicate stays flagged as part of a pasted posting only where it and the line beside it both carry an amount: a repeated working note is no posting",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "and any(posted(i)) and any(posted(i + d)) and posted(i + d)",
+  "new": "and posted(i + d)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_journal_entries.py::test_the_same_entry_booked_again_a_year_later_with_its_note_line_is_no_paste"
+  ]
+ },
+ {
+  "id": "saved-limit-unchanged-loosen",
+  "guard": "A limit sent back exactly as the engine suggested it is not a limit the user saved",
+  "file": "backend/anomaly_hunter/agents/scan_agent.py",
+  "old": "saved=[c for c, v in (limits or {}).items() if list(v) != list(suggested.get(c, ()))],",
+  "new": "saved=list(limits or {}),",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_or_not.py::test_limits_sent_back_as_the_engine_suggested_them_are_not_a_users_saved_limits"
+  ]
+ },
+ {
+  "id": "paste-note-line-tighten",
+  "guard": "A pasted posting whose lines both carry amounts stays flagged on both lines",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "and any(posted(i)) and any(posted(i + d)) and posted(i + d)",
+  "new": "and all(posted(i)) and all(posted(i + d)) and posted(i + d)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_a_whole_entry_pasted_again_with_its_date_is_a_duplicate_on_both_of_its_lines_though_the_journal_still_balances"
+  ]
+ },
+ {
+  "id": "saved-limit-unchanged-tighten",
+  "guard": "A limit the user changed from the engine's suggestion is still a saved limit",
+  "file": "backend/anomaly_hunter/agents/scan_agent.py",
+  "old": "saved=[c for c, v in (limits or {}).items() if list(v) != list(suggested.get(c, ()))],",
+  "new": "saved=[],",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_or_not.py::test_a_weird_high_the_user_saved_on_a_one_period_account_listing_is_still_judged"
   ]
  }
 ]

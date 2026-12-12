@@ -376,3 +376,57 @@ def test_a_row_rule_never_solves_a_second_cell_from_a_slip_the_balance_already_p
     out = create_app().test_client().post("/scan", json={"columns": ["Date", "Debit", "Credit", "Net", "Balance"],
                                                          "rows": rows, "strength": 5}).get_json()["rows"]
     assert out[18]["likely"] == {"Debit": 3180}, out[18]
+
+
+def test_a_row_rule_never_solves_the_cell_past_its_limit_where_a_swap_in_another_cell_closes_the_row_too():
+    # the sheet above with no Balance to prove which cell slipped: Net 2724 sits past its usual limit, but Debit 1380
+    # read as 3180 closes the row as well. The rule wrote Net 924 worked out from the typo'd Debit (Reviewer #21)
+    from anomaly_hunter.server import create_app
+    rows = [["2026-01-%02d" % (i + 1), d, c, d - c] for i, (d, c) in enumerate(
+        [(456, 345), (678, 567), (230, 0), (567, 150), (120, 370), (370, 678), (150, 120), (120, 0), (678, 345), (1240, 0),
+         (230, 0), (1240, 0), (3180, 260), (789, 3180), (456, 0), (789, 0), (260, 3180), (370, 120), (3180, 456),
+         (370, 150), (260, 0), (567, 345), (1240, 0), (260, 0), (789, 0), (1240, 567), (150, 345), (345, 0), (150, 0),
+         (150, 3180)])]
+    rows[18][1] = 1380
+    out = create_app().test_client().post("/scan", json={"columns": ["Date", "Debit", "Credit", "Net"], "rows": rows,
+                                                         "strength": 5}).get_json()["rows"]
+    assert "Net" not in (out[18].get("likely") or {}), out[18]
+    assert "do not add up" in out[18]["reason"], out[18]
+
+
+def test_a_row_rule_never_solves_a_cell_the_balance_carries_where_it_breaks_on_the_rows_other_cells():
+    # Debit 3180 typed 318 (no swap, no typo pattern): Net 2724 sits past its limit and was solved as 318 - 456 = -138,
+    # but the balance says Debit and Credit are off (6332 is not 3608 + 318 - 456) while Net 2724 carries it
+    from anomaly_hunter.server import create_app
+    rows = [["2026-01-%02d" % (i + 1), d, c, d - c] for i, (d, c) in enumerate(
+        [(456, 345), (678, 567), (230, 0), (567, 150), (120, 370), (370, 678), (150, 120), (120, 0), (678, 345), (1240, 0),
+         (230, 0), (1240, 0), (3180, 260), (789, 3180), (456, 0), (789, 0), (260, 3180), (370, 120), (3180, 456),
+         (370, 150), (260, 0), (567, 345), (1240, 0), (260, 0), (789, 0), (1240, 567), (150, 345), (345, 0), (150, 0),
+         (150, 3180)])]
+    balance = 1000
+    for r in rows:
+        balance += r[3]
+        r.append(balance)
+    rows[18][1] = 318
+    out = create_app().test_client().post("/scan", json={"columns": ["Date", "Debit", "Credit", "Net", "Balance"],
+                                                         "rows": rows, "strength": 5}).get_json()["rows"]
+    assert "Net" not in (out[18].get("likely") or {}), out[18]
+    assert "Balance 6332 is not 3608" in out[18]["reason"], out[18]
+
+
+def test_a_row_rule_still_solves_the_cell_the_balance_itself_says_is_off():
+    # Debit 3180 typed 31800: the balance breaks on Debit too, so the row rule's 3180 is the cell the balance blames
+    from anomaly_hunter.server import create_app
+    rows = [["2026-01-%02d" % (i + 1), d, c, d - c] for i, (d, c) in enumerate(
+        [(456, 345), (678, 567), (230, 0), (567, 150), (120, 370), (370, 678), (150, 120), (120, 0), (678, 345), (1240, 0),
+         (230, 0), (1240, 0), (3180, 260), (789, 3180), (456, 0), (789, 0), (260, 3180), (370, 120), (3180, 456),
+         (370, 150), (260, 0), (567, 345), (1240, 0), (260, 0), (789, 0), (1240, 567), (150, 345), (345, 0), (150, 0),
+         (150, 3180)])]
+    balance = 1000
+    for r in rows:
+        balance += r[3]
+        r.append(balance)
+    rows[18][1] = 31800
+    out = create_app().test_client().post("/scan", json={"columns": ["Date", "Debit", "Credit", "Net", "Balance"],
+                                                         "rows": rows, "strength": 5}).get_json()["rows"]
+    assert out[18]["likely"] == {"Debit": 3180}, out[18]

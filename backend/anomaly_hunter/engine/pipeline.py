@@ -2169,6 +2169,10 @@ def pairs(df, column_types, skip, limits=None, held=None, grid=None):
                         picks[index[i]] = {cols[j]: float(f"{np.round(answer(i, j), _decimals(a[:, j])):.10g}") for j in odd}
                 if len(odd) != 1:
                     continue
+                # Net 2724 past its limit, but Debit 1380 read as 3180 closes the row too: which cell slipped is unknown, so
+                # nothing is solved (Net 924 was worked out from the typo'd Debit, Reviewer #21)
+                if any(k != odd[0] and any(len(say(w)) == len(say(a[i, k])) and usual(k, w) and fits_with(i, k, w) for w in _swaps(a[i, k])) for k in cells):
+                    continue
                 j = odd[0]
                 v = answer(i, j)
                 d = _decimals(a[:, j])
@@ -4468,7 +4472,7 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
 
     def copied(i, j):
         return any(0 <= i + d < n and 0 <= j + d < n and any(re.match(rf"Duplicate of row {j + d + 2}(?!\d)", r) for r in dup[i + d])
-                   and posted(i + d) != posted(i) for d in (-1, 1))
+                   and any(posted(i)) and any(posted(i + d)) and posted(i + d) != posted(i) for d in (-1, 1))
     dup = [[r for r in d if not (agreeing[i] and agreeing[int(re.match(r'Duplicate of row (\d+)', r)[1]) - 2] and not copied(i, int(re.match(r'Duplicate of row (\d+)', r)[1]) - 2))] for i, d in enumerate(dup)]
     blank = [[r for r in b if not soft(r) and not plain[i]] for i, b in enumerate(blank)]
     (hole, coded), far = placeholders(df, column_types, skip), far_dates(df, column_types, skip, computed)
@@ -4672,14 +4676,14 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
                                    [(DETECTOR_KINDS[name], r) for name, d in dets.items() if d["ran"] and d["votes"][i] for r in d["reasons"][i]]))
         named = set(cells(said)) if i in touched else None  # a learned rule took a reason: fixes only for cells still named
         only = lambda fixes, named=named: fixes if named is None else {c: x for c, x in fixes.items() if c in named}
-        proven = lambda i: {c for f in (lim["likely"][i], sided_fix[i], carry_fix[i], drift_fix[i], swap_fix[i]) for c in f if c in numbers(column_types)}
+        blamed = lambda i: {c for r in carry[i] + drift[i] for c in r.cols}  # a balance that breaks on other cells of the row: Net 2724 carries it, Debit 318 does not
         rows.append({  # a possible misspelling alone is "worth a check" (Low): it may be a real name
             "severity": "High" if v >= 3 else "Medium" if v == 2 or weird and not lone(i, v) or hygiene else "Low",
             "bucket": "Duplicates" if dup[i] else "Irregularities" if weird or hygiene or missed[i] else "Behavioral",
             "reason": (f"Flagged by {v} of {len(ran)}: " if v else "") + "; ".join(said),
             "cells": cells(said),
             "magnitude": float(max((d["magnitude"][i] for d in voted), default=0.0)),
-            "likely": only({**lim["likely"][i], **sided_fix[i], **({} if proven(i) - set(solved[i]) else solved[i]), **spell_fix[i], **owed_fix[i], **carry_fix[i], **drift_fix[i], **swap_fix[i]}),  # the row's own arithmetic beats a typo pattern
+            "likely": only({**lim["likely"][i], **sided_fix[i], **({} if blamed(i) and not blamed(i) & set(solved[i]) else solved[i]), **spell_fix[i], **owed_fix[i], **carry_fix[i], **drift_fix[i], **swap_fix[i]}),  # the row's own arithmetic beats a typo pattern
             "maybe": only({**lim["maybe"][i], **spell_maybe[i], **before_maybe[i], **slipped_maybe[i]}),  # misspelling, or a typo the numbers cannot prove: a guess the user confirms
             "choices": only(picked[i]),  # AH-238: two or three cells that could each be the slip, every answer for the user to pick from
             "exact": only(spell_exact[i]),  # capitals/spaces where the usual spelling is 5x as common: safe to auto-fix
