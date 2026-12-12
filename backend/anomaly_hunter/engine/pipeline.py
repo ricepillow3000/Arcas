@@ -3118,7 +3118,13 @@ def _balanced(df, column_types, skip, records, computed, need=None, off=BALANCE_
             if both.mean() > 0.5 or len(total[a]) < need or (total[a] != 0).sum() < need:  # never all 0
                 continue
             diff = (total[a] - total[b]).round(6)
-            if (diff.abs() >= 0.005).sum() <= max(1, off * len(diff)):
+            bad = diff.abs() >= 0.005
+            if need < RECORDS:
+                rk, d = run[keep], diff.reindex(run[keep]).to_numpy()
+                va, vb = x[a][keep].to_numpy(), x[b][keep].to_numpy()
+                flips = rk[((va < 0) & (np.abs(2 * va - d) < 0.005)) | ((vb < 0) & (np.abs(2 * vb + d) < 0.005))]
+                bad &= ~diff.index.isin(flips)
+            if bad.sum() <= max(1, off * len(diff)):
                 out.append((g, run, a, b, x, total[a], total[b]))
     return out
 

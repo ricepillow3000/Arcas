@@ -133,3 +133,14 @@ def test_a_journals_repeated_label_column_keeps_its_capitals_card():
     rows = [r[:4] + [["Ops", "Admin"][i % 2]] for i, r in enumerate(journal())]
     rows[5][4] = "admin"
     assert cards(scan(COLS[:4] + ["dept"], rows)) == {5: {"dept": "Admin"}}
+
+
+def test_an_entry_off_by_a_swap_is_said_when_a_minus_explains_another_entry():
+    rows = [["Dec 1", "Cash", 10000, ""], ["", "Notes Payable", "", 10000],
+            ["Dec 31", "Interest Expense", 75, ""], ["", "Interest Payable", "", 57],
+            ["Mar 1", "Notes Payable", 10000, ""], ["", "Interest Payable", 75, ""], ["", "Interest Expense", -150, ""],
+            ["", "Cash", "", 10225]]
+    out = scan(["Date", "Account", "Debit", "Credit"], rows)
+    off = said(out, "add to Debit 75 and Credit 57, off by 18")
+    assert set(off) == {2}, [r["reason"] for r in out]
+    assert not cards(out).get(2) and not cards(out).get(3), cards(out)

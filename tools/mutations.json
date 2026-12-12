@@ -22918,5 +22918,16 @@
   "tests": [
    "backend/tests/test_fuzz_api.py::test_a_sheet_whose_only_column_is_blank_and_unnamed_scans"
   ]
+ },
+ {
+  "id": "entry-sign-flip-loosen",
+  "guard": "A journal entry that one minus-signed amount closes when flipped does not count against reading the sheet as a journal, so the other entries are still checked (75 debit against 57 credit beside a -150)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "                bad &= ~diff.index.isin(flips)\n",
+  "new": "",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_journal_entries.py::test_an_entry_off_by_a_swap_is_said_when_a_minus_explains_another_entry"
+  ]
  }
 ]
