@@ -4411,8 +4411,9 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
     # saved: the columns whose limits the user set - their limits win, so nothing is listed past the data's own band
     protected = fairness.protected(column_types)
     amounts = trial_balance_amounts(df, column_types, skip) + account_amounts(df, column_types)
-    pooled = {c: t for c, t in measured.items() if c not in amounts}
-    sides = {c for c in amounts if any(rx.search(str(c)) for rx in LEDGER_SIDES)}
+    inferred = [c for c in amounts if c not in saved]
+    pooled = {c: t for c, t in measured.items() if c not in inferred}
+    sides = {c for c in inferred if any(rx.search(str(c)) for rx in LEDGER_SIDES)}
     lim = limits_detector(df, {c: t for c, t in measured.items() if c in pooled or c in sides}, limits, typos_only=s < 1,
                           listing=s >= ALONE, quiet=set(protected) | set(saved), held=held, computed=computed, amounts=sides)
     pair = ledger_pair(column_types) or ()

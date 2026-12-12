@@ -321,3 +321,23 @@ def test_a_two_year_report_says_total_assets_only_for_the_year_that_is_off():
     out = scan(["Line", "FY2025", "FY2024"], rows)
     assert "Total Assets is 110 but Total Liabilities 60 + Total Equity 40 make 100" in out[3]["reason"] and "80 but" not in out[3]["reason"]
 
+
+
+def saved_weird_high(cols, rows, high):
+    r = APP.post("/scan", json={"columns": cols, "rows": rows, "strength": 5, "limits": {"Amount": [-1e9, high, -1e9, high]}})
+    assert r.status_code == 200, r.get_json()
+    return r.get_json()["rows"]
+
+
+def test_a_weird_high_the_user_saved_on_a_one_period_account_listing_is_still_judged():
+    rows = [[f"Co {c}", f"Acct {i}", 10 + (i * 7) % 60] for c in range(3) for i in range(10)]
+    rows[5][2] = 200
+    out = saved_weird_high(["Company", "Account", "Amount"], rows, 100)
+    assert "Amount weird limit" in out[5]["reason"] and out[5]["severity"] in ("Medium", "High")
+    assert not out[5].get("likely") and not out[5].get("maybe")
+
+
+def test_the_same_account_listing_with_a_saved_limit_nobody_crosses_says_nothing():
+    rows = [[f"Co {c}", f"Acct {i}", 10 + (i * 7) % 60] for c in range(3) for i in range(10)]
+    rows[5][2] = 200
+    assert all(r["severity"] is None for r in saved_weird_high(["Company", "Account", "Amount"], rows, 500))
