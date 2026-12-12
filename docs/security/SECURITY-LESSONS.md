@@ -182,7 +182,7 @@ Also: the engine let in the Origin `https://localhost:5055`, which no manifest, 
 held only by an exact hash, has a test of its own.
 
 Lesson: **green checks from AI-written tests prove nothing until a planted bug turns them red.** A new or changed
-guard adds its loosen and tighten mutants to `tools/mutations.json` in the same commit.
+guard adds its loosen and tighten mutants to `tools/mutations/<TICKET>.json` in the same commit (AH-350).
 
 ### 2026-11-10: hold up under real use (AH-158)
 John asked that Arcas not break or be abused once people use it. The relay is its only server, and three of its own
