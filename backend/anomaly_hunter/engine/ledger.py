@@ -31,6 +31,7 @@ HEADER_LONG = 6
 SPREAD = 100
 YEAR = re.compile(r"(?<![^\W\d_])years?(?![^\W\d_])")
 MONEY_ROWS = 0.2
+ENTITY = re.compile(r"compan|entit|subsidiar|ledger|business unit|organi[sz]ation|\borg\b|branch|fund|corp|\bco\b|\bbu\b|firm|client|division|plant")
 LEDGER_ROWS = 100
 FORM_HEADINGS = 0.05
 FORM_FILL = 0.5
@@ -164,7 +165,7 @@ def listed_balances(df, column_types):
     if any(t == "date" and df[c].nunique() > 1 for c, t in column_types.items()):
         return []
     ids = [c for c, t in column_types.items() if t in ("text", "id") and WORDS["account"].search(str(c).lower())]
-    groups = [c for c, t in column_types.items() if t == "text" and df[c].nunique() < len(df)]
+    groups = [c for c, t in column_types.items() if t == "text" and df[c].nunique() < len(df) and ENTITY.search(str(c).lower())]
     if not any(not df.duplicated([a, g]).any() for a in ids for g in groups if g != a):
         return []
     return [c for c in numbers(column_types) if any(WORDS[k].search(str(c).lower()) for k in MONEY)]

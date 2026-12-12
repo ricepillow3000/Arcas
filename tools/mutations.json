@@ -23006,5 +23006,27 @@
   "tests": [
    "backend/tests/test_ledger_or_not.py::test_a_totals_row_an_excel_error_or_a_placeholder_is_no_heading_but_a_word_in_a_totals_row_is"
   ]
+ },
+ {
+  "id": "listed-balances-entity-column-loosen",
+  "guard": "Only a column headed like a company or entity can make a list of balances one row per account in each (AH-456)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": " and df[c].nunique() < len(df) and ENTITY.search(str(c).lower())]",
+  "new": " and df[c].nunique() < len(df)]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_or_not.py::test_a_memo_that_only_tells_two_rows_of_one_account_apart_does_not_make_the_list_one_row_per_account"
+  ]
+ },
+ {
+  "id": "listed-balances-entity-column-tighten",
+  "guard": "A company or entity column still makes a list of balances one row per account in each (AH-456)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": " and df[c].nunique() < len(df) and ENTITY.search(str(c).lower())]",
+  "new": " and df[c].nunique() < len(df) and ENTITY.search(str(c).lower()) and not ENTITY.search(\"entity\")]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_or_not.py::test_a_list_whose_company_column_is_headed_entity_is_still_one_row_per_account_in_each"
+  ]
  }
 ]

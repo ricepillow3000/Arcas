@@ -279,3 +279,20 @@ def test_a_row_with_an_excel_error_in_one_cell_and_a_word_in_another_is_no_headi
     assert not report(cols, rows)
     out = scan(cols, rows)
     assert all("Excel error #DIV/0! in A" in out[i]["reason"] for i in (18, 19))
+
+
+def memo_balances():
+    cols = ["Company", "Month", "G/L acct", "Memo", "Amount"]
+    rows = [["Co 0", "2026-04-30", 100000 + a, kind, 100 + 7 * a + (3 if kind == "Posted" else 0)] for a in range(20) for kind in ("Posted", "Pending")]
+    rows[11][4] = 90000000
+    return cols, rows
+
+
+def test_a_memo_that_only_tells_two_rows_of_one_account_apart_does_not_make_the_list_one_row_per_account():
+    assert weird(*memo_balances())
+
+
+def test_a_list_whose_company_column_is_headed_entity_is_still_one_row_per_account_in_each():
+    cols, rows = balances()
+    cols[0] = "Entity"
+    assert not weird(cols, rows)
