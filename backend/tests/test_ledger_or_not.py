@@ -254,3 +254,20 @@ def test_a_statement_reads_the_same_with_or_without_blank_spacer_columns_even_wh
     assert report(["Item", "", "FY2024", "", "FY2023"], spaced) == plain
     types = {c: "number" if c != "Item" else t for c, t in types.items()}  # AH-415 fix round 2: a KeyError when typed number
     assert is_report(df, types, summary_rows(df), errors) == plain
+
+
+def test_a_short_ledger_read_by_its_long_headers_with_two_section_headings_is_still_checked_in_full():
+    rows = [[f"2026-03-{k + 1:02d}", 100 + k * 7, "x"] for k in range(24)]
+    rows[9][1] = 17000
+    rows.insert(3, ["Section A", None, None])
+    rows.insert(7, ["Section B", None, None])
+    out = scan(["Record Date", "Transaction Today Amt", "Note"], rows)
+    assert out[11]["severity"] in ("Medium", "High") and "17000" in out[11]["reason"]
+    assert not report(["Record Date", "Transaction Today Amt", "Note"], rows)
+
+
+def test_the_same_amounts_under_headers_that_do_not_read_as_a_ledger_with_two_section_headings_are_still_a_report():
+    rows = [[f"Item {k}", 100 + k * 7, "x"] for k in range(24)]
+    rows.insert(3, ["Section A", None, None])
+    rows.insert(7, ["Section B", None, None])
+    assert report(["Line", "Value", "Note"], rows)

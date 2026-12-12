@@ -124,7 +124,7 @@ def is_report(df, column_types, skip=None, errors=()):
     and it has rows that are headings with no number (2 or more, 5%: not a totals row, an Excel error or a placeholder the column repeats 3 times; a word typed in a number column is a heading even in a totals row), most of its cells empty,
     a quarter of its headers (and two) blank (not the pane's Column A, B... for every column of a sheet with no header row, AH-395), or the headers Sheet and Contents. Data tables are filled to the edge: no bench or census table has any of them."""
     cols = [c for c in df.columns if c != "source_file"]
-    if not len(df) or is_ledger(df, column_types):
+    if not len(df) or is_ledger(df, column_types) or reads_as_ledger(df, column_types):
         return False
     filled = ~df[cols].apply(_blank)
     # AH-415: a column blank top to bottom under no header is a spacer between a table's columns, neither a blank header nor

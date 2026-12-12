@@ -22962,5 +22962,27 @@
   "tests": [
    "backend/tests/test_engine.py::test_a_refund_tail_whose_weird_limit_is_computable_keeps_the_limit_the_log_spread_gives"
   ]
+ },
+ {
+  "id": "report-never-for-a-sheet-that-reads-as-a-ledger-loosen",
+  "guard": "A sheet whose headers read as a ledger is never a report, whatever its section headings (AH-456)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": " or reads_as_ledger(df, column_types):\n        return False\n    filled",
+  "new": ":\n        return False\n    filled",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_or_not.py::test_a_short_ledger_read_by_its_long_headers_with_two_section_headings_is_still_checked_in_full"
+  ]
+ },
+ {
+  "id": "report-never-for-a-sheet-that-reads-as-a-ledger-tighten",
+  "guard": "A sheet whose headers do not read as a ledger is still a report when it has two section headings (AH-456)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": " or reads_as_ledger(df, column_types):\n        return False\n    filled",
+  "new": " or True:\n        return False\n    filled",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_or_not.py::test_the_same_amounts_under_headers_that_do_not_read_as_a_ledger_with_two_section_headings_are_still_a_report"
+  ]
  }
 ]
