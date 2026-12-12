@@ -4453,7 +4453,13 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
     soft = lambda r: ledger_sheet and column_types.get(_about(r)) in ("text", "id") and optional(_about(r))
     typ = [[] if plain[i] else t for i, t in enumerate(typ)]
     spread = [[] if plain[i] else s + [r for r in b if soft(r)] for i, (s, b) in enumerate(zip(spread, blank, strict=True))]
-    dup = [[r for r in d if not (agreeing[i] and agreeing[int(re.match(r'Duplicate of row (\d+)', r)[1]) - 2])] for i, d in enumerate(dup)]
+    sides = ledger_pair(column_types)
+    posted = lambda k: tuple(float(np.nan_to_num(pd.to_numeric(df[c].iat[k], errors="coerce"))) != 0 for c in sides) if sides else ()
+
+    def copied(i, j):
+        return any(0 <= i + d < n and 0 <= j + d < n and any(re.match(rf"Duplicate of row {j + d + 2}(?!\d)", r) for r in dup[i + d])
+                   and posted(i + d) != posted(i) for d in (-1, 1))
+    dup = [[r for r in d if not (agreeing[i] and agreeing[int(re.match(r'Duplicate of row (\d+)', r)[1]) - 2] and not copied(i, int(re.match(r'Duplicate of row (\d+)', r)[1]) - 2))] for i, d in enumerate(dup)]
     blank = [[r for r in b if not soft(r) and not plain[i]] for i, b in enumerate(blank)]
     (hole, coded), far = placeholders(df, column_types, skip), far_dates(df, column_types, skip, computed)
     zeros = lost_zeros(df, column_types, skip)

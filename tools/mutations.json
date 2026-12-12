@@ -23193,5 +23193,27 @@
   "tests": [
    "backend/tests/test_many_duplicates.py::test_two_years_that_share_one_rate_in_a_table_with_spacer_columns_are_no_duplicate"
   ]
+ },
+ {
+  "id": "balanced-copy-of-both-sides-loosen",
+  "guard": "A line repeated in a balanced journal is no duplicate unless the line above or below it, on the other side, repeats its own original too (a whole posting pasted again) (AH-456)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": " and not copied(i, int(re.match(r'Duplicate of row (\\d+)', r)[1]) - 2))]",
+  "new": ")]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_a_whole_entry_pasted_again_with_its_date_is_a_duplicate_on_both_of_its_lines_though_the_journal_still_balances"
+  ]
+ },
+ {
+  "id": "balanced-copy-of-both-sides-tighten",
+  "guard": "An honest repeat of one account and amount in another balanced entry stays no duplicate (AH-386, AH-456)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": " and not copied(i, int(re.match(r'Duplicate of row (\\d+)', r)[1]) - 2))]",
+  "new": " and False)]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_an_account_and_amount_that_repeat_in_two_balanced_entries_are_no_duplicate"
+  ]
  }
 ]
