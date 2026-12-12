@@ -210,3 +210,24 @@ def test_due_must_follow_amount_minus_paid_on_the_filled_rows_to_explain_a_blank
     rows[10][4] = round(rows[10][4] + 1, 2)
     assert blank_slips(scan(BILLS, rows), "Paid") == [3]
 
+
+
+def test_the_unpaid_invoice_search_on_a_two_hundred_column_sheet_tries_a_bounded_number_of_column_pairs(monkeypatch):
+    import numpy as np
+    import pandas as pd
+    from anomaly_hunter.engine import pipeline
+    rng = np.random.default_rng(3)
+    cols = [f"C{j}" for j in range(200)]
+    df = pd.DataFrame(rng.uniform(10, 1000, (300, 200)).round(2), columns=cols)
+    df.iat[7, 5] = np.nan
+    tried = []
+    real = np.allclose
+    monkeypatch.setattr(np, "allclose", lambda *a, **k: tried.append(1) or real(*a, **k))
+    pipeline._unpaid(df, "C5", cols, dict.fromkeys(cols, "number"), np.zeros(300, bool), df["C5"].isna().to_numpy())
+    assert 0 < len(tried) <= 32 * 32
+
+
+def test_unpaid_invoices_among_the_first_twenty_number_columns_of_a_wide_sheet_still_explain_their_blank_paid():
+    wide = [f"Meter {k}" for k in range(20)]
+    rows = [[f"INV-{4001 + i}", f"Vendor {i % 7}", *[(i * 31 + k * 17) % 90 + 1.5 for k in range(20)], *r[2:]] for i, r in enumerate(bills())]
+    assert blank_slips(scan(["Invoice", "Vendor", *wide, "Amount", "Paid", "Due"], rows), "Paid") == []

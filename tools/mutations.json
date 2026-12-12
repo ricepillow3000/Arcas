@@ -23215,5 +23215,27 @@
   "tests": [
    "backend/tests/test_double_entry.py::test_an_account_and_amount_that_repeat_in_two_balanced_entries_are_no_duplicate"
   ]
+ },
+ {
+  "id": "unpaid-search-column-budget-loosen",
+  "guard": "The unpaid-invoice search tries only the first 32 other number columns on each side, in sheet order (AH-456)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "UNPAID_COLS = 32\n",
+  "new": "UNPAID_COLS = 10 ** 6\n",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_explained_blanks.py::test_the_unpaid_invoice_search_on_a_two_hundred_column_sheet_tries_a_bounded_number_of_column_pairs"
+  ]
+ },
+ {
+  "id": "unpaid-search-column-budget-tighten",
+  "guard": "Invoice columns among the first 20 number columns of a wide sheet still explain a blank Paid (AH-456)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "UNPAID_COLS = 32\n",
+  "new": "UNPAID_COLS = 3\n",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_explained_blanks.py::test_unpaid_invoices_among_the_first_twenty_number_columns_of_a_wide_sheet_still_explain_their_blank_paid"
+  ]
  }
 ]

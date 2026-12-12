@@ -1043,16 +1043,20 @@ STAGE = 0.2  # share of a label's rows left blank (5+) where the rest fill a col
 OPEN = 0.98  # rows (of DATE_ROWS+) on which a date column is on or after another before its blanks can be ends not reached
 
 
+UNPAID_COLS = 32
+
+
 def _unpaid(df, col, cols, column_types, skip, b):
     """AH-370: an open invoice leaves Paid blank. A blank number cell is that row's nothing yet when two other number
     columns A and D satisfy D = A - col on every row that fills all three, and D = A on the blank row (Due equals Amount:
     nothing was paid). A blank on a row whose D is not A, or has no D, is still a slip. -> those blank rows."""
-    num = {c: pd.to_numeric(df[c], errors="coerce").to_numpy(float) for c in cols if column_types[c] == "number"}
-    if col not in num:
+    if col not in cols or column_types[col] != "number":
         return np.zeros(len(b), bool)
-    x, live = num.pop(col), ~np.asarray(skip, bool)
-    for a, av in list(num.items())[:64]:
-        for d, dv in num.items():
+    read = lambda c: pd.to_numeric(df[c], errors="coerce").to_numpy(float)
+    x, live = read(col), ~np.asarray(skip, bool)
+    first = [(c, read(c)) for c in [c for c in cols if c != col and column_types[c] == "number"][:UNPAID_COLS]]
+    for a, av in first:
+        for d, dv in first:
             both = live & ~np.isnan(x) & ~np.isnan(av) & ~np.isnan(dv)
             if a != d and both.any() and np.allclose(dv[both], av[both] - x[both], atol=0.005, rtol=0):
                 return b & live & np.isclose(av, dv, atol=0.005, rtol=0)
