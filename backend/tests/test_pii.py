@@ -80,7 +80,8 @@ def test_a_token_the_sheet_already_holds_is_never_given_to_a_real_value():
 
 
 @pytest.mark.parametrize("cell", ["a" * 100_000, "1" * 100_000, "4" * 100_000, "a@" * 50_000, "x.y@" * 25_000,
-                                  "+1 " * 33_334, "1-" * 50_000, "4111 " * 20_000, "(555) " * 16_667, "a@b." * 25_000])
+                                  "+1 " * 33_334, "1-" * 50_000, "4111 " * 20_000, "(555) " * 16_667, "a@b." * 25_000],
+                         ids=lambda cell: f"{cell[:6]}x{len(cell)}")  # a 100,000-character id overflowed Windows' 32,767-character PYTEST_CURRENT_TEST
 def test_a_100000_character_cell_is_masked_in_a_blink(cell):
     t = time.perf_counter()
     pii.mask([cell])

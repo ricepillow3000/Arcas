@@ -64,7 +64,7 @@ opens a question form on GitHub, email john4000.nguyen@gmail.com, or call (770) 
   Excel's storage for the pane (its localStorage) on this PC. Ask AI's memory (`anomalyHunterAiMemory`) is saved there
   too: up to 200 fixes you accepted with **Accept**, in any workbook, each with its column name, the kind of fix, and
   the old and new values. Undo takes a fix back out. The two Check as you work switches (`anomalyHunterLive` and
-  `anomalyHunterSound`) are saved there too.
+  `anomalyHunterSound`) are saved there too. When you turn on Fix proven mistakes by itself, the pane makes a random code for that workbook and saves it there (`anomalyHunterProvenCodes`, up to 200) and in the workbook, so a workbook someone else turned it on for stays off on your PC.
 - Install also adds a startup entry, a trusted add-in folder for Excel, and a certificate in your Windows account
   that works only for `localhost` and `127.0.0.1` (the key that made it is never saved). Without the install there is no engine listening at all: the checker runs inside the pane and answers only it.
 

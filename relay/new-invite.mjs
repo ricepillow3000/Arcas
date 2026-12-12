@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 
 const name = process.argv[2];
 // the name becomes a file name: ASCII letters, digits, space . _ - only (no path tricks)
-if (!/^[\w .-]{1,40}$/.test(name || "") || /^\.+$/.test(name)) throw new Error('usage: node relay/new-invite.mjs "Name"  (letters, digits, space . _ -)');
+if (!/^[\w .-]{1,40}$/.test(name || "") || /^\.+$/.test(name) || name in Object.prototype) throw new Error('usage: node relay/new-invite.mjs "Name"  (letters, digits, space . _ -)');
 const relay = dirname(fileURLToPath(import.meta.url)), repo = dirname(relay);
 if (readFileSync(join(repo, "backend/anomaly_hunter/ai/client.py"), "utf8").includes('"ANOMALY_HUNTER_RELAY", "")'))
   console.log("WARNING: RELAY_URL isn't set in client.py yet - this kit's AI help stays off. Rebuild it after the deploy.\n");

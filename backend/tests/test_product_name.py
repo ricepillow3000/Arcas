@@ -160,7 +160,15 @@ def test_stopping_the_engines_stops_the_old_exe_and_the_new_one(monkeypatch):
 
 
 def fake_pc(tmp_path, monkeypatch):
-    """A PC with the old install in its folder and the new file in Downloads; Windows' own tools stubbed."""
+    """A PC with the old install in its folder and the new file in Downloads; Windows' own tools stubbed, and its C$
+    admin share closed, as for a standard account: on an administrator's PC the share was there, so install() went past
+    it and tried to start the 3-byte stand-in exe (WinError 216)."""
+
+    class NoAdminShare(type(Path())):
+        def exists(self, *a, **k):
+            return not str(self).startswith("\\\\localhost\\") and super().exists(*a, **k)
+
+    monkeypatch.setattr(app, "Path", NoAdminShare)
     home, downloads = tmp_path / "AnomalyHunter", tmp_path / "Downloads"
     home.mkdir()
     downloads.mkdir()

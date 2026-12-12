@@ -5,6 +5,7 @@ export const SERVER = "https://127.0.0.1:5055";
 export const KEY = "anomalyHunterLimits"; // limits the user changed, saved inside the workbook
 export const STRENGTH_KEY = "anomalyHunterStrength"; // the slider, saved inside the workbook
 export const AUTO_KEY = "anomalyHunterAutoFix"; // the auto-fix toggle: this PC (localStorage), off unless turned on
+export const PROVEN_CODES_KEY = "anomalyHunterProvenCodes"; // AH-462: the random codes this PC made, one per workbook (localStorage, newest 200); Apply all is on only for a workbook holding one
 export const UNDO_KEY = "anomalyHunterAutoUndo"; // what auto-fix changed, saved inside the workbook for Undo auto-fixes
 export const POWER_BI_KEY = "anomalyHunterPowerBi"; // keep each scan for Power BI: this PC (localStorage), off unless turned on
 export const DECISIONS_KEY = "anomalyHunterDecisions"; // rows fixed or dismissed, as codes, saved inside the workbook
