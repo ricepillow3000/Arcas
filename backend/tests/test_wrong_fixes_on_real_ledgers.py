@@ -134,3 +134,16 @@ def test_a_misspelt_name_the_rows_own_account_code_proves_still_gets_its_card_on
     grid[11][2] = "Acounts Payable"
     rows, written = cards(grid)
     assert written.get("C12") == "Accounts Payable", (rows[10], written)
+
+
+def test_two_words_over_columns_of_numbers_are_the_second_line_of_the_header_and_a_rate_in_it_is_no_text_number():
+    assert not asked_of_seven_percent(amortization(["Date", "7%", "@ 8%", "Balance", ""]))
+
+
+def test_a_column_four_in_five_numbers_still_carries_a_second_header_line_and_three_in_five_does_not():
+    for strays, values in ((1, False), (2, True)):
+        grid = amortization(["Date", "7%", "@ 8%", "Carrying Amount", "Balance"], rows=5)
+        for j in (2, 3, 4):
+            for s in range(strays):
+                grid[2 + j - 2 + s][j] = "see note"
+        assert asked_of_seven_percent(grid) == values, strays

@@ -616,3 +616,19 @@ def test_a_label_named_once_per_block_fills_down_or_up_from_the_bottom_and_a_col
     assert list(named_once(pd.Series(["Cash", None, "", "Bank", ""]))) == ["Cash", "Cash", "Cash", "Bank", "Bank"]
     assert list(named_once(pd.Series(["", None, "Cash", "", "Bank"]))) == ["Cash", "Cash", "Cash", "Bank", "Bank"]  # read from the bottom
     assert list(named_once(pd.Series(["", "", "cheque 101", "", ""]))) == ["", "", "cheque 101", "", ""]
+
+
+def test_two_assets_stacked_with_no_label_leave_the_next_assets_first_year_unflagged_by_the_schedule_check():
+    columns = ["Year", "Opening value", "Depreciation", "Closing value"]
+
+    def asset(life, cost, salvage):
+        step, opening, rows = (cost - salvage) / life, cost, []
+        for y in range(1, life + 1):
+            rows.append([y, opening, step, opening - step])
+            opening -= step
+        return rows
+
+    stacked = asset(6, 3600.0, 0.0) + asset(8, 2400.0, 400.0) + asset(10, 5000.0, 500.0)
+    assert said(columns, stacked) == {}
+    stacked[9][3] += 10
+    assert list(said(columns, stacked)) == [9]

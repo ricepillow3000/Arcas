@@ -391,3 +391,14 @@ def test_a_capital_contribution_late_in_the_sheet_is_a_low_question_but_a_late_o
         rows[25][1] = memo
         out = scan(cols, rows)
         assert (out[25]["severity"] in SURE) is sure_flag and out[25]["severity"] in SURE + ("Low",), (memo, out[25])
+
+
+def test_a_lone_minus_the_balance_proves_in_a_wide_ledger_keeps_its_guess_in_the_sentence_too():
+    rows, total = [], 5000.0
+    for k in range(40):
+        amount = [15, 120, 340.5, 560, 3100, 25, 60, 780.25][k % 8]
+        total = round(total + amount, 2)
+        rows.append([f"2026-03-{k % 28 + 1:02d}", f"Entry {k}", amount, total])
+    rows[20][2] = -rows[20][2]
+    out = scan(["Date", "Memo", "Amount", "Balance"], rows)
+    assert "Amount weird limit is 0; this is -3100 (likely 3100)" in out[20]["reason"], out[20]

@@ -106,3 +106,11 @@ def test_a_storno_on_a_sheet_another_slip_leaves_off_is_still_neither_flagged_no
     out = scan(cols, rows)
     for i in (60, 61):
         assert "has a minus sign" not in out[i]["reason"], out[i]
+
+
+def test_an_opening_that_repeats_the_closing_one_row_below_with_three_significant_digits_is_no_slip():
+    closing = [1000 + ((k * 37) % 50) * 160 + 40 for k in range(40)]
+    rows = [[f"M{k:02}", float(900 if k == 0 else closing[k - 1]), float(closing[k])] for k in range(40)]
+    rows[20][1] = rows[21][2]
+    out = scan(["Month", "Opening", "Closing"], rows)
+    assert out[20]["severity"] is None

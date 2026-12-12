@@ -564,3 +564,23 @@ def test_an_opening_balance_row_is_excused_only_its_date_and_a_blank_in_another_
     rows = [r + ["Ops"] for r in carried_in()]
     rows[0][5] = None
     assert sure(scan(CARRIED + ["Dept"], rows)) == {0: "Blank cell in column Dept, which is otherwise filled"}
+
+
+def test_a_deposit_row_keeps_its_blank_payment_to_the_layout_where_one_row_in_all_fills_both():
+    rows = register()
+    rows[2][3] = 10.0
+    hit = sure(scan(REGISTER, rows))
+    assert all(hit[i].startswith("Blank cell in column Payment") for i in (5, 7, 11))
+
+
+def test_a_typed_total_a_billionth_of_its_size_over_the_rows_above_is_no_mismatch_beside_a_subtotal():
+    rows = [["2024-04-01", "Sales", 1000.0], ["2024-04-02", "Sales returns", -100.0], ["2024-04-03", "Net sales", 900.0],
+            ["2024-04-04", "Rent", 50.0], ["2024-04-05", "Wages", 70.0]]
+    columns = ["Date", "Item", "Amount"]
+    assert not any("rows above" in r["reason"] for r in scan(columns, rows + [["2024-04-30", "Total", 1920.0000005]]))
+    assert any("rows above" in r["reason"] for r in scan(columns, rows + [["2024-04-30", "Total", 1920.1]]))
+
+
+def test_the_opening_entrys_cash_side_is_left_entirely_alone_not_even_a_check():
+    out = scan(JOURNAL, JOURNAL_SMALL)
+    assert [r["severity"] for r in out[:2]] == [None, None] and out[0]["reason"] == ""

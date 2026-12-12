@@ -56,3 +56,9 @@ def test_penny_parts_whose_rounding_is_a_third_of_the_total_still_hold_their_rul
     out = scan(["Part", "Units", "Price", "Cost"], rows)
     assert "Units × Price" in out[101]["reason"], out[101]
     assert [i for i, r in enumerate(out) if " × " in (r["reason"] or "")] == [101]
+
+
+def test_a_period_that_is_a_plain_number_is_never_read_as_debit_times_credit_on_one_sided_rows():
+    out = scan(["company_code", "fiscal_year", "batch", "gl_account", "debit_total", "credit_total", "balance"], trial())
+    said = [(i, r["reason"]) for i, r in enumerate(out) if " × " in (r["reason"] or "")]
+    assert said == [], said[:3]
