@@ -186,6 +186,11 @@ def test_a_total_that_is_the_sum_with_the_number_typed_as_text_stays_a_summary_r
     out = scan_all(with_text_number(lambda s, v, r: s))
     assert out[-1]["severity"] in (None, "Noted")
 
+def test_a_total_that_overstates_the_sum_by_the_number_typed_as_text_is_still_said_as_a_total_that_is_too_big():
+    out = scan_all(with_text_number(lambda s, v, r: s + v))
+    assert out[-1]["severity"] in SURE and "on the totals row, but the rows above add up to" in plain(out[-1]["reason"])
+
+
 
 # AH-415 fix round 2: a comparative P&L's Total operating expenses adds the expenses under Gross profit, never Sales and the
 # subtotals above it: read against every row it was "the rows above add up to 1860450" on a statement that was right

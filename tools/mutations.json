@@ -23149,5 +23149,27 @@
   "tests": [
    "backend/tests/test_ledger_checks.py::test_an_invoice_number_on_two_rows_with_the_same_amount_is_still_a_double_entry_whatever_the_balance_does"
   ]
+ },
+ {
+  "id": "total-skipping-text-number-signed-loosen",
+  "guard": "A typed total is excused for leaving out a number typed as text only when it equals the sum without it, not when it overstates by as much (AH-456)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "abs(t - (above - g)) <= 1e-9 * (1 + abs(t)) for g in",
+  "new": "abs(abs(t - above) - abs(g)) <= 1e-9 * (1 + abs(t)) for g in",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_typed_totals.py::test_a_total_that_overstates_the_sum_by_the_number_typed_as_text_is_still_said_as_a_total_that_is_too_big"
+  ]
+ },
+ {
+  "id": "total-skipping-text-number-signed-tighten",
+  "guard": "A typed total equal to the sum without the number typed as text is left to the text row (AH-456)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "abs(t - (above - g)) <= 1e-9 * (1 + abs(t)) for g in",
+  "new": "abs(t - (above - g)) < 0 for g in",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_typed_totals.py::test_a_total_that_is_the_sum_without_the_number_typed_as_text_is_left_to_the_text_row"
+  ]
  }
 ]

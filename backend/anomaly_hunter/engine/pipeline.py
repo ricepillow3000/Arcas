@@ -131,7 +131,7 @@ def typed_totals(df, column_types, skip, grid=None):
         above, t = np.nansum(a[:i][rows, k]), a[i, k]
         texted = [a[j, k] for j in np.flatnonzero(rows) if j in df.attrs.get("texted", {}).get(cols[k], ())]
         if abs(t - above) > 1e-9 * (1 + abs(above)) and abs(t - _after_subtotals(a[:i, k], rows, named)) > 1e-9 * (1 + abs(t)):
-            if any(abs(abs(t - above) - abs(g)) <= 1e-9 * (1 + abs(t)) for g in ((*texted, sum(texted)) if texted else ())):  # counted above, skipped by Excel's SUM: the text row says it
+            if any(abs(t - (above - g)) <= 1e-9 * (1 + abs(t)) for g in ((*texted, sum(texted)) if texted else ())):  # counted above, skipped by Excel's SUM: the text row says it
                 continue
             typed = [(cols[k], j, a[j, k], -1) for j in np.flatnonzero(rows) if not (grid and grid[j][list(df.columns).index(cols[k])] is not None)]
             found = _swap_closes(t - above, typed + [(cols[k], i, t, 1)])
