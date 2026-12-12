@@ -369,3 +369,17 @@ def test_an_invoice_that_comes_back_with_other_amounts_is_a_split_or_a_payment_a
     cols, rows = numbered()
     rows[8][0], rows[8][3] = rows[6][0], -50.0
     assert said(scan(cols, rows), "is used ") == {}
+
+
+def test_one_huge_whole_number_in_an_invoice_column_does_not_fail_the_whole_scan():
+    rows = [[f"2026-03-{k % 28 + 1:02d}", 100 + 17 * k % 800, (k * 37) % 101 * 13 + 500] for k in range(40)]
+    rows[5][2] = 1e20
+    scan(["Date", "Amount", "Invoice Ref"], rows)
+
+
+def test_an_invoice_number_just_under_two_to_the_sixty_third_typed_twice_is_still_a_double_payment():
+    cols, rows = numbered()
+    for r in rows:
+        r[0] = float(6 * 10 ** 18 + 1024 * r[0])
+    rows[8][0], rows[8][3] = rows[6][0], rows[6][3]
+    assert set(said(scan(cols, rows), "is used twice")) == {8}

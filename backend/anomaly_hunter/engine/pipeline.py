@@ -230,8 +230,8 @@ def document_numbers(df, column_types, skip):
     for c in [c for c, t in column_types.items() if t in ("text", "id") or t == "number" and DOC_HEAD.search(str(c))][:64]:
         gone = skip | _blank(df[c])
         if column_types[c] == "number":
-            n = pd.to_numeric(df[c], errors="coerce")
-            if not n[~gone].mod(1).eq(0).all():
+            n = pd.to_numeric(df[c], errors="coerce").where(~gone)
+            if not n.dropna().mod(1).eq(0).all() or (n.abs() >= 2 ** 63).any():
                 continue
             v = n.astype("Int64").astype(str).where(~gone & n.notna())
         else:
