@@ -189,3 +189,26 @@ def test_a_year_typed_twice_in_that_table_is_still_a_duplicate():
     grid = IRS[:6] + [IRS[5]] + IRS[6:]
     out = read_by_the_pane(grid)
     assert flagged(out, "Duplicate of row") == [5] and "Duplicate of row 6" in out[5]["reason"]
+
+
+def far_note_grid(gap):
+    grid = [[""] * (2 + gap + 1) for _ in range(10)]
+    for r, row in enumerate([["Item", "Qty"], ["Bolt", 10], ["Nut", 12]]):
+        grid[r][0], grid[r][1] = row
+    for r, v in enumerate(["Note", "keep", "check"]):
+        grid[r][-1] = v
+    for r, row in enumerate([["Item", "Qty"], ["Screw", 40], ["Washer", 55]]):
+        grid[7 + r][0], grid[7 + r][1] = row
+    return grid
+
+
+def test_a_note_column_ten_blank_columns_away_is_no_part_of_the_table_beside_it():
+    from test_ledger_scorecard import node
+    tables = node([{"op": "tables", "grid": far_note_grid(10)}])[0]
+    assert [t["columns"] for t in tables if "Item" in t["columns"]] == [["Item", "Qty"], ["Item", "Qty"]]
+
+
+def test_a_note_column_one_blank_column_away_is_still_part_of_its_table():
+    from test_ledger_scorecard import node
+    tables = node([{"op": "tables", "grid": far_note_grid(1)}])[0]
+    assert any(t["columns"] == ["Item", "Qty", "", "Note"] or t["columns"][:2] == ["Item", "Qty"] and "Note" in t["columns"] for t in tables)

@@ -729,3 +729,16 @@ def test_a_date_first_line_journal_whose_debit_matches_another_entrys_amount_get
     found, written = sure_cards(COLS, rows)
     assert written == [], written
     assert any("add to Debit 2150 and Credit 1250" in r["reason"] for r in found), [r["reason"] for r in found]
+
+
+def test_a_whole_entry_pasted_again_with_its_date_is_a_duplicate_on_both_of_its_lines_though_the_journal_still_balances():
+    rows = journal()
+    rows[11:11] = [list(r) for r in rows[9:11]]
+    out = scan(COLS, rows)
+    assert "Duplicate of row 11" in out[11]["reason"] and "Duplicate of row 12" in out[12]["reason"]
+
+
+def test_a_third_entry_with_the_same_two_lines_on_another_date_is_still_no_duplicate():
+    rows = journal()
+    rows[11:11] = [["Mar 6", "Receivable", 500, None], [None, "Revenue", None, 500]]
+    assert not any("Duplicate" in r["reason"] for r in scan(COLS, rows))

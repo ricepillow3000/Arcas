@@ -254,3 +254,90 @@ def test_a_statement_reads_the_same_with_or_without_blank_spacer_columns_even_wh
     assert report(["Item", "", "FY2024", "", "FY2023"], spaced) == plain
     types = {c: "number" if c != "Item" else t for c, t in types.items()}  # AH-415 fix round 2: a KeyError when typed number
     assert is_report(df, types, summary_rows(df), errors) == plain
+
+
+def test_a_short_ledger_read_by_its_long_headers_with_two_section_headings_is_still_checked_in_full():
+    rows = [[f"2026-03-{k + 1:02d}", 100 + k * 7, "x"] for k in range(24)]
+    rows[9][1] = 17000
+    rows.insert(3, ["Section A", None, None])
+    rows.insert(7, ["Section B", None, None])
+    out = scan(["Record Date", "Transaction Today Amt", "Note"], rows)
+    assert out[11]["severity"] in ("Medium", "High") and "17000" in out[11]["reason"]
+    assert not report(["Record Date", "Transaction Today Amt", "Note"], rows)
+
+
+def test_the_same_amounts_under_headers_that_do_not_read_as_a_ledger_with_two_section_headings_are_still_a_report():
+    rows = [[f"Item {k}", 100 + k * 7, "x"] for k in range(24)]
+    rows.insert(3, ["Section A", None, None])
+    rows.insert(7, ["Section B", None, None])
+    assert report(["Line", "Value", "Note"], rows)
+
+
+def test_a_row_with_an_excel_error_in_one_cell_and_a_word_in_another_is_no_heading_and_its_error_is_said():
+    rows = [[f"S{k}", 10 + k, 20 + k] for k in range(18)] + [["M1", "#DIV/0!", "abc"], ["M2", "#DIV/0!", "abc"]]
+    cols = ["Sample", "A", "B"]
+    assert not report(cols, rows)
+    out = scan(cols, rows)
+    assert all("Excel error #DIV/0! in A" in out[i]["reason"] for i in (18, 19))
+
+
+def memo_balances():
+    cols = ["Company", "Month", "G/L acct", "Memo", "Amount"]
+    rows = [["Co 0", "2026-04-30", 100000 + a, kind, 100 + 7 * a + (3 if kind == "Posted" else 0)] for a in range(20) for kind in ("Posted", "Pending")]
+    rows[11][4] = 90000000
+    return cols, rows
+
+
+def test_a_memo_that_only_tells_two_rows_of_one_account_apart_does_not_make_the_list_one_row_per_account():
+    assert weird(*memo_balances())
+
+
+def test_a_list_whose_company_column_is_headed_entity_is_still_one_row_per_account_in_each():
+    cols, rows = balances()
+    cols[0] = "Entity"
+    assert not weird(cols, rows)
+
+
+def test_a_report_whose_total_row_fills_only_one_of_its_two_years_still_says_a_wrong_total():
+    cols = ["Line", "FY2025", "FY2024"]
+    rows = [["Revenue", "", ""]] + [[f"Item {i}", 100 + i * 10, 90 + i * 9] for i in range(9)] + [["Expenses", "", ""]]
+    rows += [[f"Cost {i}", 50 + i * 3, 40 + i * 2] for i in range(9)]
+    rows.append(["Total", sum(r[1] for r in rows if r[1] != "") + 45, None])
+    assert report(cols, rows)
+    out = scan(cols, rows)
+    assert out[-1]["severity"] in ("Medium", "High") and "FY2025" in out[-1]["reason"] and not out[-1].get("likely")
+
+
+def test_a_report_with_section_headings_still_says_total_assets_that_is_not_liabilities_plus_equity():
+    rows = [["Assets", None], ["Cash", 60], ["Receivables", 40], ["Total Assets", 110], ["Liabilities", None], ["Payables", 60],
+            ["Total Liabilities", 60], ["Equity", None], ["Capital", 40], ["Total Equity", 40]]
+    assert report(["Line", "FY2025"], rows)
+    assert "Total Assets is 110 but Total Liabilities 60 + Total Equity 40 make 100, off by 10" in scan(["Line", "FY2025"], rows)[3]["reason"]
+
+
+def test_a_two_year_report_says_total_assets_only_for_the_year_that_is_off():
+    rows = [["Assets", None, None], ["Cash", 60, 50], ["Receivables", 40, 30], ["Total Assets", 110, 80], ["Liabilities", None, None],
+            ["Payables", 60, 50], ["Total Liabilities", 60, 50], ["Equity", None, None], ["Capital", 40, 30], ["Total Equity", 40, 30]]
+    out = scan(["Line", "FY2025", "FY2024"], rows)
+    assert "Total Assets is 110 but Total Liabilities 60 + Total Equity 40 make 100" in out[3]["reason"] and "80 but" not in out[3]["reason"]
+
+
+
+def saved_weird_high(cols, rows, high):
+    r = APP.post("/scan", json={"columns": cols, "rows": rows, "strength": 5, "limits": {"Amount": [-1e9, high, -1e9, high]}})
+    assert r.status_code == 200, r.get_json()
+    return r.get_json()["rows"]
+
+
+def test_a_weird_high_the_user_saved_on_a_one_period_account_listing_is_still_judged():
+    rows = [[f"Co {c}", f"Acct {i}", 10 + (i * 7) % 60] for c in range(3) for i in range(10)]
+    rows[5][2] = 200
+    out = saved_weird_high(["Company", "Account", "Amount"], rows, 100)
+    assert "Amount weird limit" in out[5]["reason"] and out[5]["severity"] in ("Medium", "High")
+    assert not out[5].get("likely") and not out[5].get("maybe")
+
+
+def test_the_same_account_listing_with_a_saved_limit_nobody_crosses_says_nothing():
+    rows = [[f"Co {c}", f"Acct {i}", 10 + (i * 7) % 60] for c in range(3) for i in range(10)]
+    rows[5][2] = 200
+    assert all(r["severity"] is None for r in saved_weird_high(["Company", "Account", "Amount"], rows, 500))

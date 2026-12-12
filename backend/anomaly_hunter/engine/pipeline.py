@@ -131,7 +131,7 @@ def typed_totals(df, column_types, skip, grid=None):
         above, t = np.nansum(a[:i][rows, k]), a[i, k]
         texted = [a[j, k] for j in np.flatnonzero(rows) if j in df.attrs.get("texted", {}).get(cols[k], ())]
         if abs(t - above) > 1e-9 * (1 + abs(above)) and abs(t - _after_subtotals(a[:i, k], rows, named)) > 1e-9 * (1 + abs(t)):
-            if any(abs(abs(t - above) - abs(g)) <= 1e-9 * (1 + abs(t)) for g in ((*texted, sum(texted)) if texted else ())):  # counted above, skipped by Excel's SUM: the text row says it
+            if any(abs(t - (above - g)) <= 1e-9 * (1 + abs(t)) for g in ((*texted, sum(texted)) if texted else ())):  # counted above, skipped by Excel's SUM: the text row says it
                 continue
             typed = [(cols[k], j, a[j, k], -1) for j in np.flatnonzero(rows) if not (grid and grid[j][list(df.columns).index(cols[k])] is not None)]
             found = _swap_closes(t - above, typed + [(cols[k], i, t, 1)])
@@ -226,12 +226,12 @@ def document_numbers(df, column_types, skip):
     says Invoice, Inv, Bill, Receipt, Voucher, Doc or Ref (`DOC_HEAD`) counts too, from REUSED rows, when the later row
     shares an amount with the first (one invoice split over lines, or its payment, differs in them)."""
     out = [[] for _ in range(len(df))]
-    money = [c for c, t in column_types.items() if t == "number"]
+    money = [c for c, t in column_types.items() if t == "number" and not WORDS["balance"].search(str(c).lower())]
     for c in [c for c, t in column_types.items() if t in ("text", "id") or t == "number" and DOC_HEAD.search(str(c))][:64]:
         gone = skip | _blank(df[c])
         if column_types[c] == "number":
-            n = pd.to_numeric(df[c], errors="coerce")
-            if not n[~gone].mod(1).eq(0).all():
+            n = pd.to_numeric(df[c], errors="coerce").where(~gone)
+            if not n.dropna().mod(1).eq(0).all() or (n.abs() >= 2 ** 63).any():
                 continue
             v = n.astype("Int64").astype(str).where(~gone & n.notna())
         else:
@@ -1043,16 +1043,20 @@ STAGE = 0.2  # share of a label's rows left blank (5+) where the rest fill a col
 OPEN = 0.98  # rows (of DATE_ROWS+) on which a date column is on or after another before its blanks can be ends not reached
 
 
+UNPAID_COLS = 32
+
+
 def _unpaid(df, col, cols, column_types, skip, b):
     """AH-370: an open invoice leaves Paid blank. A blank number cell is that row's nothing yet when two other number
     columns A and D satisfy D = A - col on every row that fills all three, and D = A on the blank row (Due equals Amount:
     nothing was paid). A blank on a row whose D is not A, or has no D, is still a slip. -> those blank rows."""
-    num = {c: pd.to_numeric(df[c], errors="coerce").to_numpy(float) for c in cols if column_types[c] == "number"}
-    if col not in num:
+    if col not in cols or column_types[col] != "number":
         return np.zeros(len(b), bool)
-    x, live = num.pop(col), ~np.asarray(skip, bool)
-    for a, av in list(num.items())[:64]:
-        for d, dv in num.items():
+    read = lambda c: pd.to_numeric(df[c], errors="coerce").to_numpy(float)
+    x, live = read(col), ~np.asarray(skip, bool)
+    first = [(c, read(c)) for c in [c for c in cols if c != col and column_types[c] == "number"][:UNPAID_COLS]]
+    for a, av in first:
+        for d, dv in first:
             both = live & ~np.isnan(x) & ~np.isnan(av) & ~np.isnan(dv)
             if a != d and both.any() and np.allclose(dv[both], av[both] - x[both], atol=0.005, rtol=0):
                 return b & live & np.isclose(av, dv, atol=0.005, rtol=0)
@@ -3395,7 +3399,9 @@ def carried_by_group(df, column_types, skip, computed):
             others = [c for c in cols if c != t]
             for moves in _moves(others):
                 with np.errstate(invalid="ignore"):
-                    move = lambda r: sum((sign * x[c][r] for c, sign in moves), np.zeros(len(r)))
+                    def move(r):
+                        parts = np.array([sign * x[c][r] for c, sign in moves]) if moves else np.zeros((1, len(r)))
+                        return parts.sum(axis=0) if len(moves) < 2 else np.where(np.isnan(parts).all(axis=0), np.nan, np.nansum(parts, axis=0))
                     want = x[t][prev] + move(cur)
                     gap = x[t][cur] - want
                     ok = np.isfinite(gap)
@@ -4335,7 +4341,7 @@ def report_rows(df, skip, texted, typed):
         said = texted[i] + typed[i]
         rows.append({"severity": "Medium", "bucket": "Irregularities", "reason": "; ".join(said), "magnitude": 0.0,
                      "cells": [c for c in df.columns if any(c in r.cols for r in said)], "likely": {}, "maybe": {}, "choices": {}, "exact": {}, "formula": {},
-                     "kinds": [["type" if r in texted[i] else "total", r.cols[0]] for r in said]} if said and not skip[i] else
+                     "kinds": [["type" if r in texted[i] else "total", r.cols[0]] for r in said]} if said else
                     {"severity": None, "bucket": None, "reason": "", "magnitude": 0.0})
     return rows
 
@@ -4369,7 +4375,7 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
     under = underlines(df, skip, grid, borders)  # before the totals are blanked
     sums_typed = typed_totals(df, column_types, skip, grid)  # AH-292: before the totals rows are blanked, like `tot`
     if is_report(df, column_types, skip, errors_log):
-        return report_rows(df, skip, text_numbers(df, column_types, skip), sums_typed), {k: "sat out: this sheet looks like a report" for k in ("limits", "sequence", "ecod")}
+        return report_rows(df, skip, text_numbers(df, column_types, skip), [t + b for t, b in zip(sums_typed, balance_sheet(df, column_types, skip), strict=True)]), {k: "sat out: this sheet looks like a report" for k in ("limits", "sequence", "ecod")}
     trial = trial_balance(df, column_types, skip)  # AH-287: before the totals rows' numbers are blanked
     above = ~skip & ~df.index.isin(df.attrs.get("total_rows", ()))
     sums_typed = [[r for r in s if not any(r.cols[0] in x.cols and abs(pd.to_numeric(df[r.cols[0]].iat[i]) - pd.to_numeric(df[next(o for o in x.cols if o != r.cols[0])][above]).sum()) < 0.005 for x in t)]
@@ -4415,8 +4421,9 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
     # saved: the columns whose limits the user set - their limits win, so nothing is listed past the data's own band
     protected = fairness.protected(column_types)
     amounts = trial_balance_amounts(df, column_types, skip) + account_amounts(df, column_types)
-    pooled = {c: t for c, t in measured.items() if c not in amounts}
-    sides = {c for c in amounts if any(rx.search(str(c)) for rx in LEDGER_SIDES)}
+    inferred = [c for c in amounts if c not in saved]
+    pooled = {c: t for c, t in measured.items() if c not in inferred}
+    sides = {c for c in inferred if any(rx.search(str(c)) for rx in LEDGER_SIDES)}
     lim = limits_detector(df, {c: t for c, t in measured.items() if c in pooled or c in sides}, limits, typos_only=s < 1,
                           listing=s >= ALONE, quiet=set(protected) | set(saved), held=held, computed=computed, amounts=sides)
     pair = ledger_pair(column_types) or ()
@@ -4456,7 +4463,13 @@ def score(df, column_types, errors_log, limits, order_by, strength=5, saved=(), 
     soft = lambda r: ledger_sheet and column_types.get(_about(r)) in ("text", "id") and optional(_about(r))
     typ = [[] if plain[i] else t for i, t in enumerate(typ)]
     spread = [[] if plain[i] else s + [r for r in b if soft(r)] for i, (s, b) in enumerate(zip(spread, blank, strict=True))]
-    dup = [[r for r in d if not (agreeing[i] and agreeing[int(re.match(r'Duplicate of row (\d+)', r)[1]) - 2])] for i, d in enumerate(dup)]
+    sides = ledger_pair(column_types)
+    posted = lambda k: tuple(float(np.nan_to_num(pd.to_numeric(df[c].iat[k], errors="coerce"))) != 0 for c in sides) if sides else ()
+
+    def copied(i, j):
+        return any(0 <= i + d < n and 0 <= j + d < n and any(re.match(rf"Duplicate of row {j + d + 2}(?!\d)", r) for r in dup[i + d])
+                   and posted(i + d) != posted(i) for d in (-1, 1))
+    dup = [[r for r in d if not (agreeing[i] and agreeing[int(re.match(r'Duplicate of row (\d+)', r)[1]) - 2] and not copied(i, int(re.match(r'Duplicate of row (\d+)', r)[1]) - 2))] for i, d in enumerate(dup)]
     blank = [[r for r in b if not soft(r) and not plain[i]] for i, b in enumerate(blank)]
     (hole, coded), far = placeholders(df, column_types, skip), far_dates(df, column_types, skip, computed)
     zeros = lost_zeros(df, column_types, skip)

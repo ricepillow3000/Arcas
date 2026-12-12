@@ -31,6 +31,7 @@ HEADER_LONG = 6
 SPREAD = 100
 YEAR = re.compile(r"(?<![^\W\d_])years?(?![^\W\d_])")
 MONEY_ROWS = 0.2
+ENTITY = re.compile(r"compan|entit|subsidiar|ledger|business unit|organi[sz]ation|\borg\b|branch|fund|corp|\bco\b|\bbu\b|firm|client|division|plant")
 LEDGER_ROWS = 100
 FORM_HEADINGS = 0.05
 FORM_FILL = 0.5
@@ -124,7 +125,7 @@ def is_report(df, column_types, skip=None, errors=()):
     and it has rows that are headings with no number (2 or more, 5%: not a totals row, an Excel error or a placeholder the column repeats 3 times; a word typed in a number column is a heading even in a totals row), most of its cells empty,
     a quarter of its headers (and two) blank (not the pane's Column A, B... for every column of a sheet with no header row, AH-395), or the headers Sheet and Contents. Data tables are filled to the edge: no bench or census table has any of them."""
     cols = [c for c in df.columns if c != "source_file"]
-    if not len(df) or is_ledger(df, column_types):
+    if not len(df) or is_ledger(df, column_types) or reads_as_ledger(df, column_types):
         return False
     filled = ~df[cols].apply(_blank)
     # AH-415: a column blank top to bottom under no header is a spacer between a table's columns, neither a blank header nor
@@ -139,7 +140,7 @@ def is_report(df, column_types, skip=None, errors=()):
     skip = np.zeros(len(df), bool) if skip is None else np.asarray(skip)
     seen = collections.Counter((c, str(t)) for _, c, t in errors)
     words = [i for i, c, t in errors if not EXCEL_ERROR.match(str(t).strip()) and seen[(c, str(t))] < REPEATS]
-    broken = [i for i, _, _ in errors if i not in words]
+    broken = [i for i, c, t in errors if EXCEL_ERROR.match(str(t).strip()) or seen[(c, str(t))] >= REPEATS]
     headings = ~filled[nums].any(axis=1).to_numpy() & ~np.isin(range(len(df)), broken) & (~skip | np.isin(range(len(df)), words))
     return bool(nums and headings.sum() >= 2 and headings.mean() >= FORM_HEADINGS or filled.to_numpy().mean() < FORM_FILL
                 or unnamed >= max(2, FORM_UNNAMED * len(cols)) or "sheet" in heads and "contents" in heads)
@@ -164,7 +165,7 @@ def listed_balances(df, column_types):
     if any(t == "date" and df[c].nunique() > 1 for c, t in column_types.items()):
         return []
     ids = [c for c, t in column_types.items() if t in ("text", "id") and WORDS["account"].search(str(c).lower())]
-    groups = [c for c, t in column_types.items() if t == "text" and df[c].nunique() < len(df)]
+    groups = [c for c, t in column_types.items() if t == "text" and df[c].nunique() < len(df) and ENTITY.search(str(c).lower())]
     if not any(not df.duplicated([a, g]).any() for a in ids for g in groups if g != a):
         return []
     return [c for c in numbers(column_types) if any(WORDS[k].search(str(c).lower()) for k in MONEY)]

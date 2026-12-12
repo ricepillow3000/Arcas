@@ -22953,5 +22953,324 @@
   "tests": [
    "backend/tests/test_likely_guesses.py::test_a_row_rule_never_solves_a_second_cell_from_a_slip_the_balance_already_proves"
   ]
+ },
+ {
+  "id": "doc-number-fits-int64-loosen",
+  "guard": "A whole-number Invoice or Ref column with a value of 2^63 or more is left alone, not cast to Int64 (AH-456)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": " or (n.abs() >= 2 ** 63).any():",
+  "new": ":",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_one_huge_whole_number_in_an_invoice_column_does_not_fail_the_whole_scan"
+  ]
+ },
+ {
+  "id": "doc-number-fits-int64-tighten",
+  "guard": "A whole-number Invoice column below 2^63 is still read for a number used twice (AH-456)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "(n.abs() >= 2 ** 63).any()",
+  "new": "(n.abs() >= 2 ** 62).any()",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_an_invoice_number_just_under_two_to_the_sixty_third_typed_twice_is_still_a_double_payment"
+  ]
+ },
+ {
+  "id": "refund-tail-exp-capped-loosen",
+  "guard": "A refund tail wide enough to overflow the weird-limit exponential is capped at a finite size and the column keeps its limits (AH-456)",
+  "file": "backend/anomaly_hunter/engine/limits.py",
+  "old": "-math.exp(min(lmed + m * lsd, MOST_EXP))",
+  "new": "-math.exp(lmed + m * lsd)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_engine.py::test_a_refund_tail_too_wide_for_the_default_weird_limit_to_be_computed_keeps_the_columns_limits"
+  ]
+ },
+ {
+  "id": "refund-tail-exp-capped-tighten",
+  "guard": "A refund tail whose exponential is finite keeps the limit it gave before the cap (AH-456)",
+  "file": "backend/anomaly_hunter/engine/limits.py",
+  "old": "MOST_EXP = 700.0",
+  "new": "MOST_EXP = 5.0",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_engine.py::test_a_refund_tail_whose_weird_limit_is_computable_keeps_the_limit_the_log_spread_gives"
+  ]
+ },
+ {
+  "id": "report-never-for-a-sheet-that-reads-as-a-ledger-loosen",
+  "guard": "A sheet whose headers read as a ledger is never a report, whatever its section headings (AH-456)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": " or reads_as_ledger(df, column_types):\n        return False\n    filled",
+  "new": ":\n        return False\n    filled",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_or_not.py::test_a_short_ledger_read_by_its_long_headers_with_two_section_headings_is_still_checked_in_full"
+  ]
+ },
+ {
+  "id": "report-never-for-a-sheet-that-reads-as-a-ledger-tighten",
+  "guard": "A sheet whose headers do not read as a ledger is still a report when it has two section headings (AH-456)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": " or reads_as_ledger(df, column_types):\n        return False\n    filled",
+  "new": " or True:\n        return False\n    filled",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_or_not.py::test_the_same_amounts_under_headers_that_do_not_read_as_a_ledger_with_two_section_headings_are_still_a_report"
+  ]
+ },
+ {
+  "id": "report-heading-excludes-any-error-cell-loosen",
+  "guard": "A row with an Excel error in one cell is no section heading, even where another cell of it holds a word (AH-456)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "    broken = [i for i, c, t in errors if EXCEL_ERROR.match(str(t).strip()) or seen[(c, str(t))] >= REPEATS]\n",
+  "new": "    broken = [i for i, _, _ in errors if i not in words]\n",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_or_not.py::test_a_row_with_an_excel_error_in_one_cell_and_a_word_in_another_is_no_heading_and_its_error_is_said"
+  ]
+ },
+ {
+  "id": "report-heading-excludes-any-error-cell-tighten",
+  "guard": "A word typed in a number column of a row with no Excel error still makes that row a heading (AH-456)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "    broken = [i for i, c, t in errors if EXCEL_ERROR.match(str(t).strip()) or seen[(c, str(t))] >= REPEATS]\n",
+  "new": "    broken = [i for i, c, t in errors]\n",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_or_not.py::test_a_totals_row_an_excel_error_or_a_placeholder_is_no_heading_but_a_word_in_a_totals_row_is"
+  ]
+ },
+ {
+  "id": "listed-balances-entity-column-loosen",
+  "guard": "Only a column headed like a company or entity can make a list of balances one row per account in each (AH-456)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": " and df[c].nunique() < len(df) and ENTITY.search(str(c).lower())]",
+  "new": " and df[c].nunique() < len(df)]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_or_not.py::test_a_memo_that_only_tells_two_rows_of_one_account_apart_does_not_make_the_list_one_row_per_account"
+  ]
+ },
+ {
+  "id": "listed-balances-entity-column-tighten",
+  "guard": "A company or entity column still makes a list of balances one row per account in each (AH-456)",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": " and df[c].nunique() < len(df) and ENTITY.search(str(c).lower())]",
+  "new": " and df[c].nunique() < len(df) and ENTITY.search(str(c).lower()) and not ENTITY.search(\"entity\")]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_or_not.py::test_a_list_whose_company_column_is_headed_entity_is_still_one_row_per_account_in_each"
+  ]
+ },
+ {
+  "id": "schedule-float-slack-per-row-loosen",
+  "guard": "A schedule equation's float slack comes from the cells of that equation in that row, never from the biggest number anywhere in the sheet (AH-456)",
+  "file": "backend/anomaly_hunter/engine/schedules.py",
+  "old": "    slack = 1e-9 * (np.abs(zero) @ used)\n",
+  "new": "    slack = 1e-9 * np.nanmax(np.abs(m), initial=0) + 0 * (np.abs(zero) @ used)\n",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_schedules.py::test_a_sinking_fund_slip_is_still_flagged_beside_an_unrelated_column_of_a_trillion"
+  ]
+ },
+ {
+  "id": "schedule-float-slack-per-row-tighten",
+  "guard": "A schedule of large numbers still holds to float noise of its own cells (AH-456)",
+  "file": "backend/anomaly_hunter/engine/schedules.py",
+  "old": "    slack = 1e-9 * (np.abs(zero) @ used)\n",
+  "new": "    slack = 0 * (np.abs(zero) @ used)\n",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_schedules.py::test_a_schedule_of_billions_holds_to_float_noise_of_its_own_cells"
+  ]
+ },
+ {
+  "id": "group-balance-blank-side-is-zero-loosen",
+  "guard": "In a group's balance, a blank Debit or Credit counts as zero where the other side is filled (AH-456)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "                        return parts.sum(axis=0) if len(moves) < 2 else np.where(np.isnan(parts).all(axis=0), np.nan, np.nansum(parts, axis=0))\n",
+  "new": "                        return parts.sum(axis=0)\n",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_group_balance.py::test_a_wrong_balance_among_interleaved_accounts_is_flagged_whether_the_unused_side_is_zero_or_blank"
+  ]
+ },
+ {
+  "id": "group-balance-blank-side-is-zero-tighten",
+  "guard": "In a group's balance, a row with both sides blank moves nothing and is judged by nothing (AH-456)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "                        return parts.sum(axis=0) if len(moves) < 2 else np.where(np.isnan(parts).all(axis=0), np.nan, np.nansum(parts, axis=0))\n",
+  "new": "                        return parts.sum(axis=0) if len(moves) < 2 else np.nansum(parts, axis=0)\n",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_group_balance.py::test_a_group_row_with_both_sides_blank_moves_nothing_and_judges_no_balance"
+  ]
+ },
+ {
+  "id": "report-total-finding-on-summary-row-loosen",
+  "guard": "A report says a wrong typed total on the totals row itself, though that row is a summary row (AH-456)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "\"kinds\": [[\"type\" if r in texted[i] else \"total\", r.cols[0]] for r in said]} if said else",
+  "new": "\"kinds\": [[\"type\" if r in texted[i] else \"total\", r.cols[0]] for r in said]} if said and not skip[i] else",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_or_not.py::test_a_report_whose_total_row_fills_only_one_of_its_two_years_still_says_a_wrong_total"
+  ]
+ },
+ {
+  "id": "report-keeps-balance-sheet-check-loosen",
+  "guard": "A report keeps the balance-sheet check: Total Assets that is not Liabilities plus Equity is said (AH-456)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "[t + b for t, b in zip(sums_typed, balance_sheet(df, column_types, skip), strict=True)]",
+  "new": "sums_typed",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_or_not.py::test_a_report_with_section_headings_still_says_total_assets_that_is_not_liabilities_plus_equity"
+  ]
+ },
+ {
+  "id": "report-keeps-balance-sheet-check-tighten",
+  "guard": "A report's balance-sheet check still says the one year that is off among two (AH-456)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "[t + b for t, b in zip(sums_typed, balance_sheet(df, column_types, skip), strict=True)]",
+  "new": "[t + b for t, b in zip(sums_typed, balance_sheet(df, column_types, skip) if len(numbers(column_types)) < 2 else [[] for _ in sums_typed], strict=True)]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_or_not.py::test_a_two_year_report_says_total_assets_only_for_the_year_that_is_off"
+  ]
+ },
+ {
+  "id": "saved-limit-on-account-amounts-loosen",
+  "guard": "A limit the user saved on an account amount column is judged, never exempted like an inferred one (AH-456)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "    inferred = [c for c in amounts if c not in saved]\n",
+  "new": "    inferred = list(amounts)\n",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_or_not.py::test_a_weird_high_the_user_saved_on_a_one_period_account_listing_is_still_judged"
+  ]
+ },
+ {
+  "id": "saved-limit-on-account-amounts-tighten",
+  "guard": "An inferred limit on an account amount column stays exempt: a one-row-per-account list is not one population of amounts (AH-456)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "    inferred = [c for c in amounts if c not in saved]\n",
+  "new": "    inferred = []\n",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_or_not.py::test_a_list_of_balances_one_row_per_account_in_each_company_is_not_one_population_of_amounts"
+  ]
+ },
+ {
+  "id": "doc-number-corroborated-by-amounts-not-balances-loosen",
+  "guard": "A number used twice in a short ledger is corroborated by a shared transaction amount, never by a shared running balance (AH-456)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "    money = [c for c, t in column_types.items() if t == \"number\" and not WORDS[\"balance\"].search(str(c).lower())]\n",
+  "new": "    money = [c for c, t in column_types.items() if t == \"number\"]\n",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_an_invoice_number_on_two_rows_with_other_amounts_is_no_double_entry_just_because_the_balance_is_the_same"
+  ]
+ },
+ {
+  "id": "doc-number-corroborated-by-amounts-not-balances-tighten",
+  "guard": "A number used twice with the same amount in a short ledger is still said whatever the balance does (AH-456)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "    money = [c for c, t in column_types.items() if t == \"number\" and not WORDS[\"balance\"].search(str(c).lower())]\n",
+  "new": "    money = [c for c, t in column_types.items() if t == \"number\" and not WORDS[\"balance\"].search(str(c).lower()) and not WORDS[\"amount\"].search(str(c).lower())]\n",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_an_invoice_number_on_two_rows_with_the_same_amount_is_still_a_double_entry_whatever_the_balance_does"
+  ]
+ },
+ {
+  "id": "total-skipping-text-number-signed-loosen",
+  "guard": "A typed total is excused for leaving out a number typed as text only when it equals the sum without it, not when it overstates by as much (AH-456)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "abs(t - (above - g)) <= 1e-9 * (1 + abs(t)) for g in",
+  "new": "abs(abs(t - above) - abs(g)) <= 1e-9 * (1 + abs(t)) for g in",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_typed_totals.py::test_a_total_that_overstates_the_sum_by_the_number_typed_as_text_is_still_said_as_a_total_that_is_too_big"
+  ]
+ },
+ {
+  "id": "total-skipping-text-number-signed-tighten",
+  "guard": "A typed total equal to the sum without the number typed as text is left to the text row (AH-456)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "abs(t - (above - g)) <= 1e-9 * (1 + abs(t)) for g in",
+  "new": "abs(t - (above - g)) < 0 for g in",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_typed_totals.py::test_a_total_that_is_the_sum_without_the_number_typed_as_text_is_left_to_the_text_row"
+  ]
+ },
+ {
+  "id": "layout-spacer-gap-one-column-loosen",
+  "guard": "A column alone on the rows of the columns beside it joins them only across a single blank spacer column (AH-456)",
+  "file": "frontend/utils/layout.js",
+  "old": "(r[0] === r[1]) && r[0] - l[1] === 2 && span(l)",
+  "new": "(r[0] === r[1]) && span(l)",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_many_duplicates.py::test_a_note_column_ten_blank_columns_away_is_no_part_of_the_table_beside_it"
+  ]
+ },
+ {
+  "id": "layout-spacer-gap-one-column-tighten",
+  "guard": "One blank spacer column inside a table is still no edge (AH-415, AH-456)",
+  "file": "frontend/utils/layout.js",
+  "old": "(r[0] === r[1]) && r[0] - l[1] === 2 && span(l)",
+  "new": "(r[0] === r[1]) && r[0] - l[1] === 1 && span(l)",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_many_duplicates.py::test_two_years_that_share_one_rate_in_a_table_with_spacer_columns_are_no_duplicate"
+  ]
+ },
+ {
+  "id": "balanced-copy-of-both-sides-loosen",
+  "guard": "A line repeated in a balanced journal is no duplicate unless the line above or below it, on the other side, repeats its own original too (a whole posting pasted again) (AH-456)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": " and not copied(i, int(re.match(r'Duplicate of row (\\d+)', r)[1]) - 2))]",
+  "new": ")]",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_a_whole_entry_pasted_again_with_its_date_is_a_duplicate_on_both_of_its_lines_though_the_journal_still_balances"
+  ]
+ },
+ {
+  "id": "balanced-copy-of-both-sides-tighten",
+  "guard": "An honest repeat of one account and amount in another balanced entry stays no duplicate (AH-386, AH-456)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": " and not copied(i, int(re.match(r'Duplicate of row (\\d+)', r)[1]) - 2))]",
+  "new": " and False)]",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_double_entry.py::test_an_account_and_amount_that_repeat_in_two_balanced_entries_are_no_duplicate"
+  ]
+ },
+ {
+  "id": "unpaid-search-column-budget-loosen",
+  "guard": "The unpaid-invoice search tries only the first 32 other number columns on each side, in sheet order (AH-456)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "UNPAID_COLS = 32\n",
+  "new": "UNPAID_COLS = 10 ** 6\n",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_explained_blanks.py::test_the_unpaid_invoice_search_on_a_two_hundred_column_sheet_tries_a_bounded_number_of_column_pairs"
+  ]
+ },
+ {
+  "id": "unpaid-search-column-budget-tighten",
+  "guard": "Invoice columns among the first 20 number columns of a wide sheet still explain a blank Paid (AH-456)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "UNPAID_COLS = 32\n",
+  "new": "UNPAID_COLS = 3\n",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_explained_blanks.py::test_unpaid_invoices_among_the_first_twenty_number_columns_of_a_wide_sheet_still_explain_their_blank_paid"
+  ]
  }
 ]
