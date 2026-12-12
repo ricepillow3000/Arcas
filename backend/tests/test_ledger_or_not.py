@@ -271,3 +271,11 @@ def test_the_same_amounts_under_headers_that_do_not_read_as_a_ledger_with_two_se
     rows.insert(3, ["Section A", None, None])
     rows.insert(7, ["Section B", None, None])
     assert report(["Line", "Value", "Note"], rows)
+
+
+def test_a_row_with_an_excel_error_in_one_cell_and_a_word_in_another_is_no_heading_and_its_error_is_said():
+    rows = [[f"S{k}", 10 + k, 20 + k] for k in range(18)] + [["M1", "#DIV/0!", "abc"], ["M2", "#DIV/0!", "abc"]]
+    cols = ["Sample", "A", "B"]
+    assert not report(cols, rows)
+    out = scan(cols, rows)
+    assert all("Excel error #DIV/0! in A" in out[i]["reason"] for i in (18, 19))
