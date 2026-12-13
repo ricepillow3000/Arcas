@@ -172,3 +172,62 @@ def test_a_stage_needs_the_other_rows_filled_on_all_but_one_percent():
     assert len(blank_slips(scan(TICKETS, rows), "Agent")) == 11
     rows, _ = tickets(closed_blank=(55, 101))  # 2 of 270: 0.7%
     assert blank_slips(scan(TICKETS, rows), "Agent") == [55, 101]
+
+
+# -- an unpaid invoice leaves Paid blank (AH-370) ----------------------------------------------------------------------
+BILLS = ["Invoice", "Vendor", "Amount", "Paid", "Due"]
+
+
+def bills(n=24, unpaid=(3, 9, 15, 20)):
+    """Due = Amount - Paid on every row; Paid blank on the `unpaid` rows (Due = Amount there)."""
+    rows = []
+    for i in range(n):
+        amount = 200 + (i * 137) % 900 + 0.5
+        paid = None if i in unpaid else round(amount / 2, 2)
+        rows.append([f"INV-{4001 + i}", f"Vendor {i % 7}", amount, paid, round(amount - (paid or 0), 2)])
+    return rows
+
+
+def test_unpaid_invoices_whose_due_equals_the_amount_are_no_blank_paid():
+    assert blank_slips(scan(BILLS, bills()), "Paid") == []
+
+
+def test_a_blank_paid_on_a_row_whose_due_says_it_was_paid_is_still_flagged():
+    rows = bills()
+    rows[9][4] = round(rows[9][2] - 100, 2)
+    assert blank_slips(scan(BILLS, rows), "Paid") == [9]
+
+
+def test_a_lone_blank_paid_with_no_due_beside_it_is_still_flagged():
+    rows = bills(unpaid=())
+    rows[9][3] = None
+    rows[9][4] = None
+    assert blank_slips(scan(BILLS, rows), "Paid") == [9]
+
+
+def test_due_must_follow_amount_minus_paid_on_the_filled_rows_to_explain_a_blank():
+    rows = bills(unpaid=(3,))
+    rows[10][4] = round(rows[10][4] + 1, 2)
+    assert blank_slips(scan(BILLS, rows), "Paid") == [3]
+
+
+
+def test_the_unpaid_invoice_search_on_a_two_hundred_column_sheet_tries_a_bounded_number_of_column_pairs(monkeypatch):
+    import numpy as np
+    import pandas as pd
+    from anomaly_hunter.engine import pipeline
+    rng = np.random.default_rng(3)
+    cols = [f"C{j}" for j in range(200)]
+    df = pd.DataFrame(rng.uniform(10, 1000, (300, 200)).round(2), columns=cols)
+    df.iat[7, 5] = np.nan
+    tried = []
+    real = np.allclose
+    monkeypatch.setattr(np, "allclose", lambda *a, **k: tried.append(1) or real(*a, **k))
+    pipeline._unpaid(df, "C5", cols, dict.fromkeys(cols, "number"), np.zeros(300, bool), df["C5"].isna().to_numpy())
+    assert 0 < len(tried) <= 32 * 32
+
+
+def test_unpaid_invoices_among_the_first_twenty_number_columns_of_a_wide_sheet_still_explain_their_blank_paid():
+    wide = [f"Meter {k}" for k in range(20)]
+    rows = [[f"INV-{4001 + i}", f"Vendor {i % 7}", *[(i * 31 + k * 17) % 90 + 1.5 for k in range(20)], *r[2:]] for i, r in enumerate(bills())]
+    assert blank_slips(scan(["Invoice", "Vendor", *wide, "Amount", "Paid", "Due"], rows), "Paid") == []

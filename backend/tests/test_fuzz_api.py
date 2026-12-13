@@ -129,3 +129,9 @@ def test_the_decimals_of_a_column_with_no_number_are_zero_and_a_filled_column_re
 
     assert pipeline._decimals(np.array([])) == 0 and pipeline._decimals(np.array([np.nan, np.inf])) == 0
     assert pipeline._decimals(np.array([1.5, 2.25, 3.0])) == 2 and pipeline._decimals(np.array([1.0, 2.0])) == 0
+
+
+@pytest.mark.filterwarnings("error::RuntimeWarning")
+def test_a_sheet_whose_only_column_is_blank_and_unnamed_scans():
+    r = APP.test_client().post("/scan", json={"columns": [""], "rows": [[None]], "strength": 0})
+    assert r.status_code == 200, r.get_json()

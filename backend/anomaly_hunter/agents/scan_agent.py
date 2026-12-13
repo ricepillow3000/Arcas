@@ -54,7 +54,7 @@ def scan(columns, rows, limits=None, order_by=None, strength=5, fair=True, formu
     df, types, errors = load_from_records(columns, rows)
     suggested = suggest_limits_dict(df, numbers(types), knobs(strength)[1], formulas)
     used = {**suggested, **(limits or {})}
-    out, status = score(df, types, errors, used, order_by, strength, saved=list(limits or {}), grid=formulas,
+    out, status = score(df, types, errors, used, order_by, strength, saved=[c for c, v in (limits or {}).items() if list(v) != list(suggested.get(c, ()))], grid=formulas,
                         learned=learn(list(df.columns), rows, learned, decisions), invalid=invalid, start_row=start_row, shown=shown, borders=borders,
                         ruled=rules.kept(df, types, columns, kept) if kept else None)
     return df, out, suggested, used, status, fairness.report(df, types, out) if fair else None

@@ -1225,3 +1225,17 @@ def test_a_control_character_in_a_cell_is_written_to_the_report_as_a_question_ma
     wb = load_workbook(out_path)
     said = [c for ws in wb for row in ws.iter_rows() for c in row if c.value == 'Text "1?" in number column Amount']
     assert len(said) == 2 and said[0].comment.text == said[0].value  # Data (with its note) and Anomalies
+
+
+def test_a_refund_tail_too_wide_for_the_default_weird_limit_to_be_computed_keeps_the_columns_limits():
+    from anomaly_hunter.engine.limits import suggest_limits_dict
+    df = pd.DataFrame({"Amount": [100.0] * 95 + [-1e-99, -1e-50, -1.0, -1e50, -1e98]})
+    for k in (3, 6):
+        b_lo, b_hi, w_lo, w_hi = suggest_limits_dict(df, ["Amount"], k=k)["Amount"]
+        assert b_hi >= 100 and w_hi >= 100 and b_lo <= -1e98 and w_lo <= -1e98
+
+
+def test_a_refund_tail_whose_weird_limit_is_computable_keeps_the_limit_the_log_spread_gives():
+    from anomaly_hunter.engine.limits import suggest_limits_dict
+    df = pd.DataFrame({"Amount": [100.0] * 95 + [-300.0, -310.0, -320.0, -900.0, -2500.0]})
+    assert suggest_limits_dict(df, ["Amount"], k=6)["Amount"] == (-430.0, 290.0, -570.0, 470.0)

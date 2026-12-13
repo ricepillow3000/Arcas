@@ -3,6 +3,7 @@ only"). Read with the scan's own functions, so it never promises a check the sca
 nothing the scan finds."""
 from anomaly_hunter.engine import fairness
 from anomaly_hunter.engine.detectors import series_gate
+from anomaly_hunter.engine.ledger import is_report
 from anomaly_hunter.engine.load import load_from_records, numbers
 from anomaly_hunter.engine.pipeline import _survey, named_totals, scale_groups, summary_rows
 
@@ -17,7 +18,7 @@ def _names(cols, most=5):
 
 def profile(columns, rows):
     """-> {"lines": [at most 6 plain sentences], "about": {the same, as fields}}."""
-    df, types, _ = load_from_records(columns, rows)
+    df, types, errors = load_from_records(columns, rows)
     _, fdf, ftypes, prot = fairness.people(df, types)
     # what report() compares across the groups besides the flagged rows (none without a group: it compares nothing)
     outcomes = list(dict.fromkeys(v[2] for v in fairness._outcomes(fdf, ftypes, prot)[0].values())) if prot else []
@@ -30,11 +31,14 @@ def profile(columns, rows):
     about = {"people": bool(prot), "survey": _survey(list(types)), "series": None if why else by, "ledger": ledger,
              "groups": list(prot), "outcomes": outcomes, "amounts": amounts,
              "totals": named_totals(nums) if len(nums) > 3 else [],  # pipeline._totals reads 4+ number columns
+             "report": is_report(df, types, summary_rows(df), errors),
              "dates": [c for c, t in types.items() if t == "date"], "ids": [c for c, t in types.items() if t == "id"],
              "no_value": {c: w for c, (_, w) in df.attrs["no_value"].items()},
              "codes": {c: int(code) for c, (_, code) in df.attrs["codes"].items()},
              # AH-223 ("show why"): a column whose groups each keep their own normal, and the column that names them
              "by_group": {c: g for c, (g, _, _) in scale_groups(df, types, summary_rows(df)).items()}}
+    if about["report"]:
+        return {"lines": ["This sheet looks like a report, not a ledger, so Arcas only checks totals and numbers typed as text."], "about": about}
     kind = ("a survey of people" if about["people"] and about["survey"] else "a survey" if about["survey"]
             else "a list of people" if about["people"] else f"a time series by {by}" if about["series"]
             else f"a list of transactions (many rows share each {by})" if ledger else "a table")

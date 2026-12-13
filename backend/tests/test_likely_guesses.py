@@ -197,7 +197,7 @@ def test_on_every_bench_sheet_the_likely_value_a_sentence_names_is_the_one_its_c
             if card is None or abs(float(card) - v) > 1e-9 * max(1, abs(v)):
                 wrong += 1
                 print(d["name"], i, col, v, card)
-    assert said >= 90 and wrong == 0, (said, wrong)
+    assert said >= 89 and wrong == 0, (said, wrong)
 
 
 def test_a_sign_flip_the_rule_holds_within_its_rounding_is_the_card_never_a_value_from_the_rounded_rate():
@@ -227,3 +227,206 @@ def test_a_count_the_rows_arithmetic_solves_names_that_value_in_its_sentence_too
     r = out[100]
     assert r["likely"].get("OnHand") == 15 and "(likely 150)" not in r["reason"], r
     assert all(card == v for _, _, v, card in _likely_said([r])), r["reason"]
+
+
+def payments(extra):
+    """A payment list: amounts from tens to hundreds of thousands (lognormal), one line replaced by `extra`."""
+    rng = np.random.default_rng(31)
+    amounts = np.round(np.exp(rng.normal(6.9, 2.0, 300)), 2)
+    rows = [[f"L{i:03d}", f"V{i % 40:02d}", f"{100000 + i}", float(a)] for i, a in enumerate(amounts)]
+    rows[12][3] = extra
+    return rows, scan(["Line", "Payee", "Payment No", "Amount"], rows, fair=False)[1][12]
+
+
+def test_a_lone_negative_payment_line_is_flagged_but_never_offered_a_sign_flip():
+    rows, r = payments(-96.2)
+    assert "Amount weird limit is" in r["reason"], r
+    assert not r.get("likely") and not r.get("maybe") and "(likely" not in r["reason"] and "(maybe" not in r["reason"], r
+    assert powerbi.suggested_fix(["Line", "Payee", "Payment No", "Amount"], rows[12], r) == ""
+
+
+def test_a_wire_a_thousand_times_the_usual_in_a_column_spanning_three_orders_is_no_x1000_slip():
+    rows, r = payments(1850000.0)
+    assert "Amount weird limit is" in r["reason"], r
+    assert not r.get("likely") and not r.get("maybe") and "(likely" not in r["reason"] and "(maybe" not in r["reason"], r
+
+
+def test_a_capitals_only_variant_of_a_label_is_flagged_but_never_rewritten():
+    rng = np.random.default_rng(32)
+    names = ["ENERGY PROJECTS-ST BUILDINGS"] * 60 + ["Energy Projects-St Buildings"] * 2 + ["PUBLIC SAFETY"] * 40
+    rows = [[f"R{i}", names[i], round(float(rng.uniform(10, 900)), 2)] for i in range(len(names))]
+    rows[60][1] = "Energy Projects-St Buildings"
+    out = scan(["Line", "Department", "Amount"], rows, fair=False)[1]
+    r = out[60]
+    assert 'looks like "ENERGY PROJECTS-ST BUILDINGS"' in r["reason"], r
+    assert not r.get("likely") and not r.get("maybe"), r
+
+
+def test_a_label_typed_in_capitals_beside_the_usual_title_case_is_still_rewritten():
+    rng = np.random.default_rng(36)
+    names = ["East"] * 60 + ["West"] * 40
+    rows = [[f"R{i}", names[i], round(float(rng.uniform(10, 900)), 2)] for i in range(len(names))]
+    rows[70][1] = "WEST"
+    out = scan(["Line", "Region", "Amount"], rows, fair=False)[1]
+    assert out[70]["likely"] == {"Region": "West"}, out[70]
+
+
+def test_a_lowercase_or_spacing_variant_is_still_rewritten():
+    rng = np.random.default_rng(33)
+    names = ["East"] * 60 + ["West"] * 40
+    rows = [[f"R{i}", names[i], round(float(rng.uniform(10, 900)), 2)] for i in range(len(names))]
+    rows[10][1], rows[70][1] = "east", "West "
+    out = scan(["Line", "Region", "Amount"], rows, fair=False)[1]
+    assert out[10]["likely"] == {"Region": "East"} and out[70]["likely"] == {"Region": "West"}, (out[10], out[70])
+
+
+def thousandfold(lo):
+    """70 usual amounts of 800-3000 and one tiny line of `lo`, a line of 1,500,000 among them: 1500 is the usual size."""
+    rng = np.random.default_rng(3)
+    vals = [float(lo)] + [round(float(x), 2) for x in rng.uniform(800, 3000, 70)]
+    rows = [[f"L{i}", v] for i, v in enumerate(vals)]
+    rows[40][1] = 1500000.0
+    return scan(["Line", "Amount"], rows, fair=False)[1][40]
+
+
+def test_a_x1000_slip_stays_likely_while_the_columns_usual_sizes_span_under_a_thousandfold():
+    r = thousandfold(2.95)
+    assert r["likely"] == {"Amount": 1500.0} and "(likely 1500)" in r["reason"], r
+
+
+def test_a_x1000_step_is_no_slip_once_the_columns_usual_sizes_span_a_thousandfold():
+    r = thousandfold(2.93)
+    assert "Amount weird limit is" in r["reason"] and not r.get("likely") and not r.get("maybe") and "(likely" not in r["reason"], r
+
+
+@pytest.mark.parametrize("col", ["Amount", "Payment", "Invoice total", "Expenditure", "Fee"])
+def test_a_lone_minus_in_a_column_of_money_paid_out_is_flagged_never_offered_a_value(col):
+    rng = np.random.default_rng(34)
+    rows = [[f"P{i}", round(float(rng.uniform(200, 900)), 2)] for i in range(60)]
+    rows[20][1] = -300.5
+    r = scan(["Id", col], rows, fair=False)[1][20]
+    assert f"{col} weird limit is" in r["reason"], r
+    assert not r.get("likely") and not r.get("maybe") and "(likely" not in r["reason"] and "(maybe" not in r["reason"], r
+
+
+def test_a_lone_minus_in_a_money_column_the_header_says_counts_something_is_still_likely():
+    rng = np.random.default_rng(35)
+    rows = [[f"P{i}", int(rng.integers(24, 34))] for i in range(60)]
+    rows[20][1] = -29
+    r = scan(["Id", "Amount count"], rows, fair=False)[1][20]
+    assert r["likely"] == {"Amount count": 29.0}, r
+
+
+def test_a_x100_slip_stays_likely_in_a_column_spanning_a_thousandfold():
+    rng = np.random.default_rng(3)
+    vals = [2.0] + [round(float(x), 2) for x in rng.uniform(800, 3000, 70)]
+    rows = [[f"L{i}", v] for i, v in enumerate(vals)]
+    rows[40][1] = 150000.0
+    r = scan(["Line", "Amount"], rows, fair=False)[1][40]
+    assert r["likely"] == {"Amount": 1500.0}, r
+
+
+def ledger_with_balance(flip_at):
+    rng = np.random.default_rng(41)
+    rows, bal = [], 0.0
+    for i in range(60):
+        a = round(float(rng.uniform(50, 900)), 2)
+        bal = round(bal + a, 2)
+        rows.append([f"P{i}", a, bal])
+    rows[flip_at][1] = -rows[flip_at][1]
+    return rows
+
+
+def test_a_lone_minus_the_running_balance_proves_is_still_a_likely_flip_in_a_money_column():
+    rows = ledger_with_balance(30)
+    r = scan(["Id", "Amount", "Balance"], rows, fair=False)[1][30]
+    assert r["likely"] == {"Amount": -rows[30][1]} and "(likely" in r["reason"], r
+
+
+def test_a_lone_minus_the_running_balance_does_not_repair_gets_no_value():
+    rows = ledger_with_balance(30)
+    rows[30][2] = round(rows[30][2] + 7.0, 2)
+    r = scan(["Id", "Amount", "Balance"], rows, fair=False)[1][30]
+    assert not r.get("likely") and not r.get("maybe") and "(likely" not in r["reason"], r
+
+
+def test_a_column_that_is_no_running_balance_proves_nothing():
+    rng = np.random.default_rng(42)
+    rows = [[f"P{i}", round(float(rng.uniform(50, 900)), 2), round(float(rng.uniform(50, 900)), 2)] for i in range(60)]
+    rows[30][1] = -rows[30][1]
+    rows[30][2] = round(rows[29][2] - rows[30][1], 2)
+    r = scan(["Id", "Amount", "Other"], rows, fair=False)[1][30]
+    assert not r.get("likely") and not r.get("maybe"), r
+
+
+def test_a_row_rule_never_solves_a_second_cell_from_a_slip_the_balance_already_proves():
+    # Debit 3180 typed 1380 on a Debit, Credit, Net = Debit - Credit, Balance sheet: the balance proves Debit 3180, and
+    # Net 2724, above its usual limit, was solved from the typo'd Debit as 924. Accepting both left the row off by 2256
+    from anomaly_hunter.server import create_app
+    rows = [["2026-01-%02d" % (i + 1), d, c, d - c] for i, (d, c) in enumerate(
+        [(456, 345), (678, 567), (230, 0), (567, 150), (120, 370), (370, 678), (150, 120), (120, 0), (678, 345), (1240, 0),
+         (230, 0), (1240, 0), (3180, 260), (789, 3180), (456, 0), (789, 0), (260, 3180), (370, 120), (3180, 456),
+         (370, 150), (260, 0), (567, 345), (1240, 0), (260, 0), (789, 0), (1240, 567), (150, 345), (345, 0), (150, 0),
+         (150, 3180)])]
+    balance = 1000
+    for r in rows:
+        balance += r[3]
+        r.append(balance)
+    rows[18][1] = 1380
+    out = create_app().test_client().post("/scan", json={"columns": ["Date", "Debit", "Credit", "Net", "Balance"],
+                                                         "rows": rows, "strength": 5}).get_json()["rows"]
+    assert out[18]["likely"] == {"Debit": 3180}, out[18]
+
+
+def test_a_row_rule_never_solves_the_cell_past_its_limit_where_a_swap_in_another_cell_closes_the_row_too():
+    # the sheet above with no Balance to prove which cell slipped: Net 2724 sits past its usual limit, but Debit 1380
+    # read as 3180 closes the row as well. The rule wrote Net 924 worked out from the typo'd Debit (Reviewer #21)
+    from anomaly_hunter.server import create_app
+    rows = [["2026-01-%02d" % (i + 1), d, c, d - c] for i, (d, c) in enumerate(
+        [(456, 345), (678, 567), (230, 0), (567, 150), (120, 370), (370, 678), (150, 120), (120, 0), (678, 345), (1240, 0),
+         (230, 0), (1240, 0), (3180, 260), (789, 3180), (456, 0), (789, 0), (260, 3180), (370, 120), (3180, 456),
+         (370, 150), (260, 0), (567, 345), (1240, 0), (260, 0), (789, 0), (1240, 567), (150, 345), (345, 0), (150, 0),
+         (150, 3180)])]
+    rows[18][1] = 1380
+    out = create_app().test_client().post("/scan", json={"columns": ["Date", "Debit", "Credit", "Net"], "rows": rows,
+                                                         "strength": 5}).get_json()["rows"]
+    assert "Net" not in (out[18].get("likely") or {}), out[18]
+    assert "do not add up" in out[18]["reason"], out[18]
+
+
+def test_a_row_rule_never_solves_a_cell_the_balance_carries_where_it_breaks_on_the_rows_other_cells():
+    # Debit 3180 typed 318 (no swap, no typo pattern): Net 2724 sits past its limit and was solved as 318 - 456 = -138,
+    # but the balance says Debit and Credit are off (6332 is not 3608 + 318 - 456) while Net 2724 carries it
+    from anomaly_hunter.server import create_app
+    rows = [["2026-01-%02d" % (i + 1), d, c, d - c] for i, (d, c) in enumerate(
+        [(456, 345), (678, 567), (230, 0), (567, 150), (120, 370), (370, 678), (150, 120), (120, 0), (678, 345), (1240, 0),
+         (230, 0), (1240, 0), (3180, 260), (789, 3180), (456, 0), (789, 0), (260, 3180), (370, 120), (3180, 456),
+         (370, 150), (260, 0), (567, 345), (1240, 0), (260, 0), (789, 0), (1240, 567), (150, 345), (345, 0), (150, 0),
+         (150, 3180)])]
+    balance = 1000
+    for r in rows:
+        balance += r[3]
+        r.append(balance)
+    rows[18][1] = 318
+    out = create_app().test_client().post("/scan", json={"columns": ["Date", "Debit", "Credit", "Net", "Balance"],
+                                                         "rows": rows, "strength": 5}).get_json()["rows"]
+    assert "Net" not in (out[18].get("likely") or {}), out[18]
+    assert "Balance 6332 is not 3608" in out[18]["reason"], out[18]
+
+
+def test_a_row_rule_still_solves_the_cell_the_balance_itself_says_is_off():
+    # Debit 3180 typed 31800: the balance breaks on Debit too, so the row rule's 3180 is the cell the balance blames
+    from anomaly_hunter.server import create_app
+    rows = [["2026-01-%02d" % (i + 1), d, c, d - c] for i, (d, c) in enumerate(
+        [(456, 345), (678, 567), (230, 0), (567, 150), (120, 370), (370, 678), (150, 120), (120, 0), (678, 345), (1240, 0),
+         (230, 0), (1240, 0), (3180, 260), (789, 3180), (456, 0), (789, 0), (260, 3180), (370, 120), (3180, 456),
+         (370, 150), (260, 0), (567, 345), (1240, 0), (260, 0), (789, 0), (1240, 567), (150, 345), (345, 0), (150, 0),
+         (150, 3180)])]
+    balance = 1000
+    for r in rows:
+        balance += r[3]
+        r.append(balance)
+    rows[18][1] = 31800
+    out = create_app().test_client().post("/scan", json={"columns": ["Date", "Debit", "Credit", "Net", "Balance"],
+                                                         "rows": rows, "strength": 5}).get_json()["rows"]
+    assert out[18]["likely"] == {"Debit": 3180}, out[18]

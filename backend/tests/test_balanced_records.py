@@ -67,12 +67,14 @@ def receipt(rows, received, invoiced):
     return rows
 
 
-def test_of_two_cells_a_swap_could_mend_the_one_the_sheet_writes_again_elsewhere_is_the_real_one():
+def test_of_two_cells_a_swap_could_mend_the_one_the_sheet_writes_again_elsewhere_is_still_no_proof_so_the_entry_gets_no_value():
+    # AH-425: AH-198 fix round 2 took the amount written elsewhere as the real one; a journal's Supplies 640 typed 460,
+    # a value another entry holds, made the honest Credit 640 "likely 460"
     rows = journal()
     invoiced = rows[30][3]  # the receivable JE-1011 debited, received later with two digits swapped
     t = f"{invoiced:.2f}"
     out = scan(receipt(rows, float(t[1] + t[0] + t[2:]), invoiced))
-    assert sure(out) == {300: ["Debit"]}
+    assert sure(out) == {300: ["Debit", "Credit"]} and not out[300].get("likely")
 
 
 def test_of_two_cells_a_swap_could_mend_neither_gets_a_fix_when_neither_is_written_elsewhere():
@@ -97,3 +99,14 @@ def test_a_balanced_entry_100_times_its_accounts_usual_size_is_worth_a_check_nev
         rows[i] = [v * 100 if isinstance(v, float) else v for v in rows[i]]
     out = scan(rows)
     assert sure(out) == {}, {i: out[i]["reason"] for i in sure(out)}
+
+
+def test_a_huge_amount_in_a_balanced_entry_is_a_check_never_a_slip_when_the_columns_are_not_named_debit_and_credit():
+    rows = journal()
+    rows[30:33] = [["JE-1011", rows[30][1], "Receivable", 1420800.0, None], ["JE-1011", rows[30][1], "Revenue", None, 1184000.0],
+                   ["JE-1011", rows[30][1], "VAT", None, 236800.0]]
+    r = APP.post("/scan", json={"columns": ["Entry", "Posted", "Account", "Money out", "Money in"], "rows": rows, "strength": 5})
+    assert r.status_code == 200, r.get_json()
+    out = r.get_json()["rows"]
+    assert sure(out) == {}
+    assert out[31]["severity"] == "Low" and "Money in" in out[31]["cells"] and not out[31].get("likely")

@@ -365,7 +365,7 @@ def test_an_opening_deposit_on_the_first_row_is_no_slip_and_gets_no_guess_of_a_t
 
 def test_the_same_5000_on_a_row_that_does_not_open_the_books_is_still_flagged():
     rows = [list(r) for r in LEDGER_ROWS]
-    rows[0][1] = "Office rent"
+    rows[0][1], rows[0][2] = "Office rent", 12000.0  # AH-423: ten times the steady rent; an honest 5000 is a Low question
     assert 0 in sure(scan(LEDGER, rows))
     late = [list(r) for r in LEDGER_ROWS]
     late[0][1], late[0][2], late[4][1], late[4][2] = "Office rent", 1200.0, "Opening deposit", 5000.0
@@ -508,7 +508,7 @@ def test_an_opening_is_read_from_its_own_words_beginning_capital_and_owners_capi
 def test_an_opening_row_does_not_free_another_row_that_only_shares_a_zero_with_it():
     rows = [list(r) for r in LEDGER_ROWS]
     rows[0][1], rows[0][2], rows[0][3] = "Opening deposit", 0.0, 5000.0
-    rows[1][2], rows[1][3] = 7000.0, 0.0
+    rows[1][2], rows[1][3] = 12000.0, 0.0  # AH-423: ten times the steady rent
     assert 1 in sure(scan(LEDGER, rows))
 
 
@@ -564,3 +564,32 @@ def test_an_opening_balance_row_is_excused_only_its_date_and_a_blank_in_another_
     rows = [r + ["Ops"] for r in carried_in()]
     rows[0][5] = None
     assert sure(scan(CARRIED + ["Dept"], rows)) == {0: "Blank cell in column Dept, which is otherwise filled"}
+
+
+def test_a_deposit_row_keeps_its_blank_payment_to_the_layout_where_one_row_in_all_fills_both():
+    rows = register()
+    rows[2][3] = 10.0
+    hit = sure(scan(REGISTER, rows))
+    assert all(hit[i].startswith("Blank cell in column Payment") for i in (5, 7, 11))
+
+
+def test_a_typed_total_a_billionth_of_its_size_over_the_rows_above_is_no_mismatch_beside_a_subtotal():
+    rows = [["2024-04-01", "Sales", 1000.0], ["2024-04-02", "Sales returns", -100.0], ["2024-04-03", "Net sales", 900.0],
+            ["2024-04-04", "Rent", 50.0], ["2024-04-05", "Wages", 70.0]]
+    columns = ["Date", "Item", "Amount"]
+    assert not any("rows above" in r["reason"] for r in scan(columns, rows + [["2024-04-30", "Total", 1920.0000005]]))
+    assert any("rows above" in r["reason"] for r in scan(columns, rows + [["2024-04-30", "Total", 1920.1]]))
+
+
+def test_the_opening_entrys_cash_side_is_left_entirely_alone_not_even_a_check():
+    out = scan(JOURNAL, JOURNAL_SMALL)
+    assert [r["severity"] for r in out[:2]] == [None, None] and out[0]["reason"] == ""
+
+
+def test_a_gross_typed_ten_times_over_is_fixed_from_net_plus_vat_never_from_the_flat_rate():
+    nets = [10.0, 15.83, 22.91, 8.0, 12.0, 50.0, 30.0, 4.0, 20.0, 26.0, 40.0, 6.0, 14.5, 33.0, 18.0,
+            9.5, 44.0, 27.0, 11.0, 16.0, 21.0, 35.0, 7.5, 13.0, 19.0, 24.0, 28.0, 31.0, 37.0, 42.0]
+    rows = [[f"Item {k}", round(n * 1.2, 2), 0.2, n, round(round(n * 1.2, 2) - n, 2)] for k, n in enumerate(nets)]
+    rows[0][1] = 120.0
+    out = scan(VAT, rows)
+    assert out[0].get("likely") == {"Gross": 12.0}, out[0]

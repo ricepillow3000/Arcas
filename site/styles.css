@@ -701,9 +701,15 @@ details.form-card h2 { padding-right: 0; border-bottom: 0; }
 /* footer, on the dark band */
 .foot { background: var(--grain-dark), var(--dark); color: var(--on-dark-2); font-size: var(--fs--1); padding-block: var(--s5) calc(var(--s5) + env(safe-area-inset-bottom, 0px)); } /* the phone's home bar (AH-148: every page, not only the home page) */
 .foot .cols { row-gap: var(--s2); align-items: center; }
-/* the links take eight columns: in six, the support page's seven left "Source" alone on a second line at 1440 (AH-148 final pass) */
+/* the links take eight columns: in six, the support page's seven left "Source" alone on a second line at 1440 (AH-148 final pass).
+   AH-411: a flex row fills each line before the next, so at 1280 the support page's eight still left "Source" alone. Set as
+   a line of text, text-wrap: balance evens the lines out. The spaces between the links are 0 wide (font-size 0, so the gap
+   never depends on which face is loaded): each link's margin is the --s3 gap, taken back at the line's start; rows stand
+   --s3 apart, each link centred in a line its height plus --s3 tall, half of that taken back above and below */
 .foot span { grid-column: 1 / span 4; }
-.foot nav { grid-column: 5 / -1; display: flex; justify-content: flex-end; gap: var(--s3); flex-wrap: wrap; }
+.foot nav { grid-column: 5 / -1; text-align: end; text-wrap: balance; font-size: 0; line-height: calc(var(--fs--1) * 1.55 + var(--s3));
+  margin-block: calc(var(--s3) / -2); margin-inline-start: calc(-1 * var(--s3)); }
+.foot nav a { font-size: var(--fs--1); line-height: 1.55; vertical-align: middle; margin-inline-start: var(--s3); }
 .foot a { color: var(--on-dark); text-decoration-color: var(--gold-hi); }
 
 /* pressed (AH-120): a hover said nothing to a finger on a phone, so everything that acts as a button draws a dark gold
@@ -724,11 +730,12 @@ details.form-card h2 { padding-right: 0; border-bottom: 0; }
    whole visit, lets content wait hidden until it scrolls into view. Without JS, or with reduced motion, nothing is
    hidden and nothing moves. Only transform, translate and opacity are animated, so the GPU composites every frame. */
 @media (prefers-reduced-motion: no-preference) {
-  html[data-ah="enter"] :is([data-enter], .notice-bar p, .bar .brand, .bar .links a) { opacity: 0; }
+  /* AH-406: never the page's headline: it is drawn in place from the first paint (a slow phone saw it at 2089 ms) */
+  html[data-ah="enter"] :is([data-enter]:not(h1), .notice-bar p, .bar .brand, .bar .links a) { opacity: 0; }
   /* a reveal item waits --reveal-rise below its place, see-through, already on its own layer */
   html[data-js] .reveal-item:not([data-revealed]) { opacity: 0; transform: translate3d(0, var(--reveal-rise), 0); will-change: transform, opacity; }
-  /* seen (motion.js): it rises into place after its group delay --d; settled, its layer is let go */
-  html[data-js] .reveal-item[data-revealed] { transition: opacity var(--reveal-dur) var(--ease-out) var(--d, 0ms), transform var(--reveal-dur) var(--ease-out) var(--d, 0ms); }
+  /* seen (motion.js): it rises into place after its group delay; settled, its layer is let go */
+  html[data-js] .reveal-item[data-revealed] { transition: opacity var(--reveal-dur) var(--ease-out), transform var(--reveal-dur) var(--ease-out); }
   html[data-js] .reveal-item[data-revealed]:not([data-settled]) { will-change: transform, opacity; }
   /* John, 2026-11-02: the checks' heading "has that premium animation... as if it was face down and then it is being
      lifted up like a deck of cards" (AH-91): a .lift item waits lying face down, hinged on its bottom edge and tipped
@@ -974,7 +981,7 @@ html[data-moving] #field { z-index: 2; }
      label); the label's alternative text is empty, so a reader that already names the cell by its column never hears
      it twice */
   .card td[data-label]::before { content: attr(data-label) / ""; display: block; margin-bottom: 4px; font: 700 var(--fs--2)/1.2 var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-2); }
-  .foot nav { justify-content: flex-start; }
+  .foot nav { text-align: start; }
   /* the phone's menu (AH-126; AH-283): the brand and the Menu button share one row (59 px with its line) that stays at the top, so
      anchors land under it (scroll-padding-top is its height and 8 px) */
   html[data-js] .bar { position: sticky; }
@@ -1019,6 +1026,10 @@ html[data-moving] #field { z-index: 2; }
   .notice-bar p a { padding-block: 12px; margin-block: -12px; }
   .foot nav a, .in-sample .to-row { padding-block: 11.5px; margin-block: -11.5px; }
   #home .section { padding-block: var(--s3); line-height: 1.45; }
+  /* AH-412: the hero's foot and the web box's line keep that same 24 px (the hero had kept the phone's 64 px, the web box
+     32 px each side of its line), so the page stays under AH-304's 5,900 px with room to spare */
+  #home .hero { padding-bottom: var(--s3); }
+  #home .web-install { padding-bottom: var(--s3); margin-bottom: var(--s3); }
   #home .sec-title { font-size: var(--fs-2); }
   .faq summary { padding-block: 12px; }
   #home .check-list li { align-content: start; padding-top: var(--s1); }

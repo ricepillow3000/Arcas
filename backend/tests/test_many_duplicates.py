@@ -165,3 +165,50 @@ def test_two_unknown_entrants_whose_decimal_scores_tie_are_not_one_record():
     rows[102][0], rows[102][2:] = rows[101][0], rows[101][2:]
     out = scan(cols, rows, fair=False)[1]
     assert not flagged(out, "Duplicate of row"), [out[i]["reason"] for i in flagged(out, "Duplicate of row")]
+
+
+# AH-415: an IRS depreciation table (p946 Table 11's shape) with blank spacer columns, read by the pane's own reader
+# (utils/layout.js): the spacer cut the Year off, so 2027 and 2029, both 10000 x 8.93 = 893, were "Duplicate of row 5"
+IRS = [["Year", "", "Basis", "Percentage", "", "Deduction"], [2024, "", 10000, 24.49, "", 2449], [2025, "", 10000, 17.49, "", 1749],
+       [2026, "", 10000, 12.49, "", 1249], [2027, "", 10000, 8.93, "", 893], [2028, "", 10000, 8.92, "", 892],
+       [2029, "", 10000, 8.93, "", 893], [2030, "", 10000, 4.46, "", 446]]
+
+
+def read_by_the_pane(grid):
+    from test_ledger_scorecard import node
+    tables = node([{"op": "tables", "grid": grid}])[0]
+    assert len(tables) == 1, [t["columns"] for t in tables]
+    return scan(tables[0]["columns"], tables[0]["rows"], fair=False)[1]
+
+
+def test_two_years_that_share_one_rate_in_a_table_with_spacer_columns_are_no_duplicate():
+    assert not flagged(read_by_the_pane(IRS), "Duplicate of row")
+
+
+def test_a_year_typed_twice_in_that_table_is_still_a_duplicate():
+    grid = IRS[:6] + [IRS[5]] + IRS[6:]
+    out = read_by_the_pane(grid)
+    assert flagged(out, "Duplicate of row") == [5] and "Duplicate of row 6" in out[5]["reason"]
+
+
+def far_note_grid(gap):
+    grid = [[""] * (2 + gap + 1) for _ in range(10)]
+    for r, row in enumerate([["Item", "Qty"], ["Bolt", 10], ["Nut", 12]]):
+        grid[r][0], grid[r][1] = row
+    for r, v in enumerate(["Note", "keep", "check"]):
+        grid[r][-1] = v
+    for r, row in enumerate([["Item", "Qty"], ["Screw", 40], ["Washer", 55]]):
+        grid[7 + r][0], grid[7 + r][1] = row
+    return grid
+
+
+def test_a_note_column_ten_blank_columns_away_is_no_part_of_the_table_beside_it():
+    from test_ledger_scorecard import node
+    tables = node([{"op": "tables", "grid": far_note_grid(10)}])[0]
+    assert [t["columns"] for t in tables if "Item" in t["columns"]] == [["Item", "Qty"], ["Item", "Qty"]]
+
+
+def test_a_note_column_one_blank_column_away_is_still_part_of_its_table():
+    from test_ledger_scorecard import node
+    tables = node([{"op": "tables", "grid": far_note_grid(1)}])[0]
+    assert any(t["columns"] == ["Item", "Qty", "", "Note"] or t["columns"][:2] == ["Item", "Qty"] and "Note" in t["columns"] for t in tables)

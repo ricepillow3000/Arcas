@@ -307,8 +307,10 @@ def test_a_balanced_six_entry_homework_journal_says_nothing_about_its_entries():
 
 
 def test_five_entries_are_enough_to_read_a_debit_and_credit_journal_and_four_are_not():
-    assert len(said(scan(HOMEWORK, homework(5, lambda k: 1001 + k, short=2)), "off by")) == 1
-    assert said(scan(HOMEWORK, homework(4, lambda k: 1001 + k, short=2)), "off by") == {}
+    unnamed = ["Ref"] + HOMEWORK[1:]
+    assert len(said(scan(unnamed, homework(5, lambda k: 1001 + k, short=2)), "off by")) == 1
+    assert said(scan(unnamed, homework(4, lambda k: 1001 + k, short=2)), "off by") == {}
+    assert len(said(scan(HOMEWORK, homework(4, lambda k: 1001 + k, short=2)), "off by")) == 1
 
 
 def test_two_entries_off_in_six_are_how_the_journal_is_and_say_nothing():
@@ -333,3 +335,104 @@ def test_in_a_balanced_homework_journal_two_other_number_columns_that_agree_in_a
     for k in range(6):
         rows[2 * k][5], rows[2 * k + 1][6] = 10 + k, 10 + k - (90 if k == 3 else 0)
     assert said(scan(HOMEWORK + ["Tax", "Fee"], rows), "off by") == {}
+
+
+def numbered(n=12, head="Sales Invoice No"):
+    day = datetime.date(2026, 3, 2)
+    return [head, "Customer", "Date", "Amount", "Balance"], [[88000 + 7 * k, "Acme", (day + datetime.timedelta(days=k)).isoformat(),
+                                                          100.0 + k, 1000.0 + k * k] for k in range(n)]
+
+
+def test_an_invoice_number_typed_as_a_plain_number_on_two_rows_of_a_short_ledger_names_the_first():
+    cols, rows = numbered()
+    rows[8][0], rows[8][2], rows[8][3] = rows[6][0], "2026-06-20", rows[6][3]
+    out = scan(cols, rows)
+    assert set(said(out, "is used twice")) == {8}
+    assert "Sales Invoice No 88042 is used twice: here and on row 8" in out[8]["reason"]
+    assert out[8]["severity"] in ("Medium", "High") and not out[8].get("likely")
+
+
+def test_a_repeated_number_in_a_column_whose_header_is_no_document_word_is_left_alone():
+    cols, rows = numbered(head="Order Qty")
+    rows[8][0], rows[8][3] = rows[6][0], rows[6][3]
+    assert said(scan(cols, rows), "is used ") == {}
+
+
+def test_a_number_ledger_of_seven_invoices_is_too_short_to_tell_and_eight_are_enough():
+    for n, hit in ((7, {}), (8, {6})):
+        cols, rows = numbered(n)
+        rows[6][0], rows[6][3] = rows[4][0], rows[4][3]
+        assert set(said(scan(cols, rows), "is used ")) == set(hit), n
+
+
+def test_an_invoice_that_comes_back_with_other_amounts_is_a_split_or_a_payment_and_not_a_double_entry():
+    cols, rows = numbered()
+    rows[8][0], rows[8][3] = rows[6][0], -50.0
+    assert said(scan(cols, rows), "is used ") == {}
+
+
+def test_a_five_entry_journal_with_an_unnamed_whole_number_column_is_balanced_entry_by_entry():
+    unnamed = ["Ref"] + HOMEWORK[1:]
+    out = scan(unnamed, homework(5, lambda k: 1001 + k, short=2))
+    assert said(out, "off by") == {4: OFF_BY_90.replace("Entry No", "Ref").format(1003, 270, 180)}
+
+
+def test_one_huge_whole_number_in_an_invoice_column_does_not_fail_the_whole_scan():
+    rows = [[f"2026-03-{k % 28 + 1:02d}", 100 + 17 * k % 800, (k * 37) % 101 * 13 + 500] for k in range(40)]
+    rows[5][2] = 1e20
+    scan(["Date", "Amount", "Invoice Ref"], rows)
+
+
+def test_an_invoice_number_just_under_two_to_the_sixty_third_typed_twice_is_still_a_double_payment():
+    cols, rows = numbered()
+    for r in rows:
+        r[0] = float(6 * 10 ** 18 + 1024 * r[0])
+    rows[8][0], rows[8][3] = rows[6][0], rows[6][3]
+    assert set(said(scan(cols, rows), "is used twice")) == {8}
+
+
+def test_an_invoice_number_on_two_rows_with_other_amounts_is_no_double_entry_just_because_the_balance_is_the_same():
+    cols, rows = numbered()
+    rows[8][0], rows[8][3] = rows[6][0], -50.0
+    rows[8][4] = rows[6][4]
+    assert said(scan(cols, rows), "is used ") == {}
+
+
+def test_an_invoice_number_on_two_rows_with_the_same_amount_is_still_a_double_entry_whatever_the_balance_does():
+    cols, rows = numbered()
+    rows[8][0], rows[8][3] = rows[6][0], rows[6][3]
+    assert set(said(scan(cols, rows), "is used twice")) == {8}
+
+
+def outline(codes):
+    names = ["Senate", "House", "Joint Items", "Capitol Police", "Budget Office", "Architect", "Library", "Printing",
+             "Accountability", "Tax Court", "Other Agencies", "Receipts", "Transfers", "Total", "Courts", "Defenders"]
+    return [[code, names[k % len(names)], round(1000 + k * 731.37 % 9000, 2)] for k, code in enumerate(codes)]
+
+
+def test_an_outline_number_ten_read_as_one_repeats_no_number():
+    # Treasury's 1.10 after 1.9, read as the number 1.1, is the outline going on, never 1.1 used twice (round4 r09)
+    codes = [f"{a}.{b}{s}" for a in (1, 2, 3) for b in range(1, 15) for s in (("", ".1", ".2") if b == 2 else ("",))]
+    rows = outline(["1.1" if c == "1.10" else c for c in codes])
+    assert said(scan(["Line", "Name", "Amount"], rows), "is used") == {}
+
+
+def test_a_line_number_typed_again_away_from_where_the_outline_goes_is_still_used_twice():
+    codes = [f"{a}.{b}{s}" for a in (1, 2, 3) for b in range(1, 15) for s in (("", ".1", ".2") if b == 2 else ("",))]
+    rows = outline(codes)
+    rows[24][0] = rows[4][0]
+    assert set(said(scan(["Line", "Name", "Amount"], rows), "is used twice")) == {24}
+
+
+def test_an_invoice_number_ending_in_a_superscript_digit_does_not_stop_the_scan():
+    rows = invoices(60)
+    rows[20][0] = "INV.²"
+    rows[21][0] = rows[5][0]
+    assert set(said(scan(INVOICE, rows), "is used twice")) == {21}
+
+
+def test_an_invoice_number_typed_again_with_one_amount_shared_and_another_not_is_still_used_twice():
+    cols, rows = numbered()
+    cols, rows = cols[:4] + ["Fee"] + cols[4:], [r[:4] + [5.0 + k % 3] + r[4:] for k, r in enumerate(rows)]
+    rows[8][0], rows[8][2], rows[8][3] = rows[6][0], "2026-06-20", rows[6][3]
+    assert set(said(scan(cols, rows), "is used twice")) == {8}
