@@ -22981,6 +22981,17 @@
   ]
  },
  {
+  "id": "report-excel-error-loosen",
+  "guard": "An Excel error is no heading",
+  "file": "backend/anomaly_hunter/engine/ledger.py",
+  "old": "if EXCEL_ERROR.match(str(t).strip()) or seen",
+  "new": "if seen",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_or_not.py::test_a_totals_row_an_excel_error_or_a_placeholder_is_no_heading_but_a_word_in_a_totals_row_is"
+  ]
+ },
+ {
   "id": "report-heading-excludes-any-error-cell-loosen",
   "guard": "A row with an Excel error in one cell is no section heading, even where another cell of it holds a word (AH-456)",
   "file": "backend/anomaly_hunter/engine/ledger.py",
