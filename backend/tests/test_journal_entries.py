@@ -164,3 +164,11 @@ def test_the_same_entry_booked_again_a_year_later_with_its_note_line_is_no_paste
             ["", "Contributed surplus", "", 100000], ["", "(10,000x$20x1/2)", "", ""],
             ["Jan 1, 2023", "Cash", 238000, ""], ["", "Contributed surplus", 140000, ""], ["", "Common shares", "", 378000]]
     assert said(scan(["Date", "Account", "Debit", "Credit"], rows), "Duplicate") == {}
+
+
+def test_a_clean_journal_that_types_every_credit_as_a_negative_is_not_flagged():
+    amounts = [160, 420, 75, 980, 310, 55]
+    rows = [r for k, a in enumerate(amounts) for r in ([f"Mar {k + 1}", f"JE{k + 1:03d}", "Cash", a, ""],
+                                                       [f"Mar {k + 1}", f"JE{k + 1:03d}", "Revenue", "", -a])]
+    out = scan(["Date", "Entry", "Account", "Debit", "Credit"], rows)
+    assert not said(out, "add to Debit"), [r["reason"] for r in out]

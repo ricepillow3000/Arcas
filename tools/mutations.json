@@ -22916,8 +22916,8 @@
   "id": "entry-sign-flip-loosen",
   "guard": "A journal entry that one minus-signed amount closes when flipped does not count against reading the sheet as a journal, so the other entries are still checked (75 debit against 57 credit beside a -150)",
   "file": "backend/anomaly_hunter/engine/pipeline.py",
-  "old": "                bad &= ~diff.index.isin(flips)\n",
-  "new": "",
+  "old": "                    bad &= ~diff.index.isin(flips)\n",
+  "new": "                    pass\n",
   "kind": "loosen",
   "tests": [
    "backend/tests/test_journal_entries.py::test_an_entry_off_by_a_swap_is_said_when_a_minus_explains_another_entry"
@@ -23505,6 +23505,50 @@
   "kind": "tighten",
   "tests": [
    "backend/tests/test_ledger_checks.py::test_a_line_number_typed_again_away_from_where_the_outline_goes_is_still_used_twice"
+  ]
+ },
+ {
+  "id": "flip-minority-loosen",
+  "guard": "Minus-signed amounts excuse their entries only when they are a minority: a journal typing every credit as a negative is how the sheet is written, not a slip per entry (AH-474)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if 2 * diff.index.isin(flips).sum() < len(diff):",
+  "new": "if True:",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_journal_entries.py::test_a_clean_journal_that_types_every_credit_as_a_negative_is_not_flagged"
+  ]
+ },
+ {
+  "id": "flip-minority-tighten",
+  "guard": "Minus-signed amounts excuse their entries only when they are a minority: a journal typing every credit as a negative is how the sheet is written, not a slip per entry (AH-474)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if 2 * diff.index.isin(flips).sum() < len(diff):",
+  "new": "if 2 * diff.index.isin(flips).sum() < 0:",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_journal_entries.py::test_an_entry_off_by_a_swap_is_said_when_a_minus_explains_another_entry"
+  ]
+ },
+ {
+  "id": "outline-ascii-loosen",
+  "guard": "An outline step is read only from ASCII digits: a code ending in a superscript digit like INV.² never stops the scan (AH-474)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if head and last.isascii() and last.isdigit()",
+  "new": "if head and last.isdigit()",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_an_invoice_number_ending_in_a_superscript_digit_does_not_stop_the_scan"
+  ]
+ },
+ {
+  "id": "outline-ascii-tighten",
+  "guard": "An outline step is read only from ASCII digits: a code ending in a superscript digit like INV.² never stops the scan (AH-474)",
+  "file": "backend/anomaly_hunter/engine/pipeline.py",
+  "old": "if head and last.isascii() and last.isdigit()",
+  "new": "if head and last.isascii() and last.isdigit() and False",
+  "kind": "tighten",
+  "tests": [
+   "backend/tests/test_ledger_checks.py::test_an_outline_number_ten_read_as_one_repeats_no_number"
   ]
  }
 ]

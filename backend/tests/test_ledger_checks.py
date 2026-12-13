@@ -422,3 +422,10 @@ def test_a_line_number_typed_again_away_from_where_the_outline_goes_is_still_use
     rows = outline(codes)
     rows[24][0] = rows[4][0]
     assert set(said(scan(["Line", "Name", "Amount"], rows), "is used twice")) == {24}
+
+
+def test_an_invoice_number_ending_in_a_superscript_digit_does_not_stop_the_scan():
+    rows = invoices(60)
+    rows[20][0] = "INV.²"
+    rows[21][0] = rows[5][0]
+    assert set(said(scan(INVOICE, rows), "is used twice")) == {21}

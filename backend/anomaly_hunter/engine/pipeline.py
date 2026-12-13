@@ -221,7 +221,7 @@ def _closes(gap, value, way, tol):
 def _next_outline(code):
     """The outline number after code (1.9 -> 1.10): Treasury's 1.10, read as the number 1.1, repeats 1.1 above it."""
     head, _, last = code.rpartition(".")
-    return f"{head}.{int(last) + 1}" if head and last.isdigit() else None
+    return f"{head}.{int(last) + 1}" if head and last.isascii() and last.isdigit() else None  # "²" is a digit int() refuses
 
 
 def document_numbers(df, column_types, skip):
@@ -3139,7 +3139,8 @@ def _balanced(df, column_types, skip, records, computed, need=None, off=BALANCE_
                 rk, d = run[keep], diff.reindex(run[keep]).to_numpy()
                 va, vb = x[a][keep].to_numpy(), x[b][keep].to_numpy()
                 flips = rk[((va < 0) & (np.abs(2 * va - d) < 0.005)) | ((vb < 0) & (np.abs(2 * vb + d) < 0.005))]
-                bad &= ~diff.index.isin(flips)
+                if 2 * diff.index.isin(flips).sum() < len(diff):  # credits typed negative throughout are the sheet's way
+                    bad &= ~diff.index.isin(flips)
             if bad.sum() <= max(1, off * len(diff)):
                 out.append((g, run, a, b, x, total[a], total[b]))
     return out
