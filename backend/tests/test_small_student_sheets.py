@@ -584,3 +584,12 @@ def test_a_typed_total_a_billionth_of_its_size_over_the_rows_above_is_no_mismatc
 def test_the_opening_entrys_cash_side_is_left_entirely_alone_not_even_a_check():
     out = scan(JOURNAL, JOURNAL_SMALL)
     assert [r["severity"] for r in out[:2]] == [None, None] and out[0]["reason"] == ""
+
+
+def test_a_gross_typed_ten_times_over_is_fixed_from_net_plus_vat_never_from_the_flat_rate():
+    nets = [10.0, 15.83, 22.91, 8.0, 12.0, 50.0, 30.0, 4.0, 20.0, 26.0, 40.0, 6.0, 14.5, 33.0, 18.0,
+            9.5, 44.0, 27.0, 11.0, 16.0, 21.0, 35.0, 7.5, 13.0, 19.0, 24.0, 28.0, 31.0, 37.0, 42.0]
+    rows = [[f"Item {k}", round(n * 1.2, 2), 0.2, n, round(round(n * 1.2, 2) - n, 2)] for k, n in enumerate(nets)]
+    rows[0][1] = 120.0
+    out = scan(VAT, rows)
+    assert out[0].get("likely") == {"Gross": 12.0}, out[0]

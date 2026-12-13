@@ -139,7 +139,7 @@ def is_report(df, column_types, skip=None, errors=()):
     unnamed = 0 if all(LETTERED.fullmatch(h) for h in heads) else sum(bool(UNNAMED.fullmatch(h)) for h in heads)
     skip = np.zeros(len(df), bool) if skip is None else np.asarray(skip)
     seen = collections.Counter((c, str(t)) for _, c, t in errors)
-    words = [i for i, c, t in errors if not EXCEL_ERROR.match(str(t).strip()) and seen[(c, str(t))] < REPEATS]
+    words = [i for i, c, t in errors if seen[(c, str(t))] < REPEATS]  # an Excel error row is out through `broken`
     broken = [i for i, c, t in errors if EXCEL_ERROR.match(str(t).strip()) or seen[(c, str(t))] >= REPEATS]
     headings = ~filled[nums].any(axis=1).to_numpy() & ~np.isin(range(len(df)), broken) & (~skip | np.isin(range(len(df)), words))
     return bool(nums and headings.sum() >= 2 and headings.mean() >= FORM_HEADINGS or filled.to_numpy().mean() < FORM_FILL

@@ -11161,7 +11161,8 @@
   "new": "",
   "kind": "loosen",
   "tests": [
-   "backend/tests/test_small_student_sheets.py::test_a_vat_table_of_12_rows_with_one_net_that_does_not_make_the_gross_is_flagged_on_that_row"
+   "backend/tests/test_small_student_sheets.py::test_a_vat_table_of_12_rows_with_one_net_that_does_not_make_the_gross_is_flagged_on_that_row",
+   "backend/tests/test_small_student_sheets.py::test_a_gross_typed_ten_times_over_is_fixed_from_net_plus_vat_never_from_the_flat_rate"
   ]
  },
  {
@@ -18068,17 +18069,6 @@
   ]
  },
  {
-  "id": "report-excel-error-loosen",
-  "guard": "An Excel error is no heading",
-  "file": "backend/anomaly_hunter/engine/ledger.py",
-  "old": "not EXCEL_ERROR.match(str(t).strip()) and",
-  "new": "True and",
-  "kind": "loosen",
-  "tests": [
-   "backend/tests/test_ledger_or_not.py::test_a_totals_row_an_excel_error_or_a_placeholder_is_no_heading_but_a_word_in_a_totals_row_is"
-  ]
- },
- {
   "id": "report-totals-row-loosen",
   "guard": "A blank totals row is no heading",
   "file": "backend/anomaly_hunter/engine/ledger.py",
@@ -18473,7 +18463,8 @@
   "new": "if short and not all(",
   "kind": "tighten",
   "tests": [
-   "backend/tests/test_ledger_checks.py::test_an_invoice_number_typed_as_a_plain_number_on_two_rows_of_a_short_ledger_names_the_first"
+   "backend/tests/test_ledger_checks.py::test_an_invoice_number_typed_as_a_plain_number_on_two_rows_of_a_short_ledger_names_the_first",
+   "backend/tests/test_ledger_checks.py::test_an_invoice_number_typed_again_with_one_amount_shared_and_another_not_is_still_used_twice"
   ]
  },
  {

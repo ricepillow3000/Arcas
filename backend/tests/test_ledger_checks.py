@@ -429,3 +429,10 @@ def test_an_invoice_number_ending_in_a_superscript_digit_does_not_stop_the_scan(
     rows[20][0] = "INV.²"
     rows[21][0] = rows[5][0]
     assert set(said(scan(INVOICE, rows), "is used twice")) == {21}
+
+
+def test_an_invoice_number_typed_again_with_one_amount_shared_and_another_not_is_still_used_twice():
+    cols, rows = numbered()
+    cols, rows = cols[:4] + ["Fee"] + cols[4:], [r[:4] + [5.0 + k % 3] + r[4:] for k, r in enumerate(rows)]
+    rows[8][0], rows[8][2], rows[8][3] = rows[6][0], "2026-06-20", rows[6][3]
+    assert set(said(scan(cols, rows), "is used twice")) == {8}
