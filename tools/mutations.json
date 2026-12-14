@@ -23552,5 +23552,49 @@
   "tests": [
    "backend/tests/test_ledger_checks.py::test_an_outline_number_ten_read_as_one_repeats_no_number"
   ]
+ },
+ {
+  "id": "relay-json-only-loosen",
+  "guard": "relay: only application/json is read",
+  "file": "relay/worker.js",
+  "old": "(req.headers.get(\"Content-Type\") || \"\").split(\";\")[0].trim().toLowerCase() !== \"application/json\"",
+  "new": "false",
+  "kind": "loosen",
+  "tests": [
+   "node relay/test.mjs"
+  ]
+ },
+ {
+  "id": "relay-json-only-params-tighten",
+  "guard": "relay: application/json; charset=utf-8 is accepted",
+  "file": "relay/worker.js",
+  "old": ".split(\";\")[0].trim()",
+  "new": ".trim()",
+  "kind": "tighten",
+  "tests": [
+   "node relay/test.mjs"
+  ]
+ },
+ {
+  "id": "relay-json-only-case-tighten",
+  "guard": "relay: media type compared in lowercase",
+  "file": "relay/worker.js",
+  "old": ".trim().toLowerCase() !== \"application/json\"",
+  "new": ".trim() !== \"application/json\"",
+  "kind": "tighten",
+  "tests": [
+   "node relay/test.mjs"
+  ]
+ },
+ {
+  "id": "relay-json-only-prefix-loosen",
+  "guard": "relay: look-alike type application/jsonp refused",
+  "file": "relay/worker.js",
+  "old": ".trim().toLowerCase() !== \"application/json\"",
+  "new": ".trim().toLowerCase().startsWith(\"application/json\") === false",
+  "kind": "loosen",
+  "tests": [
+   "node relay/test.mjs"
+  ]
  }
 ]

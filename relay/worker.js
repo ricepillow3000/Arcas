@@ -103,6 +103,11 @@ export default {
       if (!who) return refuse(json(401, { error: "This invite code isn't valid (or was switched off)." }));
     }
 
+    // AH-478: only JSON. A cross-site page can POST text/plain (or a form) with no preflight, so without this any visitor's
+    // browser could spend the public tier; Arcas always sends application/json. Refused before anything is counted or read
+    if ((req.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase() !== "application/json") {
+      return refuse(json(415, { error: "The shared AI couldn't read that request. Update Arcas to the newest version, then try again." }));
+    }
     // AH-158: bytes, never characters (8,192 "é" are 16 KB), and a declared size over the cap is refused unread
     const big = () => json(413, { error: "That request is too large for the shared AI. Try a smaller selection." });
     if (+req.headers.get("Content-Length") > MAX_BODY) return refuse(big());
