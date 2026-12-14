@@ -159,7 +159,7 @@ def refresh_cached_icons():
     # AH-477: Excel draws a ribbon from the manifest it cached first and never fetches an image it saved by URL again, so
     # an upgraded ribbon kept the old logo; today's crest written over Excel's own saved copy is what it drew next start.
     # Only files Excel already saved, under our old URLs: never made, never deleted (the Wef folder holds the Add).
-    res = Path(os.environ.get("LOCALAPPDATA", ""), r"Microsoft\Office\16.0\Wef\Resources")
+    res = Path(os.environ.get("LOCALAPPDATA", ""), "Microsoft", "Office", "16.0", "Wef", "Resources")
     for old, new in server.OLD_ICONS.items():
         url = f"https://127.0.0.1:5055/{old}".encode("utf-16-le")
         saved = res / base64.b64encode(hashlib.md5(url, usedforsecurity=False).digest()).decode().replace("/", "_")  # Office's naming

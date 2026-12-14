@@ -309,6 +309,7 @@ def test_install_writes_todays_crest_over_the_old_icons_excel_already_saved_and_
     import inspect
     from anomaly_hunter import app
     assert "refresh_cached_icons()" in inspect.getsource(app.install)
+    assert "\\" not in inspect.getsource(app.refresh_cached_icons)  # a backslash path is one odd folder on CI's Linux
     assert office_cache_name("https://127.0.0.1:5055/assets/crest4-32.png") == "5QilBGMamB1Mzf3coUQw6A=="
     assert office_cache_name("https://127.0.0.1:5055/assets/crest4-16.png") == "s_oLv4Kttf2YYcSeKmtUQg=="
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
