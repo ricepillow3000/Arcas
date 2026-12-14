@@ -296,6 +296,36 @@ def test_every_ribbon_icon_an_old_cached_manifest_names_is_still_our_crest():
         assert r.headers["Cache-Control"] == "public, max-age=86400", path
 
 
+def office_cache_name(url):
+    """The file name Excel gives an image it saved in Wef\\Resources: base64 of the MD5 of the URL in UTF-16LE, '/' as '_'."""
+    import base64
+    import hashlib
+    return base64.b64encode(hashlib.md5(url.encode("utf-16-le"), usedforsecurity=False).digest()).decode().replace("/", "_")
+
+
+def test_install_writes_todays_crest_over_the_old_icons_excel_already_saved_and_nothing_else(tmp_path, monkeypatch):
+    # AH-477: an upgraded ribbon kept the crest2 logo; Excel never fetches an image it saved by URL again, so the server's
+    # OLD_ICONS never reached it. Writing today's crest over the saved file did, on a real PC (2026-12-14).
+    import inspect
+    from anomaly_hunter import app
+    assert "refresh_cached_icons()" in inspect.getsource(app.install)
+    assert office_cache_name("https://127.0.0.1:5055/assets/crest4-32.png") == "5QilBGMamB1Mzf3coUQw6A=="
+    assert office_cache_name("https://127.0.0.1:5055/assets/crest4-16.png") == "s_oLv4Kttf2YYcSeKmtUQg=="
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    app.refresh_cached_icons()  # no Wef folder yet: nothing made, nothing raised
+    assert list(tmp_path.iterdir()) == []
+    res = tmp_path / "Microsoft" / "Office" / "16.0" / "Wef" / "Resources"
+    res.mkdir(parents=True)
+    stale = res / office_cache_name("https://127.0.0.1:5055/assets/crest2-32.png")
+    stale.write_bytes(b"old crest")
+    (res / "someone-else.png").write_bytes(b"theirs")
+    app.refresh_cached_icons()
+    crest = (Path(__file__).resolve().parents[2] / "frontend" / "assets" / "crest4-32.png").read_bytes()
+    assert stale.read_bytes() == crest
+    assert (res / "someone-else.png").read_bytes() == b"theirs"
+    assert sorted(p.name for p in res.iterdir()) == sorted([stale.name, "someone-else.png"])
+
+
 def test_the_manifest_keeps_the_panes_page_running_for_the_life_of_the_workbook_and_asks_no_excel_for_it():
     # AH-220: Check as you work goes on with the pane closed only in one shared runtime, the pane's own page, kept as long
     # as the workbook. A SharedRuntime requirement would keep Arcas off every Excel without it, where it still checks while

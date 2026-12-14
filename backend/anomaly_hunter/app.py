@@ -5,6 +5,8 @@
   Arcas.exe serve        the engine only (what Windows starts at logon)
   Arcas.exe scan F...    no-Excel mode, same options as `arcas scan`
   Arcas.exe uninstall"""
+import base64
+import hashlib
 import os
 import shutil
 import subprocess
@@ -153,6 +155,21 @@ def excel_exe():
     return None
 
 
+def refresh_cached_icons():
+    # AH-477: Excel draws a ribbon from the manifest it cached first and never fetches an image it saved by URL again, so
+    # an upgraded ribbon kept the old logo; today's crest written over Excel's own saved copy is what it drew next start.
+    # Only files Excel already saved, under our old URLs: never made, never deleted (the Wef folder holds the Add).
+    res = Path(os.environ.get("LOCALAPPDATA", ""), r"Microsoft\Office\16.0\Wef\Resources")
+    for old, new in server.OLD_ICONS.items():
+        url = f"https://127.0.0.1:5055/{old}".encode("utf-16-le")
+        saved = res / base64.b64encode(hashlib.md5(url, usedforsecurity=False).digest()).decode().replace("/", "_")  # Office's naming
+        try:
+            if saved.is_file():
+                saved.write_bytes((server.PANEL / new).read_bytes())
+        except OSError:
+            pass  # best effort: the old logo stays, the install goes on
+
+
 def install():
     home, exe = server.HOME, server.HOME / APP
     while excel_open():  # Excel reads the add-in list when it starts
@@ -188,6 +205,7 @@ def install():
     addin = home / "addin"
     addin.mkdir(exist_ok=True)
     shutil.copy2(server.PANEL / "manifest.xml", addin / "manifest.xml")
+    refresh_cached_icons()
     unc = rf"\\localhost\{str(addin)[0]}$" + str(addin)[2:]
     if not Path(unc, "manifest.xml").exists():
         # Windows opens the admin share to administrators only: a standard account was told the share was off (AH-129).

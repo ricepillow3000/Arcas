@@ -40,7 +40,7 @@ opens a question form on GitHub, email john4000.nguyen@gmail.com, or call (770) 
   | `latest-flags.csv` | **only with the same option on**: the sheet's name, the time of the scan, and the number, result, suggested fix and status (Open, Fixed or Dismissed) of each flagged row and each row you fixed or dismissed (results and fixes can quote your cells). Kept and deleted together with latest-scan.csv |
 - If you installed Arcas.exe, it unpacks itself into a temporary folder in `%TEMP%` each time it starts; if the engine is
   stopped by force, that folder can be left behind. Install removes the "downloaded from the internet" mark from its
-  own copy of the app, so Windows doesn't warn at every logon.
+  own copy of the app, so Windows doesn't warn at every logon. Install also replaces older Arcas logos that Excel saved in its add-in image cache (the Wef folder) with today's, and touches nothing else there.
 - A setup kit from John (shared by John by a Google Drive or OneDrive link) runs from its own folder: `install.bat`
   downloads the Python packages it needs from PyPI, the Python package site (PyPI sees your IP address), and keeps
   them in a `.venv` folder there, with the Power BI shortcuts in its `powerbi` folder. It saves the kit's invite code
