@@ -176,7 +176,8 @@ row a ticket touches before changing it, and update that row in the same commit 
   on 1.0.8.0 installs, and the deleted files showed as Office's grey placeholder (AH-154). Every icon name a shipped
   manifest gave answers with today's crest (`server.OLD_ICONS`; a new logo changes `CREST` and adds the old name, as
   AH-203 added `crest2`):
-  `test_every_ribbon_icon_an_old_cached_manifest_names_is_still_our_crest`.
+  `test_every_ribbon_icon_an_old_cached_manifest_names_is_still_our_crest`. Excel never re-fetches an image it cached by
+  URL, so install also writes today's crest over its cached old icons (AH-477, `app.refresh_cached_icons`).
 - One package for one function is a download cost: pyod (for ECOD) brought numba, llvmlite, matplotlib and
   scikit-learn, half of a 146 MB exe (2026-10-19). Check what a new dependency pulls in (`uv pip tree --invert`).
 - The Privacy page once said "nothing is sent to any other third party" and "Remove key deletes every local file":

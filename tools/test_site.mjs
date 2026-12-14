@@ -975,8 +975,9 @@ function woff2(file) {
   // AH-406 and AH-411 raised every cap by 393 (the first load leaves the headline where it was painted; the footer's links balanced over their lines)
   // AH-412 raised every cap by 107 (the home page on a phone: the hero's foot and the web box's line at the sections' 24 px)
   // the security audit (#254) raised privacy.html's by 75 (its twin line on what the relay keeps)
+  // AH-477 raised privacy.html's by 43: the twins' line that install writes today's logo over the old ones Excel saved
   // AH-475 raised index.html by 11 (the headline says checked and proven fixes, no longer a right sheet)
-  const CAPS = { "index.html": 85378, "privacy.html": 84049, "support.html": 80414, "terms.html": 77203, "thanks.html": 75955, "checks.html": 77312, "cases.html": 77035, "code-signing.html": 76635, "testers.html": 77827 };
+  const CAPS = { "index.html": 85378, "privacy.html": 84092, "support.html": 80414, "terms.html": 77203, "thanks.html": 75955, "checks.html": 77312, "cases.html": 77035, "code-signing.html": 76635, "testers.html": 77827 };
   for (const p of PAGES) {
     const files = [p, ...new Set([...html[p].matchAll(/\s(?:src|href)="([a-z-]+\.(?:css|js))"/g)].map((m) => m[1]))];
     const sizes = files.map((f) => [f, zlib.gzipSync(fs.readFileSync(path.join(SITE, f)), { level: 9 }).length]);
