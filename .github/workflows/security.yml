@@ -77,7 +77,15 @@ jobs:
 
   # AH-155: green tests prove a guard only once a planted bug turns them red. Every guard in tools/mutations.json is
   # broken in a throwaway copy, the browser's mutants too; one a test survives fails the job, naming it
+  # AH-479: one runner took ~5 h of the 6 h job limit, so 6 shards run side by side (mutate.py --shard I/N); every mutant
+  # is in exactly one, and fail-fast stays off so a red shard never hides what the other 5 found
   mutation:
+    name: mutation (shard ${{ matrix.shard }}/6)
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    timeout-minutes: 120
     # 24.04, not latest: Playwright 1.56.1 (the Windows e2e's pin) has no Chromium for ubuntu 26.04 (first run, PR #111)
     runs-on: ubuntu-24.04
     steps:
@@ -98,7 +106,7 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/pw" playwright@1.56.1 --no-save --silent
           "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
       - name: Every guard broken on purpose turns a test red
-        run: NODE_PATH="$RUNNER_TEMP/pw/node_modules" python tools/mutate.py --e2e
+        run: NODE_PATH="$RUNNER_TEMP/pw/node_modules" python tools/mutate.py --e2e --shard ${{ matrix.shard }}/6
 
   # AH-267: the web engine (the real Flask app in Pyodide, in a worker) must answer every bench sheet's pane bodies as the
   # PC's engine does and must not freeze the page; tools/check.py --e2e runs the same command

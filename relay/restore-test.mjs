@@ -23,7 +23,7 @@ globalThis.fetch = async () => { // a stand-in Google that always answers
   return googleOk();
 };
 const call = (env, code) => worker.fetch(new Request("https://relay.example/fix", {
-  method: "POST", headers: { Authorization: `Bearer ${code}` }, body: JSON.stringify(good) }), env);
+  method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${code}` }, body: JSON.stringify(good) }), env);
 
 const dir = mkdtempSync(join(tmpdir(), "restore-"));
 try {
