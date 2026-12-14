@@ -1,10 +1,12 @@
-"""Break every guard on purpose and see a test turn red: python tools/mutate.py [--only ID,ID] [-j N] [--e2e]
+"""Break every guard on purpose and see a test turn red: python tools/mutate.py [--only ID,ID] [-j N] [--e2e] [--shard I/N]
 Each mutant in tools/mutations.json is one exact replacement in one file (a guard loosened, or tightened so it keeps the
 right out) and the tests that must fail with it. A mutant they survive is a guard nothing holds: exit 1, naming it.
 AH-155 (John, 2026-11-10): 110 mutants of 55 guards, all written with tests that were green, and 15 survived. Green
 checks prove nothing until a planted bug turns them red.
 Runs in throwaway copies of the repo, never in these files: an interrupted run can never leave a bug behind.
 --e2e also runs the mutants only the browser test can catch (needs playwright and a free port 5055, one at a time).
+--shard I/N (1-based) runs only every Nth mutant of the selection, from the Ith: CI runs the 6 shards on 6 runners at
+once, because one runner took ~5 h of GitHub's 6 h job limit (AH-479). Together the shards are exactly the whole run.
 --stale only checks every mutant still matches its code (in tools/check.py's default run, in a second)."""
 import argparse
 import json
@@ -37,6 +39,22 @@ def load(only):
     if stale:
         sys.exit("Stale mutants (each must match exactly once; update tools/mutations.json with the code):\n  " + "\n  ".join(stale))
     return mutants
+
+
+def select(mutants, e2e, shard=None):
+    """The mutants this run judges: the browser's only with --e2e, then only the shard's (AH-479). Position in
+    mutations.json order decides the shard, so every run of the same file splits the same way and no mutant is in two."""
+    if not e2e:
+        mutants = [m for m in mutants if E2E not in m["tests"]]
+    if shard is None:
+        return mutants
+    try:
+        i, n = map(int, shard.split("/"))
+    except ValueError:
+        i = n = 0
+    if not 1 <= i <= n:
+        sys.exit(f"--shard {shard!r}: want I/N with 1 <= I <= N, like 2/5")
+    return mutants[i - 1::n]
 
 
 def copy_repo(to):
@@ -132,17 +150,22 @@ def main():
     ap.add_argument("-j", type=int, default=min(4, os.cpu_count() or 1), help="copies run side by side")
     ap.add_argument("--e2e", action="store_true", help="also the mutants only the browser test can catch")
     ap.add_argument("--stale", action="store_true", help="only check each mutant's text is in its file exactly once")
+    ap.add_argument("--shard", help="I/N: only the Ith of N equal parts of the mutants, like 2/5")
     a = ap.parse_args()
     start = time.time()
+    if a.shard is not None:
+        select([], True, a.shard)  # a bad value stops here, before anything is read or run
     mutants = load([i for i in a.only.split(",") if i])
     if a.stale:  # AH-209: CI's mutation job found 2 stale mutants after AH-208 that the local default gate never read
         print(f"{len(mutants)} mutants, each text found once in its file")
         return 0
     browser = [m for m in mutants if E2E in m["tests"]]
-    if not a.e2e:
-        mutants = [m for m in mutants if E2E not in m["tests"]]
-        if browser:
-            print(f"Skipping {len(browser)} mutants only the browser test catches (run with --e2e): {', '.join(m['id'] for m in browser)}")
+    if not a.e2e and browser:
+        print(f"Skipping {len(browser)} mutants only the browser test catches (run with --e2e): {', '.join(m['id'] for m in browser)}")
+    whole = len(select(mutants, a.e2e))
+    mutants = select(mutants, a.e2e, a.shard)
+    if a.shard:
+        print(f"Shard {a.shard}: {len(mutants)} of the {whole} mutants")
     quick = [m for m in mutants if E2E not in m["tests"]]
     slow = [m for m in mutants if E2E in m["tests"]]
     with tempfile.TemporaryDirectory(prefix="mutate-") as tmp:
