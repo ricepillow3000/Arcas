@@ -318,3 +318,8 @@ error (found in review, no script runs, not fixed here).
 Lesson: **"we don't have that" is a claim, and a claim needs a test.** Arcas was safe from most of this list because
 it has no sign-in, cookie, role or database to attack. But a missing thing is one commit away from existing: a mutant
 that adds a `?admin`, a cookie, a list kept between calls or a code in the link now turns a test red.
+### 2026-12-14: any web page could spend the public AI (AH-478)
+The relay's header said "JSON only" but nothing checked it. A page on any site can `fetch(relay, {method: "POST", body})`,
+which goes out as `text/plain` with no preflight, so every visitor's browser could use up the public tier's 400 a day
+for everyone. The relay now answers 415 to anything but `application/json` (Arcas always sends it), before counting or
+reading the body. Lesson: **a comment that says "JSON only" is a claim, so test it** (`relay/test.mjs`, `relay-json-only-*` mutants).

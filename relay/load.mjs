@@ -58,7 +58,7 @@ async function wave(name, sends) { // sends: [{ip} | {invite}] in arrival order,
   const out = await Promise.all(sends.map(async (s) => {
     const t = performance.now();
     const r = await worker.fetch(new Request("https://relay.example/fix", { method: "POST", body,
-      headers: s.invite ? { Authorization: `Bearer inv_${s.invite}` } : { "CF-Connecting-IP": s.ip } }), env);
+      headers: { "Content-Type": "application/json", ...(s.invite ? { Authorization: `Bearer inv_${s.invite}` } : { "CF-Connecting-IP": s.ip }) } }), env);
     const said = r.status === 200 ? null : await r.json();
     if (r.status === 200) await r.text();
     return { ...s, status: r.status, said, ms: performance.now() - t };

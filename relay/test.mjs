@@ -27,11 +27,11 @@ const env = { GEMINI_KEY: "AQ.the-secret", TOKENS: JSON.stringify({ [await hash(
   COUNTER: namespace(), DAILY_PER_INVITE: "3", DAILY_TOTAL: "5" };
 // one POST to /fix on env e: a string body goes as it is, an object as JSON
 const fix = (e, headers, body = good) => worker.fetch(new Request("https://relay.example/fix", {
-  method: "POST", headers, body: typeof body === "string" ? body : JSON.stringify(body) }), e);
+  method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: typeof body === "string" ? body : JSON.stringify(body) }), e);
 const ana = { Authorization: "Bearer inv_ana" };
 const atIp = (ip) => ({ "CF-Connecting-IP": ip });
 const call = (body, code = "inv_ana", path = "/fix") => worker.fetch(new Request(`https://relay.example${path}`, {
-  method: "POST", headers: code !== null ? { Authorization: code && `Bearer ${code}` } : {}, body: typeof body === "string" ? body : JSON.stringify(body) }), env);
+  method: "POST", headers: { "Content-Type": "application/json", ...(code !== null && { Authorization: code && `Bearer ${code}` }) }, body: typeof body === "string" ? body : JSON.stringify(body) }), env);
 
 // AH-151: no Authorization header at all is the public tier (below); an empty one is a missing invite code, never that
 assert.equal((await call(good, "")).status, 401, "an empty Authorization header");
@@ -39,7 +39,7 @@ assert.equal((await call(good, "inv_guess")).status, 401, "unknown invite code")
 assert.equal((await call(good, "inv_ana", "/v1/anything")).status, 404, "only /fix");
 // AH-155: nothing sent another method, so the method check was held by no test
 for (const method of ["GET", "PUT"]) {
-  const r = await worker.fetch(new Request("https://relay.example/fix", { method, headers: { Authorization: "Bearer inv_ana" },
+  const r = await worker.fetch(new Request("https://relay.example/fix", { method, headers: { "Content-Type": "application/json", Authorization: "Bearer inv_ana" },
     ...(method === "GET" ? {} : { body: JSON.stringify(good) }) }), env);
   assert.equal(r.status, 404, `only POST: ${method} /fix`);
 }
@@ -326,6 +326,34 @@ assert.equal(sent.length, before, "and never reaches Google");
   assert.deepEqual(models(from), ["gemini-3.8-flash", "gemini-3.8-flash", "gemini-3.8-flash"], "busy: 3 tries of the one model, as before");
   googleBody = JSON.stringify({ error: { message: "project 1234 key AQ.secret" } });
 }
+// AH-478: a web page on any site can POST a "text/plain" body with no preflight, so without this check any visitor's
+// browser could spend the public tier (a day's 400 shared by everyone). Only application/json gets through, and
+// what is refused is never counted and never reaches Google
+{
+  const counts = [], store = new Map(), obj = new Counter({ storage: { get: async (k) => store.get(k), put: async (k, v) => store.set(k, v) } });
+  const e = { ...env, COUNTER: { idFromName: () => "caps", get: () => ({ fetch: async (u, init) => (counts.push(init.body), obj.fetch(new Request(u, init))) }) },
+    PUBLIC_DAILY_PER_NETWORK: "15", PUBLIC_DAILY_TOTAL: "400", PUBLIC_MODELS: "gemini-3.5-flash-lite" };
+  googleStatus = 200;
+  const from = sent.length, ip = atIp("203.0.113.78");
+  const body = JSON.stringify(good);
+  const post = (headers, b = body) => worker.fetch(new Request("https://relay.example/fix", { method: "POST", headers, body: b }), e);
+  for (const [name, r] of [
+    ["text/plain (a cross-site fetch with no preflight)", await post({ ...ip, "Content-Type": "text/plain" })],
+    ["form data", await post({ ...ip, "Content-Type": "application/x-www-form-urlencoded" })],
+    ["no Content-Type at all", await post(ip, new TextEncoder().encode(body))],
+    ["an invite's text/plain", await post({ "Content-Type": "text/plain", Authorization: "Bearer inv_ana" })],
+    ["a look-alike type", await post({ ...ip, "Content-Type": "application/jsonp" })],
+  ]) {
+    assert.equal(r.status, 415, name);
+    assert.match((await r.json()).error, /couldn't read that request/, name);
+  }
+  assert.equal(counts.length, 0, "a refused type counted toward no cap");
+  assert.equal(sent.length, from, "a refused type never reached Google");
+  for (const type of ["application/json", "application/json; charset=utf-8", "Application/JSON ; charset=UTF-8"]) {
+    assert.equal((await post({ ...ip, "Content-Type": type })).status, 200, `${type} is served`);
+  }
+  assert.equal(sent.length, from + 3, "the JSON ones reached Google");
+}
 // AH-151 (John, 2026-11-09): every user gets the free AI with no key and no invite. A request with no Authorization
 // header is the public tier: its own model (PUBLIC_MODELS), its own caps per network and for everyone, counted before
 // Google under a keyed hash of the day and the network (never the IP itself), apart from the invites' caps
@@ -455,7 +483,7 @@ assert.equal(sent.length, before, "and never reaches Google");
   assert.equal((await post(wide(8193))).status, 413, "8,193 bytes are refused, however few characters they are");
   let read = false; // a request whose body is never read unless the relay asks for it
   const declared = (size, body = JSON.stringify(good)) => ({ url: "https://relay.example/fix", method: "POST",
-    headers: new Headers({ Authorization: "Bearer inv_ana", "Content-Length": String(size) }), get body() { read = true; return new Response(body).body; } });
+    headers: new Headers({ "Content-Type": "application/json", Authorization: "Bearer inv_ana", "Content-Length": String(size) }), get body() { read = true; return new Response(body).body; } });
   const from = sent.length;
   const huge = await worker.fetch(declared(1024 * 1024), e);
   assert.equal(huge.status, 413, "a declared 1 MB is refused");
@@ -608,7 +636,7 @@ assert.equal(sent.length, before, "and never reaches Google");
 {
   const e = { ...env, COUNTER: namespace(), DAILY_PER_INVITE: "10", DAILY_TOTAL: "10" };
   const stream = (pieces) => new ReadableStream({ pull(c) { const p = pieces.next(); p.done ? c.close() : c.enqueue(p.value); } });
-  const post = (body) => worker.fetch(new Request("https://relay.example/fix", { method: "POST", headers: { Authorization: "Bearer inv_ana" },
+  const post = (body) => worker.fetch(new Request("https://relay.example/fix", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer inv_ana" },
     body, duplex: "half" }), e);
   let pulled = 0;
   function* sixteen() { for (let i = 0; i < 16 * 1024; i++) { pulled += 1024; yield new Uint8Array(1024).fill(120); } } // 16 MB of "x"
@@ -654,7 +682,7 @@ assert.equal(sent.length, before, "and never reaches Google");
   const burst = { limit: async ({ key }) => (keys.push(key), seen.set(key, (seen.get(key) || 0) + 1), { success: seen.get(key) <= LIMIT }) };
   const e = { ...env, COUNTER: namespace(), BURST: burst, DAILY_PER_INVITE: "50", DAILY_TOTAL: "99",
     PUBLIC_DAILY_PER_NETWORK: "50", PUBLIC_DAILY_TOTAL: "99", PUBLIC_DAILY_PER_48: "99" };
-  const at = (path, headers, body) => worker.fetch(new Request("https://relay.example" + path, { method: "POST", headers, body }), e);
+  const at = (path, headers, body) => worker.fetch(new Request("https://relay.example" + path, { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body }), e);
   googleStatus = 200;
   const from = sent.length;
 
@@ -714,7 +742,7 @@ assert.equal(sent.length, before, "and never reaches Google");
   const e = { ...env, COUNTER: namespace(), PUBLIC_DAILY_PER_NETWORK: "15", PUBLIC_DAILY_TOTAL: "400", PUBLIC_MODELS: "gemini-3.5-flash-lite" };
   googleStatus = 200;
   const link = await worker.fetch(new Request("https://relay.example/fix?invite=inv_ana", {
-    method: "POST", headers: atIp("203.0.113.60"), body: JSON.stringify(good) }), e);
+    method: "POST", headers: { "Content-Type": "application/json", ...atIp("203.0.113.60") }, body: JSON.stringify(good) }), e);
   assert.equal(link.status, 200);
   assert.equal(sent.at(-1).body.model, "gemini-3.5-flash-lite", "a code in the link is the public tier, never Ana's gemini-3.8-flash");
   const jwt = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
