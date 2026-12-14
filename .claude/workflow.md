@@ -30,7 +30,8 @@ Every session:
 - Helpers are the agents researcher (haiku), builder (sonnet), verifier (sonnet) and reviewer (opus; always for code
   that saves, loads, deletes or signs in). 2 fix rounds, then John breaks the tie.
 - Trust grows with the checks: auto-merge only when every check is green, on John's own repos, never on SwayForm.
-- Commits: one small verified change, a casual 6th-grade why. The commits rule below decides author and co-author.
+- Commits: one commit per ticket (John, 2026-12-09): the check and the fix together, after the check was seen
+  failing, with the RED and GREEN lines in it, and a casual 6th-grade why. The commits rule below decides author and co-author.
 - In a team repo, ask John before any file that is not his. Text he has not rewritten goes to him first.
 - Reports to John: short, plain 6th-grade words, a simple visual, and the proof. The Stop hook (.claude/hooks/report-check.py)
   sends back a reply over 250 words, or one over 80 words with no table or diagram.
