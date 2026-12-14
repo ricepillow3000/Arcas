@@ -34,7 +34,7 @@ test, `--keep-going` runs them all). Needs `pip install -e ".[dev]" -c constrain
 (both accuracy benches run there too), except Semgrep (see the rules below). It also reads the whole git history for
 secrets (`tools/secret_history.py`: a skip on a shallow clone, `--full` in CI). Never commit with a red layer, and never get a gate green by loosening it.
 `python tools/check.py --mutate` adds the mutation layer (`tools/mutate.py`, CI's `mutation` job on every push and pull
-request): every guard in `tools/mutations.json` is broken on purpose in a throwaway copy, and a mutant its tests survive
+request, 6 shards on 6 runners at once: `--shard I/N`): every guard in `tools/mutations.json` is broken on purpose in a throwaway copy, and a mutant its tests survive
 is a red layer (`--e2e` also runs the ones only the browser test catches; 112 take 10 minutes on 4 cores, the browser's 10
 about 27 more, so it is not in the default run). Map: `docs/security/GUARD-MAP.md`.
 

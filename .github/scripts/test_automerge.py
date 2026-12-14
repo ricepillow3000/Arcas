@@ -41,6 +41,33 @@ def test_merges_flip_a_coin_for_co_author_and_none_links_a_session():
     assert not re.search(gate, trailer, re.I), "the gate blocks a co-authored commit"
 
 
+def test_every_mutation_shard_must_be_green_and_one_failed_cancelled_or_running_blocks_the_merge():
+    # AH-479: the mutation check is 6 check runs now ("mutation (shard 1/6)" ...). The merge reads every check by status,
+    # never by one name, so a shard that failed, was cancelled or is still running must hold it back like any other check
+    import re
+    import subprocess
+
+    wf = WORKFLOW.read_text(encoding="utf-8")
+    bad = re.search(r"bad=\$\(grep -E '([^']+)'", wf).group(1)
+    pending = re.search(r"pending=\$\(grep -Ev '([^']+)'", wf).group(1)
+
+    def grep(flags, pattern, lines):
+        r = subprocess.run(["bash", "-c", f"grep {flags} \"$1\" <<<\"$2\"", "_", pattern, "\n".join(lines)], capture_output=True, text=True)
+        return r.stdout.strip()
+
+    shards = [f"completed success mutation (shard {i}/6)" for i in range(1, 7)]
+    assert grep("-E", bad, shards) == "" and grep("-Ev", pending, shards) == ""
+    for broken in ("completed failure", "completed cancelled", "completed timed_out"):
+        one = [*shards[:2], f"{broken} mutation (shard 3/6)", *shards[3:]]
+        assert grep("-E", bad, one) == f"{broken} mutation (shard 3/6)", broken
+    running = [*shards[:5], "in_progress  mutation (shard 6/6)"]
+    assert grep("-Ev", pending, running) == "in_progress  mutation (shard 6/6)"
+    queued = [*shards[:4], "queued  mutation (shard 5/6)", shards[5]]
+    assert grep("-Ev", pending, queued) == "queued  mutation (shard 5/6)"
+
+
 if __name__ == "__main__":
     test_merges_flip_a_coin_for_co_author_and_none_links_a_session()
+    test_every_mutation_shard_must_be_green_and_one_failed_cancelled_or_running_blocks_the_merge()
+    print("ok: every mutation shard must be green to merge")
     print("ok: merges flip a coin for the co-author line and none links a session")
