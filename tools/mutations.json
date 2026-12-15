@@ -14178,8 +14178,8 @@
   "id": "site-caps-exact-loosen",
   "guard": "AH-347: every website page's size cap sits exactly 100 bytes over its real gzipped size",
   "file": "tools/test_site.mjs",
-  "old": "\"terms.html\": 77203",
-  "new": "\"terms.html\": 77303",
+  "old": "\"terms.html\": 77207",
+  "new": "\"terms.html\": 77307",
   "kind": "loosen",
   "tests": [
    "node tools/test_site.mjs"

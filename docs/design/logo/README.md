@@ -44,8 +44,10 @@ How it is drawn (`draw.py` writes every file here; `python docs/design/logo/draw
   `site/assets/`; `icon-180`, `-192`, `-512` to `site/assets/crest4-*.png`. Copy `coin-31.svg` to
   `frontend/assets/crest4-coin.svg` and into `frontend/taskpane.html`'s header.
 - `packaging/AnomalyHunter.ico` holds PNG entries 16, 32, 48, 64 and 256, each its own `icon-*.svg`.
-- `site/assets/og-card.png` (1200 x 630): the left panel, paper-2 #EFECE4 from x 0 to 424, holds a 300 px coin (rows of
-  20, 6 apart, no grain) at (62, 165); saved as a 256-colour PNG (octree, no dither: 22 KB).
+- `site/assets/og-card.png` (1200 x 630, AH-480): navy #0C1938 with `site/field.js`'s own contour shader run at
+  scroll 0 (its major levels in cream and the gold level only, lines 1.6x as strong and no grain, for a half-size
+  link thumbnail), faded out behind the text; `icon-256.svg` at 120 px, the name in #EFE6D2 and "Your books, checked."
+  with its word in #C9A85A; 128 colours, no dither: the commonest kept exact, the rest from an octree (31 KB).
 - `site/assets/pane-after-scan.webp`: its top 60 rows are the pane's header rendered at 360 px, 1x, with this mark.
 - Tests: `tools/test_site.mjs` reads every page's logos against these files, each drawing's rows on whole pixels at the
   height `styles.css` shows it, and in the browser the download coin's 14 tiles wine to navy, its gold ring, the A dead
