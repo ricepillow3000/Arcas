@@ -980,8 +980,8 @@ function woff2(file) {
   // the security audit (#254) raised privacy.html's by 75 (its twin line on what the relay keeps)
   // AH-477 raised privacy.html's by 43: the twins' line that install writes today's logo over the old ones Excel saved
   // AH-475 raised index.html by 11 (the headline says checked and proven fixes, no longer a right sheet)
-  // AH-480 set each cap to its page's size + 100 again: the new card's og:image:alt moved index.html down 4 bytes and the eight others up 4 to 17
-  const CAPS = { "index.html": 85374, "privacy.html": 84102, "support.html": 80431, "terms.html": 77212, "thanks.html": 75967, "checks.html": 77316, "cases.html": 77043, "code-signing.html": 76650, "testers.html": 77836 };
+  // AH-480 set each cap to its page's size + 100 again: the new card's og:image:alt moved every page up 3 to 12 bytes
+  const CAPS = { "index.html": 85384, "privacy.html": 84097, "support.html": 80424, "terms.html": 77207, "thanks.html": 75958, "checks.html": 77318, "cases.html": 77039, "code-signing.html": 76639, "testers.html": 77839 };
   for (const p of PAGES) {
     const files = [p, ...new Set([...html[p].matchAll(/\s(?:src|href)="([a-z-]+\.(?:css|js))"/g)].map((m) => m[1]))];
     const sizes = files.map((f) => [f, zlib.gzipSync(fs.readFileSync(path.join(SITE, f)), { level: 9 }).length]);
