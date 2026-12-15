@@ -163,7 +163,10 @@ for (const f of fs.readdirSync(path.join(SITE, "assets")).filter((f) => /\.(png|
 {
   const [w, h, bytes] = pngSize("assets/og-card.png");
   assert.ok(w === 1200 && h === 630 && bytes <= 120 * 1024, `assets/og-card.png is ${w} x ${h}, ${Math.round(bytes / 1024)} KB`);
+  // AH-480: AH-475 changed the headline and the card kept the old one, so a new headline needs a new card and alt
+  const headline = html["index.html"].match(/<h1[^>]*>([\s\S]*?)<\/h1>/)[1].replace(/<[^>]+>/g, "").trim();
   for (const p of PAGES) {
+    assert.ok((metaOf(html[p], "property", "og:image:alt")[0] || "").includes(headline), `${p}: og:image:alt does not say the headline "${headline}": redraw assets/og-card.png with it and say it in the alt`);
     const src = html[p], img = SITE_URL + "assets/og-card.png";
     for (const [key, name, value] of [["property", "og:image", img], ["property", "og:image:width", "1200"], ["property", "og:image:height", "630"], ["name", "twitter:card", "summary_large_image"], ["name", "twitter:image", img]])
       assert.deepEqual(metaOf(src, key, name), [value], `${p}: ${name} is not ${value}`);
