@@ -44,9 +44,10 @@ How it is drawn (`draw.py` writes every file here; `python docs/design/logo/draw
   `site/assets/`; `icon-180`, `-192`, `-512` to `site/assets/crest4-*.png`. Copy `coin-31.svg` to
   `frontend/assets/crest4-coin.svg` and into `frontend/taskpane.html`'s header.
 - `packaging/AnomalyHunter.ico` holds PNG entries 16, 32, 48, 64 and 256, each its own `icon-*.svg`.
-- `site/assets/og-card.png` (1200 x 630, AH-480): plain paper #F7F5F0, `icon-64.svg` at (88, 72) beside the name, the
-  live headline with its wine word, a #CBC6B8 hairline and a note; saved as a 256-colour PNG (octree, no dither, each
-  palette colour within 3 of a common one snapped to it, so the brand hexes stay exact: 16 KB).
+- `site/assets/og-card.png` (1200 x 630, AH-480): plain paper #F7F5F0, `icon-64.svg` at (80, 72) beside the name, the
+  headline's first sentence with its wine word, and rows 2 to 6 and 17 of the home page's sample trial balance in the
+  `.grid` style, its two flagged cells in wine; 256 colours, no dither: the 40 commonest kept exact, 216 from an octree,
+  each pixel mapped to its nearest (21 KB).
 - `site/assets/pane-after-scan.webp`: its top 60 rows are the pane's header rendered at 360 px, 1x, with this mark.
 - Tests: `tools/test_site.mjs` reads every page's logos against these files, each drawing's rows on whole pixels at the
   height `styles.css` shows it, and in the browser the download coin's 14 tiles wine to navy, its gold ring, the A dead

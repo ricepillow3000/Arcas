@@ -164,7 +164,7 @@ for (const f of fs.readdirSync(path.join(SITE, "assets")).filter((f) => /\.(png|
   const [w, h, bytes] = pngSize("assets/og-card.png");
   assert.ok(w === 1200 && h === 630 && bytes <= 120 * 1024, `assets/og-card.png is ${w} x ${h}, ${Math.round(bytes / 1024)} KB`);
   // AH-480: AH-475 changed the headline and the card kept the old one, so a new headline needs a new card and alt
-  const headline = html["index.html"].match(/<h1[^>]*>([\s\S]*?)<\/h1>/)[1].replace(/<[^>]+>/g, "").trim();
+  const headline = html["index.html"].match(/<h1[^>]*>([\s\S]*?)<\/h1>/)[1].replace(/<[^>]+>/g, "").split(". ")[0] + ".";
   for (const p of PAGES) {
     assert.ok((metaOf(html[p], "property", "og:image:alt")[0] || "").includes(headline), `${p}: og:image:alt does not say the headline "${headline}": redraw assets/og-card.png with it and say it in the alt`);
     const src = html[p], img = SITE_URL + "assets/og-card.png";
@@ -980,8 +980,8 @@ function woff2(file) {
   // the security audit (#254) raised privacy.html's by 75 (its twin line on what the relay keeps)
   // AH-477 raised privacy.html's by 43: the twins' line that install writes today's logo over the old ones Excel saved
   // AH-475 raised index.html by 11 (the headline says checked and proven fixes, no longer a right sheet)
-  // AH-480 set each cap to its page's size + 100 again: the new og:image:alt moved index.html down 14 bytes, seven pages up 1 to 5, terms.html not at all
-  const CAPS = { "index.html": 85364, "privacy.html": 84097, "support.html": 80417, "terms.html": 77203, "thanks.html": 75956, "checks.html": 77313, "cases.html": 77036, "code-signing.html": 76638, "testers.html": 77831 };
+  // AH-480 set each cap to its page's size + 100 again: the new card's og:image:alt moved index.html down 4 bytes and the eight others up 4 to 17
+  const CAPS = { "index.html": 85374, "privacy.html": 84102, "support.html": 80431, "terms.html": 77212, "thanks.html": 75967, "checks.html": 77316, "cases.html": 77043, "code-signing.html": 76650, "testers.html": 77836 };
   for (const p of PAGES) {
     const files = [p, ...new Set([...html[p].matchAll(/\s(?:src|href)="([a-z-]+\.(?:css|js))"/g)].map((m) => m[1]))];
     const sizes = files.map((f) => [f, zlib.gzipSync(fs.readFileSync(path.join(SITE, f)), { level: 9 }).length]);
