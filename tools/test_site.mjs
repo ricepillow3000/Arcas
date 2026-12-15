@@ -802,13 +802,13 @@ function woff2(file) {
 {
   const home = html["index.html"], words = (s) => s.replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
   const section = (id) => ([...home.matchAll(/<section\b[^>]*\sid="([\w-]+)"[\s\S]*?<\/section>/g)].find((m) => m[1] === id) || [""])[0];
-  assert.equal((/<h1 class="hero-head"[^>]*>([\s\S]*?)<\/h1>/.exec(home) || [])[1], "Your books, <em>right</em>. In one tap", "the hero's headline");
+  assert.equal((/<h1 class="hero-head"[^>]*>([\s\S]*?)<\/h1>/.exec(home) || [])[1], "Your books, <em>checked</em>. Proven fixes in one tap", "the hero's headline");
   const lead = words((/<div class="hero-copy"[^>]*>\s*<p>([\s\S]*?)<\/p>/.exec(home) || ["", ""])[1]);
   assert.equal(lead, "Open your journal, trial balance or invoice list in Excel. Arcas fixes what it can prove: entries that don't balance, swapped digits, tax off by a cent, a check typed twice. It shows you every change and how to undo it.", "the hero's lead");
   // the page's title and descriptions say the same idea
   const BLURB = "Arcas fixes what it can prove in your journal, trial balance or invoice list in Excel: entries that don't balance, swapped digits, tax off by a cent, a check typed twice.";
   for (const k of ["description", "og:description"]) assert.equal((metaOf(home, k.startsWith("og:") ? "property" : "name", k)[0] || "").replace(/&#39;|&apos;/g, "'"), BLURB, `index.html: its ${k}`);
-  assert.equal(TITLE["index.html"], "Arcas: your books, right in one tap", "index.html: its title");
+  assert.equal(TITLE["index.html"], "Arcas: your books checked, proven fixes in one tap", "index.html: its title");
   assert.equal(words((/<span class="note">([\s\S]*?)<\/span>/.exec(home) || ["", ""])[1]), "Free. Works in Excel on the web, no download.", "the hero's note");
   // the MIT License in the download, nowhere in the proof strip
   const mit = "Free for any number of people. Open source under the MIT License.";
@@ -851,7 +851,7 @@ function woff2(file) {
 {
   const home = html["index.html"], flat = (s) => s.replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ");
   const pane = fs.readFileSync(path.join(SITE, "..", "frontend", "taskpane.html"), "utf8");
-  const PROMISE = /guarantee|hands you the fix|keeps an Excel sheet consistent|finds and fixes|exact correction/i;
+  const PROMISE = /guarantee|hands you the fix|keeps an Excel sheet consistent|finds and fixes|exact correction|your books,? right/i;
   for (const [p, src] of [["index.html", home], ["checks.html", html["checks.html"]], ["frontend/taskpane.html", pane]]) {
     const m = PROMISE.exec(flat(src)) || PROMISE.exec(src); // the words, and the meta tags' content
     assert.ok(!m, `${p} still promises a result: "${m && m[0]}"`);
@@ -976,7 +976,8 @@ function woff2(file) {
   // AH-412 raised every cap by 107 (the home page on a phone: the hero's foot and the web box's line at the sections' 24 px)
   // the security audit (#254) raised privacy.html's by 75 (its twin line on what the relay keeps)
   // AH-477 raised privacy.html's by 43: the twins' line that install writes today's logo over the old ones Excel saved
-  const CAPS = { "index.html": 85367, "privacy.html": 84092, "support.html": 80414, "terms.html": 77203, "thanks.html": 75955, "checks.html": 77312, "cases.html": 77035, "code-signing.html": 76635, "testers.html": 77827 };
+  // AH-475 raised index.html by 11 (the headline says checked and proven fixes, no longer a right sheet)
+  const CAPS = { "index.html": 85378, "privacy.html": 84092, "support.html": 80414, "terms.html": 77203, "thanks.html": 75955, "checks.html": 77312, "cases.html": 77035, "code-signing.html": 76635, "testers.html": 77827 };
   for (const p of PAGES) {
     const files = [p, ...new Set([...html[p].matchAll(/\s(?:src|href)="([a-z-]+\.(?:css|js))"/g)].map((m) => m[1]))];
     const sizes = files.map((f) => [f, zlib.gzipSync(fs.readFileSync(path.join(SITE, f)), { level: 9 }).length]);
