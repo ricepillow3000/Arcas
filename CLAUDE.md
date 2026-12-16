@@ -23,18 +23,17 @@ Design work (the pane or the website) starts by reading the vault's `90-System/D
 
 ## Work comes from the agent dashboard
 This repo's tickets are the `AH-` rows of `90-System/agent_dashboard.md` in John's vault (`second-brain-vault`; live
-board https://claude.ai/artifact/L89gYPxD8feZu5PeN6cUrs). Every prompt runs the vault's `90-System/Pod-Workflow.md` (John, 2026-10-28):
-you are the Orchestrator of one pod, a Researcher and a Builder subagent do the reading and building, a fail is written
-as anatomy / unmet criteria / resolution path, 2 fix rounds, then John. Log a request there as tickets, lock one, then
-work it; the gates below still decide when it is done.
+board https://claude.ai/artifact/L89gYPxD8feZu5PeN6cUrs). Log a request there as tickets, lock one, then work it with
+pstack (see "pstack & Verification Workflow" below; since 2026-12-16 it replaces the vault's Pod-Workflow and its pod
+agents); the gates below still decide when it is done.
 
 ## Before every commit: one command
 `python tools/check.py` runs every gate, fastest first, and stops at the first red layer (`--e2e` adds the browser
 test, `--keep-going` runs them all). Needs `pip install -e ".[dev]" -c constraints.txt` and node. All green = what CI checks
 (both accuracy benches run there too), except Semgrep (see the rules below). It also reads the whole git history for
 secrets (`tools/secret_history.py`: a skip on a shallow clone, `--full` in CI). Never commit with a red layer, and never get a gate green by loosening it.
-`python tools/check.py --mutate` adds the mutation layer (`tools/mutate.py`, CI's `mutation` job on every push and pull
-request, 6 shards on 6 runners at once: `--shard I/N`): every guard in `tools/mutations.json` is broken on purpose in a throwaway copy, and a mutant its tests survive
+`python tools/check.py --mutate` adds the mutation layer (`tools/mutate.py`, CI's `mutation` job every Monday and on the
+Run workflow button, never on a push (John, 2026-12-16: it jammed the runners), 6 shards on 6 runners at once: `--shard I/N`): every guard in `tools/mutations.json` is broken on purpose in a throwaway copy, and a mutant its tests survive
 is a red layer (`--e2e` also runs the ones only the browser test catches; 112 take 10 minutes on 4 cores, the browser's 10
 about 27 more, so it is not in the default run). Map: `docs/security/GUARD-MAP.md`.
 
@@ -261,3 +260,29 @@ row a ticket touches before changing it, and update that row in the same commit 
 - Every repo of mine, old and new: a repo I make later gets this rule in its first PR (CLAUDE.md, plus .claude/workflow.md copied from my vault) and the coin-flip auto-merge with its test (.github/scripts/test_automerge.py). Any session that finds one of my repos without them adds them in a small PR before other work. The git gate refuses a push to a ricepillow3000 repo whose .claude/workflow.md lacks this rule, and blocks a commit message that names a model or links Claude Code.
 - Team repos (like SwayForm): use this rule for my own commits there, but don't edit their files;
   ask me before changing anything that isn't mine.
+
+## pstack & Verification Workflow (John, 2026-12-16)
+- `/pstack:poteto-mode` is on in every session without typing it: `.claude/hooks/poteto-mode-on.sh` installs Lauren
+  Tan's official plugin, `pstack@cursor-plugins` from github.com/cursor/plugins (pinned in `.claude/settings.json`;
+  cloud sessions skip a repo's plugins), and loads poteto-mode's own file from it at session start. It is the only pstack: no
+  hand-made copy in `.claude/skills/` (the Stop hook refuses one). pstack runs all the work, its own
+  subagents included: this repo has no pod agents (John, 2026-12-16), and where `.claude/workflow.md` names helpers by
+  role, pstack's subagents fill those roles.
+- One pstack per session: each session John opens loads the plugin itself, with its own poteto-agent subagents, so N
+  sessions run N copies. Each session locks its own ticket on the board, works on its own branch, and messages the
+  other sessions (list_sessions, send_message) before touching a file another one has open.
+- Three checks stay on every change, inside pstack's playbooks: RED, the check alone, seen failing; GREEN, the smallest
+  fix, seen passing; proof, the real product run as the real user (never admin) on a laptop and a phone, with
+  screenshots. Every report shows all three.
+- Commit messages, PR text and code comments are in John's voice: friendly, casual, non-technical, super simple and
+  short. This beats pstack's technical-writing style.
+- A task is done only when `python tools/check.py` is green and `/pstack:unslop` has been run on the diff and the reply:
+  no dead code, no unused imports, no AI comment bloat. The Stop hook (`.claude/hooks/stop-verify.sh`) runs the fast
+  layers whenever files changed and sends the turn back on a red one; the engine tests and benches stay in `check.py`.
+
+## 50/50 Commit Coin-Flip Rule (John, 2026-12-16)
+- Every commit goes through `.claude/hooks/coinflip-commit.sh "message" [git commit args]`, never a bare `git commit`.
+  One fair byte of /dev/urandom per commit: heads, the configured git user alone (John, per the Commits rules above);
+  tails, it ends with exactly "Co-Authored-By: Claude <noreply@anthropic.com>". It removes any co-author, Claude-Session
+  or Generated-by line first, refuses -n/--no-verify, and `includeCoAuthoredBy` is false, so nothing else adds one. Where the vault's git gate
+  is installed its commit-msg hook flips too, and its flip is the one that stands.

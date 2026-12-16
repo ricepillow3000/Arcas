@@ -55,3 +55,11 @@ def test_the_mutation_job_runs_every_shard_with_room_to_finish():
     run = next(s["run"] for s in job["steps"] if "tools/mutate.py" in s.get("run", ""))
     assert re.search(rf"--e2e --shard \$\{{\{{ matrix\.shard \}}\}}/{len(shards)}\b", run), run
     assert job["timeout-minutes"] <= 120
+
+
+def test_the_mutation_job_runs_weekly_and_on_the_button_never_on_a_push():
+    import yaml
+    job = yaml.safe_load((ROOT / ".github/workflows/security.yml").read_text(encoding="utf-8"))["jobs"]["mutation"]
+    assert job.get("if") == "github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'", (
+        "John, 2026-12-16: 12 mutation jobs on every push jammed the runners; run it on the Monday schedule "
+        "and the Run workflow button only")
