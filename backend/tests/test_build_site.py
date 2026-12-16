@@ -319,7 +319,8 @@ def test_pages_uses_only_pinned_tools():
     text = (ROOT / ".github" / "workflows" / "pages.yml").read_text(encoding="utf-8")
     uses = re.findall(r"uses:\s*(\S+)", text)
     assert uses and all(re.fullmatch(r"[\w./-]+@[0-9a-f]{40}", u) for u in uses), uses
-    rest = repr([job for name, job in WORKFLOW["jobs"].items() if name != "live"])  # live tests the published pane after: it may install these three, never write
+    rest = re.sub(r"\n  live:\n(?:(?:    .*)?\n)*", "\n", text)  # the whole file but the live job, which tests the published pane after: it may install these three, never write
+    assert "\n  live:" in text and "\n  live:" not in rest and "playwright@" not in rest
     assert "pip install" not in rest and "npm install" not in rest and "npx" not in rest, "the build uses the standard library and the lock, nothing installed"
     lines = [ln.split(" #")[0].strip() for s in WORKFLOW["jobs"]["live"]["steps"] for ln in s.get("run", "").splitlines()]
     assert [ln for ln in lines if re.search(r'pip install|npm install|npx|playwright"? install', ln)] == [
