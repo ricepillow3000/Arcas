@@ -20,7 +20,8 @@ const T0 = Date.now();
 const ok = (c, m) => { if (!c) { console.error("FAIL:", m); process.exitCode = 1; } else console.log("ok -", m, `(${Math.round((Date.now() - T0) / 1000)} s)`); };
 const LONG = { timeout: 110000 }; // the first load of the engine is the slow part: 30 s of it is a slow box
 
-const built = spawnSync(PY, ["tools/web_engine.py", "--out", DIST], { cwd: ROOT, encoding: "utf8" });
+const LIVE = process.env.LIVE; // the published pane instead (pages.yml, after each deploy): no build and no host of ours
+const built = LIVE ? { status: 0 } : spawnSync(PY, ["tools/web_engine.py", "--out", DIST], { cwd: ROOT, encoding: "utf8" });
 if (built.status !== 0) { console.error("FAIL: the web engine did not build:", (built.stderr || built.stdout).trim().split("\n").slice(-3).join(" | ")); process.exit(1); }
 
 // the host: files of frontend/, the engine's folder where the worker looks for it, a day-less cache like Pages gives
@@ -34,8 +35,8 @@ const host = http.createServer((req, res) => {
   res.writeHead(200, { "Content-Type": TYPES[path.extname(own)] || "application/octet-stream", "Cache-Control": "max-age=600" });
   fs.createReadStream(own).pipe(res);
 });
-await new Promise((go) => host.listen(0, "127.0.0.1", go));
-const ORIGIN = `http://127.0.0.1:${host.address().port}`;
+if (!LIVE) await new Promise((go) => host.listen(0, "127.0.0.1", go));
+const ORIGIN = LIVE || `http://127.0.0.1:${host.address().port}`;
 
 // nothing is the PC's engine: its port refuses
 const pcEngine = await fetch("https://127.0.0.1:5055/health", { signal: AbortSignal.timeout(3000) }).then(() => true, () => false);

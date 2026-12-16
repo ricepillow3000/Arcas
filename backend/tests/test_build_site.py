@@ -319,7 +319,9 @@ def test_pages_uses_only_pinned_tools():
     text = (ROOT / ".github" / "workflows" / "pages.yml").read_text(encoding="utf-8")
     uses = re.findall(r"uses:\s*(\S+)", text)
     assert uses and all(re.fullmatch(r"[\w./-]+@[0-9a-f]{40}", u) for u in uses), uses
-    assert "pip install" not in text and "npm install" not in text and "npx" not in text, "the build uses the standard library and the lock, nothing installed"
+    publish = repr([WORKFLOW["jobs"][j] for j in ("build", "deploy")])  # the live job tests the published pane after: it may install, never write
+    assert "pip install" not in publish and "npm install" not in publish and "npx" not in publish, "the build uses the standard library and the lock, nothing installed"
+    assert WORKFLOW["jobs"]["live"]["needs"] == "deploy" and WORKFLOW["jobs"]["live"]["permissions"] == {"contents": "read"}
     steps = WORKFLOW["jobs"]["build"]["steps"]
     assert any("setup-python" in s.get("uses", "") for s in steps), "ubuntu-latest's python is not a pinned one"
 
