@@ -4,13 +4,22 @@
 set -euo pipefail
 msg=${1:?usage: coinflip-commit.sh "commit message" [git commit args]}
 shift
+value=
 for arg in "$@"; do
+  if [ -n "$value" ]; then value= && continue; fi # this one is the last flag's value, like an author name
   [ "$arg" = -- ] && break
   skip=
   case $arg in
   --no-veri*) [[ --no-verify == "$arg"* ]] && skip=1 ;; # git takes a shortened long flag
+  --*=*) ;;
+  --message | --file | --author | --date | --template | --cleanup | --trailer | --fixup | --squash | --reuse-message | \
+    --reedit-message | --pathspec-from-file) value=1 ;;
   --*) ;;
-  -*) flags=${arg#-} && flags=${flags%%[mFcCt]*} && [[ $flags == *n* ]] && skip=1 ;; # -qn, -nm; -mnits is a message
+  -*)
+    flags=${arg#-} && before=${flags%%[mFcCtSu]*} # -qn, -nm; after m, F, c, C, t, S or u comes its value
+    [[ $before == *n* ]] && skip=1
+    [[ $before == "$flags" || ${flags:${#before}} != [mFcCt] ]] || value=1
+    ;;
   esac
   if [ -n "$skip" ]; then
     echo "No $arg: my git gate has to see every commit." >&2
