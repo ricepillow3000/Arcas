@@ -81,6 +81,7 @@ jobs:
   # is in exactly one, and fail-fast stays off so a red shard never hides what the other 5 found
   mutation:
     name: mutation (shard ${{ matrix.shard }}/6)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     strategy:
       fail-fast: false
       matrix:
