@@ -319,7 +319,15 @@ def test_pages_uses_only_pinned_tools():
     text = (ROOT / ".github" / "workflows" / "pages.yml").read_text(encoding="utf-8")
     uses = re.findall(r"uses:\s*(\S+)", text)
     assert uses and all(re.fullmatch(r"[\w./-]+@[0-9a-f]{40}", u) for u in uses), uses
-    assert "pip install" not in text and "npm install" not in text and "npx" not in text, "the build uses the standard library and the lock, nothing installed"
+    rest = re.sub(r"\n  live:\n(?:(?:    .*)?\n)*", "\n", text)  # the whole file but the live job, which tests the published pane after: it may install these three, never write
+    assert "\n  live:" in text and "\n  live:" not in rest and "playwright@" not in rest
+    assert "pip install" not in rest and "npm install" not in rest and "npx" not in rest, "the build uses the standard library and the lock, nothing installed"
+    lines = [ln.split(" #")[0].strip() for s in WORKFLOW["jobs"]["live"]["steps"] for ln in s.get("run", "").splitlines()]
+    assert [ln for ln in lines if re.search(r'pip install|npm install|npx|playwright"? install', ln)] == [
+        'pip install -e ".[dev]" -c constraints.txt',
+        'npm install --prefix "$RUNNER_TEMP/pw" playwright@1.56.1 --no-save --silent',
+        '"$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium']
+    assert WORKFLOW["jobs"]["live"]["needs"] == "deploy" and WORKFLOW["jobs"]["live"]["permissions"] == {"contents": "read"}
     steps = WORKFLOW["jobs"]["build"]["steps"]
     assert any("setup-python" in s.get("uses", "") for s in steps), "ubuntu-latest's python is not a pinned one"
 
