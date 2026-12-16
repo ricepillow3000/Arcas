@@ -595,8 +595,8 @@ for (const f of SCRIPTS) {
   assert.equal(text((/<h3\b[^>]*>([\s\S]*?)<\/h3>/.exec(web) || [])[1] || ""), "Use Arcas in Excel on the web, no download", "the web box has no heading");
   assert.deepEqual(webSteps, [
     "Download arcas.xml (a small file that tells Excel where Arcas is).",
-    "Click Open Excel on the web (a blank workbook opens). Click Home \u2192 Add-ins \u2192 More Add-ins.",
-    "Click Manage My Add-ins \u2192 Upload My Add-in, then Browse, pick arcas.xml, and click Upload. Can\u2019t find the file? It\u2019s in your Downloads folder.",
+    "Click Open Excel on the web (a blank workbook opens). Click Home \u2192 Add-ins \u2192 Advanced (bottom left of the list).",
+    "Click Upload My Add-in, then Browse, pick arcas.xml, and click Upload. Can\u2019t find the file? It\u2019s in your Downloads folder.",
     "Click Arcas on the Home tab (in a small window it\u2019s under \u22ef), then Find problems.",
   ], "the web box's steps");
   assert.ok(/<li\b[^>]*>[^]*?<a href="arcas\.xml" download><b>arcas\.xml<\/b><\/a>/.test(web), "the web box's first step does not link arcas.xml with a download attribute");
@@ -978,7 +978,8 @@ function woff2(file) {
   // AH-477 raised privacy.html's by 43: the twins' line that install writes today's logo over the old ones Excel saved
   // AH-475 raised index.html by 11 (the headline says checked and proven fixes, no longer a right sheet)
   // AH-480 set each cap to its page's size + 100 again: the new card's og:image:alt moved every page up 3 to 12 bytes
-  const CAPS = { "index.html": 85402, "privacy.html": 84112, "support.html": 80433, "terms.html": 77219, "thanks.html": 75972, "checks.html": 77327, "cases.html": 77050, "code-signing.html": 76652, "testers.html": 77847 };
+  // AH-490 set index.html and testers.html to their size + 100 again: the web steps say Advanced, and two new pictures
+  const CAPS = { "index.html": 85379, "privacy.html": 84112, "support.html": 80433, "terms.html": 77219, "thanks.html": 75972, "checks.html": 77327, "cases.html": 77050, "code-signing.html": 76652, "testers.html": 77819 };
   for (const p of PAGES) {
     const files = [p, ...new Set([...html[p].matchAll(/\s(?:src|href)="([a-z-]+\.(?:css|js))"/g)].map((m) => m[1]))];
     const sizes = files.map((f) => [f, zlib.gzipSync(fs.readFileSync(path.join(SITE, f)), { level: 9 }).length]);
