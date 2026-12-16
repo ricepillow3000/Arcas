@@ -5,12 +5,17 @@ set -euo pipefail
 msg=${1:?usage: coinflip-commit.sh "commit message" [git commit args]}
 shift
 for arg in "$@"; do
+  [ "$arg" = -- ] && break
+  skip=
   case $arg in
-  -n | --no-verify)
+  --no-veri*) [[ --no-verify == "$arg"* ]] && skip=1 ;; # git takes a shortened long flag
+  --*) ;;
+  -*) flags=${arg#-} && flags=${flags%%[mFcCt]*} && [[ $flags == *n* ]] && skip=1 ;; # -qn, -nm; -mnits is a message
+  esac
+  if [ -n "$skip" ]; then
     echo "No $arg: my git gate has to see every commit." >&2
     exit 1
-    ;;
-  esac
+  fi
 done
 if ! git config user.name >/dev/null || ! git config user.email >/dev/null; then
   echo "Set git config user.name and user.email before committing." >&2
