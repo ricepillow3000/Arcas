@@ -18,7 +18,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "$CLAUDE_PROJECT_DIR/.claude/hooks/pstack-install.sh",
+            "command": "$CLAUDE_PROJECT_DIR/.claude/hooks/poteto-mode-on.sh",
             "timeout": 300
           },
           {
