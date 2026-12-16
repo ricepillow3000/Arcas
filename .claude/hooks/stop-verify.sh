@@ -20,6 +20,10 @@ s = json.load(open('.claude/settings.json'))
 src = s.get('extraKnownMarketplaces', {}).get('cursor-plugins', {}).get('source', {})
 ok = src == {'source': 'github', 'repo': 'cursor/plugins'} and s.get('enabledPlugins', {}).get('pstack@cursor-plugins') is True
 sys.exit(0 if ok else 'Lauren Tan\'s official pstack pin is gone from .claude/settings.json. Put back cursor-plugins (github, cursor/plugins) and pstack@cursor-plugins: true, and run plugin commands from \$HOME, never inside the repo.')"
+if compgen -G ".claude/skills/*pstack*" >/dev/null || compgen -G ".claude/skills/poteto*" >/dev/null; then
+  echo "No hand-made pstack copy in .claude/skills/: Arcas uses only the official plugin from cursor/plugins. Delete the copy; .claude/hooks/pstack-install.sh installs the real one." >&2
+  exit 2
+fi
 run "$py" -c "import sys, yaml; [yaml.safe_load(open(f, encoding='utf-8')) for f in sys.argv[1:]]" .github/workflows/*.yml
 run "$py" -m ruff check --select S --ignore S101 backend/anomaly_hunter tools
 run "$py" tools/mutate.py --stale

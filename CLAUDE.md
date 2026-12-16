@@ -264,8 +264,8 @@ row a ticket touches before changing it, and update that row in the same commit 
 ## pstack & Verification Workflow (John, 2026-12-16)
 - Before a non-trivial code edit, bug fix or refactor, run `/pstack:poteto-mode`: Lauren Tan's official plugin,
   `pstack@cursor-plugins` from github.com/cursor/plugins, turned on in `.claude/settings.json` and put in at session
-  start by `.claude/hooks/pstack-install.sh` (cloud sessions skip a repo's plugins). If a cloud sandbox did
-  not load it, follow `.claude/skills/pstack/` (the same files, copied unchanged). pstack runs all the work, its own
+  start by `.claude/hooks/pstack-install.sh` (cloud sessions skip a repo's plugins). It is the only pstack: no
+  hand-made copy in `.claude/skills/` (the Stop hook refuses one). pstack runs all the work, its own
   subagents included: this repo has no pod agents (John, 2026-12-16), and where `.claude/workflow.md` names helpers by
   role, pstack's subagents fill those roles.
 - One pstack per session: each session John opens loads the plugin itself, with its own poteto-agent subagents, so N
