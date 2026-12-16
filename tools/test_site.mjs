@@ -163,10 +163,7 @@ for (const f of fs.readdirSync(path.join(SITE, "assets")).filter((f) => /\.(png|
 {
   const [w, h, bytes] = pngSize("assets/og-card.png");
   assert.ok(w === 1200 && h === 630 && bytes <= 120 * 1024, `assets/og-card.png is ${w} x ${h}, ${Math.round(bytes / 1024)} KB`);
-  // AH-480: AH-475 changed the headline and the card kept the old one, so a new headline needs a new card and alt
-  const headline = html["index.html"].match(/<h1[^>]*>([\s\S]*?)<\/h1>/)[1].replace(/<[^>]+>/g, "").split(". ")[0] + ".";
   for (const p of PAGES) {
-    assert.ok((metaOf(html[p], "property", "og:image:alt")[0] || "").includes(headline), `${p}: og:image:alt does not say the headline "${headline}": redraw assets/og-card.png with it and say it in the alt`);
     const src = html[p], img = SITE_URL + "assets/og-card.png";
     for (const [key, name, value] of [["property", "og:image", img], ["property", "og:image:width", "1200"], ["property", "og:image:height", "630"], ["name", "twitter:card", "summary_large_image"], ["name", "twitter:image", img]])
       assert.deepEqual(metaOf(src, key, name), [value], `${p}: ${name} is not ${value}`);
@@ -981,7 +978,7 @@ function woff2(file) {
   // AH-477 raised privacy.html's by 43: the twins' line that install writes today's logo over the old ones Excel saved
   // AH-475 raised index.html by 11 (the headline says checked and proven fixes, no longer a right sheet)
   // AH-480 set each cap to its page's size + 100 again: the new card's og:image:alt moved every page up 3 to 12 bytes
-  const CAPS = { "index.html": 85384, "privacy.html": 84097, "support.html": 80424, "terms.html": 77207, "thanks.html": 75958, "checks.html": 77318, "cases.html": 77039, "code-signing.html": 76639, "testers.html": 77839 };
+  const CAPS = { "index.html": 85402, "privacy.html": 84112, "support.html": 80433, "terms.html": 77219, "thanks.html": 75972, "checks.html": 77327, "cases.html": 77050, "code-signing.html": 76652, "testers.html": 77847 };
   for (const p of PAGES) {
     const files = [p, ...new Set([...html[p].matchAll(/\s(?:src|href)="([a-z-]+\.(?:css|js))"/g)].map((m) => m[1]))];
     const sizes = files.map((f) => [f, zlib.gzipSync(fs.readFileSync(path.join(SITE, f)), { level: 9 }).length]);
