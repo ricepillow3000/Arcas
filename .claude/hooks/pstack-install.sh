@@ -2,6 +2,7 @@
 # Cloud sessions skip a repo's plugins, so this puts Lauren Tan's official pstack in when it's missing.
 # It runs from $HOME: a plugin command run inside the repo can wipe the pin in .claude/settings.json.
 cd "$HOME" || exit 0
+exec 9>"$HOME/.pstack-install.lock" && flock 9 # poteto-mode-on.sh runs 3 at once: one installs, the others wait
 t=()
 command -v timeout >/dev/null && t=(timeout 60) # a stuck download can't hold session start
 "${t[@]}" claude plugin list 2>/dev/null | grep -q "pstack@cursor-plugins" && exit 0
