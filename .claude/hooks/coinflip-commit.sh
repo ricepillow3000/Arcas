@@ -4,6 +4,14 @@
 set -euo pipefail
 msg=${1:?usage: coinflip-commit.sh "commit message" [git commit args]}
 shift
+for arg in "$@"; do
+  case $arg in
+  -n | --no-verify)
+    echo "No $arg: my git gate has to see every commit." >&2
+    exit 1
+    ;;
+  esac
+done
 if ! git config user.name >/dev/null || ! git config user.email >/dev/null; then
   echo "Set git config user.name and user.email before committing." >&2
   exit 1

@@ -263,7 +263,8 @@ row a ticket touches before changing it, and update that row in the same commit 
 
 ## pstack & Verification Workflow (John, 2026-12-16)
 - Before a non-trivial code edit, bug fix or refactor, run `/pstack:poteto-mode`: Lauren Tan's official plugin,
-  `pstack@cursor-plugins` from github.com/cursor/plugins, turned on in `.claude/settings.json`. If a cloud sandbox did
+  `pstack@cursor-plugins` from github.com/cursor/plugins, turned on in `.claude/settings.json` and put in at session
+  start by `.claude/hooks/pstack-install.sh` (cloud sessions skip a repo's plugins). If a cloud sandbox did
   not load it, follow `.claude/skills/pstack/` (the same files, copied unchanged). pstack runs all the work, its own
   subagents included: this repo has no pod agents (John, 2026-12-16), and where `.claude/workflow.md` names helpers by
   role, pstack's subagents fill those roles.
@@ -283,5 +284,5 @@ row a ticket touches before changing it, and update that row in the same commit 
 - Every commit goes through `.claude/hooks/coinflip-commit.sh "message" [git commit args]`, never a bare `git commit`.
   One fair byte of /dev/urandom per commit: heads, the configured git user alone (John, per the Commits rules above);
   tails, it ends with exactly "Co-Authored-By: Claude <noreply@anthropic.com>". It removes any co-author, Claude-Session
-  or Generated-by line first, and `includeCoAuthoredBy` is false, so nothing else adds one. Where the vault's git gate
+  or Generated-by line first, refuses -n/--no-verify, and `includeCoAuthoredBy` is false, so nothing else adds one. Where the vault's git gate
   is installed its commit-msg hook flips too, and its flip is the one that stands.

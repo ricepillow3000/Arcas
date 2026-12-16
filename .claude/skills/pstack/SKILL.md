@@ -18,5 +18,6 @@ checks on every change: RED, GREEN, and proof as the real user with screenshots.
 
 Copied unchanged from the Claude Code build (`harness/pstack/claude-code`) of cursor/plugins at commit
 `ddb8f8d2a0ba1b73f23431b5f03c80a3dfc6a108` (pstack 0.15.51, MIT, `LICENSE`). Left out: poteto-mode's `scripts/` (the PR
-watcher and worktree audit, TypeScript) and the skills poteto-mode names that are not principles (architect, arena,
+watcher and worktree audit, TypeScript), `references/bugbot-triage.md` (Cursor's Bugbot only, and its "Temporary"
+heading trips my git gate's excuse-word check) and the skills poteto-mode names that are not principles (architect, arena,
 swarm, interrogate and others): those come only with the plugin.
