@@ -2,7 +2,7 @@
 
 This prints at the start of every session (.claude/hooks/session-start.sh) and holds no matter what the task is.
 Master copy: second-brain-vault/.claude/workflow.md. Full rules: the vault's 90-System/Verify-First-Workflow.md
-and 90-System/Pod-Workflow.md, and Claude Code memory. A repo's own CLAUDE.md gates still win.
+and pstack (Lauren Tan's official plugin), and Claude Code memory. A repo's own CLAUDE.md gates still win.
 
 Lauren's trust pyramid, most trust at the bottom. Put each rule as low as it can go:
 1. The codebase: design APIs and structure so the wrong thing is hard to write. Refactor rather than warn.
@@ -22,13 +22,14 @@ This order comes from summaries of her talk (secondary sources), not the talk it
 Every session:
 - Ticket first on the vault board. Then a check alone, seen failing (RED), then the fix (GREEN), as two steps.
   A wording change gets a check too.
-- Verifier walks `.claude/feature-map.md` (team repos: the vault's 90-System/feature-maps/) for every feature the change can touch.
+- The verify step walks `.claude/feature-map.md` (team repos: the vault's 90-System/feature-maps/) for every feature the change can touch.
 - Humans review the evidence, not just the diff: every report carries the RED and GREEN lines, the gate run and the
   screenshots.
 - No shortcuts: every step, every task, in order; if a step can't be done, stop and tell John. The coin is only for the commit co-author line and never decides whether the workflow runs: the workflow runs 100% in every session.
 - Root causes only: no workarounds, timers, sleeps or timing guesses, retries to get green, skipped or flaky tests.
-- Helpers are the agents researcher (haiku), builder (sonnet), verifier (sonnet) and reviewer (opus; always for code
-  that saves, loads, deletes or signs in). 2 fix rounds, then John breaks the tie.
+- pstack is the workflow: start each task with /pstack:poteto-mode (Lauren Tan's official plugin from github.com/cursor/plugins,
+  installed at session start). It picks the playbook, and its own pstack:poteto-agent subagents research, build, verify and
+  review. Code that saves, loads, deletes or signs in always gets a review. 2 fix rounds, then John breaks the tie.
 - Trust grows with the checks: auto-merge only when every check is green, on John's own repos, never on SwayForm.
 - Commits: one commit per ticket (John, 2026-12-09): the check and the fix together, after the check was seen
   failing, with the RED and GREEN lines in it, and a casual 6th-grade why. The commits rule below decides author and co-author.
