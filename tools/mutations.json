@@ -13003,6 +13003,17 @@
   ]
  },
  {
+  "id": "pages-live-playwright-exact-loosen",
+  "guard": "The live job installs one exact Playwright",
+  "file": ".github/workflows/pages.yml",
+  "old": "playwright@1.56.1",
+  "new": "playwright",
+  "kind": "loosen",
+  "tests": [
+   "backend/tests/test_build_site.py::test_pages_uses_only_pinned_tools"
+  ]
+ },
+ {
   "id": "security-node-exact-loosen",
   "guard": "The security checks pin one exact Node for the website test",
   "file": ".github/workflows/security.yml",
