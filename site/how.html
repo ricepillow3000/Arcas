@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Arcas behind the scenes: how it finds a mistake, how we test it and how it gets built</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: https://*.goatcounter.com; font-src 'self'; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta name="description" content="Find the wrong balance in a small ledger, see how Arcas found it, how we test it on sheets it has never seen and how each change to it gets made.">
+<link rel="canonical" href="https://ricepillow3000.github.io/Arcas/how.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Arcas">
+<meta property="og:title" content="Arcas behind the scenes: how it finds a mistake, how we test it and how it gets built">
+<meta property="og:description" content="Find the wrong balance in a small ledger, see how Arcas found it, how we test it on sheets it has never seen and how each change to it gets made.">
+<meta property="og:url" content="https://ricepillow3000.github.io/Arcas/how.html">
+<meta property="og:image" content="https://ricepillow3000.github.io/Arcas/assets/og-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The Arcas coin logo in gold, cream and wine, beside the name ARCAS, a gold divider and the word Excel, centered on navy.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://ricepillow3000.github.io/Arcas/assets/og-card.png">
+<link rel="icon" href="assets/crest4-32.png" sizes="32x32">
+<link rel="icon" href="assets/crest4-64.png" sizes="64x64">
+<link rel="icon" href="assets/crest4-192.png" sizes="192x192">
+<link rel="apple-touch-icon" href="assets/crest4-180.png">
+<link rel="preload" href="assets/plus-jakarta-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css">
+<link rel="preload" href="motion.js" as="script">
+<script src="boot.js"></script>
+</head>
+<body id="how-page">
+<a class="skip-link" href="#page">Skip to content</a>
+<aside class="notice-bar" aria-label="Announcement"><p>Free in Excel<span class="wide-only"> on the web · a scan never leaves your PC</span></p></aside>
+<header class="bar">
+  <div class="wrap cols">
+    <a class="brand" href="index.html" aria-label="Arcas home"><svg class="logo" viewBox="0 0 41 41" aria-hidden="true"><defs><radialGradient id="c41-d" cx="50%" cy="42%" r="62%"><stop offset="0" stop-color="#F7F5F0"/><stop offset="1" stop-color="#E3DBCA"/></radialGradient><filter id="c41-g" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="3" seed="3" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 .05 0 0 0 0 .1 0 0 0 0 .22 0 0 0 -2 1.25"/><feComponentTransfer><feFuncA type="linear" slope=".07"/></feComponentTransfer><feComposite in2="SourceGraphic" operator="in"/></filter><clipPath id="c41-r"><rect x="21" width="20" height="41"/></clipPath><clipPath id="c41-l"><rect width="20" height="41"/></clipPath><mask id="c41-m"><g clip-path="url(#c41-r)"><path class="sweep-a" d="M20.5 0 A20.5 20.5 0 0 1 20.5 41 Z" fill="#fff"/></g><g clip-path="url(#c41-l)"><path class="sweep-b" d="M20.5 41 A20.5 20.5 0 0 1 20.5 0 Z" fill="#fff"/></g></mask></defs><g><circle cx="20.5" cy="20.5" r="18.5" fill="url(#c41-d)"/><circle cx="20.5" cy="20.5" r="18.5" fill="#000" filter="url(#c41-g)"/><circle class="ring-sweep" cx="20.5" cy="20.5" r="19.5" fill="none" stroke="#997D3A" stroke-width="2" mask="url(#c41-m)"/><circle class="ring-whole" cx="20.5" cy="20.5" r="19.5" fill="none" stroke="#997D3A" stroke-width="2"/><path d="M15.5 9 L18.3 9 L18.1 12 L14.7 12Z" fill="#6B1E2E"/><path d="M19.3 9 L21.7 9 L21.9 12 L19.1 12Z" fill="#6B1E2E"/><path d="M22.7 9 L25.5 9 L26.3 12 L22.9 12Z" fill="#6B1E2E"/><path d="M14.5 13 L18 13 L17.7 16 L13.7 16Z" fill="#5B1E30"/><path d="M23 13 L26.5 13 L27.3 16 L23.3 16Z" fill="#5B1E30"/><path d="M13.5 17 L17.7 17 L17.4 20 L12.7 20Z" fill="#4B1C35"/><path d="M23.3 17 L27.5 17 L28.3 20 L23.6 20Z" fill="#4B1C35"/><path d="M12.5 21 L17.3 21 L17.1 24 L11.7 24Z" fill="#371C3A"/><path d="M18.3 21 L22.7 21 L22.9 24 L18.1 24Z" fill="#371C3A"/><path d="M23.7 21 L28.5 21 L29.3 24 L23.9 24Z" fill="#371C3A"/><path d="M11.4 25 L17 25 L16.7 28 L10.7 28Z" fill="#211B3C"/><path d="M24 25 L29.6 25 L30.3 28 L24.3 28Z" fill="#211B3C"/><path d="M10.4 29 L16.6 29 L16.4 32 L9.7 32Z" fill="#0C1938"/><path d="M24.4 29 L30.6 29 L31.3 32 L24.6 32Z" fill="#0C1938"/></g></svg><span>Arcas</span></a>
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="main-nav">Menu</button><nav class="links" id="main-nav" aria-label="Main"><a href="index.html">Product</a><a href="checks.html">Checks</a><a href="how.html" aria-current="page">Inside Arcas</a><a href="privacy.html">Privacy &amp; security</a><a href="support.html">Support</a><a class="btn-trim" href="index.html#download">Get Arcas</a></nav>
+  </div>
+</header>
+
+<main id="page" data-page="how">
+  <section class="page-head">
+    <div class="wrap cols">
+      <h1 data-enter="left" id="how-title">Inside Arcas</h1>
+      <p class="calm" data-enter="left">Follow one mistake the whole way.</p>
+    </div>
+  </section>
+
+  <!-- AH-491 (John: not a slideshow, a story that follows one mistake). The figures in the experiment are read by
+       tools/test_site.mjs from the stress test's own record -->
+  <section class="section" id="game" aria-labelledby="game-title">
+    <div class="wrap cols" data-reveal-group>
+      <h2 class="sec-title reveal-item" data-depth="0.03" id="game-title">Can you find the mistake?</h2>
+      <div class="how-game reveal-item">
+        <table class="how-ledger" aria-label="A ledger of eleven rows with one balance typed wrong">
+          <thead><tr><th scope="col">Date</th><th scope="col">Details</th><th scope="col">In</th><th scope="col">Out</th><th scope="col">Balance</th></tr></thead>
+          <tbody>
+            <tr><td>1 Mar</td><td>Opening balance</td><td data-label="In"></td><td data-label="Out"></td><td data-label="Balance"><span class="how-cell" data-day="1 Mar">500</span></td></tr>
+            <tr><td>3 Mar</td><td>Sale, Hart &amp; Co</td><td data-label="In">120</td><td data-label="Out"></td><td data-label="Balance"><span class="how-cell" data-day="3 Mar">620</span></td></tr>
+            <tr><td>5 Mar</td><td>Refund, Oak Cafe</td><td data-label="In"></td><td data-label="Out">50</td><td data-label="Balance"><span class="how-cell how-hit" data-wrong data-day="5 Mar">750</span></td></tr>
+            <tr><td>8 Mar</td><td>Postage</td><td data-label="In"></td><td data-label="Out">20</td><td data-label="Balance"><span class="how-cell" data-day="8 Mar">550</span></td></tr>
+            <tr><td>9 Mar</td><td>Sale, Reed Ltd</td><td data-label="In">60</td><td data-label="Out"></td><td data-label="Balance"><span class="how-cell" data-day="9 Mar">610</span></td></tr>
+            <tr><td>12 Mar</td><td>Sale, Pine Bakery</td><td data-label="In">90</td><td data-label="Out"></td><td data-label="Balance"><span class="how-cell" data-day="12 Mar">700</span></td></tr>
+            <tr><td>14 Mar</td><td>Rent</td><td data-label="In"></td><td data-label="Out">80</td><td data-label="Balance"><span class="how-cell" data-day="14 Mar">620</span></td></tr>
+            <tr><td>16 Mar</td><td>Sale, Hart &amp; Co</td><td data-label="In">150</td><td data-label="Out"></td><td data-label="Balance"><span class="how-cell" data-day="16 Mar">770</span></td></tr>
+            <tr><td>19 Mar</td><td>Paper</td><td data-label="In"></td><td data-label="Out">30</td><td data-label="Balance"><span class="how-cell" data-day="19 Mar">740</span></td></tr>
+            <tr><td>21 Mar</td><td>Sale, Reed Ltd</td><td data-label="In">80</td><td data-label="Out"></td><td data-label="Balance"><span class="how-cell" data-day="21 Mar">820</span></td></tr>
+            <tr><td>23 Mar</td><td>Phone bill</td><td data-label="In"></td><td data-label="Out">40</td><td data-label="Balance"><span class="how-cell" data-day="23 Mar">780</span></td></tr>
+          </tbody>
+        </table>
+        <p class="how-say" role="status">The mistake is marked above. 500 + 120 &minus; 50 = 570, not 750.</p>
+        <button type="button" class="btn btn-ghost how-show">Show me</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="section band-panel" id="path" aria-labelledby="path-title">
+    <div class="wrap cols" data-reveal-group>
+      <h2 class="sec-title reveal-item" data-depth="0.03" id="path-title">Here is how Arcas saw it, step by step</h2>
+      <ol class="how-flow" data-reveal-group="rows">
+        <li class="reveal-item">Your sheet</li>
+        <li class="reveal-item">Arcas on your PC</li>
+        <li class="reveal-item">The balance check: Balance 620 + In &minus; Out = 570</li>
+        <li class="reveal-item how-hit">This cell says 750</li>
+        <li class="reveal-item">A fix card: Balance is 750, but the row above and the row below both carry on from 570.</li>
+      </ol>
+      <p class="sec-lede reveal-item">The scan runs on your PC. The AI buttons send data only when you click one. Ask AI sends the flagged row and up to 5 rows above and below it.</p>
+    </div>
+  </section>
+
+  <section class="section" id="score" aria-labelledby="score-title">
+    <div class="wrap cols" data-reveal-group>
+      <h2 class="sec-title reveal-item" data-depth="0.03" id="score-title">We test Arcas the same way</h2>
+      <ol class="how-flow reveal-item">
+        <li>We hide mistakes in sheets and lock the answer key away</li>
+        <li>Arcas hunts without the key</li>
+        <li>We open the key and score it</li>
+      </ol>
+      <p class="how-score reveal-item"><span><b>199 of 201</b> mistakes found in 42 sheets it had never seen.</span> <span><b>0</b> serious false alarms in 6,954 clean rows of those test sheets.</span></p>
+    </div>
+  </section>
+
+  <section class="section band-panel" id="build" aria-labelledby="build-title">
+    <div class="wrap cols" data-reveal-group>
+      <h2 class="sec-title reveal-item" data-depth="0.03" id="build-title">How a change to Arcas gets made</h2>
+      <ol class="how-flow" data-reveal-group="rows">
+        <li class="reveal-item">A test that fails first</li>
+        <li class="reveal-item">The smallest fix</li>
+        <li class="reveal-item">Tried like a real person, on a laptop and a phone</li>
+        <li class="reveal-item">Every check passes</li>
+        <li class="reveal-item">A person says yes</li>
+      </ol>
+      <p class="sec-lede reveal-item">AI helpers read, build, try and review. A person decides what ships. We also break Arcas on purpose 2,000+ ways.</p>
+    </div>
+  </section>
+
+  <section class="section" id="next" aria-label="Where to next">
+    <div class="wrap cols" data-reveal-group>
+      <p class="next-step reveal-item"><a class="btn btn-primary" href="checks.html">See every check</a> <a class="btn btn-ghost" href="index.html#download">Get Arcas</a></p>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap cols" data-reveal-group>
+    <span class="reveal-item">Arcas · made by one person · free, with no warranty<br>No cookies, no tracking of you.<br>Microsoft and Excel are trademarks of Microsoft Corporation. Arcas is not affiliated with Microsoft.</span>
+    <nav class="reveal-item" aria-label="Footer">
+      <a href="index.html#download">Download</a>
+      <a href="code-signing.html">Code signing policy</a>
+      <a href="privacy.html">Privacy &amp; security</a>
+      <a href="terms.html">Terms</a>
+      <a href="cases.html">Real examples</a>
+      <a href="support.html">Support</a>
+      <a href="https://github.com/ricepillow3000/Arcas">Source</a>
+    </nav>
+  </div>
+</footer>
+<script src="motion.js" defer></script>
+<script src="field.js" defer></script>
+<script src="home.js" defer></script>
+<script src="support.js" defer></script>
+<script src="how.js" defer></script>
+<script src="transition.js" defer></script>
+<script src="count.js" defer></script>
+</body>
+</html>
