@@ -1014,7 +1014,7 @@ function woff2(file) {
   // AH-490 set index.html and testers.html to their size + 100 again: the web steps say Advanced, and two new pictures
   // AH-491 set each cap to its page's size + 100 again: the Inside Arcas page (how.html), its link in every bar, its styles and
   // the home page's link to it
-  const CAPS = { "index.html": 86837, "privacy.html": 85553, "support.html": 81871, "terms.html": 78658, "thanks.html": 77414, "checks.html": 78768, "how.html": 78486, "cases.html": 78491, "code-signing.html": 78094, "testers.html": 79259 };
+  const CAPS = { "index.html": 86837, "privacy.html": 85553, "support.html": 81871, "terms.html": 78658, "thanks.html": 77414, "checks.html": 78768, "how.html": 78479, "cases.html": 78491, "code-signing.html": 78094, "testers.html": 79259 };
   for (const p of PAGES) {
     const files = [p, ...new Set([...html[p].matchAll(/\s(?:src|href)="([a-z-]+\.(?:css|js))"/g)].map((m) => m[1]))];
     const sizes = files.map((f) => [f, zlib.gzipSync(fs.readFileSync(path.join(SITE, f)), { level: 9 }).length]);
@@ -4949,7 +4949,7 @@ const SK_UP = () => { const el = document.getElementById("loading"), b = el && e
     await done(t, where, [API]);
   }
   const t = await open("how.html", { js: false }), r = await play(t.page);
-  want(r.said.join() === "The mistake is marked below. 500 + 120 \u2212 50 = 570, not 750." && r.buttons === 0 && r.outline === WINE && r.show === "none", `AH-491 with no script the prompt, the marked cell and the answer are not all shown, or a cell is a dead button: ${JSON.stringify(r)}`);
+  want(r.said.join() === "The mistake is marked above. 500 + 120 \u2212 50 = 570, not 750." && r.buttons === 0 && r.outline === WINE && r.show === "none", `AH-491 with no script the prompt, the marked cell and the answer are not all shown, or a cell is a dead button: ${JSON.stringify(r)}`);
   await done(t, "AH-491 no script", [API]);
   assert.deepEqual(miss, [], `AH-491:\n${miss.join("\n")}`);
   console.log("AH-491: Inside Arcas's game (a wrong tap says look again, the right one or Show me outlines the cell and shows the maths, 44 px on a phone, the answer shown with no script, and no dead buttons)");

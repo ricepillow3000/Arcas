@@ -52,6 +52,7 @@ def test_the_engine_flags_the_750_cell_and_only_it_and_suggests_570():
     row = out[wrong[0]]
     assert row["cells"] == ["Balance"] and row["likely"] == {"Balance": 570.0}
     assert "Balance 620 + In - Out = 570" in row["reason"]
+    assert "does not follow the row above" in row["reason"] and "the row below starts from 570" in row["reason"]
 
 
 def test_the_steps_and_fix_card_quote_what_the_engine_and_the_pane_say():
@@ -61,3 +62,9 @@ def test_the_steps_and_fix_card_quote_what_the_engine_and_the_pane_say():
     pane = (ROOT / "frontend" / "features" / "fix.js").read_text(encoding="utf-8")
     assert "`${c} is ${v}, but the row above and the row below both carry on from ${typo}`" in pane
     assert "Balance is 750, but the row above and the row below both carry on from 570." in text
+    assert "570. Accept?" not in text
+
+
+def test_with_no_script_the_hint_points_up_at_the_ledger_it_sits_under():
+    html = (ROOT / "site" / "how.html").read_text(encoding="utf-8")
+    assert html.index("<table") < html.index("The mistake is marked above.")
