@@ -377,9 +377,6 @@ table.grid { width: 100%; border-collapse: collapse; font: 400 var(--fs--1)/1.3 
 /* the way on to the checks, right under the sheet (AH-91) */
 .next-up { grid-column: 1 / -1; margin-top: var(--s3); display: flex; justify-content: center; }
 .next-step { grid-column: 1 / -1; margin-top: var(--s5); } /* AH-227 W-17 */
-/* AH-491 Inside Arcas: one mistake followed the whole way. A step is a square box with a gold arrow to the next (down on a
-   phone, across from 761 px); the cell a check points at is outlined in the wine. The game's answer is shown with no
-   script and hidden only under html[data-js]; what the reader does only changes which line is drawn, so nothing moves */
 .how-flow { grid-column: 1 / -1; display: grid; gap: var(--s4) var(--s3); margin: var(--s4) 0 0; padding: 0; list-style: none; }
 .how-flow li { position: relative; padding: var(--s2); border: 1px solid var(--ink); background: var(--paper); color: var(--ink); font-size: var(--fs-0); font-weight: 600; line-height: 1.3; }
 .how-flow li:not(:last-child)::after { content: ""; position: absolute; top: calc(100% + var(--s1)); left: calc(50% - 6px); width: 12px; height: 16px; background: var(--gold); clip-path: polygon(40% 0, 60% 0, 60% 55%, 100% 55%, 50% 100%, 0 55%, 40% 55%); }
@@ -396,17 +393,15 @@ html[data-js] .how-cell:hover { border-color: var(--ink); }
 html[data-js] .how-game:not([data-state="solved"]) .how-cell.how-hit { border-color: var(--rule); color: var(--ink); font-weight: inherit; }
 html[data-js] .how-game:not([data-state="solved"]) .how-cell.how-hit:hover { border-color: var(--ink); }
 html[data-js] .how-game[data-state="solved"] .how-cell.how-hit { border-color: var(--wine); color: var(--wine); font-weight: 800; }
-.how-say { display: grid; }
-.how-say > p { grid-area: 1 / 1; visibility: hidden; font-size: var(--fs-1); line-height: 1.45; color: var(--ink-2); }
-.how-say .how-answer { visibility: visible; color: var(--wine); font-weight: 700; }
-html[data-js] .how-game .how-answer { visibility: hidden; }
-html[data-js] .how-game:not([data-state]) .how-ask, html[data-js] .how-game[data-state="nope"] .how-nope, html[data-js] .how-game[data-state="solved"] .how-answer { visibility: visible; }
+.how-say { min-height: 2.9em; font-size: var(--fs-1); line-height: 1.45; color: var(--ink-2); }
+html:not([data-js]) .how-say, .how-game[data-state="solved"] .how-say { color: var(--wine); font-weight: 700; }
 html:not([data-js]) .how-show, .how-game[data-state="solved"] .how-show { display: none; }
 .how-score { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--s3) var(--s5); margin-top: var(--s4); padding-top: var(--s3); border-top: 1px solid var(--ink); color: var(--ink-2); }
 .how-score span { max-width: 20rem; }
 .how-score b { display: block; font-size: min(var(--fs-4), 11vw); line-height: 1.1; color: var(--wine); }
 #how-page .sec-lede { grid-column: 1 / span 6; }
-#how-page .next-step { display: flex; flex-wrap: wrap; gap: var(--s2); }
+#how-page #next { padding-block: var(--s5); }
+#how-page .next-step { margin-top: 0; display: flex; flex-wrap: wrap; gap: var(--s2); }
 @media (min-width: 761px) {
   .how-flow { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
   .how-flow li:not(:last-child)::after { top: calc(50% - 6px); left: calc(100% + 4px); width: 16px; height: 12px; clip-path: polygon(0 40%, 55% 40%, 55% 0, 100% 50%, 55% 100%, 55% 60%, 0 60%); }
@@ -421,7 +416,6 @@ html:not([data-js]) .how-show, .how-game[data-state="solved"] .how-show { displa
   .how-ledger td[data-label]::before { content: attr(data-label) / ""; display: block; font-size: var(--fs--2); color: var(--muted); }
   .how-ledger td:empty::before { content: none; }
   .how-cell { min-height: 44px; text-align: left; }
-}
 }
 .band-dark .btn-primary:focus-visible { outline-color: var(--gold-hi); } /* its navy ring on the navy band */
 /* the real pane after a scan (AH-156: a page with no picture of its product reads as made up), beside the checks on the

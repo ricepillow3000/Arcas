@@ -856,9 +856,20 @@ function woff2(file) {
     const row = /^\| Planted mistakes found, blind bench \((\d+) sheets[^|]*\| (\d+) of (\d+), (\d+) Medium\+ false alarms in ([\d,]+) clean rows \|$/m.exec(doc);
     assert.ok(row, "docs/proof/2026-11-05-stress-test.md has no blind bench row");
     const [, sheets, found, planted, falseAlarms, clean] = row;
-    assert.ok(said.includes(`${found} of ${planted} mistakes found in ${sheets} sheets it had never seen. ${falseAlarms} false alarms in ${clean} clean rows.`), `how.html does not say the blind bench's own figures (${found} of ${planted}, ${sheets} sheets, ${falseAlarms} false alarms in ${clean} clean rows)`);
+    assert.ok(said.includes(`${found} of ${planted} mistakes found in ${sheets} sheets it had never seen. ${falseAlarms} serious false alarms in ${clean} clean rows of those test sheets.`), `how.html does not say the blind bench's own figures (${found} of ${planted}, ${sheets} sheets, ${falseAlarms} serious (Medium+) false alarms in ${clean} clean rows)`);
     const broken = /([\d,]+)\+ ways/.exec(said);
     if (broken) assert.ok(JSON.parse(fs.readFileSync(path.join(SITE, "..", "tools", "mutations.json"), "utf8")).length >= parseInt(broken[1].replace(",", ""), 10), `how.html says Arcas is broken on purpose ${broken[1]}+ ways, and tools/mutations.json holds fewer`);
+    const privacy = fs.readFileSync(path.join(SITE, "..", "PRIVACY.md"), "utf8");
+    assert.ok(said.includes("The scan runs on your PC. The AI buttons send data only when you click one. Ask AI sends the flagged row and up to 5 rows above and below it."), "how.html does not say what the AI buttons send");
+    assert.ok(/\*\*Ask AI\*\* \(fix a row\) sends the column names, the row you asked about, up to 5 rows above and 5 below/.test(privacy.replace(/\s+/g, " ")), "PRIVACY.md no longer says Ask AI sends the flagged row and up to 5 rows above and below it, so how.html's line is stale");
+    {
+      let depth = 0;
+      for (const ch of css.replace(/\/\*[\s\S]*?\*\//g, "").replace(/"[^"\n]*"|'[^'\n]*'/g, "")) {
+        if (ch === "{") depth++; else if (ch === "}") depth--;
+        assert.ok(depth >= 0, "styles.css has a } with no { before it: the browser drops the rule after it");
+      }
+      assert.equal(depth, 0, "styles.css has a { with no }");
+    }
     const words = said.split(" ").length;
     assert.ok(words <= 300, `how.html shows ${words} words in <main>, 300 at most: cut words (the page is five short pictures, not an article)`);
   }
@@ -1003,7 +1014,7 @@ function woff2(file) {
   // AH-490 set index.html and testers.html to their size + 100 again: the web steps say Advanced, and two new pictures
   // AH-491 set each cap to its page's size + 100 again: the Inside Arcas page (how.html), its link in every bar, its styles and
   // the home page's link to it
-  const CAPS = { "index.html": 86992, "privacy.html": 85708, "support.html": 82026, "terms.html": 78813, "thanks.html": 77569, "checks.html": 78923, "how.html": 78615, "cases.html": 78646, "code-signing.html": 78249, "testers.html": 79414 };
+  const CAPS = { "index.html": 86837, "privacy.html": 85553, "support.html": 81871, "terms.html": 78658, "thanks.html": 77414, "checks.html": 78768, "how.html": 78486, "cases.html": 78491, "code-signing.html": 78094, "testers.html": 79259 };
   for (const p of PAGES) {
     const files = [p, ...new Set([...html[p].matchAll(/\s(?:src|href)="([a-z-]+\.(?:css|js))"/g)].map((m) => m[1]))];
     const sizes = files.map((f) => [f, zlib.gzipSync(fs.readFileSync(path.join(SITE, f)), { level: 9 }).length]);
@@ -4916,17 +4927,17 @@ const SK_UP = () => { const el = document.getElementById("loading"), b = el && e
   console.log("AH-318: the loading screen is the page's own skeleton, every part within 2 px of where the real one lands (index at 1280, 1440, 390, 320; checks at 1280, 390)");
 }
 // ---- AH-491: Inside Arcas opens with a game: tap the balance that is wrong. A wrong tap says to look again; the right one,
-// or Show me, outlines it in the wine and shows the maths in place. With no script the answer is simply there ----
+// or Show me, outlines it in the wine and shows the maths in place. With no script the answer is there ----
 {
   const WINE = "rgb(107, 30, 46)", miss = [];
   const want = (ok, what) => { if (!ok) miss.push(what); };
   const play = (p) => p.evaluate(() => { const g = document.querySelector(".how-game"), c = document.querySelector(".how-cell[data-wrong]"), show = document.querySelector(".how-show");
-    return { state: g.getAttribute("data-state") || "", said: [...document.querySelectorAll(".how-say p")].filter((e) => getComputedStyle(e).visibility === "visible").map((e) => e.textContent), outline: getComputedStyle(c).borderTopColor,
+    return { state: g.getAttribute("data-state") || "", said: [document.querySelector(".how-say").textContent], live: document.querySelectorAll(".how-say[role=status]").length, buttons: document.querySelectorAll("button.how-cell").length, outline: getComputedStyle(c).borderTopColor,
       show: getComputedStyle(show).display, focus: document.activeElement === c, cell: Math.round(c.getBoundingClientRect().height), sideways: document.documentElement.scrollWidth - innerWidth }; });
   for (const width of [1280, 390]) {
     const where = `AH-491 the game at ${width}px`;
     let t = await open("how.html", { width, touch: width < 700 }), p = t.page, r = await play(p);
-    want(r.said.join() === "Tap the balance that looks wrong." && r.outline !== WINE && r.show !== "none" && r.sideways === 0, `${where}: it does not open asking for a tap, with nothing outlined: ${JSON.stringify(r)}`);
+    want(r.said.join() === "Tap the balance that looks wrong." && r.live === 1 && r.buttons === 11 && r.outline !== WINE && r.show !== "none" && r.sideways === 0, `${where}: it does not open asking for a tap, with nothing outlined: ${JSON.stringify(r)}`);
     await p.locator(".how-cell").first().click(); r = await play(p);
     want(r.state === "nope" && r.said.join() === "Not that one. Look at the balances." && r.outline !== WINE, `${where}: a wrong cell does not say to look again: ${JSON.stringify(r)}`);
     await p.locator(".how-cell[data-wrong]").click(); r = await play(p);
@@ -4938,10 +4949,10 @@ const SK_UP = () => { const el = document.getElementById("loading"), b = el && e
     await done(t, where, [API]);
   }
   const t = await open("how.html", { js: false }), r = await play(t.page);
-  want(r.said.join() === "500 + 120 \u2212 50 = 570, not 750." && r.outline === WINE && r.show === "none", `AH-491 with no script the answer is not simply shown: ${JSON.stringify(r)}`);
+  want(r.said.join() === "The mistake is marked below. 500 + 120 \u2212 50 = 570, not 750." && r.buttons === 0 && r.outline === WINE && r.show === "none", `AH-491 with no script the prompt, the marked cell and the answer are not all shown, or a cell is a dead button: ${JSON.stringify(r)}`);
   await done(t, "AH-491 no script", [API]);
   assert.deepEqual(miss, [], `AH-491:\n${miss.join("\n")}`);
-  console.log("AH-491: Inside Arcas's game (a wrong tap says look again, the right one or Show me outlines the cell and shows the maths, 44 px on a phone, the answer shown with no script)");
+  console.log("AH-491: Inside Arcas's game (a wrong tap says look again, the right one or Show me outlines the cell and shows the maths, 44 px on a phone, the answer shown with no script, and no dead buttons)");
 }
 await browser.close();
 server.close();

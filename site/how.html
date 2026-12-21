@@ -6,12 +6,12 @@
 <title>Arcas behind the scenes: how it finds a mistake, how we test it and how it gets built</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: https://*.goatcounter.com; font-src 'self'; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
-<meta name="description" content="How Arcas works behind the scenes, in four short pictures: what a scan does, how one check thinks, the experiment that tests it and how each change gets built.">
+<meta name="description" content="Find the wrong balance in a small ledger, see how Arcas found it, how we test it on sheets it has never seen and how each change to it gets made.">
 <link rel="canonical" href="https://ricepillow3000.github.io/Arcas/how.html">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Arcas">
 <meta property="og:title" content="Arcas behind the scenes: how it finds a mistake, how we test it and how it gets built">
-<meta property="og:description" content="How Arcas works behind the scenes, in four short pictures: what a scan does, how one check thinks, the experiment that tests it and how each change gets built.">
+<meta property="og:description" content="Find the wrong balance in a small ledger, see how Arcas found it, how we test it on sheets it has never seen and how each change to it gets made.">
 <meta property="og:url" content="https://ricepillow3000.github.io/Arcas/how.html">
 <meta property="og:image" content="https://ricepillow3000.github.io/Arcas/assets/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -46,28 +46,29 @@
     </div>
   </section>
 
-  <!-- AH-491 (John: not a slideshow, a story that follows one mistake). With no script the answer and its maths are simply
-       shown; how.js turns the ledger into a game. The figures in the experiment are read by tools/test_site.mjs from the
-       stress test's own record -->
+  <!-- AH-491 (John: not a slideshow, a story that follows one mistake). The figures in the experiment are read by
+       tools/test_site.mjs from the stress test's own record -->
   <section class="section" id="game" aria-labelledby="game-title">
     <div class="wrap cols" data-reveal-group>
       <h2 class="sec-title reveal-item" data-depth="0.03" id="game-title">Can you find the mistake?</h2>
       <div class="how-game reveal-item">
-        <table class="how-ledger" aria-label="A ledger of five rows with one balance typed wrong">
+        <table class="how-ledger" aria-label="A ledger of eleven rows with one balance typed wrong">
           <thead><tr><th scope="col">Date</th><th scope="col">Details</th><th scope="col">In</th><th scope="col">Out</th><th scope="col">Balance</th></tr></thead>
           <tbody>
-            <tr><td>1 Mar</td><td>Opening balance</td><td data-label="In"></td><td data-label="Out"></td><td data-label="Balance"><button type="button" class="how-cell" aria-label="Balance 500 on 1 Mar">500</button></td></tr>
-            <tr><td>3 Mar</td><td>Sale, Hart &amp; Co</td><td data-label="In">120</td><td data-label="Out"></td><td data-label="Balance"><button type="button" class="how-cell" aria-label="Balance 620 on 3 Mar">620</button></td></tr>
-            <tr><td>5 Mar</td><td>Refund, Lee</td><td data-label="In"></td><td data-label="Out">50</td><td data-label="Balance"><button type="button" class="how-cell how-hit" data-wrong aria-label="Balance 750 on 5 Mar">750</button></td></tr>
-            <tr><td>8 Mar</td><td>Postage</td><td data-label="In"></td><td data-label="Out">20</td><td data-label="Balance"><button type="button" class="how-cell" aria-label="Balance 550 on 8 Mar">550</button></td></tr>
-            <tr><td>9 Mar</td><td>Sale, Reed Ltd</td><td data-label="In">60</td><td data-label="Out"></td><td data-label="Balance"><button type="button" class="how-cell" aria-label="Balance 610 on 9 Mar">610</button></td></tr>
+            <tr><td>1 Mar</td><td>Opening balance</td><td data-label="In"></td><td data-label="Out"></td><td data-label="Balance"><span class="how-cell" data-day="1 Mar">500</span></td></tr>
+            <tr><td>3 Mar</td><td>Sale, Hart &amp; Co</td><td data-label="In">120</td><td data-label="Out"></td><td data-label="Balance"><span class="how-cell" data-day="3 Mar">620</span></td></tr>
+            <tr><td>5 Mar</td><td>Refund, Oak Cafe</td><td data-label="In"></td><td data-label="Out">50</td><td data-label="Balance"><span class="how-cell how-hit" data-wrong data-day="5 Mar">750</span></td></tr>
+            <tr><td>8 Mar</td><td>Postage</td><td data-label="In"></td><td data-label="Out">20</td><td data-label="Balance"><span class="how-cell" data-day="8 Mar">550</span></td></tr>
+            <tr><td>9 Mar</td><td>Sale, Reed Ltd</td><td data-label="In">60</td><td data-label="Out"></td><td data-label="Balance"><span class="how-cell" data-day="9 Mar">610</span></td></tr>
+            <tr><td>12 Mar</td><td>Sale, Pine Bakery</td><td data-label="In">90</td><td data-label="Out"></td><td data-label="Balance"><span class="how-cell" data-day="12 Mar">700</span></td></tr>
+            <tr><td>14 Mar</td><td>Rent</td><td data-label="In"></td><td data-label="Out">80</td><td data-label="Balance"><span class="how-cell" data-day="14 Mar">620</span></td></tr>
+            <tr><td>16 Mar</td><td>Sale, Hart &amp; Co</td><td data-label="In">150</td><td data-label="Out"></td><td data-label="Balance"><span class="how-cell" data-day="16 Mar">770</span></td></tr>
+            <tr><td>19 Mar</td><td>Paper</td><td data-label="In"></td><td data-label="Out">30</td><td data-label="Balance"><span class="how-cell" data-day="19 Mar">740</span></td></tr>
+            <tr><td>21 Mar</td><td>Sale, Reed Ltd</td><td data-label="In">80</td><td data-label="Out"></td><td data-label="Balance"><span class="how-cell" data-day="21 Mar">820</span></td></tr>
+            <tr><td>23 Mar</td><td>Phone bill</td><td data-label="In"></td><td data-label="Out">40</td><td data-label="Balance"><span class="how-cell" data-day="23 Mar">780</span></td></tr>
           </tbody>
         </table>
-        <div class="how-say" role="status">
-          <p class="how-ask">Tap the balance that looks wrong.</p>
-          <p class="how-nope">Not that one. Look at the balances.</p>
-          <p class="how-answer">500 + 120 &minus; 50 = 570, not 750.</p>
-        </div>
+        <p class="how-say" role="status">The mistake is marked below. 500 + 120 &minus; 50 = 570, not 750.</p>
         <button type="button" class="btn btn-ghost how-show">Show me</button>
       </div>
     </div>
@@ -79,38 +80,37 @@
       <ol class="how-flow" data-reveal-group="rows">
         <li class="reveal-item">Your sheet</li>
         <li class="reveal-item">Arcas on your PC</li>
-        <li class="reveal-item">The balance check: 620 &minus; 50 is 570</li>
+        <li class="reveal-item">The balance check: Balance 620 + In &minus; Out = 570</li>
         <li class="reveal-item how-hit">This cell says 750</li>
-        <li class="reveal-item">A fix card: Should be 570. Accept?</li>
+        <li class="reveal-item">A fix card: Balance is 750, but the row above and the row below both carry on from 570. Accept?</li>
       </ol>
-      <p class="sec-lede reveal-item">Undo is one tap. Your sheet stays on your PC. Ask AI sends a few rows, only when you click it.</p>
+      <p class="sec-lede reveal-item">The scan runs on your PC. The AI buttons send data only when you click one. Ask AI sends the flagged row and up to 5 rows above and below it.</p>
     </div>
   </section>
 
   <section class="section" id="score" aria-labelledby="score-title">
     <div class="wrap cols" data-reveal-group>
-      <h2 class="sec-title reveal-item" data-depth="0.03" id="score-title">We play this game with Arcas too</h2>
+      <h2 class="sec-title reveal-item" data-depth="0.03" id="score-title">We test Arcas the same way</h2>
       <ol class="how-flow reveal-item">
         <li>We hide mistakes in sheets and lock the answer key away</li>
         <li>Arcas hunts without the key</li>
         <li>We open the key and score it</li>
       </ol>
-      <p class="sec-lede reveal-item">You found 1. Arcas found 199.</p>
-      <p class="how-score reveal-item"><span><b>199 of 201</b> mistakes found in 42 sheets it had never seen.</span> <span><b>0</b> false alarms in 6,954 clean rows.</span></p>
+            <p class="how-score reveal-item"><span><b>199 of 201</b> mistakes found in 42 sheets it had never seen.</span> <span><b>0</b> serious false alarms in 6,954 clean rows of those test sheets.</span></p>
     </div>
   </section>
 
   <section class="section band-panel" id="build" aria-labelledby="build-title">
     <div class="wrap cols" data-reveal-group>
-      <h2 class="sec-title reveal-item" data-depth="0.03" id="build-title">And every fix to Arcas goes through the same test</h2>
+      <h2 class="sec-title reveal-item" data-depth="0.03" id="build-title">How a change to Arcas gets made</h2>
       <ol class="how-flow" data-reveal-group="rows">
         <li class="reveal-item">A test that fails first</li>
         <li class="reveal-item">The smallest fix</li>
         <li class="reveal-item">Tried like a real person, on a laptop and a phone</li>
         <li class="reveal-item">Every check passes</li>
-        <li class="reveal-item">John says yes</li>
+        <li class="reveal-item">A person says yes</li>
       </ol>
-      <p class="sec-lede reveal-item">AI helpers read, build, try and review. John decides what ships. We also break Arcas on purpose 2,000+ ways, and the tests must catch every one.</p>
+      <p class="sec-lede reveal-item">AI helpers read, build, try and review. A person decides what ships. We also break Arcas on purpose 2,000+ ways.</p>
     </div>
   </section>
 
