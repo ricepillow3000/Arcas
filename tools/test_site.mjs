@@ -15,7 +15,7 @@ const SITE = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "site
 const PINNED = fs.readFileSync(path.join(SITE, "..", ".github", "workflows", "pages.yml"), "utf8").match(/node-version:\s*(\S+)/)[1];
 assert.equal(process.versions.node, PINNED, `page sizes are measured on Node ${PINNED} (the version CI pins in pages.yml); this is Node ${process.versions.node}: install ${PINNED}`);
 // AH-159: the checks table, the case studies and the code signing policy left the home page for pages of their own
-const PAGES = ["index.html", "privacy.html", "support.html", "terms.html", "thanks.html", "checks.html", "cases.html", "code-signing.html", "testers.html"];
+const PAGES = ["index.html", "privacy.html", "support.html", "terms.html", "thanks.html", "checks.html", "how.html", "cases.html", "code-signing.html", "testers.html"];
 // the thank-you page the home page's contact form leads to (AH-133): a page of the site like the others, but kept out of
 // search (noindex) and out of the sitemap, and reached only through the form, so no link points to it
 const NOINDEX = ["thanks.html"];
@@ -23,7 +23,7 @@ const INDEXED = PAGES.filter((p) => !NOINDEX.includes(p));
 // the page GitHub Pages shows for a missing address (AH-126): no script, kept out of search (noindex) and out of the
 // sitemap, and every link on it root-absolute, since it is served at whatever depth the missing address had
 const MISSING = "404.html";
-const SCRIPTS = ["boot.js", "motion.js", "field.js", "home.js", "support.js", "transition.js", "count.js"];
+const SCRIPTS = ["boot.js", "motion.js", "field.js", "home.js", "support.js", "how.js", "transition.js", "count.js"];
 const REPO = "https://github.com/ricepillow3000/Arcas";
 const API = "https://api.github.com/repos/ricepillow3000/Arcas/releases/latest";
 // where GitHub Pages publishes each page (pages.yml uploads site/ whole): the canonical, og:url and sitemap.xml say these
@@ -35,6 +35,7 @@ const CSP = (counter) => `default-src 'none'; script-src 'self'; style-src 'self
 const ROOT_PATH = new URL(SITE_URL).pathname; // "/Arcas/"
 const read = (f) => fs.readFileSync(path.join(SITE, f), "utf8");
 assert.ok(fs.existsSync(path.join(SITE, "testers.html")), "site/testers.html does not exist (AH-356: the tester guide)");
+assert.ok(fs.existsSync(path.join(SITE, "how.html")), "site/how.html does not exist (AH-491: Inside Arcas, how it works behind the scenes)");
 const html = Object.fromEntries(PAGES.map((p) => [p, read(p)]));
 const TITLE = Object.fromEntries(PAGES.map((p) => [p, (/<title>([^<]*)<\/title>/.exec(html[p]) || [])[1]]));
 const ids = (src) => [...src.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
@@ -77,7 +78,7 @@ for (const p of PAGES) {
   assert.ok(/<body[^>]*>\s*(?:<!--[\s\S]*?-->\s*)?<a class="skip-link" href="#page">Skip to content<\/a>/.test(src), `${p}: "Skip to content" is not the first thing in <body>`);
   // page transitions (AH-73): one swappable container a page, and every script on every page (the document never
   // reloads, so a page reached by a transition runs only what the first page loaded)
-  assert.equal(src.match(/<main\b[^>]*>/g).join(), `<main id="page" data-page="${{ "index.html": "home", "privacy.html": "privacy", "support.html": "support", "terms.html": "terms", "thanks.html": "thanks", "checks.html": "checks", "cases.html": "cases", "code-signing.html": "signing", "testers.html": "testers" }[p]}">`, `${p}: not one <main id="page">`);
+  assert.equal(src.match(/<main\b[^>]*>/g).join(), `<main id="page" data-page="${{ "index.html": "home", "privacy.html": "privacy", "support.html": "support", "terms.html": "terms", "thanks.html": "thanks", "checks.html": "checks", "how.html": "how", "cases.html": "cases", "code-signing.html": "signing", "testers.html": "testers" }[p]}">`, `${p}: not one <main id="page">`);
   assert.deepEqual(attr(src, "src").filter((s) => s.endsWith(".js")), SCRIPTS, `${p}: does not load every script once`);
 }
 // a box that scrolls sideways must take keyboard focus, or a keyboard user can't read its end
@@ -840,6 +841,27 @@ function woff2(file) {
   // every page's "Checks" goes to checks.html (the 404 page root-absolute)
   for (const p of PAGES) assert.ok(/<nav class="links"[^>]*>[\s\S]*?<a href="checks\.html"( aria-current="page")?>Checks<\/a>/.test(html[p]), `${p}: the bar's Checks is not checks.html`);
   assert.ok(read(MISSING).includes(`<a href="${ROOT_PATH}checks.html">Checks</a>`), "404.html: the bar's Checks is not checks.html");
+  // AH-491 (John, 2026-12-20: "show how it works behind the scenes, like an experiment and a presentation"): Inside Arcas,
+  // short pictures with a line each. Every page's bar leads to it, transition.js knows it, its experiment figures are the
+  // stress test's own record (so they cannot drift), and it stays short. Its words are held to the plain-words rules
+  // (no "just", "simply", "seamless", "unlock", "elevate", no dash between clauses) by test_plain_words.py, which reads every site page
+  for (const p of PAGES) assert.ok(new RegExp(`<nav class="links"[^>]*>[\\s\\S]*?<a href="how\\.html"${p === "how.html" ? ' aria-current="page"' : ""}>Inside Arcas</a>`).test(html[p]), `${p}: the bar has no "Inside Arcas" link to how.html${p === "how.html" ? " marked aria-current" : ""}`);
+  assert.ok(read(MISSING).includes(`<a href="${ROOT_PATH}how.html">Inside Arcas</a>`), "404.html: the bar's Inside Arcas is not how.html");
+  assert.deepEqual(JSON.parse((/const PAGES = (\[[^\]]*\])/.exec(read("transition.js")) || [, "[]"])[1]), PAGES, "transition.js does not name every page of the site, how.html included");
+  assert.ok(/<a href="how\.html">See how we test it<\/a>/.test((/<section\b[^>]*\sid="proof"[\s\S]*?<\/section>/.exec(html["index.html"]) || [""])[0]), "index.html: no 'See how we test it' link to how.html in the proof section");
+  {
+    const how = html["how.html"], main = (/<main[\s\S]*<\/main>/.exec(how) || [""])[0];
+    const said = main.replace(/<!--[\s\S]*?-->/g, "").replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&#39;/g, "'").replace(/\s+/g, " ").trim();
+    const doc = fs.readFileSync(path.join(SITE, "..", "docs", "proof", "2026-11-05-stress-test.md"), "utf8");
+    const row = /^\| Planted mistakes found, blind bench \((\d+) sheets[^|]*\| (\d+) of (\d+), (\d+) Medium\+ false alarms in ([\d,]+) clean rows \|$/m.exec(doc);
+    assert.ok(row, "docs/proof/2026-11-05-stress-test.md has no blind bench row");
+    const [, sheets, found, planted, falseAlarms, clean] = row;
+    assert.ok(said.includes(`${found} of ${planted} mistakes found in ${sheets} sheets it had never seen. ${falseAlarms} false alarms in ${clean} clean rows.`), `how.html does not say the blind bench's own figures (${found} of ${planted}, ${sheets} sheets, ${falseAlarms} false alarms in ${clean} clean rows)`);
+    const broken = /([\d,]+)\+ ways/.exec(said);
+    if (broken) assert.ok(JSON.parse(fs.readFileSync(path.join(SITE, "..", "tools", "mutations.json"), "utf8")).length >= parseInt(broken[1].replace(",", ""), 10), `how.html says Arcas is broken on purpose ${broken[1]}+ ways, and tools/mutations.json holds fewer`);
+    const words = said.split(" ").length;
+    assert.ok(words <= 300, `how.html shows ${words} words in <main>, 300 at most: cut words (the page is five short pictures, not an article)`);
+  }
   // the one word: upright, in the wine, nothing drawn under it, and no second font anywhere on the site
   assert.deepEqual([...css.matchAll(/\.hero-head em\b[^{]*\{([^}]*)\}/g)].map((m) => m[1].trim()), ["font-style: normal; color: var(--wine);"], "styles.css: the headline's one word");
   const files = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? files(path.join(d, e.name)) : [path.join(d, e.name)]);
@@ -916,7 +938,7 @@ function woff2(file) {
   want(!/§|counter\(sec\)/.test(css) && !/§/.test(html["privacy.html"] + html["terms.html"]), "W-31 a § number is still drawn");
   want(html["privacy.html"].includes('The parts listed under <a href="#use">What AI help sends</a>'), "W-31 privacy.html's card does not link What AI help sends");
   // W-32: the page states the contrast check reads, counted the way the browser half counts them
-  want(/on 42 page states/.test(sup) && !/51 page states/.test(sup), "W-32 support.html does not say 42 page states");
+  want(/on 45 page states/.test(sup) && !/51 page states/.test(sup), "W-32 support.html does not say 45 page states");
   // W-34: "the form below" is a link to it
   want(sectionOf(home, "maker").includes('or write with <a href="#contact">the form below</a>.'), "W-34 #maker: the form below is not a link");
   // W-12: the home page's reading text at body size, paid for by smaller section headings
@@ -979,7 +1001,9 @@ function woff2(file) {
   // AH-475 raised index.html by 11 (the headline says checked and proven fixes, no longer a right sheet)
   // AH-480 set each cap to its page's size + 100 again: the new card's og:image:alt moved every page up 3 to 12 bytes
   // AH-490 set index.html and testers.html to their size + 100 again: the web steps say Advanced, and two new pictures
-  const CAPS = { "index.html": 85379, "privacy.html": 84112, "support.html": 80433, "terms.html": 77219, "thanks.html": 75972, "checks.html": 77327, "cases.html": 77050, "code-signing.html": 76652, "testers.html": 77819 };
+  // AH-491 set each cap to its page's size + 100 again: the Inside Arcas page (how.html), its link in every bar, its styles and
+  // the home page's link to it
+  const CAPS = { "index.html": 86992, "privacy.html": 85708, "support.html": 82026, "terms.html": 78813, "thanks.html": 77569, "checks.html": 78923, "how.html": 78615, "cases.html": 78646, "code-signing.html": 78249, "testers.html": 79414 };
   for (const p of PAGES) {
     const files = [p, ...new Set([...html[p].matchAll(/\s(?:src|href)="([a-z-]+\.(?:css|js))"/g)].map((m) => m[1]))];
     const sizes = files.map((f) => [f, zlib.gzipSync(fs.readFileSync(path.join(SITE, f)), { level: 9 }).length]);
@@ -2212,7 +2236,7 @@ for (const slow of [false, true]) {
   // AH-406: the headline is not one of them: it is at rest and opaque from the first paint, never off its place
   assert.ok(early.head === 0 && early.headOpacity === "1", `${label}: the headline is not at rest from the first paint (${JSON.stringify(early)})`);
   assert.ok(early.fig > 0, `${label}: nothing is on its way in just after load (${JSON.stringify(early)})`);
-  assert.ok(early.notice < 0 && early.brand < 0 && early.links.length === 5 && early.links.every((v) => v > 0), `${label}: the bar is not coming in, left then right (${JSON.stringify(early)})`);
+  assert.ok(early.notice < 0 && early.brand < 0 && early.links.length === 6 && early.links.every((v) => v > 0), `${label}: the bar is not coming in, left then right (${JSON.stringify(early)})`);
   await p.waitForTimeout(ENTERED - (Date.now() - t0));
   assert.ok(atRest(await poses(p, "[data-enter], .notice-bar p, .bar .brand, .bar .links a")), `${label}: not at rest by ${ENTERED} ms`);
   assert.equal(await p.evaluate(() => document.documentElement.hasAttribute("data-ah")), false, `${label}: the page is still marked for the entrance`);
@@ -3324,7 +3348,7 @@ for (const file of PAGES.filter((f) => /<header[\s\S]*aria-current="page"[\s\S]*
     await p.waitForTimeout(ENTERED);
     await p.click(".menu-btn"); await settle(p, "#main-nav");
     const m0 = await menu(p);
-    want(m0.expanded === "true" && m0.links.length === 5 && m0.links.every((h) => h >= 44), `S1 the phone menu's links: ${JSON.stringify(m0)}`);
+    want(m0.expanded === "true" && m0.links.length === 6 && m0.links.every((h) => h >= 44), `S1 the phone menu's links: ${JSON.stringify(m0)}`);
     await p.mouse.click(200, Math.min(830, m0.bottom + 80));
     const m1 = await menu(p);
     await p.waitForFunction(() => !document.getElementById("main-nav").hasAttribute("data-closing"), null, { timeout: 1000 }).catch(() => {});
@@ -3417,7 +3441,7 @@ for (const file of PAGES.filter((f) => /<header[\s\S]*aria-current="page"[\s\S]*
     await p.click(".menu-btn"); await p.waitForTimeout(1000);
     const r = await p.evaluate(() => ({ expanded: document.querySelector(".menu-btn").getAttribute("aria-expanded"),
       hit: [...document.querySelectorAll("#main-nav a")].map((a) => { const x = a.getBoundingClientRect(), at = document.elementFromPoint(x.left + x.width / 2, x.top + x.height / 2); return !!at && (at === a || a.contains(at)); }) }));
-    want(r.expanded === "true" && r.hit.length === 5 && r.hit.every(Boolean), `AH-146 the open menu a second later: ${JSON.stringify(r)}`);
+    want(r.expanded === "true" && r.hit.length === 6 && r.hit.every(Boolean), `AH-146 the open menu a second later: ${JSON.stringify(r)}`);
     await done(t, "AH-146 phone menu stays", [API]);
   }
   // ... and with the bar unclipped, no frame of a fresh load scrolls sideways (the links slid in from past the right edge on
@@ -3685,7 +3709,7 @@ console.log(`page transitions: ${measured.moving} ms of motion on screen (${meas
     want(r.ev.close[1] > 0 && r.ev.close[1] < 1 && r.ev.open[1] > 0 && r.ev.open[1] < 1, `AH-148 menu: not cut mid-way (${JSON.stringify(r.ev)})`);
     want(leaving.every(([, s]) => s <= r.ev.close[1] + 0.005), `AH-148 menu closed at 100 ms slid back out from ${r.ev.close[1]}: ${leaving.map((x) => x[1].toFixed(3)).join(" ")}`);
     want(back.length > 3 && back.every(([, s]) => s >= r.ev.open[1] - 0.005), `AH-148 menu opened again 15 ms later slid up from ${r.ev.open[1]}: ${back.map((x) => x[1].toFixed(3)).join(" ")}`);
-    want(r.expanded === "true" && r.rest.join() === "1,1,1,1,1,1", `AH-148 menu: at rest ${JSON.stringify(r)}`);
+    want(r.expanded === "true" && r.rest.join() === "1,1,1,1,1,1,1", `AH-148 menu: at rest ${JSON.stringify(r)}`);
     await done(t, "AH-148 menu cut short", [API]);
   }
   {
@@ -4370,7 +4394,7 @@ console.log(`page transitions: ${measured.moving} ms of motion on screen (${meas
       return { gap: nav.top - bar.bottom, links, left: brand.left, right: b.right, body, last: document.querySelector("#main-nav a:last-of-type").classList.contains("btn-trim") };
     });
     const rows = r.links.every((l, i) => i === 0 || l.top >= r.links[i - 1].bottom - 0.5);
-    want(Math.abs(r.gap) <= 0.5 && r.links.length === 5, `${MENU} open: the menu's top edge is ${r.gap} px from the bar's bottom edge, with ${r.links.length} links`);
+    want(Math.abs(r.gap) <= 0.5 && r.links.length === 6, `${MENU} open: the menu's top edge is ${r.gap} px from the bar's bottom edge, with ${r.links.length} links`);
     want(rows && r.links.every((l) => l.h >= 47.5 && Math.abs(l.left - r.left) <= 1 && Math.abs(l.right - r.right) <= 1), `${MENU} open: a row each, 48 px tall, as wide as the content (${r.left} to ${r.right}): ${JSON.stringify(r.links.map((l) => [l.text, r1(l.h), r1(l.left), r1(l.right)]))}`);
     want(r.last && r.links.at(-1).text === "Get Arcas" && r.links.at(-1).bg === "rgb(12, 25, 56)", `${MENU} open: Get Arcas is not the last row as a navy button: ${JSON.stringify(r.links.at(-1))}`);
     want(r.links.every((l) => l.size === r.body && l.weight === "600" && l.align !== "center" && l.border === "0px"), `${MENU} open: the rows are not body size, 600, left, with no divider: ${JSON.stringify(r.links.map((l) => [l.size, l.weight, l.align, l.border]))} (body ${r.body})`);
@@ -4381,7 +4405,7 @@ console.log(`page transitions: ${measured.moving} ms of motion on screen (${meas
     want(m0.text === "Menu" && m1.text === "Close" && m2.text === "Menu" && m1.expanded === "true" && m2.expanded === "false" && m1.controls === "main-nav" && Math.abs(m0.w - m1.w) <= 0.5 && Math.abs(m1.w - m2.w) <= 0.5, `${MENU}: the button's words and width, closed, open, closed: ${JSON.stringify([m0, m1, m2])}`);
     await done(t, "AH-283 menu layout", [API]);
   }
-  // 3. motion on: only transform, translate and opacity move, one surface and five links 30 ms apart, at rest within 500 ms,
+  // 3. motion on: only transform, translate and opacity move, one surface and six links 30 ms apart, at rest within 500 ms,
   // the way back a fifth shorter; a second press while it opens ends closed with no link to focus
   {
     const t = await open("index.html", { width: 390, height: 844 });
@@ -4410,7 +4434,7 @@ console.log(`page transitions: ${measured.moving} ms of motion on screen (${meas
     const bad = [...r.open.seen, ...r.close.seen].filter((k) => !["transform", "translate", "opacity", "offset", "computedOffset", "easing", "composite"].includes(k));
     const links = r.open.first.filter((a) => a.on === "A" && a.keys.includes("opacity"));
     want(!bad.length && r.open.seen.some((k) => k === "transform") && r.open.seen.some((k) => k === "opacity"), `${MENU} opening: animates ${JSON.stringify(r.open.seen)} (only transform, translate, opacity; the surface slides by transform, the links arrive by opacity)`);
-    want(r.open.first.some((a) => a.on === "::before" && a.keys.includes("transform")) && links.length === 5 && links.every((a, i) => i === 0 || Math.abs(a.delay - links[i - 1].delay - 30) <= 3), `${MENU} opening: one surface and five links 30 ms apart: ${JSON.stringify(r.open.first)}`);
+    want(r.open.first.some((a) => a.on === "::before" && a.keys.includes("transform")) && links.length === 6 && links.every((a, i) => i === 0 || Math.abs(a.delay - links[i - 1].delay - 30) <= 3), `${MENU} opening: one surface and six links 30 ms apart: ${JSON.stringify(r.open.first)}`);
     want(r.over === "hidden auto", `${MENU} opening: the nav's overflow is ${r.over} (hidden and scrolling, so a browser with no overflow: clip still hides the sliding surface behind the bar)`);
     want(r.open.ms <= 320 && !r.open.blank && r.open.firstOpaque > 0 && r.open.firstOpaque <= 170, `${MENU} opening: at rest after ${r.open.ms} ms (320 at most), ${r.open.blank} frames with the surface over half down and every link under half shown, the first link whole at ${r.open.firstOpaque} ms (170 at most)`);
     want(r.close.ms > 0 && r.close.ms <= 0.85 * r.open.ms, `${MENU} closing: ${r.close.ms} ms against ${r.open.ms} ms to open (a fifth shorter)`);
@@ -4479,7 +4503,7 @@ console.log(`page transitions: ${measured.moving} ms of motion on screen (${meas
     await p.click(".menu-btn");
     const r = await p.evaluate(() => { const n = document.getElementById("main-nav"), b = n.getBoundingClientRect(); return { top: b.top, bottom: b.bottom, h: b.height, vh: innerHeight, capped: n.scrollHeight > n.clientHeight }; });
     if (h < 500) want(r.capped && Math.abs(r.bottom - r.vh) <= 0.5, `AH-283 the capped menu at ${w} x ${h} ends at ${r.bottom} on a ${r.vh} px screen (it must end at the edge: no page pixel under it)`);
-    else want(!r.capped && Math.abs(r.h - 268) <= 0.5, `AH-283 the menu at ${w} x ${h}, not capped, is ${r.h} px tall (268)`);
+    else want(!r.capped && Math.abs(r.h - 316) <= 0.5, `AH-283 the menu at ${w} x ${h}, not capped, is ${r.h} px tall (316: six rows of 48 px and 28 px around them)`);
     if (h < 500) {
       const ink = async (y) => { const { px } = png(await p.screenshot({ clip: { x: 0, y, width: w, height: 1 } })); let n = 0; for (let i = 0; i < px.length; i += 4) if (Math.hypot(px[i] - 12, px[i + 1] - 25, px[i + 2] - 56) < 40) n++; return n / (px.length / 4); };
       for (const where of ["the top", "8 px short of the end", "the end"]) {
@@ -4504,7 +4528,7 @@ console.log(`page transitions: ${measured.moving} ms of motion on screen (${meas
         while (performance.now() - t0 < ms) { await new Promise((ok) => requestAnimationFrame(ok)); out.frames++;
           const top = n.getBoundingClientRect().top, H = n.scrollHeight, V = n.clientHeight, st = n.scrollTop, paper = Math.min(H + f("::before") - st, V);
           if (+getComputedStyle(n, "::after").opacity > 0.05) { out.shown++; const line = Math.min(H - st, V) + f("::after"); if (Math.abs(line - paper) > 1) out.lineBad.push([Math.round(performance.now() - t0), Math.round(line), Math.round(paper)]); }
-          [...n.querySelectorAll("a")].forEach((a, i) => { if (+getComputedStyle(a).opacity > 0.05 && a.getBoundingClientRect().top - top > paper + 0.5) out.linkBad.push([Math.round(performance.now() - t0), i, Math.round(a.getBoundingClientRect().top - top), Math.round(paper)]); }); } };
+          [...n.querySelectorAll("a")].forEach((a, i) => { const rel = a.getBoundingClientRect().top - top; if (+getComputedStyle(a).opacity > 0.05 && rel > paper + 0.5 && rel < V) out.linkBad.push([Math.round(performance.now() - t0), i, Math.round(a.getBoundingClientRect().top - top), Math.round(paper)]); }); } };
       await run(450); await run(450); return out; });
     want(r.frames > 20 && r.shown > 0 && !r.lineBad.length, `AH-283 the menu's bottom line while it opens and closes at ${w} x ${h}: ${JSON.stringify({ shown: r.shown, frames: r.frames, off: r.lineBad.slice(0, 4) })} (at the paper's edge, or not shown)`);
     want(!r.linkBad.length, `AH-283 a link showed over the page below the paper at ${w} x ${h}: [time ms, link, its top, the paper's bottom] ${JSON.stringify(r.linkBad.slice(0, 4))} (${r.linkBad.length} frames)`);
@@ -4535,7 +4559,7 @@ console.log(`page transitions: ${measured.moving} ms of motion on screen (${meas
     const r = await p.evaluate(() => { const n = document.getElementById("main-nav"), box = n.getBoundingClientRect();
       const seen = [...n.querySelectorAll("a")].map((a) => { a.scrollIntoView({ block: "nearest" }); const x = a.getBoundingClientRect(); return x.top >= box.top - 0.5 && x.bottom <= box.bottom + 0.5 && x.bottom <= innerHeight; });
       return { seen, open: document.querySelector(".menu-btn").getAttribute("aria-expanded"), bottom: box.bottom, vh: innerHeight }; });
-    want(r.open === "true" && r.seen.length === 5 && r.seen.every(Boolean) && r.bottom <= r.vh, `AH-283 the open menu at 667 x 375, text at 200%: ${JSON.stringify(r)}`);
+    want(r.open === "true" && r.seen.length === 6 && r.seen.every(Boolean) && r.bottom <= r.vh, `AH-283 the open menu at 667 x 375, text at 200%: ${JSON.stringify(r)}`);
     await done(t, "AH-283 menu on a short screen at 200%", [API]);
   }
   // the sliding surface never covers the bar's own Menu button: asked of the browser each frame while it opens, and with the
@@ -4890,6 +4914,34 @@ const SK_UP = () => { const el = document.getElementById("loading"), b = el && e
     await done(t, where, [API]);
   }
   console.log("AH-318: the loading screen is the page's own skeleton, every part within 2 px of where the real one lands (index at 1280, 1440, 390, 320; checks at 1280, 390)");
+}
+// ---- AH-491: Inside Arcas opens with a game: tap the balance that is wrong. A wrong tap says to look again; the right one,
+// or Show me, outlines it in the wine and shows the maths in place. With no script the answer is simply there ----
+{
+  const WINE = "rgb(107, 30, 46)", miss = [];
+  const want = (ok, what) => { if (!ok) miss.push(what); };
+  const play = (p) => p.evaluate(() => { const g = document.querySelector(".how-game"), c = document.querySelector(".how-cell[data-wrong]"), show = document.querySelector(".how-show");
+    return { state: g.getAttribute("data-state") || "", said: [...document.querySelectorAll(".how-say p")].filter((e) => getComputedStyle(e).visibility === "visible").map((e) => e.textContent), outline: getComputedStyle(c).borderTopColor,
+      show: getComputedStyle(show).display, focus: document.activeElement === c, cell: Math.round(c.getBoundingClientRect().height), sideways: document.documentElement.scrollWidth - innerWidth }; });
+  for (const width of [1280, 390]) {
+    const where = `AH-491 the game at ${width}px`;
+    let t = await open("how.html", { width, touch: width < 700 }), p = t.page, r = await play(p);
+    want(r.said.join() === "Tap the balance that looks wrong." && r.outline !== WINE && r.show !== "none" && r.sideways === 0, `${where}: it does not open asking for a tap, with nothing outlined: ${JSON.stringify(r)}`);
+    await p.locator(".how-cell").first().click(); r = await play(p);
+    want(r.state === "nope" && r.said.join() === "Not that one. Look at the balances." && r.outline !== WINE, `${where}: a wrong cell does not say to look again: ${JSON.stringify(r)}`);
+    await p.locator(".how-cell[data-wrong]").click(); r = await play(p);
+    want(r.state === "solved" && r.said.join() === "500 + 120 \u2212 50 = 570, not 750." && r.outline === WINE && r.show === "none" && r.focus && (width > 700 || r.cell >= 44), `${where}: the right cell does not outline itself and show the maths: ${JSON.stringify(r)}`);
+    await done(t, where, [API]);
+    t = await open("how.html", { width, touch: width < 700 }); p = t.page;
+    await p.locator(".how-show").click(); r = await play(p);
+    want(r.state === "solved" && r.said.length === 1 && r.outline === WINE && r.focus, `${where}: Show me does not give the answer: ${JSON.stringify(r)}`);
+    await done(t, where, [API]);
+  }
+  const t = await open("how.html", { js: false }), r = await play(t.page);
+  want(r.said.join() === "500 + 120 \u2212 50 = 570, not 750." && r.outline === WINE && r.show === "none", `AH-491 with no script the answer is not simply shown: ${JSON.stringify(r)}`);
+  await done(t, "AH-491 no script", [API]);
+  assert.deepEqual(miss, [], `AH-491:\n${miss.join("\n")}`);
+  console.log("AH-491: Inside Arcas's game (a wrong tap says look again, the right one or Show me outlines the cell and shows the maths, 44 px on a phone, the answer shown with no script)");
 }
 await browser.close();
 server.close();
