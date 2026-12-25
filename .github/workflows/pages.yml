@@ -32,7 +32,7 @@ jobs:
       - name: Build the folder (the site, the pane and its engine, each download checked against tools/web_engine.lock.json)
         run: python tools/build_site.py --out dist/site
       # hidden files (site/.impeccable, the build's marker) stay out: the action skips them by default
-      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9  # v5.0.0
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf  # v5.0.1
         with:
           path: dist/site
 
